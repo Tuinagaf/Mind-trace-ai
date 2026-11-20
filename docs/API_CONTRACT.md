@@ -477,9 +477,13 @@
   - `emotion_distribution`: không trả màu (màu lấy từ `shared/tokens`); trả `[]` khi không có check-in nào trong 7 ngày; khi có dữ liệu, tổng `percent` bằng đúng `100` (làm tròn Largest Remainder / Hamilton), thứ tự ổn định khi hòa (`count` giảm dần, `key` tăng dần).
   - `severity_key` nhận giá trị: `minimal`, `mild`, `moderate`, `moderately_severe`, `severe`.
 
-### 5.2. Ghi nhận check-in `[Đang có — thêm Idempotency-Key ở v1.1]`
+### 5.2. Ghi nhận check-in `[Đang có — Idempotency-Key bắt buộc ở v1.1]`
 
-- `POST /api/v1/dashboard/checkin`, cần xác thực. Cần `Idempotency-Key`.
+- `POST /api/v1/dashboard/checkin`, cần xác thực. Bắt buộc header `Idempotency-Key` (UUID v4 hoặc chuỗi ASCII có độ dài `1..128` ký tự; thiếu hoặc sai định dạng trả `400 BAD_REQUEST`).
+- Idempotency (`idempotency_keys`, TTL 24 giờ):
+  - `request_hash` tính bằng **HMAC-SHA256** trên JSON body đã chuẩn hóa sắp xếp khóa (`sort_keys=True`), **không bao gồm HTTP headers** (kể cả `X-Timezone`).
+  - Cùng `(user_id, route, key)` và `request_hash` khớp: trả lại nguyên vẹn response cũ, không tạo dòng `emotion_checkins` mới. Nếu gửi lại cùng key & cùng body với `X-Timezone` khác, server vẫn trả lại kết quả cũ (không ghi đè `local_day` đã lưu ở lần đầu).
+  - Cùng `(user_id, route, key)` nhưng `request_hash` khác: trả `409 IDEMPOTENCY_CONFLICT`.
 - Request:
 
 ```json
@@ -758,3 +762,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-8` | Backend Team   | **Local Day & Timezone Source (`1B-iii` / D-26):** `POST /api/v1/dashboard/checkin` ghi `tz_source='recorded'`, `tz_name`, `local_day` khi `X-Timezone` hợp lệ (thiếu/sai ghi `tz_source='unknown'`, `local_day=null`). Thống kê theo ngày trên `GET /api/v1/dashboard/overview` chỉ tính các dòng đã xác định ngày (`tz_source` khác `'recorded'`/`'backfilled_default'`, tức `'unknown'`, không vào thống kê theo ngày). |
 | 2026-11-20 | `v1.1-draft-9` | Backend Team   | **Đề xuất Tầng C (Chờ duyệt — `backfilled_default`):** thống kê theo ngày trên `GET /api/v1/dashboard/overview` chỉ dùng `tz_source='recorded'`; thêm trường `timezone_data_incomplete` (`boolean`, `true` khi tồn tại check-in `backfilled_default` trong 7 ngày gần nhất). |
 | 2026-11-20 | `v1.1-draft-10` | Backend Team  | **Bảo mật `POST /api/v1/ai/chat` (8.2):** bắt buộc xác thực (`401`), `conversation_id` do server sinh UUID v4 khi không gửi (bỏ `conv_active` dùng chung), trả `404 RESOURCE_NOT_FOUND` nếu `conversation_id` không tồn tại hoặc thuộc user khác, trả `500 INTERNAL_ERROR` khi lỗi DB. |
+| 2026-11-20 | `v1.1-draft-11` | Backend Team  | **Idempotency `POST /api/v1/dashboard/checkin` (`1B-iv`):** bắt buộc header `Idempotency-Key` (UUID v4 hoặc ASCII `<= 128` ký tự; thiếu/sai trả `400 BAD_REQUEST`); bảng `idempotency_keys` (TTL 24h); `request_hash` tính HMAC-SHA256 trên JSON body chuẩn hóa sắp xếp khóa (không gồm header, nên đổi `X-Timezone` với cùng key & body vẫn trả kết quả cũ); lệch body trả `409 IDEMPOTENCY_CONFLICT`. |
