@@ -20,6 +20,37 @@ CHECKIN_IDEMPOTENCY_ROUTE = "POST:/api/v1/dashboard/checkin"
 IDEMPOTENCY_TTL_HOURS = 24
 
 
+def _build_checkin_out(checkin: Any) -> EmotionCheckinOut:
+    return EmotionCheckinOut(
+        id=checkin.id,
+        mood_score=checkin.mood_score,
+        mood_label=checkin.mood_label,
+        energy_level=checkin.energy_level,
+        stress_level=checkin.stress_level,
+        note=checkin.note,
+        created_at=checkin.created_at,
+    )
+
+
+def _replay_idempotency_record(
+    db: Session, user_id: str, existing: IdempotencyKey
+) -> EmotionCheckinOut:
+    meta = json.loads(existing.response_json)
+    checkin_id = meta.get("checkin_id")
+    checkin = (
+        DashboardRepository.get_checkin_by_id(db, user_id, checkin_id)
+        if checkin_id
+        else None
+    )
+    if checkin is None:
+        raise AppException(
+            status_code=500,
+            code=ErrorCode.INTERNAL_ERROR,
+            message="Không tìm thấy bản ghi check-in cho Idempotency-Key.",
+        )
+    return _build_checkin_out(checkin)
+
+
 def _compute_checkin_request_hash(checkin_in: EmotionCheckinCreate) -> str:
     canonical = json.dumps(
         checkin_in.model_dump(mode="json"),
@@ -238,7 +269,7 @@ class DashboardService:
                         code=ErrorCode.IDEMPOTENCY_CONFLICT,
                         message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
                     )
-                return EmotionCheckinOut.model_validate_json(existing.response_json)
+                return _replay_idempotency_record(db, user_id, existing)
 
         now_utc = datetime.now(timezone.utc)
         tz_raw = (x_timezone or "").strip()
@@ -274,22 +305,14 @@ class DashboardService:
             created_at=now_naive,
             commit=(idempotency_key is None),
         )
-        out = EmotionCheckinOut(
-            id=checkin.id,
-            mood_score=checkin.mood_score,
-            mood_label=checkin.mood_label,
-            energy_level=checkin.energy_level,
-            stress_level=checkin.stress_level,
-            note=checkin.note,
-            created_at=checkin.created_at,
-        )
+        out = _build_checkin_out(checkin)
         if idempotency_key:
             record = IdempotencyKey(
                 user_id=user_id,
                 route=CHECKIN_IDEMPOTENCY_ROUTE,
                 key=idempotency_key,
                 request_hash=request_hash,
-                response_json=out.model_dump_json(),
+                response_json=json.dumps({"checkin_id": checkin.id, "status_code": 200}),
                 status_code=200,
                 created_at=now_naive,
                 expires_at=now_naive + timedelta(hours=IDEMPOTENCY_TTL_HOURS),
@@ -303,7 +326,7 @@ class DashboardService:
                     db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key
                 )
                 if existing is not None and existing.request_hash == request_hash:
-                    return EmotionCheckinOut.model_validate_json(existing.response_json)
+                    return _replay_idempotency_record(db, user_id, existing)
                 raise AppException(
                     status_code=409,
                     code=ErrorCode.IDEMPOTENCY_CONFLICT,

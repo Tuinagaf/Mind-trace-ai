@@ -86,6 +86,21 @@ class DashboardRepository:
         )
 
     @staticmethod
+    def get_checkin_by_id(
+        db: Session,
+        user_id: str,
+        checkin_id: str,
+    ) -> Optional[EmotionCheckin]:
+        return (
+            db.query(EmotionCheckin)
+            .filter(
+                EmotionCheckin.id == checkin_id,
+                EmotionCheckin.user_id == user_id,
+            )
+            .first()
+        )
+
+    @staticmethod
     def get_idempotency_key(
         db: Session,
         user_id: str,

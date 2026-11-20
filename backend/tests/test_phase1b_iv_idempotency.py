@@ -1,5 +1,6 @@
 """Tests cho Idempotency-Key trên POST /api/v1/dashboard/checkin (Phase 1B-iv)."""
 
+import json
 import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -13,7 +14,7 @@ from app.core.encryption import compute_blind_index, encrypt_field
 from app.core.exceptions import ErrorCode
 from app.core.security import create_access_token, get_password_hash
 from app.main import app
-from app.models.models import EmotionCheckin, IdentityVault, User
+from app.models.models import EmotionCheckin, IdempotencyKey, IdentityVault, User
 
 
 @pytest.fixture()
@@ -149,3 +150,29 @@ def test_checkin_same_key_same_body_different_timezone_returns_cached(idemp_clie
     assert db.query(EmotionCheckin).count() == 1
     row = db.query(EmotionCheckin).first()
     assert row.tz_name == "Asia/Ho_Chi_Minh"
+
+
+def test_idempotency_table_stores_only_checkin_id_and_status_no_note(idemp_client):
+    client, token, db, _user = idemp_client
+    key = str(uuid.uuid4())
+    secret_note = "Nội dung ghi chú riêng tư không được lưu trong idempotency_keys"
+    payload = {"mood_score": 4, "mood_label": "calm", "energy_level": 4, "note": secret_note}
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": key,
+        "X-Timezone": "Asia/Ho_Chi_Minh",
+    }
+
+    res1 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
+    assert res1.status_code == 200
+    checkin_id = res1.json()["data"]["id"]
+
+    idemp_row = db.query(IdempotencyKey).filter(IdempotencyKey.key == key).first()
+    assert idemp_row is not None
+    assert secret_note not in idemp_row.response_json
+    assert json.loads(idemp_row.response_json) == {"checkin_id": checkin_id, "status_code": 200}
+
+    res2 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
+    assert res2.status_code == 200
+    assert res2.json()["data"] == res1.json()["data"]
+    assert res2.json()["data"]["note"] == secret_note
