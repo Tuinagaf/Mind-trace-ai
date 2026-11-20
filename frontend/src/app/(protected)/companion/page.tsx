@@ -16,6 +16,7 @@ import {
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 interface ChatMessage {
   id: string;
@@ -138,6 +139,10 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
       ]);
     } catch (err) {
       if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setErrorMsg(COPY_VI.companion.loginRequired);
+          return;
+        }
         if (err.is_crisis_signal) {
           setHasCrisisTrigger(true);
           setCrisisMessage(err.message);

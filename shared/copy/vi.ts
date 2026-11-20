@@ -20,4 +20,7 @@ export const COPY_VI = {
     checkinSuccess: "Đã lưu điểm danh cảm xúc hôm nay.",
     checkinError: "Không thể lưu điểm danh cảm xúc. Vui lòng thử lại.",
   },
+  companion: {
+    loginRequired: "Vui lòng đăng nhập để trò chuyện.",
+  },
 } as const;
