@@ -120,9 +120,13 @@
   - Log không ghi nội dung tin nhắn và không ghi `label` chi tiết.
 - **Điều kiện bật cờ:** **Phase 2 là điều kiện bắt buộc để bật cờ `AI_STRESS_SCORING_ENABLED`** (hoàn thiện `privacy_gateway` gọi AI thật, qua thẩm định chuyên môn tâm lý và Project Lead phê duyệt).
 
-## D-26: Tối ưu Dashboard Aggregation bằng cột `local_day` (`1B-iii`, Tầng B)
+## D-26: Tối ưu Dashboard Aggregation bằng cột `local_day` (`1B-iii`, Tầng B / Đề xuất Tầng C)
 
-- **Trạng thái:** Đã duyệt Phương án A, điều kiện 1–3 đã đáp ứng
+- **Trạng thái:** Phương án A đã triển khai (Tầng B); **Quy tắc xử lý `backfilled_default` (Tầng C): Chờ duyệt**
+- **Đề xuất xử lý `backfilled_default` (Tầng C, chờ người dùng duyệt):**
+  - Thống kê theo ngày (`mood_trends`, `checkins_count`, `weekly_mood_average`, `emotion_distribution`) chỉ dùng `tz_source = 'recorded'`.
+  - Nếu người dùng chỉ có check-in `backfilled_default` mà chưa có `recorded`: `mood_trends` trả `null`, không vẽ điểm giả.
+  - Bổ sung trường `timezone_data_incomplete: bool` (`true` khi tồn tại dòng `backfilled_default` trong 7 ngày gần nhất); frontend hiển thị chú thích nhẹ.
 - **Vấn đề:** `GET /api/v1/dashboard/overview` phải tải và duyệt `5.399` dòng `emotion_checkins` thô ở tầng Python để gom theo ngày địa phương (`p95` kịch bản nặng `20.09–29.79ms > 10ms`); thử nghiệm `GROUP BY strftime` không dùng index làm chậm thêm (`33.22–52.51ms`).
 - **Số đo xác nhận sau triển khai Phương án A (`Migration 0005` + backfill `20.000` dòng):**
   - User thông thường (`20` check-in): `p50` `2.62–3.44ms`, `p95` `3.18–4.26ms`, `min–max` `2.19–4.87ms`, `SQL/req = 4`.
