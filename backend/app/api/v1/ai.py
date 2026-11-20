@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.deps import get_db, get_current_user
+from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.idempotency import (
     build_idempotency_record,
@@ -157,14 +158,14 @@ def chat_companion(
             Message(
                 conversation_id=conv.id,
                 sender_type="user",
-                content=req.message,
+                content=encrypt_field(req.message),
                 is_crisis_flag=chat_result["is_crisis_signal"],
             )
         )
         companion_msg = Message(
             conversation_id=conv.id,
             sender_type="companion",
-            content=chat_result["reply"],
+            content=encrypt_field(chat_result["reply"]),
             is_crisis_flag=chat_result["is_crisis_signal"],
         )
         db.add(companion_msg)
