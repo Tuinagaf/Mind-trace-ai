@@ -63,6 +63,7 @@ export function EmotionalCheckinCard() {
           },
         }
       );
+      idempotencyKeyRef.current = null;
       setIsSaved(true);
       setNote("");
       await queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
@@ -73,10 +74,29 @@ export function EmotionalCheckinCard() {
       setIsSaved(false);
       setErrorMsg(COPY_VI.dashboard.checkinError);
     } finally {
-      idempotencyKeyRef.current = null;
       inFlightRef.current = false;
       setIsSaving(false);
     }
+  };
+
+  const handleMoodChange = (score: number) => {
+    idempotencyKeyRef.current = null;
+    setSelectedMood(score);
+  };
+
+  const handleEnergyChange = (level: number) => {
+    idempotencyKeyRef.current = null;
+    setEnergyLevel(level);
+  };
+
+  const handleStressChange = (level: number | null) => {
+    idempotencyKeyRef.current = null;
+    setStressLevel(level);
+  };
+
+  const handleNoteChange = (value: string) => {
+    idempotencyKeyRef.current = null;
+    setNote(value);
   };
 
   return (
@@ -106,7 +126,7 @@ export function EmotionalCheckinCard() {
               <button
                 type="button"
                 key={m.score}
-                onClick={() => setSelectedMood(m.score)}
+                onClick={() => handleMoodChange(m.score)}
                 className={cn(
                   "flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all text-center",
                   isSelected
@@ -137,7 +157,7 @@ export function EmotionalCheckinCard() {
             min="1"
             max="5"
             value={energyLevel}
-            onChange={(e) => setEnergyLevel(Number(e.target.value))}
+            onChange={(e) => handleEnergyChange(Number(e.target.value))}
             className="w-full accent-[#6457E8] bg-[#090813] h-1.5 rounded-lg cursor-pointer"
           />
           <div className="flex justify-between text-[9px] text-[#716A8E] mt-1">
@@ -164,7 +184,7 @@ export function EmotionalCheckinCard() {
                 type="button"
                 key={lvl}
                 aria-label={`Căng thẳng mức ${lvl}`}
-                onClick={() => setStressLevel(lvl)}
+                onClick={() => handleStressChange(lvl)}
                 className={cn(
                   "py-1.5 rounded-lg text-xs font-medium border transition-colors",
                   stressLevel === lvl
@@ -177,7 +197,7 @@ export function EmotionalCheckinCard() {
             ))}
             <button
               type="button"
-              onClick={() => setStressLevel(null)}
+              onClick={() => handleStressChange(null)}
               className={cn(
                 "py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
                 stressLevel === null
@@ -195,7 +215,7 @@ export function EmotionalCheckinCard() {
           <input
             type="text"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => handleNoteChange(e.target.value)}
             placeholder="Ghi chú nhanh: Điều gì đang diễn ra với bạn? (Tùy chọn)"
             className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
           />
