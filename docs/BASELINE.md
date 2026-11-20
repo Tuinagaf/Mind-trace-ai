@@ -116,6 +116,10 @@ cd backend && .venv-mac/bin/python -m pytest -v
   2. `SELECT journal_entries ...`
   3. `INSERT INTO audit_logs ...`
 
+### 4.5. `GET /api/v1/professionals/user/appointments` (Phase 1B-ii)
+- **Số câu SQL mỗi request:** `2` câu cố định (`SELECT users` + `SELECT appointments` kèm `joinedload`).
+- **`EXPLAIN QUERY PLAN`:** `SEARCH appointments USING INDEX ix_appointments_user_status_created (user_id=?)` + `USE TEMP B-TREE FOR ORDER BY` (tie-breaker `id DESC`).
+
 ---
 
 ## 5. Kết Quả `EXPLAIN QUERY PLAN` Trên `backend/mind_trace_synthetic.db`

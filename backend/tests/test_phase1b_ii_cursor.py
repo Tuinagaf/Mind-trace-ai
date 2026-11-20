@@ -237,3 +237,64 @@ def test_journal_content_still_encrypted_in_list(cursor_client):
     res = client.get("/api/v1/journals?limit=20", headers={"Authorization": f"Bearer {tok_a}"})
     assert res.status_code == 200
     assert res.json()["data"][0]["content"] == plain
+
+
+def test_appointments_pagination_no_duplicate_no_skip(cursor_client):
+    from app.models import Appointment, Professional
+
+    client, db, user_a, tok_a, user_b, _tb = cursor_client
+    pro = Professional(
+        id=str(uuid.uuid4()),
+        user_id=user_b.id,
+        title="ThS Tâm lý",
+        bio="Bio",
+        hourly_rate="500k",
+        specializations_json='["Lo âu"]',
+        is_verified=True,
+    )
+    db.add(pro)
+    db.flush()
+
+    same_ts = datetime(2026, 11, 20, 10, 0, 0)
+    expected_ids = set()
+    for idx in range(25):
+        aid = f"11111111-0000-4000-8000-{idx:012d}"
+        expected_ids.add(aid)
+        db.add(
+            Appointment(
+                id=aid,
+                user_id=user_a.id,
+                professional_id=pro.id,
+                scheduled_time="2026-11-25 09:00",
+                format="online_video",
+                status="confirmed",
+                created_at=same_ts,
+            )
+        )
+    db.commit()
+
+    collected = []
+    cursor = None
+    while True:
+        url = "/api/v1/professionals/user/appointments?limit=10" + (f"&cursor={cursor}" if cursor else "")
+        r = client.get(url, headers={"Authorization": f"Bearer {tok_a}"})
+        assert r.status_code == 200
+        body = r.json()
+        collected.extend(item["id"] for item in body["data"])
+        cursor = body["meta"]["next_cursor"]
+        if cursor is None:
+            break
+
+    assert len(collected) == 25
+    assert len(set(collected)) == 25
+    assert set(collected) == expected_ids
+
+
+def test_appointments_invalid_cursor_returns_400(cursor_client):
+    client, _db, _ua, tok_a, _ub, _tb = cursor_client
+    r = client.get(
+        "/api/v1/professionals/user/appointments?cursor=tampered.cursor",
+        headers={"Authorization": f"Bearer {tok_a}"},
+    )
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == ErrorCode.BAD_REQUEST
