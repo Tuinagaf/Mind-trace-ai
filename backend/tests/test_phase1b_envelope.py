@@ -136,22 +136,45 @@ def test_error_426_upgrade_required(env_client):
     assert body["error"]["is_crisis_signal"] is False
 
 
-def test_error_429_handler_format(env_client):
-    """Chỉ test định dạng lỗi 429 + header Retry-After qua AppException; chưa có cơ chế đếm Redis (đến 1C mới có)."""
-    client, _token, _db, _user = env_client
+def _create_isolated_error_test_client() -> TestClient:
+    """Tạo FastAPI app riêng trong fixture để cô lập hoàn toàn các route /api/v1/_test/* khỏi app chính."""
+    from fastapi import FastAPI
+    from fastapi.middleware.cors import CORSMiddleware
+    from app.api.middleware.envelope import EnvelopeAndRequestIDMiddleware
+    from app.core.config import settings
+    from app.core.exceptions import register_exception_handlers
 
-    route_path = "/api/v1/_test/rate-limit"
-    if not any(getattr(r, "path", None) == route_path for r in app.routes):
-        @app.get(route_path)
-        def _raise_429():
-            raise AppException(
-                status_code=429,
-                code=ErrorCode.RATE_LIMIT_EXCEEDED,
-                message="Quá nhiều yêu cầu.",
-                headers={"Retry-After": "42"},
-            )
+    test_app = FastAPI()
+    register_exception_handlers(test_app)
+    test_app.add_middleware(EnvelopeAndRequestIDMiddleware)
+    test_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.BACKEND_CORS_ORIGINS,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
-    res = client.get(route_path)
+    @test_app.get("/api/v1/_test/rate-limit")
+    def _raise_429():
+        raise AppException(
+            status_code=429,
+            code=ErrorCode.RATE_LIMIT_EXCEEDED,
+            message="Quá nhiều yêu cầu.",
+            headers={"Retry-After": "42"},
+        )
+
+    @test_app.get("/api/v1/_test/crash")
+    def _crash():
+        raise RuntimeError("SECRET_INTERNAL_TRACEBACK_MARKER")
+
+    return TestClient(test_app, raise_server_exceptions=False)
+
+
+def test_error_429_handler_format():
+    """Chỉ test định dạng lỗi 429 + header Retry-After trên app fixture cô lập; chưa có cơ chế đếm Redis (đến 1C mới có)."""
+    isolated_client = _create_isolated_error_test_client()
+    res = isolated_client.get("/api/v1/_test/rate-limit")
     assert res.status_code == 429
     assert res.headers.get("Retry-After") == "42"
     body = res.json()
@@ -160,16 +183,9 @@ def test_error_429_handler_format(env_client):
     assert body["error"]["is_crisis_signal"] is False
 
 
-def test_error_500_no_stack_trace(env_client):
-    client, _token, _db, _user = env_client
-
-    route_path = "/api/v1/_test/crash"
-    if not any(getattr(r, "path", None) == route_path for r in app.routes):
-        @app.get(route_path)
-        def _crash():
-            raise RuntimeError("SECRET_INTERNAL_TRACEBACK_MARKER")
-
-    res = client.get(route_path)
+def test_error_500_no_stack_trace():
+    isolated_client = _create_isolated_error_test_client()
+    res = isolated_client.get("/api/v1/_test/crash")
     assert res.status_code == 500
     raw = res.text
     assert "SECRET_INTERNAL_TRACEBACK_MARKER" not in raw
@@ -178,6 +194,25 @@ def test_error_500_no_stack_trace(env_client):
     assert body["success"] is False
     assert body["error"]["code"] == ErrorCode.INTERNAL_ERROR
     assert body["error"]["is_crisis_signal"] is False
+
+
+def test_no_test_routes_in_production_app(monkeypatch):
+    """Đảm bảo khi ENV=production, app chính không chứa đường dẫn nào bắt đầu bằng /api/v1/_test."""
+    import importlib
+    import app.core.config as config_mod
+    import app.main as main_mod
+
+    monkeypatch.setenv("ENV", "production")
+    monkeypatch.setattr(config_mod.settings, "ENV", "production")
+    reloaded_main = importlib.reload(main_mod)
+    try:
+        paths = [getattr(r, "path", "") for r in reloaded_main.app.routes]
+        assert not any(p.startswith("/api/v1/_test") for p in paths)
+        assert reloaded_main.app.openapi_url is None
+    finally:
+        monkeypatch.delenv("ENV", raising=False)
+        monkeypatch.setattr(config_mod.settings, "ENV", "development")
+        importlib.reload(main_mod)
 
 
 def test_request_id_present_in_header_and_error(env_client):
