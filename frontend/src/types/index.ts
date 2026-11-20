@@ -247,5 +247,6 @@ export interface DashboardOverviewApi {
   mood_trends: MoodTrendApiItem[];
   emotion_distribution: EmotionDistributionApiItem[];
   conversation_stress: ConversationStressApi | null;
+  timezone_data_incomplete: boolean;
 }
 

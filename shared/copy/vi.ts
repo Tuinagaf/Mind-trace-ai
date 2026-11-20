@@ -16,5 +16,6 @@ export const COPY_VI = {
     conversationStressAfter: "Mức sau trò chuyện",
     conversationStressDelta: "Mức thay đổi",
     conversationStressSessions: "Số phiên ghi nhận",
+    timezoneDataIncomplete: "Một số dữ liệu cũ chưa có múi giờ chính xác nên chưa hiển thị trên biểu đồ theo ngày.",
   },
 } as const;

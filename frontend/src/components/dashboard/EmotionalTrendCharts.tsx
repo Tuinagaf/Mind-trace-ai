@@ -172,6 +172,11 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           <Info className="w-3.5 h-3.5 text-[#49C8DC] flex-shrink-0" />
           <span>Biểu đồ dựa trên điểm danh chủ quan của người dùng, không phải kết luận y khoa.</span>
         </p>
+        {overview?.timezone_data_incomplete && (
+          <p className="text-[10px] text-[#A6A0BF] mt-1.5">
+            {COPY_VI.dashboard.timezoneDataIncomplete}
+          </p>
+        )}
       </div>
 
       {/* 1-column Donut Chart: Emotion Breakdown */}
