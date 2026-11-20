@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -69,3 +69,28 @@ class AIAnalysis(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     user = relationship("User", back_populates="ai_analyses")
+
+
+class ConversationStressSignal(Base):
+    __tablename__ = "conversation_stress_signals"
+    __table_args__ = (
+        Index("ix_conv_stress_user_created", "user_id", text("created_at DESC")),
+        CheckConstraint("phase IN ('before', 'after')", name="ck_conv_stress_phase"),
+        CheckConstraint(
+            "score_1_5 IS NULL OR (score_1_5 >= 1 AND score_1_5 <= 5)",
+            name="ck_conv_stress_score_range",
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    conversation_id = Column(String(36), nullable=False)
+    phase = Column(String(10), nullable=False)
+    score_1_5 = Column(Integer, nullable=True)
+    confidence = Column(Float, nullable=False)
+    label = Column(String(50), nullable=False)
+    model_version = Column(String(50), nullable=False)
+    prompt_version = Column(String(50), nullable=False)
+    input_hash = Column(String(64), nullable=False)
+    is_crisis_flagged = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

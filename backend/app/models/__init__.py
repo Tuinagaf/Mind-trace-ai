@@ -24,7 +24,7 @@ from app.models.user import (
     UserProfile,
     UserRoleEnum,
 )
-from app.models.wellness import AIAnalysis, EmotionCheckin, JournalEntry
+from app.models.wellness import AIAnalysis, ConversationStressSignal, EmotionCheckin, JournalEntry
 
 __all__ = [
     "Base",
