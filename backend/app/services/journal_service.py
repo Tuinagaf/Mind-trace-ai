@@ -31,15 +31,17 @@ class JournalService:
     @staticmethod
     def list_journals(db: Session, user_id: str, skip: int = 0, limit: int = 50) -> List[JournalOut]:
         entries = JournalRepository.list_by_user(db, user_id=user_id, skip=skip, limit=limit)
+        # Chuyển đổi sang DTO trước khi commit để tránh SQLAlchemy expire_on_commit gây N+1 SELECT
+        result = [_to_journal_out(e) for e in entries]
         AuditRepository.record(
             db=db,
             user_id=user_id,
             action="journal_list_read",
             resource="journal_entries",
-            metadata={"count": len(entries)},
+            metadata={"count": len(result)},
         )
         db.commit()
-        return [_to_journal_out(e) for e in entries]
+        return result
 
     @staticmethod
     def create_journal(db: Session, user_id: str, payload: JournalCreate) -> JournalOut:
