@@ -5,6 +5,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { EmotionalCheckinCard } from "@/components/dashboard/EmotionalCheckinCard";
 import CompanionPage from "@/app/(protected)/companion/page";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 describe("Dashboard Check-in & Companion Chat component tests", () => {
   afterEach(() => {
@@ -64,11 +65,126 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
     await waitFor(() => {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["dashboard", "overview"] });
-      expect(screen.getByText("Đã lưu điểm danh cảm xúc hôm nay.")).toBeTruthy();
+      expect(screen.getByText(COPY_VI.dashboard.checkinSuccess)).toBeTruthy();
     });
   });
 
-  it("CompanionPage posts user message to /ai/chat", async () => {
+  it("EmotionalCheckinCard blocks double-click while saving (only 1 request)", async () => {
+    let resolveFetch!: (val: any) => void;
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    const saveBtn = screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i });
+    fireEvent.click(saveBtn);
+    fireEvent.click(saveBtn);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch({
+      status: 200,
+      json: async () => ({ success: true, data: { id: "chk-2" } }),
+    });
+    await waitFor(() => {
+      expect(screen.getByText(COPY_VI.dashboard.checkinSuccess)).toBeTruthy();
+    });
+  });
+
+  it("EmotionalCheckinCard generates a new Idempotency-Key when user retries after 500 error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 500,
+        json: async () => ({
+          success: false,
+          error: {
+            code: "INTERNAL_ERROR",
+            message: "Server error",
+            request_id: "req-500",
+            details: null,
+            is_crisis_signal: false,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({ success: true, data: { id: "chk-retry" } }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    const noteInput = screen.getByPlaceholderText(/Ghi chú nhanh/i) as HTMLInputElement;
+    fireEvent.change(noteInput, { target: { value: "Ghi chú giữ lại khi lỗi" } });
+    fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(COPY_VI.dashboard.checkinError);
+    });
+    expect(screen.queryByText(COPY_VI.dashboard.checkinSuccess)).toBeNull();
+    expect(noteInput.value).toBe("Ghi chú giữ lại khi lỗi");
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
+    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    expect(key1).toBeTruthy();
+    expect(key2).toBeTruthy();
+    expect(key1).not.toBe(key2);
+  });
+
+  it("EmotionalCheckinCard shows checkinError and no success message on 422", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 422,
+      json: async () => ({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Invalid input",
+          request_id: "req-422",
+          details: null,
+          is_crisis_signal: false,
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(COPY_VI.dashboard.checkinError);
+    });
+    expect(screen.queryByText(COPY_VI.dashboard.checkinSuccess)).toBeNull();
+  });
+
+  it("CompanionPage sends two identical messages with distinct Idempotency-Keys", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({
       status: 200,
@@ -86,22 +202,55 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     render(<CompanionPage />);
 
     const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
-    fireEvent.change(input, { target: { value: "Hôm nay mình hơi căng thẳng công việc" } });
-    fireEvent.submit(input.closest("form")!);
+    const form = input.closest("form")!;
 
-    await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { value: "Tin nhắn giống nhau" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.change(input, { target: { value: "Tin nhắn giống nhau" } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+
+    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
+    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/ai/chat");
+    expect(key1).toBeTruthy();
+    expect(key2).toBeTruthy();
+    expect(key1).not.toBe(key2);
+  });
+
+  it("CompanionPage blocks double-submit while isTyping (only 1 request)", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    let resolveFetch!: (val: any) => void;
+    const fetchMock = vi.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CompanionPage />);
+
+    const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
+    const form = input.closest("form")!;
+
+    fireEvent.change(input, { target: { value: "Đang gửi lần 1" } });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    resolveFetch({
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { reply: "Xong", conversation_id: "conv_active", is_crisis_signal: false },
+      }),
     });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/v1/ai/chat");
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual({
-      message: "Hôm nay mình hơi căng thẳng công việc",
-    });
-
     await waitFor(() => {
-      expect(screen.getByText("Mình đang lắng nghe bạn đây.")).toBeTruthy();
+      expect(screen.getByText("Xong")).toBeTruthy();
     });
   });
 });
