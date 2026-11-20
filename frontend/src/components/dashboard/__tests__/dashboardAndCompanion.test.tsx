@@ -101,7 +101,7 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     });
   });
 
-  it("EmotionalCheckinCard generates a new Idempotency-Key when user retries after 500 error", async () => {
+  it("EmotionalCheckinCard reuses same Idempotency-Key when user retries after 500 error without editing", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
@@ -149,8 +149,107 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
     const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
     expect(key1).toBeTruthy();
+    expect(key2).toBe(key1);
+  });
+
+  it("EmotionalCheckinCard reuses same Idempotency-Key on retry after network error then succeeds", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({
+        status: 201,
+        json: async () => ({ success: true, data: { id: "chk-net-ok" } }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    const saveBtn = screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(COPY_VI.dashboard.checkinError);
+    });
+
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(COPY_VI.dashboard.checkinSuccess)).toBeTruthy();
+    });
+
+    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
+    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    expect(key1).toBeTruthy();
+    expect(key2).toBe(key1);
+  });
+
+  it("EmotionalCheckinCard locks save button after 201 and does not send extra request on click", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 201,
+      json: async () => ({ success: true, data: { id: "chk-201" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    const saveBtn = screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(COPY_VI.dashboard.checkinSuccess)).toBeTruthy();
+    });
+
+    expect((saveBtn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(saveBtn);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("EmotionalCheckinCard generates a new Idempotency-Key when mood changes after network error", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Network error"))
+      .mockResolvedValueOnce({
+        status: 201,
+        json: async () => ({ success: true, data: { id: "chk-mood-changed" } }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const queryClient = new QueryClient();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <EmotionalCheckinCard />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toBe(COPY_VI.dashboard.checkinError);
+    });
+
+    fireEvent.click(screen.getByText("tuyệt vời"));
+    fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
+    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    expect(key1).toBeTruthy();
     expect(key2).toBeTruthy();
-    expect(key1).not.toBe(key2);
+    expect(key2).not.toBe(key1);
   });
 
   it("EmotionalCheckinCard shows checkinError and no success message on 422", async () => {
