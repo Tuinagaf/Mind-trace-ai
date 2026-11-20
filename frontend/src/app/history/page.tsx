@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { formatDateVi } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 
 interface HistoryEntry {
   id: string;
@@ -38,6 +40,9 @@ export default function HistoryPage() {
   const [historyList, setHistoryList] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isUsingApi, setIsUsingApi] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
   // Default baseline historical records (demonstration)
   const defaultHistory: HistoryEntry[] = [
@@ -87,31 +92,37 @@ export default function HistoryPage() {
       }
 
       setIsLoading(true);
+      setErrorMsg(null);
       try {
-        const res = await fetch("/api/v1/questionnaires/user/results");
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0 && isMounted) {
-            const apiItems: HistoryEntry[] = data.map((d: any) => ({
-              id: d.id,
-              type: "screening",
-              questionnaireCode: d.questionnaire_code,
-              title: `Sàng lọc ${d.questionnaire_code}`,
-              score: `${d.score} / ${d.max_score}`,
-              result: d.severity_label_vi || d.severity_level,
-              color: d.score >= 15 ? "text-[#FF4D8D]" : d.score >= 10 ? "text-[#FFCB24]" : "text-[#10B981]",
-              date: d.created_at,
-              desc: d.interpretation_vi || "Đã hoàn thành bài đánh giá lâm sàng.",
-              isMock: false,
-              isCrisis: d.is_crisis_signal,
-            }));
-            setHistoryList([...apiItems, ...defaultHistory]);
-            setIsUsingApi(true);
-            setIsLoading(false);
-            return;
+        const data = await apiClient.get<any[]>("/questionnaires/user/results");
+        if (Array.isArray(data) && data.length > 0 && isMounted) {
+          const apiItems: HistoryEntry[] = data.map((d: any) => ({
+            id: d.id,
+            type: "screening",
+            questionnaireCode: d.questionnaire_code,
+            title: `Sàng lọc ${d.questionnaire_code}`,
+            score: `${d.score} / ${d.max_score}`,
+            result: d.severity_label_vi || d.severity_level,
+            color: d.score >= 15 ? "text-[#FF4D8D]" : d.score >= 10 ? "text-[#FFCB24]" : "text-[#10B981]",
+            date: d.created_at,
+            desc: d.interpretation_vi || "Đã hoàn thành bài đánh giá lâm sàng.",
+            isMock: false,
+            isCrisis: d.is_crisis_signal,
+          }));
+          setHistoryList([...apiItems, ...defaultHistory]);
+          setIsUsingApi(true);
+          setIsLoading(false);
+          return;
+        }
+      } catch (err) {
+        if (err instanceof ApiError && isMounted) {
+          if (err.is_crisis_signal) {
+            setCrisisMessage(err.message);
+            setCrisisOpen(true);
+          } else {
+            setErrorMsg(err.message);
           }
         }
-      } catch {
         // Fallback to default demonstration history
       }
 
@@ -319,6 +330,8 @@ export default function HistoryPage() {
           </Link>
         </div>
       </div>
+      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
