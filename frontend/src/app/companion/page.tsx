@@ -14,6 +14,8 @@ import {
   HelpCircle
 } from "lucide-react";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 
 interface ChatMessage {
   id: string;
@@ -35,6 +37,9 @@ export default function CompanionPage() {
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [hasCrisisTrigger, setHasCrisisTrigger] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -96,43 +101,36 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
     }
 
     // Try calling backend AI Chat or fallback to supportive response
+    setErrorMsg(null);
     try {
-      const res = await fetch("/api/v1/ai/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: currentInput }),
+      const data = await apiClient.post<{ reply: string; is_crisis_signal?: boolean }>("/ai/chat", {
+        message: currentInput,
       });
-
-      if (res.ok) {
-        const data = await res.json();
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: "comp_" + Date.now(),
-            sender: "companion",
-            text: data.reply,
-            timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
-      } else {
-        // Fallback empathetic responses
-        setTimeout(() => {
-          let reply = "Cảm ơn bạn đã tin tưởng chia sẻ cùng mình. Những cảm xúc bạn vừa bày tỏ là hoàn toàn tự nhiên khi đối diện với những áp lực cuộc sống. Bạn có muốn thử một bài tập hít thở chậm 3 phút, hoặc chia sẻ thêm về điều gì đang làm bạn bận tâm nhất không?";
-          if (currentInput.toLowerCase().includes("mệt") || currentInput.toLowerCase().includes("áp lực")) {
-            reply = "Nghe như bạn đã phải gánh vác rất nhiều việc trong thời gian qua. Đôi khi, việc cho phép bản thân nghỉ ngơi không phải là từ bỏ, mà là để sạc lại năng lượng. Bạn đã ăn uống đầy đủ hôm nay chưa?";
-          }
-          setMessages((prev) => [
-            ...prev,
-            {
-              id: "comp_" + Date.now(),
-              sender: "companion",
-              text: reply,
-              timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-            },
-          ]);
-        }, 700);
+      if (data.is_crisis_signal) {
+        setHasCrisisTrigger(true);
+        setCrisisMessage(data.reply);
+        setCrisisOpen(true);
       }
-    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: "comp_" + Date.now(),
+          sender: "companion",
+          text: data.reply,
+          isCrisisAlert: Boolean(data.is_crisis_signal),
+          timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+        },
+      ]);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setHasCrisisTrigger(true);
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setErrorMsg(err.message);
+        }
+      }
       setTimeout(() => {
         setMessages((prev) => [
           ...prev,
@@ -257,6 +255,8 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
       <p className="text-[9px] text-[#716A8E] text-center">
         AI không kê đơn thuốc, không đưa ra chẩn đoán tâm thần chính thức. Mọi thông tin tuân thủ quy chuẩn bảo mật y tế.
       </p>
+      {errorMsg && <p className="text-xs text-red-400 text-center">{errorMsg}</p>}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
