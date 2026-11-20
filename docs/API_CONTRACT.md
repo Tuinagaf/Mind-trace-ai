@@ -462,7 +462,8 @@
       "delta": -1.5,
       "sessions_count": 2,
       "is_estimate": true
-    }
+    },
+    "timezone_data_incomplete": false
   }
 }
 ```
@@ -755,3 +756,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-6` | Backend Team   | **Self-reported Stress (`1B-iii` / D-23):** thêm `stress_level` (`1–5`, nullable) vào `POST /api/v1/dashboard/checkin` và `EmotionCheckinOut`; `mood_trends[].stress` trả `AVG(stress_level)` theo ngày (`null` khi không có). |
 | 2026-11-20 | `v1.1-draft-7` | Backend Team   | **Conversation Stress (`1B-iii` / D-24, D-25):** thêm `conversation_stress` (nullable: `before_avg`, `after_avg`, `delta`, `sessions_count`, `is_estimate: true`) vào `GET /api/v1/dashboard/overview` (7 ngày, chỉ phiên có đủ `before` & `after`, không crisis, tách biệt với `mood_trends[].stress`; cờ `AI_STRESS_SCORING_ENABLED` mặc định `false`). |
 | 2026-11-20 | `v1.1-draft-8` | Backend Team   | **Local Day & Timezone Source (`1B-iii` / D-26):** `POST /api/v1/dashboard/checkin` ghi `tz_source='recorded'`, `tz_name`, `local_day` khi `X-Timezone` hợp lệ (thiếu/sai ghi `tz_source='unknown'`, `local_day=null`). Thống kê theo ngày trên `GET /api/v1/dashboard/overview` chỉ tính các dòng đã xác định ngày (`tz_source` khác `'recorded'`/`'backfilled_default'`, tức `'unknown'`, không vào thống kê theo ngày). |
+| 2026-11-20 | `v1.1-draft-9` | Backend Team   | **Đề xuất Tầng C (Chờ duyệt — `backfilled_default`):** thống kê theo ngày trên `GET /api/v1/dashboard/overview` chỉ dùng `tz_source='recorded'`; thêm trường `timezone_data_incomplete` (`boolean`, `true` khi tồn tại check-in `backfilled_default` trong 7 ngày gần nhất). |
