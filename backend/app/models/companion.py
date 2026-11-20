@@ -14,6 +14,7 @@ class Conversation(Base):
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     title = Column(String(255), default="Trò chuyện cảm xúc")
     companion_type = Column(String(50), default="supportive_ai")
+    legacy_shared = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
