@@ -245,10 +245,12 @@ Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toà
 
 ## 9. Baseline Dashboard trước SQL Aggregation (`1B-iii`)
 
+### 9.1. Baseline trên `mind_trace_mig_check.db` với user `demo@mindtrace.ai` (`dữ liệu rỗng, không đại diện`)
+
+- **Ghi chú:** Tài khoản `demo@mindtrace.ai` có `0` `emotion_checkins` (**dữ liệu rỗng, không đại diện** cho tải có check-in; giữ nguyên làm tham chiếu phụ).
 - **Endpoint:** `GET /api/v1/dashboard/overview`
-- **Phương pháp:** `uvicorn + httpx`, `3 × 50` vòng sau 1 warmup; reset bản sao DB (`mind_trace_mig_check.db`) trước mỗi đợt.
-- **Trạng thái dữ liệu hiện tại:** `mood_trends` (7 ngày T2–CN), `emotion_distribution` (5 nhóm cảm xúc), và `weekly_mood_average` (`3.8`) **đang hardcode** trong `backend/app/api/v1/dashboard.py`; chưa có SQL aggregation.
-- **Số câu SQL mỗi request (`SQL/req`):** **`3`** (`SELECT users`, `SELECT count(*) FROM emotion_checkins`, `SELECT screening_results ... LIMIT 1`).
+- **Phương pháp:** `uvicorn + httpx`, `3 × 50` vòng sau 1 warmup, reset bản sao DB trước mỗi đợt; `SQL/req = 3`.
+- **Trạng thái dữ liệu:** `mood_trends`, `emotion_distribution`, `weekly_mood_average` (`3.8`) **đang hardcode** trong `backend/app/api/v1/dashboard.py`.
 
 | Lần chạy | `min` (ms) | `p50` (ms) | `p95` (ms) | `max` (ms) | Khoảng `min–max` (ms) | `SQL/req` |
 |---|---|---|---|---|---|---|
@@ -256,3 +258,18 @@ Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toà
 | Lần 2 (50 vòng) | `1.91` | `2.44` | `3.01` | `3.28` | `1.91–3.28` | `3` |
 | Lần 3 (50 vòng) | `2.49` | `2.90` | `3.41` | `3.52` | `2.49–3.52` | `3` |
 | **Tổng hợp (`3 × 50`)** | **`1.91`** | **`2.44–3.43`** | **`3.01–7.21`** | **`12.81`** | **`1.91–12.81`** | **`3`** |
+
+### 9.2. Baseline trên dữ liệu có check-in (`backend/mind_trace_synthetic.db` / bản đã migrate schema)
+
+- **DB cố định:** `backend/mind_trace_synthetic.db` (`users`: `503`, `emotion_checkins`: `10.000`, `screening_results`: `0`). Vì `mind_trace_synthetic.db` đang ở schema trước migration `0002` (chưa có bảng `identity_vault`, gọi API trực tiếp lỗi `no such table: identity_vault`), phép đo chạy trên bản đã migrate schema của cùng dữ liệu này (`mind_trace_mig_check.db`, cùng `users: 503`, `emotion_checkins: 10.000`, `screening_results: 0`) với user `ff723097-3ee4-4b37-90de-465d55f9c714` có **`20` `emotion_checkins`** (`checkins_count = 20`).
+- **Phương pháp:** `uvicorn + httpx`, `3 × 50` vòng sau 1 warmup; reset bản sao DB trước mỗi đợt.
+- **Số câu SQL mỗi request (`SQL/req`):** **`3`** (`SELECT users`, `SELECT count(*) FROM emotion_checkins`, `SELECT screening_results ... LIMIT 1`).
+
+| Lần chạy | `min` (ms) | `p50` (ms) | `p95` (ms) | `max` (ms) | Khoảng `min–max` (ms) | `SQL/req` |
+|---|---|---|---|---|---|---|
+| Lần 1 (50 vòng) | `2.40` | `2.98` | `3.98` | `4.41` | `2.40–4.41` | `3` |
+| Lần 2 (50 vòng) | `1.94` | `2.57` | `3.34` | `8.66` | `1.94–8.66` | `3` |
+| Lần 3 (50 vòng) | `2.32` | `2.92` | `3.55` | `4.46` | `2.32–4.46` | `3` |
+| **Tổng hợp (`3 × 50`)** | **`1.94`** | **`2.57–2.98`** | **`3.34–3.98`** | **`8.66`** | **`1.94–8.66`** | **`3`** |
+
+- **Kết luận (dựa trên `p50`/`p95`, không dùng `max` làm mốc):** Trên dữ liệu có `10.000` `emotion_checkins` (`20` check-in cho user đo), `GET /api/v1/dashboard/overview` đạt `p50` **`2.57–2.98ms`** và `p95` **`3.34–3.98ms`** với **`3` câu SQL/req** (dữ liệu `mood_trends`, `emotion_distribution`, `weekly_mood_average` vẫn đang hardcode). Đây là mốc so sánh chính trước khi triển khai SQL aggregation trong `1B-iii`.
