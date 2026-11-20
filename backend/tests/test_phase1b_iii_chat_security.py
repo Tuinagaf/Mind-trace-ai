@@ -130,13 +130,14 @@ def test_chat_requires_auth(chat_client):
 
 
 def test_db_error_not_silent(chat_client, monkeypatch, caplog):
-    client, db, tok_a, _tok_b = chat_client
+    from sqlalchemy.orm import Session
+    client, _db, tok_a, _tok_b = chat_client
     secret_content = "NOI_DUNG_BI_MAT_KHONG_DUOC_LOG"
 
     def broken_commit(*args, **kwargs):
         raise RuntimeError("Simulated DB failure")
 
-    monkeypatch.setattr(db, "commit", broken_commit)
+    monkeypatch.setattr(Session, "commit", broken_commit)
 
     with caplog.at_level(logging.ERROR):
         res = client.post(
@@ -149,5 +150,5 @@ def test_db_error_not_silent(chat_client, monkeypatch, caplog):
     body = res.json()
     assert body["success"] is False
     assert body["error"]["code"] == ErrorCode.INTERNAL_ERROR
-    assert "req-chat-500-test" in caplog.text
+    assert body["error"]["request_id"] in caplog.text
     assert secret_content not in caplog.text
