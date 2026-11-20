@@ -1,15 +1,89 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
+from typing import Optional
 
+from app.core.config import settings
 from app.core.deps import get_current_user, get_db
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.exceptions import AppException, ErrorCode
+from app.core.security import (
+    constant_time_equals,
+    generate_csrf_token,
+    get_password_hash,
+    verify_password,
+)
 from app.models.user import User
 from app.repositories.consent_repository import ConsentRepository
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.schemas import Token, UserCreate, UserLogin, UserOut
+from app.schemas.schemas import (
+    LogoutRequest,
+    RefreshRequest,
+    RefreshResponse,
+    Token,
+    UserCreate,
+    UserLogin,
+    UserOut,
+)
+from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+MOBILE_PLATFORMS = {"ios", "android"}
+
+
+def _get_platform(request: Request) -> str:
+    raw = (request.headers.get("X-Client-Platform") or "web").strip().lower()
+    return raw if raw in MOBILE_PLATFORMS else "web"
+
+
+def _set_web_auth_cookies(response: Response, refresh_token: str) -> None:
+    is_prod = settings.ENV == "production"
+    max_age = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=is_prod,
+        samesite="lax",
+        path="/api/v1/auth",
+        max_age=max_age,
+    )
+    response.set_cookie(
+        key="session_hint",
+        value="1",
+        httponly=False,
+        secure=is_prod,
+        samesite="lax",
+        path="/",
+        max_age=max_age,
+    )
+    response.set_cookie(
+        key="csrf_token",
+        value=generate_csrf_token(),
+        httponly=False,
+        secure=is_prod,
+        samesite="lax",
+        path="/",
+        max_age=max_age,
+    )
+
+
+def _clear_web_auth_cookies(response: Response) -> None:
+    is_prod = settings.ENV == "production"
+    response.delete_cookie(key="refresh_token", path="/api/v1/auth", samesite="lax", secure=is_prod)
+    response.delete_cookie(key="session_hint", path="/", samesite="lax", secure=is_prod)
+    response.delete_cookie(key="csrf_token", path="/", samesite="lax", secure=is_prod)
+
+
+def _verify_web_csrf(request: Request) -> None:
+    cookie_csrf = request.cookies.get("csrf_token") or ""
+    header_csrf = request.headers.get("X-CSRF-Token") or ""
+    if not cookie_csrf or not header_csrf or not constant_time_equals(cookie_csrf, header_csrf):
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="CSRF token không hợp lệ hoặc bị thiếu.",
+        )
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -45,8 +119,8 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/login", response_model=Token)
-def login(response: Response, login_data: UserLogin, db: Session = Depends(get_db)):
+@router.post("/login", response_model=Token, response_model_exclude_none=True)
+def login(request: Request, response: Response, login_data: UserLogin, db: Session = Depends(get_db)):
     user = UserRepository.find_by_email(db, login_data.email)
     if not user or not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(
@@ -54,16 +128,18 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
             detail="Email hoặc mật khẩu không chính xác.",
         )
 
-    token = create_access_token(subject=user.id, role=user.role)
-
-    response.set_cookie(
-        key="access_token",
-        value=f"Bearer {token}",
-        httponly=True,
-        secure=False,  # True in production HTTPS
-        samesite="lax",
-        max_age=60 * 60 * 24 * 7,
+    platform = _get_platform(request)
+    access_token, raw_refresh, expires_in = AuthService.issue_session(
+        db,
+        user=user,
+        platform=platform,
     )
+
+    if platform == "web":
+        _set_web_auth_cookies(response, raw_refresh)
+        refresh_out = None
+    else:
+        refresh_out = raw_refresh
 
     identity = IdentityVaultRepository.get_decrypted_identity(db, user.id) or {}
     email = identity.get("email") or ""
@@ -71,8 +147,10 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
     avatar_url = user.profile.avatar_url if user.profile else None
 
     return Token(
-        access_token=token,
+        access_token=access_token,
         token_type="bearer",
+        expires_in=expires_in,
+        refresh_token=refresh_out,
         user=UserOut(
             id=user.id,
             email=email,
@@ -85,9 +163,73 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
     )
 
 
+@router.post("/refresh", response_model=RefreshResponse, response_model_exclude_none=True)
+def refresh_token(
+    request: Request,
+    response: Response,
+    body: Optional[RefreshRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+):
+    platform = _get_platform(request)
+    if platform == "web":
+        _verify_web_csrf(request)
+        raw_refresh = request.cookies.get("refresh_token")
+        if not raw_refresh:
+            raise AppException(
+                status_code=401,
+                code=ErrorCode.AUTH_UNAUTHORIZED,
+                message="Thiếu refresh token.",
+            )
+    else:
+        if body is None or not body.refresh_token:
+            raise AppException(
+                status_code=400,
+                code=ErrorCode.BAD_REQUEST,
+                message="Thiếu refresh_token trong body.",
+            )
+        raw_refresh = body.refresh_token
+
+    access_token, new_refresh, expires_in, _ = AuthService.refresh_session(
+        db,
+        raw_refresh_token=raw_refresh,
+    )
+
+    if platform == "web":
+        _set_web_auth_cookies(response, new_refresh)
+        refresh_out = None
+    else:
+        refresh_out = new_refresh
+
+    return RefreshResponse(
+        access_token=access_token,
+        token_type="bearer",
+        expires_in=expires_in,
+        refresh_token=refresh_out,
+    )
+
+
 @router.post("/logout")
-def logout(response: Response, current_user: User = Depends(get_current_user)):
-    response.delete_cookie(key="access_token")
+def logout(
+    request: Request,
+    response: Response,
+    body: Optional[LogoutRequest] = Body(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    platform = _get_platform(request)
+    if platform == "web":
+        _verify_web_csrf(request)
+        raw_refresh = request.cookies.get("refresh_token")
+        AuthService.logout_session(db, raw_refresh_token=raw_refresh)
+        _clear_web_auth_cookies(response)
+    else:
+        if body is None or not body.refresh_token:
+            raise AppException(
+                status_code=400,
+                code=ErrorCode.BAD_REQUEST,
+                message="Thiếu refresh_token trong body.",
+            )
+        AuthService.logout_session(db, raw_refresh_token=body.refresh_token)
     return {"message": "Đăng xuất thành công."}
 
 
