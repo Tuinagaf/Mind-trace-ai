@@ -288,3 +288,20 @@ Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toà
 |---|---|---|---|---|
 | Thông thường (`20` check-in) | `2.62–3.44` | `3.18–4.26` | `2.19–4.87` | `4` |
 | Nặng (`10.000` check-in) | `5.76–6.17` | **`6.14–6.81`** (`<= 10ms`) | `5.08–7.33` | `4` |
+
+---
+
+## 10. Khả Năng Tái Lập & Nguồn Gốc Các Đợt Benchmark
+
+### 10.1. Các đợt có script tái lập trong repo
+
+- **`POST /api/v1/ai/chat` (`uvicorn + httpx`, 1 warmup + N vòng lặp):** tái lập bằng `backend/scripts/benchmark_chat.py` (tham số `--db`, `--rounds` mặc định `20`, `--message`, không ghi token ra log). Chạy thử với `--rounds 2` trên bản sao `mind_trace_bench_1b3.db`: `MIN_MS: 4.00`, `P50_MS: 4.65`, `P95_MS: 5.24`, `MAX_MS: 5.30`.
+- **Tạo dữ liệu tổng hợp (`mind_trace_synthetic.db`):** tái lập bằng `backend/scripts/seed_synthetic.py`.
+- **Chuẩn hóa & backfill `local_day` / `tz_name` trước khi đo `1B-iii` sau `D-26`:** tái lập bằng `backend/scripts/backfill_checkin_local_day.py` và `backend/scripts/normalize_tz_name.py`.
+
+### 10.2. Các đợt đã mất script (chỉ đối chiếu gián tiếp qua số lượng và thời điểm)
+
+- **Đợt benchmark `Phase 0` (§3, §4.1–4.2) và các đợt đo inline không lưu file (`Phase 1A`, `Phase 1B-ii`, `1B-iii` dashboard):** không còn file script gốc trong `backend/scripts/` hay trong git history.
+- Với đợt `Phase 0` của `POST /api/v1/ai/chat`, nguồn gốc chỉ đối chiếu được gián tiếp qua dữ liệu còn lại trong `backend/mind_trace_synthetic.db` / `backend/mind_trace_manual_test.db`:
+  - `21` tin `"Hôm nay tôi thấy hơi mệt"` lúc `2026-11-20 06:05:41 UTC` (`13:05:41 +0700`) → khớp `1` warmup + `20` vòng lặp trước seed (`mind_trace.db` có `44` dòng `messages`).
+  - `51` tin `"Hom nay toi thay hoi met"` lúc `2026-11-20 06:10:24–06:10:25 UTC` (`13:10:24–13:10:25 +0700`) → khớp `1` warmup + `50` vòng lặp sau seed, khớp mtime `Nov 20 13:10` của `mind_trace_synthetic.db` (`146` dòng `messages`), ngay trước commit `21cd0cc` (`phase-0-baseline`, `2026-11-20 13:11:08 +0700`).
