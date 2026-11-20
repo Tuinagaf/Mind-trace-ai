@@ -144,3 +144,9 @@
 - **Đánh đổi của Phương án A:**
   - Múi giờ của mỗi check-in được cố định tại thời điểm ghi (`tz_name`); đổi `X-Timezone` sau khi ghi không tính lại ngày của check-in cũ.
   - Dữ liệu cũ trước Migration 0005 được backfill với `tz_name` mặc định `Asia/Ho_Chi_Minh` và phải ghi lại đúng số dòng bị backfill.
+
+## D-27: Idempotency-Key cho `POST /api/v1/dashboard/checkin` (`1B-iv`, Tầng B)
+
+- **Trạng thái:** Đã duyệt thiết kế và triển khai (`Migration 0006`)
+- **Quyết định:** Bảng `idempotency_keys` lưu `checkin_id` và `status_code` (không lưu nội dung check-in như `note`); khi retry đọc lại từ `emotion_checkins`. `request_hash` dùng HMAC-SHA256 trên JSON body chuẩn hóa sắp xếp khóa (không gồm header). Lookup bỏ qua dòng có `expires_at < now` (TTL 24 giờ).
+- **Nợ kỹ thuật (Job dọn `idempotency_keys`):** Chưa có cron/background job xóa định kỳ các dòng `idempotency_keys` đã hết hạn (`expires_at < now`). **Hạn xử lý:** hoàn thành trong **Phase 2 (trước khi triển khai production)**.

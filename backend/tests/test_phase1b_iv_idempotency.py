@@ -1,5 +1,6 @@
 """Tests cho Idempotency-Key trên POST /api/v1/dashboard/checkin (Phase 1B-iv)."""
 
+from datetime import datetime, timedelta, timezone
 import json
 import uuid
 from fastapi.testclient import TestClient
@@ -176,3 +177,27 @@ def test_idempotency_table_stores_only_checkin_id_and_status_no_note(idemp_clien
     assert res2.status_code == 200
     assert res2.json()["data"] == res1.json()["data"]
     assert res2.json()["data"]["note"] == secret_note
+
+
+def test_expired_idempotency_key_treated_as_new_key(idemp_client):
+    client, token, db, _user = idemp_client
+    key = str(uuid.uuid4())
+    payload = {"mood_score": 4, "mood_label": "calm", "energy_level": 4}
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": key,
+        "X-Timezone": "Asia/Ho_Chi_Minh",
+    }
+
+    res1 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
+    assert res1.status_code == 200
+
+    idemp_row = db.query(IdempotencyKey).filter(IdempotencyKey.key == key).first()
+    assert idemp_row is not None
+    idemp_row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+    db.commit()
+
+    res2 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
+    assert res2.status_code == 200
+    assert res2.json()["data"]["id"] != res1.json()["data"]["id"]
+    assert db.query(EmotionCheckin).count() == 2

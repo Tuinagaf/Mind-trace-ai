@@ -257,10 +257,12 @@ class DashboardService:
         x_timezone: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> EmotionCheckinOut:
+        now_utc = datetime.now(timezone.utc)
+        now_naive = now_utc.replace(tzinfo=None)
         request_hash = _compute_checkin_request_hash(checkin_in)
         if idempotency_key:
             existing = DashboardRepository.get_idempotency_key(
-                db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key
+                db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key, now_naive=now_naive
             )
             if existing is not None:
                 if existing.request_hash != request_hash:
@@ -271,7 +273,6 @@ class DashboardService:
                     )
                 return _replay_idempotency_record(db, user_id, existing)
 
-        now_utc = datetime.now(timezone.utc)
         tz_raw = (x_timezone or "").strip()
         tz_name: Optional[str] = None
         local_day: Optional[str] = None
@@ -290,7 +291,6 @@ class DashboardService:
                 local_day = None
                 tz_source = "unknown"
 
-        now_naive = now_utc.replace(tzinfo=None)
         checkin = DashboardRepository.create_checkin(
             db,
             user_id=user_id,
@@ -307,6 +307,9 @@ class DashboardService:
         )
         out = _build_checkin_out(checkin)
         if idempotency_key:
+            DashboardRepository.delete_expired_idempotency_key(
+                db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key, now_naive
+            )
             record = IdempotencyKey(
                 user_id=user_id,
                 route=CHECKIN_IDEMPOTENCY_ROUTE,

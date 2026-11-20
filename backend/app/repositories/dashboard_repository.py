@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Tuple
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -106,15 +106,37 @@ class DashboardRepository:
         user_id: str,
         route: str,
         key: str,
+        now_naive: Optional[datetime] = None,
     ) -> Optional[IdempotencyKey]:
+        current = now_naive or datetime.now(timezone.utc).replace(tzinfo=None)
         return (
             db.query(IdempotencyKey)
             .filter(
                 IdempotencyKey.user_id == user_id,
                 IdempotencyKey.route == route,
                 IdempotencyKey.key == key,
+                IdempotencyKey.expires_at >= current,
             )
             .first()
+        )
+
+    @staticmethod
+    def delete_expired_idempotency_key(
+        db: Session,
+        user_id: str,
+        route: str,
+        key: str,
+        now_naive: datetime,
+    ) -> None:
+        (
+            db.query(IdempotencyKey)
+            .filter(
+                IdempotencyKey.user_id == user_id,
+                IdempotencyKey.route == route,
+                IdempotencyKey.key == key,
+                IdempotencyKey.expires_at < now_naive,
+            )
+            .delete(synchronize_session=False)
         )
 
     @staticmethod
