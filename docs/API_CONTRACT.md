@@ -621,9 +621,13 @@
 }
 ```
 
-### 8.2. Trò chuyện thấu cảm `[Đang có]`
+### 8.2. Trò chuyện thấu cảm `[Đang có — Idempotency-Key bắt buộc ở v1.1]`
 
-- `POST /api/v1/ai/chat`, cần xác thực. Cần `Idempotency-Key`.
+- `POST /api/v1/ai/chat`, cần xác thực. Bắt buộc header `Idempotency-Key` (UUID v4 hoặc chuỗi ASCII không khoảng trắng `1..128` ký tự; thiếu/sai trả `400 BAD_REQUEST`).
+- Idempotency (`idempotency_keys`, `route = "ai.chat"`, TTL 24 giờ):
+  - `request_hash` tính bằng **HMAC-SHA256** trên JSON body đã chuẩn hóa sắp xếp khóa (`sort_keys=True`), không gồm HTTP header.
+  - Cùng `(user_id, "ai.chat", key)` và `request_hash` khớp: trả lại phản hồi từ `messages` theo `(conversation_id, message_id)` đã lưu, không tạo cặp `messages` mới.
+  - Cùng `(user_id, "ai.chat", key)` nhưng `request_hash` khác: trả `409 IDEMPOTENCY_CONFLICT`.
 - Request:
 
 ```json
@@ -763,3 +767,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-9` | Backend Team   | **Đề xuất Tầng C (Chờ duyệt — `backfilled_default`):** thống kê theo ngày trên `GET /api/v1/dashboard/overview` chỉ dùng `tz_source='recorded'`; thêm trường `timezone_data_incomplete` (`boolean`, `true` khi tồn tại check-in `backfilled_default` trong 7 ngày gần nhất). |
 | 2026-11-20 | `v1.1-draft-10` | Backend Team  | **Bảo mật `POST /api/v1/ai/chat` (8.2):** bắt buộc xác thực (`401`), `conversation_id` do server sinh UUID v4 khi không gửi (bỏ `conv_active` dùng chung), trả `404 RESOURCE_NOT_FOUND` nếu `conversation_id` không tồn tại hoặc thuộc user khác, trả `500 INTERNAL_ERROR` khi lỗi DB. |
 | 2026-11-20 | `v1.1-draft-11` | Backend Team  | **Idempotency `POST /api/v1/dashboard/checkin` (`1B-iv`):** bắt buộc header `Idempotency-Key` (UUID v4 hoặc ASCII `<= 128` ký tự; thiếu/sai trả `400 BAD_REQUEST`); bảng `idempotency_keys` (TTL 24h); `request_hash` tính HMAC-SHA256 trên JSON body chuẩn hóa sắp xếp khóa (không gồm header, nên đổi `X-Timezone` với cùng key & body vẫn trả kết quả cũ); lệch body trả `409 IDEMPOTENCY_CONFLICT`. |
+| 2026-11-20 | `v1.1-draft-12` | Backend Team  | **Idempotency `POST /api/v1/ai/chat` (`1B-v`):** bắt buộc header `Idempotency-Key` (`route = "ai.chat"`, TTL 24h); lưu `conversation_id` và `message_id` của companion trong `idempotency_keys` (không lưu nội dung); khi replay đọc lại từ `messages`; thiếu/sai key trả `400 BAD_REQUEST`, lệch body trả `409 IDEMPOTENCY_CONFLICT`. |
