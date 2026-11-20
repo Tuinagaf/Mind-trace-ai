@@ -74,12 +74,12 @@ def test_two_users_do_not_share_conversation(chat_client):
 
     r_a = client.post(
         "/api/v1/ai/chat",
-        headers={"Authorization": f"Bearer {tok_a}"},
+        headers={"Authorization": f"Bearer {tok_a}", "Idempotency-Key": "chat-sec-a-1"},
         json={"message": "Tin nhắn riêng của A"},
     )
     r_b = client.post(
         "/api/v1/ai/chat",
-        headers={"Authorization": f"Bearer {tok_b}"},
+        headers={"Authorization": f"Bearer {tok_b}", "Idempotency-Key": "chat-sec-b-1"},
         json={"message": "Tin nhắn riêng của B"},
     )
     assert r_a.status_code == 200
@@ -106,7 +106,7 @@ def test_foreign_conversation_id_returns_404(chat_client):
 
     r_a = client.post(
         "/api/v1/ai/chat",
-        headers={"Authorization": f"Bearer {tok_a}"},
+        headers={"Authorization": f"Bearer {tok_a}", "Idempotency-Key": "chat-sec-foreign-a"},
         json={"message": "Hội thoại của A"},
     )
     cid_a = r_a.json()["data"]["conversation_id"]
@@ -114,7 +114,7 @@ def test_foreign_conversation_id_returns_404(chat_client):
 
     r_b = client.post(
         "/api/v1/ai/chat",
-        headers={"Authorization": f"Bearer {tok_b}"},
+        headers={"Authorization": f"Bearer {tok_b}", "Idempotency-Key": "chat-sec-foreign-b"},
         json={"message": "B cố xen vào", "conversation_id": cid_a},
     )
     assert r_b.status_code == 404
@@ -146,7 +146,11 @@ def test_db_error_not_silent(chat_client, monkeypatch, caplog):
     with caplog.at_level(logging.ERROR):
         res = client.post(
             "/api/v1/ai/chat",
-            headers={"Authorization": f"Bearer {tok_a}", "X-Request-ID": "req-chat-500-test"},
+            headers={
+                "Authorization": f"Bearer {tok_a}",
+                "X-Request-ID": "req-chat-500-test",
+                "Idempotency-Key": "chat-sec-500-key",
+            },
             json={"message": secret_content},
         )
 

@@ -101,7 +101,7 @@ def test_flag_disabled_does_not_write_or_call_scorer(stress_db):
             payload["conversation_id"] = conv_id
         res = client.post(
             "/api/v1/ai/chat",
-            headers={"Authorization": f"Bearer {token}"},
+            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": f"stress-scorer-key-{idx}"},
             json=payload,
         )
         assert res.status_code == 200

@@ -363,6 +363,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         req_headers = dict(headers) if need_auth else {}
         if method == "POST" and raw_path == "/api/v1/dashboard/checkin":
             req_headers["Idempotency-Key"] = "envelope-checkin-key-1"
+        elif method == "POST" and raw_path == "/api/v1/ai/chat":
+            req_headers["Idempotency-Key"] = "envelope-chat-key-1"
         res = client.request(method, url, headers=req_headers, json=payload)
         assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
         body = res.json()

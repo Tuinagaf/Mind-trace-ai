@@ -137,3 +137,11 @@ def test_chat_retry_after_lost_response_does_not_create_duplicate_pair(chat_idem
     assert retry_res.json()["data"]["reply"] == first_res.json()["data"]["reply"]
     assert db.query(Conversation).count() == 1
     assert db.query(Message).count() == 2
+
+    idemp_row = db.query(IdempotencyKey).filter(IdempotencyKey.key == key).first()
+    assert idemp_row is not None
+    assert idemp_row.route == "ai.chat"
+    assert payload["message"] not in idemp_row.response_json
+    assert first_res.json()["data"]["reply"] not in idemp_row.response_json
+    stored_meta = json.loads(idemp_row.response_json)
+    assert set(stored_meta.keys()) == {"conversation_id", "message_id", "status_code"}

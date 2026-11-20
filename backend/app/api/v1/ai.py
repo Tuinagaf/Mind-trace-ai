@@ -1,13 +1,22 @@
+from datetime import datetime, timezone
 import json
 import logging
 import uuid
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Header, Request
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.deps import get_db, get_current_user
 from app.core.exceptions import AppException, ErrorCode
-from app.models.models import User, AIAnalysis, Conversation, Message
+from app.core.idempotency import (
+    build_idempotency_record,
+    compute_request_hash,
+    delete_expired_idempotency_key,
+    get_active_idempotency_key,
+    validate_idempotency_key,
+)
+from app.models.models import User, AIAnalysis, Conversation, IdempotencyKey, Message
 from app.schemas.schemas import (
     EmotionAnalysisRequest,
     EmotionAnalysisResponse,
@@ -51,13 +60,67 @@ def analyze_emotion(
     return EmotionAnalysisResponse(**result)
 
 
+CHAT_IDEMPOTENCY_ROUTE = "ai.chat"
+
+
+def _replay_chat_response(db: Session, user_id: str, existing: IdempotencyKey) -> AIChatResponse:
+    meta = json.loads(existing.response_json)
+    conv_id = meta.get("conversation_id")
+    msg_id = meta.get("message_id")
+    companion_msg = (
+        db.query(Message)
+        .join(Conversation, Message.conversation_id == Conversation.id)
+        .filter(
+            Message.id == msg_id,
+            Message.conversation_id == conv_id,
+            Message.sender_type == "companion",
+            Conversation.user_id == user_id,
+        )
+        .first()
+    )
+    if companion_msg is None:
+        raise AppException(
+            status_code=500,
+            code=ErrorCode.INTERNAL_ERROR,
+            message="Không tìm thấy tin nhắn cho Idempotency-Key.",
+        )
+    emergency_contacts = (
+        AIService.chat_companion(companion_msg.content).get("emergency_contacts")
+        if companion_msg.is_crisis_flag
+        else None
+    )
+    return AIChatResponse(
+        reply=companion_msg.content,
+        conversation_id=conv_id,
+        is_crisis_signal=companion_msg.is_crisis_flag,
+        emergency_contacts=emergency_contacts,
+    )
+
+
 @router.post("/chat", response_model=AIChatResponse)
 def chat_companion(
     req: AIChatRequest,
     request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
 ):
+    validated_key = validate_idempotency_key(idempotency_key)
+    now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+    request_hash = compute_request_hash(req.model_dump(mode="json"))
+
+    existing = get_active_idempotency_key(
+        db, current_user.id, CHAT_IDEMPOTENCY_ROUTE, validated_key, now_naive=now_naive
+    )
+    if existing is not None:
+        if existing.request_hash != request_hash:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
+            )
+        return _replay_chat_response(db, current_user.id, existing)
+
     if req.conversation_id:
         conv = (
             db.query(Conversation)
@@ -98,19 +161,44 @@ def chat_companion(
                 is_crisis_flag=chat_result["is_crisis_signal"],
             )
         )
+        companion_msg = Message(
+            conversation_id=conv.id,
+            sender_type="companion",
+            content=chat_result["reply"],
+            is_crisis_flag=chat_result["is_crisis_signal"],
+        )
+        db.add(companion_msg)
+        db.flush()
+
+        delete_expired_idempotency_key(
+            db, current_user.id, CHAT_IDEMPOTENCY_ROUTE, validated_key, now_naive
+        )
         db.add(
-            Message(
-                conversation_id=conv.id,
-                sender_type="companion",
-                content=chat_result["reply"],
-                is_crisis_flag=chat_result["is_crisis_signal"],
+            build_idempotency_record(
+                user_id=current_user.id,
+                route=CHAT_IDEMPOTENCY_ROUTE,
+                key=validated_key,
+                request_hash=request_hash,
+                metadata={
+                    "conversation_id": conv.id,
+                    "message_id": companion_msg.id,
+                    "status_code": 200,
+                },
+                now_naive=now_naive,
             )
         )
         db.commit()
-        ConversationStressService.evaluate_and_record(
-            db,
-            user_id=current_user.id,
-            conversation_id=conv.id,
+    except IntegrityError:
+        db.rollback()
+        existing = get_active_idempotency_key(
+            db, current_user.id, CHAT_IDEMPOTENCY_ROUTE, validated_key, now_naive=now_naive
+        )
+        if existing is not None and existing.request_hash == request_hash:
+            return _replay_chat_response(db, current_user.id, existing)
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
         )
     except Exception as exc:
         db.rollback()
@@ -121,6 +209,12 @@ def chat_companion(
             code=ErrorCode.INTERNAL_ERROR,
             message="Không thể lưu tin nhắn. Vui lòng thử lại sau.",
         )
+
+    ConversationStressService.evaluate_and_record(
+        db,
+        user_id=current_user.id,
+        conversation_id=conv.id,
+    )
 
     return AIChatResponse(
         reply=chat_result["reply"],
