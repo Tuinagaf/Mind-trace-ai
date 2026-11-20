@@ -430,3 +430,22 @@ def test_cors_preflight_options_protected_route(env_client):
     allowed_headers = (res.headers.get("access-control-allow-headers") or "").lower()
     for h in ["authorization", "x-client-version", "x-client-platform", "x-timezone", "accept-language"]:
         assert h in allowed_headers, f"Header {h} not allowed in CORS preflight: {allowed_headers}"
+
+
+def test_cors_default_allows_localhost_3000_and_blocks_other_origins(env_client, monkeypatch):
+    from app.core.config import Settings
+
+    monkeypatch.delenv("BACKEND_CORS_ORIGINS", raising=False)
+    default_settings = Settings(_env_file=None)
+    assert default_settings.BACKEND_CORS_ORIGINS == ["http://localhost:3000"]
+
+    monkeypatch.setenv("BACKEND_CORS_ORIGINS", "http://localhost:3000, https://app.mindtrace.ai")
+    env_settings = Settings(_env_file=None)
+    assert env_settings.BACKEND_CORS_ORIGINS == ["http://localhost:3000", "https://app.mindtrace.ai"]
+
+    client, _token, _db, _user = env_client
+    allowed_res = client.get("/api/v1/auth/me", headers={"Origin": "http://localhost:3000"})
+    assert allowed_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+
+    disallowed_res = client.get("/api/v1/auth/me", headers={"Origin": "http://localhost:3019"})
+    assert disallowed_res.headers.get("access-control-allow-origin") is None
