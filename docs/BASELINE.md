@@ -76,7 +76,7 @@ cd backend && .venv-mac/bin/python -m pytest -v
 | `POST /api/v1/ai/chat` (messages) | `200` | `4.95` | `5.58` | `6.26` | `6.68` |
 | `GET /api/v1/messages` | `404` | — | — | — | — |
 
-### 4.2. Sau Seed (`backend/mind_trace_synthetic.db` — 50 vòng lặp)
+### 4.2. Sau Seed (`backend/mind_trace_synthetic.db` — 50 vòng lặp, đo lần đầu)
 
 | Endpoint | HTTP Status | Min (ms) | p50 (ms) | p95 (ms) | Max (ms) | Biến động vs Trước Seed |
 |---|---|---|---|---|---|---|
@@ -84,6 +84,37 @@ cd backend && .venv-mac/bin/python -m pytest -v
 | `GET /api/v1/dashboard/overview` | `200` | `3.85` | `4.28` | `9.04` | `32.82` | p95 tăng `~1.6x` (full scan `emotion_checkins` 10k dòng) |
 | `GET /api/v1/journals?skip=0&limit=50` | `200` | `3.29` | `4.20` | `5.03` | `5.89` | p50 tăng nhẹ (full scan `journal_entries` 5k dòng) |
 | `POST /api/v1/ai/chat` (messages) | `200` | `4.94` | `6.37` | `15.15` | `27.47` | p95 tăng `~2.4x` (mock AI, chưa gọi LLM thật) |
+
+### 4.3. So sánh cùng phương pháp: BASELINE vs Phase 1A (50 vòng, reset DB trước mỗi đợt)
+
+#### Phương pháp 1: `TestClient` (ASGI in-process, 50 vòng sau 1 warmup)
+
+| Endpoint | BASELINE p50 | Phase 1A p50 | BASELINE p95 | Phase 1A p95 | BASELINE max | Phase 1A max | Số SQL / req (Phase 1A) |
+|---|---|---|---|---|---|---|---|
+| `GET /api/v1/community/posts` | `4.85ms` | `3.52ms` | `5.53ms` | `4.16ms` | `23.69ms` | `4.92ms` | `1` |
+| `GET /api/v1/dashboard/overview` | `4.05ms` | `3.45ms` | `4.78ms` | `4.03ms` | `28.39ms` | `4.15ms` | `3` |
+| `GET /api/v1/journals` | `3.20ms` | `4.13ms` | `3.67ms` | `4.92ms` | `21.69ms` | `5.21ms` | `3` *(đã sửa từ 13)* |
+
+#### Phương pháp 2: `uvicorn` + `httpx` (HTTP thực qua loopback, 50 vòng sau 1 warmup)
+
+| Endpoint | BASELINE p50 | Phase 1A p50 | BASELINE p95 | Phase 1A p95 | BASELINE max | Phase 1A max | Số SQL / req (Phase 1A) |
+|---|---|---|---|---|---|---|---|
+| `GET /api/v1/community/posts` | `3.90ms` | `2.04ms` | `4.23ms` | `2.38ms` | `4.40ms` | `2.44ms` | `1` |
+| `GET /api/v1/dashboard/overview` | `2.49ms` | `1.71ms` | `2.75ms` | `2.03ms` | `2.91ms` | `2.25ms` | `3` |
+| `GET /api/v1/journals` | `2.17ms` | `2.91ms` | `2.50ms` | `3.33ms` | `3.74ms` | `4.25ms` | `3` *(đã sửa từ 13)* |
+
+*(Ghi chú: `GET /api/v1/journals` ở Phase 1A thực hiện thêm giải mã Fernet và ghi `AuditLog` đồng bộ nên p50 tăng nhẹ ~0.74ms so với bản chưa mã hóa).*
+
+### 4.4. Chi tiết sửa lỗi lặp SQL của `GET /api/v1/journals` (13 câu → 3 câu cố định)
+- **Trước khi sửa (`13` câu SQL cho 10 bản ghi):**
+  1. `SELECT users ...` (xác thực `get_current_user`)
+  2. `SELECT journal_entries ...` (lấy danh sách nhật ký)
+  3. `INSERT INTO audit_logs ...` + `db.commit()`
+  4–13. **Lặp 10 lần** `SELECT journal_entries ... WHERE journal_entries.id = ?` (do `db.commit()` kích hoạt `expire_on_commit`, khiến vòng lặp serialize `_to_journal_out(e)` sau commit phải truy vấn lại từng dòng).
+- **Sau khi sửa (chuyển sang DTO `_to_journal_out(e)` trước `db.commit()` — cố định `3` câu SQL bất kể số dòng):**
+  1. `SELECT users ...`
+  2. `SELECT journal_entries ...`
+  3. `INSERT INTO audit_logs ...`
 
 ---
 
