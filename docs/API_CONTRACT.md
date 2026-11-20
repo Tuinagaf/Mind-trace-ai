@@ -629,7 +629,7 @@
 }
 ```
 
-- `message`: tối đa 2.000 ký tự. `conversation_id` là `null` để tạo hội thoại mới.
+- `message`: tối đa 2.000 ký tự. `conversation_id`: không bắt buộc (`optional`, mặc định `null` để tạo/tiếp tục hội thoại; frontend không cần gửi).
 - Response `200`:
 
 ```json
