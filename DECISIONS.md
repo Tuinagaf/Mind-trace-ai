@@ -48,6 +48,8 @@
 | **D-19** | **Tầng B** | Auth Gate tối thiểu & Ngoại lệ tạm `middleware.ts` / `session_hint` đến `1C` | Bỏ `DEMO_USER` và `localStorage` khỏi `AuthContext.tsx`; lưu `accessToken` trong state bộ nhớ; kiểm tra phiên qua `GET /api/v1/auth/me` khi mount; đặt `AppShell` trong `(protected)/layout.tsx` (redirect `/login` khi `unauthenticated`, skeleton khi `loading`). **Ngoại lệ tạm thời đến `1C`:** chưa tạo `frontend/src/middleware.ts` và chưa đọc `session_hint` cookie vì cơ chế `refresh cookie` + `CSRF` thuộc phạm vi `1C` (không dùng client-side guard làm lớp bảo mật cuối cùng — mọi dữ liệu nhạy cảm vẫn do backend chặn `401`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **Chờ duyệt**                 | 2026-11-20 |
 | **D-20** | **Tầng B** | Gọi API cùng origin qua Next.js rewrite & cấu hình CORS qua env              | Frontend (`apiClient.ts`) chỉ gọi đường dẫn tương đối `/api/v1/...` (bỏ `API_BASE_URL` / `NEXT_PUBLIC_API_URL` ở trình duyệt); `next.config.mjs` rewrite `/api/v1/:path*` → `${BACKEND_URL}/api/v1/:path*` (mặc định `http://127.0.0.1:8000`). Backend (`config.py`) đọc `BACKEND_CORS_ORIGINS` từ biến môi trường (phân tách dấu phẩy), mặc định dev chỉ giữ `http://localhost:3000` (bỏ các origin cứng khác).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | **Đã duyệt bởi Project Lead** | 2026-11-20 |
 | **D-21** | **Tầng A** | Thiết kế SQL Aggregation cho Dashboard (`1B-iii`) | Xem chi tiết mục `## D-21` bên dưới (X-Timezone, `weekly_mood_average`, `mood_trends.stress`, `emotion_distribution`, không cache trong `1B-iii`). | **Chờ duyệt** | 2026-11-20 |
+| **D-24** | **Tầng B** | Kiến trúc hai nguồn stress tách biệt (Tự báo cáo vs Ước tính từ trò chuyện) | Tách hoàn toàn `mood_trends[].stress` (`emotion_checkins.stress_level` tự báo cáo) khỏi `conversation_stress` (`conversation_stress_signals`), không trộn hai nguồn. | **Chờ duyệt** | 2026-11-20 |
+| **D-25** | **Tầng C** | Công thức và ngưỡng ước tính căng thẳng bằng AI từ trò chuyện | Trước = 3 tin đầu, sau = 3 tin cuối; `confidence < 0.5` -> `score=null`; loại phiên crisis; `delta = after_avg - before_avg`. **Điều kiện bật cờ `AI_STRESS_SCORING_ENABLED`: hoàn tất Phase 2 (`privacy_gateway` thật) + duyệt chuyên môn & Project Lead.** | **Chờ chuyên môn và Project Lead** | 2026-11-20 |
 
 ## D-17: Vị trí bọc response envelope
 
@@ -98,3 +100,18 @@
   - Trả `[]` khi không có check-in nào trong 7 ngày; khi có dữ liệu, làm tròn phần trăm về số nguyên theo **Largest Remainder (Hamilton)** để tổng luôn bằng `100`, thứ tự ổn định khi hòa (`count` giảm dần, `key` alphabet tăng dần).
 - **5. Cache:**
   - **Không làm cache trong `1B-iii`** (chỉ xét lại nếu `p95 > 10ms`).
+
+## D-24: Kiến trúc hai nguồn stress tách biệt (`1B-iii`, Tầng B)
+
+- **Trạng thái:** Chờ duyệt
+- **Quyết định:** Duy trì hai nguồn dữ liệu stress độc lập: (1) `mood_trends[].stress` từ tự báo cáo `emotion_checkins.stress_level` (`1–5`, nullable); (2) `conversation_stress` từ bảng `conversation_stress_signals` (chỉ tính các phiên trong 7 ngày có đủ `before` và `after`, không crisis). Tuyệt đối không trộn hai nguồn trên backend hoặc biểu đồ frontend.
+- **Lý do:** Đảm bảo minh bạch lâm sàng giữa cảm nhận chủ quan của người dùng và tín hiệu ước tính tự động.
+
+## D-25: Công thức và ngưỡng ước tính AI (`1B-iii`, Tầng C)
+
+- **Trạng thái:** Chờ chuyên môn và Project Lead
+- **Quyết định:** Xây khung `StressScorer` + `MockStressScorer` + stub `privacy_gateway` với cờ `AI_STRESS_SCORING_ENABLED=false`:
+  - Cửa sổ: `before` = 3 tin nhắn người dùng đầu, `after` = 3 tin nhắn người dùng cuối; thiếu 3 tin thì không ghi.
+  - Guardrail: kiểm tra consent `ai_sharing` trước; kiểm tra khủng hoảng trước (có cờ khủng hoảng -> `is_crisis_flagged=true`, `score_1_5=null`, không tính delta); `confidence < 0.5` -> `score_1_5=null`.
+  - Log không ghi nội dung tin nhắn và không ghi `label` chi tiết.
+- **Điều kiện bật cờ:** **Phase 2 là điều kiện bắt buộc để bật cờ `AI_STRESS_SCORING_ENABLED`** (hoàn thiện `privacy_gateway` gọi AI thật, qua thẩm định chuyên môn tâm lý và Project Lead phê duyệt).
