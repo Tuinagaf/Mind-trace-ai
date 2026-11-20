@@ -5,35 +5,39 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sparkles, Lock, Mail, ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function LoginPage() {
   const router = useRouter();
   const { login, isLoading } = useAuth();
-  const [email, setEmail] = useState("demo@mindtrace.ai");
-  const [password, setPassword] = useState("MindTrace@2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     if (!email || !password) {
-      setError("Vui lòng điền đầy đủ email và mật khẩu.");
+      setError(COPY_VI.auth.missingCredentials);
       return;
     }
 
-    const success = await login(email, password);
-    if (success) {
-      router.push("/");
+    const res = await login(email, password);
+    if (res.ok) {
+      router.replace("/");
     } else {
-      setError("Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.");
+      setError(res.message || COPY_VI.auth.loginFailed);
     }
   };
 
   const handleQuickDemo = async () => {
-    setEmail("demo@mindtrace.ai");
-    setPassword("MindTrace@2026");
-    await login("demo@mindtrace.ai", "MindTrace@2026");
-    router.push("/");
+    setError("");
+    const res = await login("demo@mindtrace.ai", "MindTrace@2026");
+    if (res.ok) {
+      router.replace("/");
+    } else {
+      setError(res.message || COPY_VI.auth.loginFailed);
+    }
   };
 
   return (
@@ -58,23 +62,25 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* Demo Fast Login Pill */}
-        <div className="mb-5 p-3 rounded-xl bg-[#211B38]/80 border border-[#6457E8]/40 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
-            <div>
-              <p className="text-[11px] font-semibold text-[#F7F5FF]">Tài khoản Demo sẵn có</p>
-              <p className="text-[10px] text-[#A6A0BF]">demo@mindtrace.ai</p>
+        {/* Demo Fast Login Pill - chỉ hiển thị ở môi trường không phải production */}
+        {process.env.NODE_ENV !== "production" && (
+          <div className="mb-5 p-3 rounded-xl bg-[#211B38]/80 border border-[#6457E8]/40 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+              <div>
+                <p className="text-[11px] font-semibold text-[#F7F5FF]">Trải nghiệm nhanh (Demo)</p>
+                <p className="text-[10px] text-[#A6A0BF]">Chỉ dùng cho môi trường dev</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={handleQuickDemo}
+              className="px-2.5 py-1 rounded-lg bg-[#6457E8] text-white text-[11px] font-medium hover:bg-[#786DF0] transition-colors"
+            >
+              Trải nghiệm nhanh (Demo)
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={handleQuickDemo}
-            className="px-2.5 py-1 rounded-lg bg-[#6457E8] text-white text-[11px] font-medium hover:bg-[#786DF0] transition-colors"
-          >
-            Đăng nhập ngay
-          </button>
-        </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
