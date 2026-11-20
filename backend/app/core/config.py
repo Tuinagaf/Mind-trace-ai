@@ -1,5 +1,7 @@
-from typing import List
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import json
+from typing import Annotated, Any, List
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -25,13 +27,24 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "postgres"
     POSTGRES_DB: str = "mind_trace_ai"
 
-    # CORS
-    BACKEND_CORS_ORIGINS: List[str] = [
+    # CORS (comma-separated in env, e.g. "http://localhost:3000,https://app.example.com")
+    BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = [
         "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
     ]
+
+    @field_validator("BACKEND_CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> List[str]:
+        if isinstance(v, str):
+            stripped = v.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                return [str(x).strip() for x in json.loads(stripped) if str(x).strip()]
+            return [origin.strip() for origin in stripped.split(",") if origin.strip()]
+        if isinstance(v, list):
+            return [str(origin).strip() for origin in v if str(origin).strip()]
+        return ["http://localhost:3000"]
 
     # AI Service Settings
     AI_PROVIDER: str = "mock"  # "mock", "gemini"
