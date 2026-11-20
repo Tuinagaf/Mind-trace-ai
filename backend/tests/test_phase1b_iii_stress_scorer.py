@@ -94,13 +94,18 @@ def test_flag_disabled_does_not_write_or_call_scorer(stress_db):
     db.commit()
 
     client = TestClient(app)
+    conv_id = None
     for idx in range(3):
+        payload = {"message": f"Tin nhắn số {idx}"}
+        if conv_id is not None:
+            payload["conversation_id"] = conv_id
         res = client.post(
             "/api/v1/ai/chat",
             headers={"Authorization": f"Bearer {token}"},
-            json={"message": f"Tin nhắn số {idx}", "conversation_id": "conv-disabled"},
+            json=payload,
         )
         assert res.status_code == 200
+        conv_id = res.json()["data"]["conversation_id"]
 
     assert db.query(ConversationStressSignal).count() == 0
 
