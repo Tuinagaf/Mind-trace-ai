@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import List, Optional, Tuple
 from sqlalchemy.orm import Session
 
-from app.models.models import EmotionCheckin, ScreeningResult
+from app.models.models import ConversationStressSignal, EmotionCheckin, ScreeningResult
 
 
 class DashboardRepository:
@@ -31,6 +31,25 @@ class DashboardRepository:
             .filter(ScreeningResult.user_id == user_id)
             .order_by(ScreeningResult.created_at.desc())
             .first()
+        )
+
+    @staticmethod
+    def get_conversation_stress_signals_since(
+        db: Session, user_id: str, since_utc: datetime
+    ) -> List[Tuple[str, str, Optional[int], bool, datetime]]:
+        return (
+            db.query(
+                ConversationStressSignal.conversation_id,
+                ConversationStressSignal.phase,
+                ConversationStressSignal.score_1_5,
+                ConversationStressSignal.is_crisis_flagged,
+                ConversationStressSignal.created_at,
+            )
+            .filter(
+                ConversationStressSignal.user_id == user_id,
+                ConversationStressSignal.created_at >= since_utc,
+            )
+            .all()
         )
 
     @staticmethod

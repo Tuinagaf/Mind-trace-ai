@@ -146,12 +146,47 @@ class DashboardService:
                 "created_at": last_screening.created_at.isoformat(),
             }
 
+        # Conversation stress estimation (7 days, non-crisis, both before & after non-null)
+        conv_rows = DashboardRepository.get_conversation_stress_signals_since(db, user_id, since_utc)
+        conv_sessions: Dict[str, Dict[str, Any]] = {}
+        for conv_id, phase, score_1_5, is_crisis, created_at in conv_rows:
+            dt = created_at
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            if dt.astimezone(tz).date() not in day_set:
+                continue
+            entry = conv_sessions.setdefault(conv_id, {"crisis": False, "before": None, "after": None})
+            if is_crisis:
+                entry["crisis"] = True
+            if phase == "before" and score_1_5 is not None:
+                entry["before"] = score_1_5
+            elif phase == "after" and score_1_5 is not None:
+                entry["after"] = score_1_5
+
+        valid_pairs = [
+            (s["before"], s["after"])
+            for s in conv_sessions.values()
+            if not s["crisis"] and s["before"] is not None and s["after"] is not None
+        ]
+        conversation_stress = None
+        if valid_pairs:
+            before_avg = round(sum(p[0] for p in valid_pairs) / len(valid_pairs), 1)
+            after_avg = round(sum(p[1] for p in valid_pairs) / len(valid_pairs), 1)
+            conversation_stress = {
+                "before_avg": before_avg,
+                "after_avg": after_avg,
+                "delta": round(after_avg - before_avg, 1),
+                "sessions_count": len(valid_pairs),
+                "is_estimate": True,
+            }
+
         return {
             "weekly_mood_average": weekly_mood_average,
             "checkins_count": checkins_count,
             "last_screening": last_screening_data,
             "mood_trends": mood_trends,
             "emotion_distribution": emotion_distribution,
+            "conversation_stress": conversation_stress,
         }
 
     @staticmethod
