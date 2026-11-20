@@ -143,3 +143,89 @@ def test_dashboard_overview_matches_golden_json(golden_client, user_key, tz_name
     golden_path = GOLDEN_DIR / f"{user_key}__{safe_tz}.json"
     expected_str = golden_path.read_text(encoding="utf-8").strip()
     assert actual_str == expected_str
+
+
+def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatch):
+    """Check-in lúc 2026-03-07 23:30 và 2026-03-08 00:30 America/New_York phải rơi vào 2 ngày local_day khác nhau (07/03 và 08/03)."""
+    t_before = datetime(2026, 3, 8, 4, 30, 0, tzinfo=timezone.utc)  # 2026-03-07 23:30 EST (UTC-5)
+    t_after = datetime(2026, 3, 8, 5, 30, 0, tzinfo=timezone.utc)   # 2026-03-08 00:30 EST (DST starts 02:00)
+    t_read = datetime(2026, 3, 9, 12, 0, 0, tzinfo=timezone.utc)
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    db = TestingSessionLocal()
+    u = User(
+        id="dst-ny-user",
+        email_blind_index=compute_blind_index("dst@ny.test"),
+        hashed_password=get_password_hash("DstPass@2026"),
+        role="USER",
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(u)
+    db.flush()
+    db.add(IdentityVault(user_id=u.id, full_name_encrypted=encrypt_field("DST NY"), email_encrypted=encrypt_field("dst@ny.test")))
+    db.commit()
+    token = create_access_token(u.id)
+    client = TestClient(app)
+
+    def _make_frozen_dt(target_dt):
+        class _Frozen(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return target_dt.replace(tzinfo=None) if tz is None else target_dt.astimezone(tz)
+        return _Frozen
+
+    # Record check-in 1 at 2026-03-07 23:30 America/New_York
+    monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_before))
+    r1 = client.post(
+        "/api/v1/dashboard/checkin",
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York"},
+        json={"mood_score": 2, "mood_label": "anxious", "energy_level": 2},
+    )
+    assert r1.status_code == 200
+    c1 = db.query(EmotionCheckin).filter(EmotionCheckin.id == r1.json()["data"]["id"]).first()
+    c1.created_at = t_before.replace(tzinfo=None)
+
+    # Record check-in 2 at 2026-03-08 00:30 America/New_York
+    monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_after))
+    r2 = client.post(
+        "/api/v1/dashboard/checkin",
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York"},
+        json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
+    )
+    assert r2.status_code == 200
+    c2 = db.query(EmotionCheckin).filter(EmotionCheckin.id == r2.json()["data"]["id"]).first()
+    c2.created_at = t_after.replace(tzinfo=None)
+    db.commit()
+
+    # Freeze overview read time to 2026-03-09 12:00 UTC and query with UTC;
+    # recorded local_day must keep 03-07 and 03-08 separate rather than collapsing both into 03-08 UTC.
+    monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_read))
+    res = client.get(
+        "/api/v1/dashboard/overview",
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "UTC"},
+    )
+    assert res.status_code == 200
+    trends = {item["date"]: item["mood"] for item in res.json()["data"]["mood_trends"]}
+
+    db.close()
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=engine)
+
+    assert trends.get("2026-03-07") == 2.0
+    assert trends.get("2026-03-08") == 4.0
