@@ -41,6 +41,8 @@ export default function CompanionPage() {
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -66,7 +68,12 @@ export default function CompanionPage() {
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim() || isTyping) return;
+    if (!inputText.trim() || isTyping || inFlightRef.current) return;
+    inFlightRef.current = true;
+    idempotencyKeyRef.current =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
     const userMsg: ChatMessage = {
       id: "user_" + Date.now(),
@@ -103,9 +110,17 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
     // Try calling backend AI Chat or fallback to supportive response
     setErrorMsg(null);
     try {
-      const data = await apiClient.post<{ reply: string; is_crisis_signal?: boolean }>("/ai/chat", {
-        message: currentInput,
-      });
+      const data = await apiClient.post<{ reply: string; is_crisis_signal?: boolean }>(
+        "/ai/chat",
+        {
+          message: currentInput,
+        },
+        {
+          headers: {
+            "Idempotency-Key": idempotencyKeyRef.current,
+          },
+        }
+      );
       if (data.is_crisis_signal) {
         setHasCrisisTrigger(true);
         setCrisisMessage(data.reply);
@@ -143,6 +158,8 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         ]);
       }, 700);
     } finally {
+      idempotencyKeyRef.current = null;
+      inFlightRef.current = false;
       setIsTyping(false);
     }
   };
