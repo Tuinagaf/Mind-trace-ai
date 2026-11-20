@@ -42,13 +42,23 @@ def upgrade() -> None:
                     {"b": b_idx, "id": uid},
                 )
             full_name = None
-            if "full_name" in profile_cols:
+            dob = None
+            emergency_phone = None
+            if any(c in profile_cols for c in ("full_name", "date_of_birth", "emergency_contact")):
                 prof = bind.execute(
-                    sa.text("SELECT full_name FROM user_profiles WHERE user_id = :id"),
+                    sa.text(
+                        "SELECT "
+                        + ("full_name" if "full_name" in profile_cols else "NULL")
+                        + ", "
+                        + ("date_of_birth" if "date_of_birth" in profile_cols else "NULL")
+                        + ", "
+                        + ("emergency_contact" if "emergency_contact" in profile_cols else "NULL")
+                        + " FROM user_profiles WHERE user_id = :id"
+                    ),
                     {"id": uid},
                 ).fetchone()
                 if prof:
-                    full_name = prof[0]
+                    full_name, dob, emergency_phone = prof[0], prof[1], prof[2]
 
             existing_vault = bind.execute(
                 sa.text("SELECT id FROM identity_vault WHERE user_id = :id"),
@@ -56,21 +66,26 @@ def upgrade() -> None:
             ).fetchone()
             enc_email = encrypt_field(email.strip().lower()) if email else None
             enc_name = encrypt_field(full_name) if full_name else None
+            enc_dob = encrypt_field(dob) if dob else None
+            enc_phone = encrypt_field(emergency_phone) if emergency_phone else None
             if existing_vault:
                 bind.execute(
                     sa.text(
                         "UPDATE identity_vault SET email_encrypted = COALESCE(email_encrypted, :e), "
-                        "full_name_encrypted = COALESCE(full_name_encrypted, :n) WHERE user_id = :id"
+                        "full_name_encrypted = COALESCE(full_name_encrypted, :n), "
+                        "date_of_birth_encrypted = COALESCE(date_of_birth_encrypted, :d), "
+                        "phone_encrypted = COALESCE(phone_encrypted, :p) WHERE user_id = :id"
                     ),
-                    {"e": enc_email, "n": enc_name, "id": uid},
+                    {"e": enc_email, "n": enc_name, "d": enc_dob, "p": enc_phone, "id": uid},
                 )
             else:
                 bind.execute(
                     sa.text(
-                        "INSERT INTO identity_vault (id, user_id, full_name_encrypted, email_encrypted, key_version) "
-                        "VALUES (:vid, :uid, :n, :e, 'v1')"
+                        "INSERT INTO identity_vault "
+                        "(id, user_id, full_name_encrypted, email_encrypted, date_of_birth_encrypted, phone_encrypted, key_version) "
+                        "VALUES (:vid, :uid, :n, :e, :d, :p, 'v1')"
                     ),
-                    {"vid": str(uuid.uuid4()), "uid": uid, "n": enc_name, "e": enc_email},
+                    {"vid": str(uuid.uuid4()), "uid": uid, "n": enc_name, "e": enc_email, "d": enc_dob, "p": enc_phone},
                 )
 
     # 3. Đánh unique index cho email_blind_index và xóa cột users.email
@@ -110,20 +125,33 @@ def downgrade() -> None:
     if "full_name" not in profile_cols:
         with op.batch_alter_table("user_profiles") as batch_op:
             batch_op.add_column(sa.Column("full_name", sa.String(255), nullable=True))
+    if "date_of_birth" not in profile_cols:
+        with op.batch_alter_table("user_profiles") as batch_op:
+            batch_op.add_column(sa.Column("date_of_birth", sa.String(20), nullable=True))
+    if "emergency_contact" not in profile_cols:
+        with op.batch_alter_table("user_profiles") as batch_op:
+            batch_op.add_column(sa.Column("emergency_contact", sa.String(100), nullable=True))
 
     vault_rows = bind.execute(
-        sa.text("SELECT user_id, email_encrypted, full_name_encrypted FROM identity_vault")
+        sa.text(
+            "SELECT user_id, email_encrypted, full_name_encrypted, date_of_birth_encrypted, phone_encrypted "
+            "FROM identity_vault"
+        )
     ).fetchall()
-    for uid, enc_email, enc_name in vault_rows:
+    for uid, enc_email, enc_name, enc_dob, enc_phone in vault_rows:
         plain_email = decrypt_field(enc_email) if enc_email else f"restored_{uid}@example.com"
         plain_name = decrypt_field(enc_name) if enc_name else "Restored User"
+        plain_dob = decrypt_field(enc_dob) if enc_dob else None
+        plain_phone = decrypt_field(enc_phone) if enc_phone else None
         bind.execute(
             sa.text("UPDATE users SET email = :e WHERE id = :id"),
             {"e": plain_email, "id": uid},
         )
         bind.execute(
-            sa.text("UPDATE user_profiles SET full_name = :n WHERE user_id = :id"),
-            {"n": plain_name, "id": uid},
+            sa.text(
+                "UPDATE user_profiles SET full_name = :n, date_of_birth = :d, emergency_contact = :p WHERE user_id = :id"
+            ),
+            {"n": plain_name, "d": plain_dob, "p": plain_phone, "id": uid},
         )
 
     if "ix_users_email_blind_index" in user_indexes:
