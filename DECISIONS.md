@@ -165,3 +165,10 @@
 - **Quyết định:** Mã hóa `messages.content` (cả tin `user` và `companion`) bằng `encrypt_field` (`enc:v1:`) khi ghi trong `ai.py`; giải mã bằng `decrypt_field` khi replay (`_replay_chat_response`) và trong bộ nhớ tại `ConversationStressService` (nếu giải mã lỗi trả `500 INTERNAL_ERROR`, chỉ log `request_id` + `exc_type`, không log nội dung). Migration `0007_encrypt_messages_content` mã hóa các dòng `PLAIN` trong `messages.content` và `journal_entries.content`, dừng và rollback nếu gặp `ENC_FAIL`.
 - **Nợ kỹ thuật `messages.content`:** Đã xử lý trên mã, chờ duyệt triển khai.
 - **Lưu ý kiểm tra migration:** Bước `downgrade` trong quá trình kiểm tra trên bản sao `/tmp/1b3-auto/mig0007*.db` chỉ là tạm thời để xác minh khả năng khôi phục, sau đó đã `upgrade head` lại (`PLAIN = 0`). Chưa áp dụng lên `backend/mind_trace.db` gốc.
+
+## D-29: Chiến lược Refresh Token Cookie, Rotation, Ân Hạn 10s & CSRF (`1C-a`)
+
+- **Trạng thái:** Chờ duyệt
+- **Khóa refresh đồng thời:** Dùng unique constraint `uq_idempotency_user_route_key` (`route="auth.refresh"`, `key=old_token.id` trên bảng `idempotency_keys`) kết hợp cập nhật nguyên tử `grace_available -> grace_used`, bắt `IntegrityError` và đọc lại theo mẫu idempotency (không dùng `BEGIN IMMEDIATE`).
+- **Chính sách ân hạn:** Mỗi refresh token cũ chỉ được ân hạn **đúng một lần** trong cửa sổ `10 giây` kể từ lần rotation đầu tiên và trả lại **cùng cặp token đã tạo từ lần rotation đầu tiên** (không tạo token mới). Lần ân hạn thứ hai với cùng token cũ (hoặc ngoài cửa sổ `10 giây`) → `401 AUTH_TOKEN_REUSED` và thu hồi toàn bộ `family_id`.
+- **Cookie & CSRF (Web):** `refresh_token` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` khi `production`), `session_hint=1` (`Path=/`), `csrf_token` (`Path=/`, không `HttpOnly`, `Max-Age=2592000`). Web thiếu/sai `X-CSRF-Token` → `403 AUTH_FORBIDDEN`. Mobile (`ios`/`android`) nhận và gửi `refresh_token` trong body.
