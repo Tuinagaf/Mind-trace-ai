@@ -77,10 +77,14 @@ def pseudonymize_user_id(user_id: str) -> str:
 def compute_blind_index(value: str) -> str:
     """Sinh blind index (HMAC-SHA256) cho email đã chuẩn hóa lowercase + strip.
 
-    Cho phép tìm kiếm đăng nhập không phân biệt hoa/thường mà không cần lưu/truy vấn email thuần ở tầng index.
+    Dùng khóa riêng `BLIND_INDEX_KEY`, tách biệt hoàn toàn khỏi `FIELD_ENCRYPTION_KEY`.
     """
     normalized = value.strip().lower()
-    secret = settings.FIELD_ENCRYPTION_KEY.strip() or f"dev-blind-index:{settings.SECRET_KEY}"
+    secret = settings.BLIND_INDEX_KEY.strip()
+    if not secret:
+        if settings.ENV == "production":
+            raise RuntimeError("BLIND_INDEX_KEY bắt buộc phải cấu hình trong môi trường production.")
+        secret = f"dev-blind-index:{settings.SECRET_KEY}"
     return hmac.new(
         secret.encode("utf-8"),
         normalized.encode("utf-8"),

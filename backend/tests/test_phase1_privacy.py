@@ -275,3 +275,43 @@ def test_login_case_insensitive_email_via_blind_index(test_client_and_user):
     )
     assert res_upper.status_code == 200
     assert res_upper.json()["user"]["id"] == created_user.id
+
+
+def test_blind_index_key_separation_and_whitespace_normalization(test_client_and_user, monkeypatch):
+    from app.core.config import settings
+    from app.repositories.user_repository import UserRepository
+
+    client, _user, _token, db = test_client_and_user
+
+    # Đăng ký với khoảng trắng đầu/cuối và chữ hoa/thường
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "  Space.Case@Example.com  ",
+            "password": "SyntheticStrongPass@2026",
+            "full_name": "Thanh Vien Space Case",
+        },
+    )
+    assert reg_res.status_code == 201
+
+    # Đăng nhập với khoảng trắng và chữ thường -> thành công
+    ok_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "  space.case@example.com ", "password": "SyntheticStrongPass@2026"},
+    )
+    assert ok_res.status_code == 200
+
+    # Đổi BLIND_INDEX_KEY -> tra cứu đăng nhập thất bại (401)
+    monkeypatch.setattr(settings, "BLIND_INDEX_KEY", "different-blind-index-key-for-test")
+    fail_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "space.case@example.com", "password": "SyntheticStrongPass@2026"},
+    )
+    assert fail_res.status_code == 401
+
+    # Khôi phục BLIND_INDEX_KEY, đổi FIELD_ENCRYPTION_KEY -> tra cứu user bằng blind index vẫn tìm thấy
+    monkeypatch.undo()
+    from cryptography.fernet import Fernet
+    monkeypatch.setattr(settings, "FIELD_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    found = UserRepository.find_by_email(db, "SPACE.CASE@EXAMPLE.COM")
+    assert found is not None

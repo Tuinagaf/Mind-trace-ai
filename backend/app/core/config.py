@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Privacy & Encryption (must be injected via env/secret manager in production)
     FIELD_ENCRYPTION_KEY: str = ""
+    BLIND_INDEX_KEY: str = ""
     ANALYTICS_SECRET: str = ""
 
     # Database

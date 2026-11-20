@@ -1,5 +1,5 @@
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, EmailStr, Field, ConfigDict
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator
 from datetime import datetime
 
 
@@ -9,10 +9,20 @@ class UserCreate(BaseModel):
     password: str = Field(..., min_length=8)
     full_name: str
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email_whitespace(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
+
 
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email_whitespace(cls, v: Any) -> Any:
+        return v.strip() if isinstance(v, str) else v
 
 
 class UserOut(BaseModel):
