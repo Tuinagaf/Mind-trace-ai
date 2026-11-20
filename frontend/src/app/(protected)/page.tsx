@@ -1,7 +1,7 @@
 import { WelcomeBanner } from "@/components/dashboard/WelcomeBanner";
 import { EmotionalCheckinCard } from "@/components/dashboard/EmotionalCheckinCard";
 import { AIAnalysisCard } from "@/components/dashboard/AIAnalysisCard";
-import { EmotionalTrendCharts } from "@/components/dashboard/EmotionalTrendCharts";
+import { DashboardAnalyticsSection } from "@/components/dashboard/DashboardAnalyticsSection";
 import { ScreeningCard } from "@/components/dashboard/ScreeningCard";
 import { CommunityHighlightCard } from "@/components/dashboard/CommunityHighlightCard";
 import { ExpertConsultationCard } from "@/components/dashboard/ExpertConsultationCard";
@@ -20,7 +20,7 @@ export default function DashboardPage() {
       </div>
 
       {/* 3. Emotional Analytics & Trends (Recharts) */}
-      <EmotionalTrendCharts />
+      <DashboardAnalyticsSection />
 
       {/* 4. Core Features Trio: Screening, Professionals & Self-Exploration */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

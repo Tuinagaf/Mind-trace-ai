@@ -11,15 +11,43 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
 } from "recharts";
 import { TrendingUp, PieChart as PieIcon, Info } from "lucide-react";
-import { INITIAL_DASHBOARD_DATA } from "@/lib/mockData";
+import { DashboardOverviewApi } from "@/types";
+import { COPY_VI } from "../../../../shared/copy/vi";
 
-export function EmotionalTrendCharts() {
+const EMOTION_COLORS = ["#6457E8", "#FFCB24", "#49C8DC", "#9D4EDD", "#FF4D8D", "#10B981"];
+
+interface EmotionalTrendChartsProps {
+  overview: DashboardOverviewApi | null;
+}
+
+export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
   const [range, setRange] = useState<"7d" | "30d">("7d");
-  const trendsData = INITIAL_DASHBOARD_DATA.moodTrends;
-  const pieData = INITIAL_DASHBOARD_DATA.emotionDistribution;
+
+  const rawTrends = overview?.mood_trends ?? [];
+  const trendsData = rawTrends.map((item) => ({
+    day: item.date.slice(5).replace("-", "/"),
+    mood: item.mood,
+    stress: item.stress,
+  }));
+
+  const stressValues = rawTrends
+    .map((item) => item.stress)
+    .filter((v): v is number => v !== null && v !== undefined);
+  const hasStressData = stressValues.length > 0;
+  const avgStress = hasStressData
+    ? (stressValues.reduce((acc, v) => acc + v, 0) / stressValues.length).toFixed(1)
+    : null;
+
+  const pieData = (overview?.emotion_distribution ?? []).map((item, idx) => ({
+    name: item.label_vi,
+    value: item.percent,
+    color: EMOTION_COLORS[idx % EMOTION_COLORS.length],
+  }));
+
+  const weeklyMoodAvg = overview?.weekly_mood_average;
+  const checkinsCount = overview?.checkins_count ?? 0;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -33,7 +61,7 @@ export function EmotionalTrendCharts() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-[#F7F5FF]">Xu hướng Cảm xúc & Căng thẳng</h3>
-                <p className="text-[11px] text-[#A6A0BF]">So sánh mức độ tích cực và áp lực trong tuần</p>
+                <p className="text-[11px] text-[#A6A0BF]">So sánh mức độ tích cực và áp lực tự báo cáo trong tuần</p>
               </div>
             </div>
 
@@ -62,18 +90,28 @@ export function EmotionalTrendCharts() {
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
               <span className="text-[10px] text-[#716A8E]">Tâm trạng TB</span>
-              <p className="text-lg font-bold text-[#FFCB24] mt-0.5">3.8 / 5.0</p>
-              <span className="text-[9px] text-[#10B981]">Khá tích cực</span>
+              <p className="text-lg font-bold text-[#FFCB24] mt-0.5">
+                {weeklyMoodAvg !== null && weeklyMoodAvg !== undefined ? `${weeklyMoodAvg.toFixed(1)} / 5.0` : "—"}
+              </p>
+              <span className="text-[9px] text-[#A6A0BF]">7 ngày gần nhất</span>
             </div>
             <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
-              <span className="text-[10px] text-[#716A8E]">Mức độ stress</span>
-              <p className="text-lg font-bold text-[#49C8DC] mt-0.5">2.8 / 5.0</p>
-              <span className="text-[9px] text-[#10B981]">↓ Giảm 12%</span>
+              <span className="text-[10px] text-[#716A8E]">Mức độ stress (tự báo cáo)</span>
+              {hasStressData && avgStress !== null ? (
+                <>
+                  <p className="text-lg font-bold text-[#49C8DC] mt-0.5">{avgStress} / 5.0</p>
+                  <span className="text-[9px] text-[#A6A0BF]">Trung bình 7 ngày</span>
+                </>
+              ) : (
+                <p className="text-xs font-medium text-[#A6A0BF] mt-1.5">
+                  {COPY_VI.dashboard.noStressData}
+                </p>
+              )}
             </div>
             <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
-              <span className="text-[10px] text-[#716A8E]">Chuỗi check-in</span>
-              <p className="text-lg font-bold text-[#6457E8] mt-0.5">7 ngày</p>
-              <span className="text-[9px] text-[#A6A0BF]">Liên tục</span>
+              <span className="text-[10px] text-[#716A8E]">Số lượt check-in</span>
+              <p className="text-lg font-bold text-[#6457E8] mt-0.5">{checkinsCount}</p>
+              <span className="text-[9px] text-[#A6A0BF]">Trong 7 ngày</span>
             </div>
           </div>
 
@@ -110,17 +148,21 @@ export function EmotionalTrendCharts() {
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#colorMood)"
+                  connectNulls={false}
                 />
-                <Area
-                  type="monotone"
-                  dataKey="stress"
-                  name="Căng thẳng (1-5)"
-                  stroke="#FF4D8D"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  fillOpacity={1}
-                  fill="url(#colorStress)"
-                />
+                {hasStressData && (
+                  <Area
+                    type="monotone"
+                    dataKey="stress"
+                    name="Căng thẳng (1-5)"
+                    stroke="#FF4D8D"
+                    strokeWidth={2}
+                    strokeDasharray="4 4"
+                    fillOpacity={1}
+                    fill="url(#colorStress)"
+                    connectNulls={false}
+                  />
+                )}
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -147,55 +189,61 @@ export function EmotionalTrendCharts() {
             </div>
           </div>
 
-          <div className="h-56 w-full flex items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={pieData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={75}
-                  paddingAngle={4}
-                  dataKey="value"
-                >
-                  {pieData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} stroke="#171329" strokeWidth={2} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(val: any) => [`${val}%`, "Tỷ lệ"]}
-                  contentStyle={{
-                    backgroundColor: "#171329",
-                    borderColor: "#302848",
-                    borderRadius: "12px",
-                    color: "#F7F5FF",
-                    fontSize: "11px",
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          {/* Custom legend */}
-          <div className="space-y-1.5 mt-2">
-            {pieData.map((item, idx) => (
-              <div key={idx} className="flex items-center justify-between text-[11px]">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                  <span className="text-[#A6A0BF]">{item.name}</span>
-                </div>
-                <span className="font-semibold text-[#F7F5FF]">{item.value}%</span>
+          {pieData.length === 0 ? (
+            <div className="h-56 w-full flex items-center justify-center text-xs text-[#A6A0BF]">
+              Chưa có dữ liệu cảm xúc trong 7 ngày gần nhất.
+            </div>
+          ) : (
+            <>
+              <div className="h-56 w-full flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={75}
+                      paddingAngle={4}
+                      dataKey="value"
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} stroke="#171329" strokeWidth={2} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: any) => [`${val}%`, "Tỷ lệ"]}
+                      contentStyle={{
+                        backgroundColor: "#171329",
+                        borderColor: "#302848",
+                        borderRadius: "12px",
+                        color: "#F7F5FF",
+                        fontSize: "11px",
+                      }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
-            ))}
-          </div>
+
+              <div className="space-y-1.5 mt-2">
+                {pieData.map((item, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-[#A6A0BF]">{item.name}</span>
+                    </div>
+                    <span className="font-semibold text-[#F7F5FF]">{item.value}%</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
         <div className="pt-3 border-t border-[#302848] mt-3">
-          <span className="text-[10px] text-[#716A8E]">Được tổng hợp từ nhật ký & điểm danh gần nhất.</span>
+          <span className="text-[10px] text-[#716A8E]">Được tổng hợp từ điểm danh 7 ngày gần nhất.</span>
         </div>
       </div>
     </div>
   );
 }
-

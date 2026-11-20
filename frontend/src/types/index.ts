@@ -212,3 +212,40 @@ export interface DashboardOverview {
   }[];
 }
 
+export interface MoodTrendApiItem {
+  date: string;
+  mood: number | null;
+  stress: number | null;
+}
+
+export interface EmotionDistributionApiItem {
+  key: string;
+  label_vi: string;
+  percent: number;
+}
+
+export interface ConversationStressApi {
+  before_avg: number;
+  after_avg: number;
+  delta: number;
+  sessions_count: number;
+  is_estimate: true;
+}
+
+export interface DashboardOverviewApi {
+  weekly_mood_average: number | null;
+  checkins_count: number;
+  last_screening: {
+    id: string;
+    questionnaire_code: string;
+    score: number;
+    max_score: number;
+    severity_level: string;
+    interpretation_vi: string;
+    created_at: string;
+  } | null;
+  mood_trends: MoodTrendApiItem[];
+  emotion_distribution: EmotionDistributionApiItem[];
+  conversation_stress: ConversationStressApi | null;
+}
+
