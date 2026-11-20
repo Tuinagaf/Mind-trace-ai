@@ -315,3 +315,81 @@ def test_blind_index_key_separation_and_whitespace_normalization(test_client_and
     monkeypatch.setattr(settings, "FIELD_ENCRYPTION_KEY", Fernet.generate_key().decode())
     found = UserRepository.find_by_email(db, "SPACE.CASE@EXAMPLE.COM")
     assert found is not None
+
+
+def test_register_duplicate_email_returns_409_no_second_record(test_client_and_user):
+    client, _user, _token, db = test_client_and_user
+    r1 = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "dup.user@example.com",
+            "password": "SyntheticStrongPass@2026",
+            "full_name": "Thanh Vien Dup",
+        },
+    )
+    assert r1.status_code == 201
+
+    r2 = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "DUP.USER@EXAMPLE.COM",
+            "password": "SyntheticStrongPass@2026",
+            "full_name": "Thanh Vien Dup 2",
+        },
+    )
+    assert r2.status_code == 409
+    count = db.query(User).filter(User.email_blind_index == compute_blind_index("dup.user@example.com")).count()
+    assert count == 1
+
+
+def test_decrypt_with_wrong_key_raises_error(monkeypatch):
+    from cryptography.fernet import Fernet
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "FIELD_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    ciphertext = encrypt_field("Du lieu bi mat can bao ve")
+    assert ciphertext.startswith(ENC_PREFIX)
+
+    monkeypatch.setattr(settings, "FIELD_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    with pytest.raises(ValueError, match="Không thể giải mã"):
+        decrypt_field(ciphertext)
+
+
+def test_no_plaintext_di_columns_in_schema():
+    from app.models.user import UserProfile
+
+    user_cols = set(User.__table__.columns.keys())
+    profile_cols = set(UserProfile.__table__.columns.keys())
+    assert "email" not in user_cols
+    assert "email_blind_index" in user_cols
+    assert {"full_name", "date_of_birth", "emergency_contact"}.isdisjoint(profile_cols)
+
+
+def test_journal_roundtrip_read_after_encrypt(test_client_and_user):
+    client, _user, token, db = test_client_and_user
+    headers = {"Authorization": f"Bearer {token}"}
+    original_content = "Buổi sáng yên tĩnh, mình hít thở sâu và cảm thấy nhẹ nhõm hơn."
+
+    create_res = client.post(
+        "/api/v1/journals",
+        headers=headers,
+        json={
+            "title": "Ghi chép buổi sáng",
+            "content": original_content,
+            "mood_score": 5,
+            "mood_tag": "Bình yên",
+            "tags": ["thở-sâu"],
+            "is_private": True,
+        },
+    )
+    assert create_res.status_code == 201
+    jid = create_res.json()["id"]
+
+    raw = db.query(JournalEntry).filter(JournalEntry.id == jid).first()
+    assert raw.content.startswith(ENC_PREFIX)
+
+    list_res = client.get("/api/v1/journals", headers=headers)
+    assert list_res.status_code == 200
+    items = [item for item in list_res.json() if item["id"] == jid]
+    assert len(items) == 1
+    assert items[0]["content"] == original_content
