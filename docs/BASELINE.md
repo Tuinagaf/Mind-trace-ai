@@ -120,6 +120,34 @@ cd backend && .venv-mac/bin/python -m pytest -v
 - **Số câu SQL mỗi request:** `2` câu cố định (`SELECT users` + `SELECT appointments` kèm `joinedload`).
 - **`EXPLAIN QUERY PLAN`:** `SEARCH appointments USING INDEX ix_appointments_user_status_created (user_id=?)` + `USE TEMP B-TREE FOR ORDER BY` (tie-breaker `id DESC`).
 
+### 4.6. So Sánh Đúng Cặp: `phase-1b-i-approved` (Envelope, không cursor) vs `refactor/phase-1b-ii-cursor` (Envelope + Cursor)
+*(Cùng bản sao `mind_trace_mig_check.db`, reset DB trước mỗi đợt, 3 lần lặp × 50 vòng sau 1 warmup. Ghi chú: `1A` không có Envelope nên chỉ giữ làm tham chiếu phụ, không so trực tiếp với `1B-ii`.)*
+
+#### Phương pháp 1: `TestClient` (3 lần lặp × 50 vòng)
+
+| Endpoint | Phiên bản | Lần 1 (min / p50 / p95 / max) | Lần 2 (min / p50 / p95 / max) | Lần 3 (min / p50 / p95 / max) | Khoảng p50 | Kết luận |
+|---|---|---|---|---|---|---|
+| `community/posts` | `1B-i` | `3.50 / 3.88 / 4.26 / 4.61` | `3.68 / 4.34 / 5.41 / 6.74` | `3.50 / 3.89 / 4.13 / 4.51` | `3.88–4.34ms` | **Không khác biệt có ý nghĩa** *(hai khoảng giao nhau)* |
+| `community/posts` | `1B-ii` | `3.61 / 4.03 / 4.47 / 4.95` | `3.58 / 3.98 / 4.35 / 4.85` | `4.30 / 5.11 / 5.51 / 5.88` | `3.98–5.11ms` | — |
+| `journals` | `1B-i` | `3.99 / 4.56 / 5.77 / 7.33` | `3.73 / 4.23 / 4.78 / 5.75` | `3.56 / 4.26 / 4.90 / 5.36` | `4.23–4.56ms` | **Khác biệt có hệ thống** *(không giao nhau trên TestClient, chênh ~0.5ms)* |
+| `journals` | `1B-ii` | `4.37 / 5.16 / 5.96 / 6.42` | `4.08 / 4.94 / 5.30 / 5.36` | `3.81 / 4.72 / 5.33 / 6.13` | `4.72–5.16ms` | — |
+
+#### Phương pháp 2: `uvicorn` + `httpx` (3 lần lặp × 50 vòng)
+
+| Endpoint | Phiên bản | Lần 1 (min / p50 / p95 / max) | Lần 2 (min / p50 / p95 / max) | Lần 3 (min / p50 / p95 / max) | Khoảng p50 | Kết luận |
+|---|---|---|---|---|---|---|
+| `community/posts` | `1B-i` | `3.18 / 3.66 / 4.81 / 5.33` | `3.06 / 3.38 / 3.74 / 3.82` | `2.86 / 3.46 / 7.31 / 9.69` | `3.38–3.66ms` | **Không khác biệt có ý nghĩa** *(giao nhau hoàn toàn)* |
+| `community/posts` | `1B-ii` | `2.83 / 3.74 / 6.08 / 8.49` | `3.04 / 3.45 / 3.93 / 4.30` | `2.77 / 3.26 / 3.58 / 3.66` | `3.26–3.74ms` | — |
+| `journals` | `1B-i` | `2.50 / 3.18 / 3.73 / 4.98` | `2.54 / 2.88 / 3.19 / 3.48` | `2.47 / 2.90 / 3.29 / 3.58` | `2.88–3.18ms` | **Không khác biệt có ý nghĩa** *(giao nhau ở 2.98–3.18ms)* |
+| `journals` | `1B-ii` | `2.76 / 3.27 / 3.80 / 3.96` | `2.69 / 2.98 / 3.44 / 4.82` | `2.65 / 3.37 / 3.66 / 4.20` | `2.98–3.37ms` | — |
+
+#### Phân tích Outlier `max = 15.05ms` của `journals` & Chi phí Middleware
+- **Outlier `15.05ms`:** Trong 3 lần lặp lại trên `uvicorn+httpx`, `max` của `journals` (`1B-ii`) chỉ ở mức `3.96ms`, `4.82ms`, `4.20ms`. Vậy `15.05ms` ở lần đo trước là **nhiễu đơn lẻ (GC / OS scheduling)**, không mang tính hệ thống.
+- **Chi phí Middleware (`uvicorn+httpx`, 3 × 50 vòng):**
+  - `GET /health` (không qua đọc/bọc lại body JSON): p50 `0.76–0.81ms`.
+  - `GET /api/v1/auth/me` (qua `EnvelopeAndRequestIDMiddleware` + 1 query auth + decrypt `identity_vault`): p50 `2.09–2.53ms`.
+  - **Mô tả:** `EnvelopeAndRequestIDMiddleware` đọc `response.body_iterator`, `json.loads()` rồi serialize lại `JSONResponse`. Đề xuất tối ưu (không đọc/ghi body 2 lần) được ghi vào `DECISIONS.md` (`D-17`), chưa sửa code trong bước này.
+
 ---
 
 ## 5. Kết Quả `EXPLAIN QUERY PLAN` Trên `backend/mind_trace_synthetic.db`
