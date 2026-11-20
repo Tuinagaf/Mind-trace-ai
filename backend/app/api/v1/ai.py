@@ -64,7 +64,12 @@ def analyze_emotion(
 CHAT_IDEMPOTENCY_ROUTE = "ai.chat"
 
 
-def _replay_chat_response(db: Session, user_id: str, existing: IdempotencyKey) -> AIChatResponse:
+def _replay_chat_response(
+    db: Session,
+    user_id: str,
+    existing: IdempotencyKey,
+    request: Optional[Request] = None,
+) -> AIChatResponse:
     meta = json.loads(existing.response_json)
     conv_id = meta.get("conversation_id")
     msg_id = meta.get("message_id")
@@ -85,13 +90,27 @@ def _replay_chat_response(db: Session, user_id: str, existing: IdempotencyKey) -
             code=ErrorCode.INTERNAL_ERROR,
             message="Không tìm thấy tin nhắn cho Idempotency-Key.",
         )
+    try:
+        reply_text = decrypt_field(companion_msg.content) or ""
+    except Exception as exc:
+        req_id = (
+            getattr(getattr(request, "state", None), "request_id", None)
+            or (request.headers.get("X-Request-ID") if request else None)
+            or "unknown"
+        )
+        logger.error("chat_replay_decrypt_failed request_id=%s exc_type=%s", req_id, type(exc).__name__)
+        raise AppException(
+            status_code=500,
+            code=ErrorCode.INTERNAL_ERROR,
+            message="Không thể giải mã nội dung tin nhắn.",
+        )
     emergency_contacts = (
-        AIService.chat_companion(companion_msg.content).get("emergency_contacts")
+        AIService.chat_companion(reply_text).get("emergency_contacts")
         if companion_msg.is_crisis_flag
         else None
     )
     return AIChatResponse(
-        reply=companion_msg.content,
+        reply=reply_text,
         conversation_id=conv_id,
         is_crisis_signal=companion_msg.is_crisis_flag,
         emergency_contacts=emergency_contacts,
@@ -120,7 +139,7 @@ def chat_companion(
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
             )
-        return _replay_chat_response(db, current_user.id, existing)
+        return _replay_chat_response(db, current_user.id, existing, request=request)
 
     if req.conversation_id:
         conv = (
@@ -195,7 +214,7 @@ def chat_companion(
             db, current_user.id, CHAT_IDEMPOTENCY_ROUTE, validated_key, now_naive=now_naive
         )
         if existing is not None and existing.request_hash == request_hash:
-            return _replay_chat_response(db, current_user.id, existing)
+            return _replay_chat_response(db, current_user.id, existing, request=request)
         raise AppException(
             status_code=409,
             code=ErrorCode.IDEMPOTENCY_CONFLICT,
