@@ -28,7 +28,7 @@ import { formatDateVi } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
 
 export default function JournalPage() {
-  const { user, isAuthenticated, login } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [entries, setEntries] = useState<JournalEntry[]>(MOCK_JOURNAL_ENTRIES);
   const [searchTerm, setSearchTerm] = useState("");
   const [isWriting, setIsWriting] = useState(false);
@@ -336,13 +336,12 @@ export default function JournalPage() {
               Bạn đang ở chế độ xem khách. Đăng nhập để đồng bộ và lưu trữ bảo mật lên máy chủ cá nhân.
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => login("demo@mindtrace.ai")}
+          <a
+            href="/login"
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#6457E8] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
           >
-            Đăng nhập tài khoản Demo
-          </button>
+            Đăng nhập
+          </a>
         </div>
       )}
 
