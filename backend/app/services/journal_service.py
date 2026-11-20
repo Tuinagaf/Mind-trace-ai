@@ -46,7 +46,7 @@ class JournalService:
         # RULE mục 1.5 & API_CONTRACT mục 6: is_private luôn phải là True
         if payload.is_private is not True:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Nhật ký luôn ở chế độ riêng tư (is_private bắt buộc là true).",
             )
 
