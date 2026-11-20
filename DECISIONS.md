@@ -158,3 +158,10 @@
 - `phase-1b-iii-approved` (`1366c45`): gồm dashboard, stress tự báo cáo, múi giờ `local_day`, bảo mật chat, idempotency check-in (`1B-iv`) và idempotency chat (`1B-v`). Điểm cuối đã kiểm tra thủ công.
 - `phase-1b-iv-idempotency-approved` (`208eb0d`): idempotency check-in.
 - `phase-1b-v-chat-idempotency-approved` (`1366c45`): idempotency chat.
+
+## D-28: Mã hóa mức trường `messages.content` và `journal_entries.content` (`1B-vi`, Migration `0007`)
+
+- **Trạng thái:** Đã triển khai, chờ duyệt áp dụng lên dữ liệu thật
+- **Quyết định:** Mã hóa `messages.content` (cả tin `user` và `companion`) bằng `encrypt_field` (`enc:v1:`) khi ghi trong `ai.py`; giải mã bằng `decrypt_field` khi replay (`_replay_chat_response`) và trong bộ nhớ tại `ConversationStressService` (nếu giải mã lỗi trả `500 INTERNAL_ERROR`, chỉ log `request_id` + `exc_type`, không log nội dung). Migration `0007_encrypt_messages_content` mã hóa các dòng `PLAIN` trong `messages.content` và `journal_entries.content`, dừng và rollback nếu gặp `ENC_FAIL`.
+- **Nợ kỹ thuật `messages.content`:** Đã xử lý trên mã, chờ duyệt triển khai.
+- **Lưu ý kiểm tra migration:** Bước `downgrade` trong quá trình kiểm tra trên bản sao `/tmp/1b3-auto/mig0007*.db` chỉ là tạm thời để xác minh khả năng khôi phục, sau đó đã `upgrade head` lại (`PLAIN = 0`). Chưa áp dụng lên `backend/mind_trace.db` gốc.
