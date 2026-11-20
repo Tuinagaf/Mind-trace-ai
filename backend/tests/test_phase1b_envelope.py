@@ -125,12 +125,10 @@ def test_error_422_envelope_with_details(env_client):
     assert "reason" in err["details"][0]
 
 
-def test_error_426_upgrade_required(env_client, monkeypatch):
-    from app.core.config import settings
-
+def test_error_426_upgrade_required(env_client):
+    """Test thật qua header X-Client-Version=0.9.0 thấp hơn MIN_SUPPORTED_VERSION=1.0.0 (không monkeypatch)."""
     client, _token, _db, _user = env_client
-    monkeypatch.setattr(settings, "MIN_SUPPORTED_VERSION", "2.0.0")
-    res = client.get("/api/v1/community/posts", headers={"X-Client-Version": "1.0.0"})
+    res = client.get("/api/v1/community/posts", headers={"X-Client-Version": "0.9.0"})
     assert res.status_code == 426
     body = res.json()
     assert body["success"] is False
@@ -138,7 +136,8 @@ def test_error_426_upgrade_required(env_client, monkeypatch):
     assert body["error"]["is_crisis_signal"] is False
 
 
-def test_error_429_retry_after(env_client):
+def test_error_429_handler_format(env_client):
+    """Chỉ test định dạng lỗi 429 + header Retry-After qua AppException; chưa có cơ chế đếm Redis (đến 1C mới có)."""
     client, _token, _db, _user = env_client
 
     route_path = "/api/v1/_test/rate-limit"
