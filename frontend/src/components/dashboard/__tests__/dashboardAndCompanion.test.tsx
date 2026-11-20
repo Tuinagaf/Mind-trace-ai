@@ -307,4 +307,33 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     expect(key2).toBeTruthy();
     expect(key1).not.toBe(key2);
   });
+
+  it("CompanionPage shows Vietnamese login prompt on 401 and does not auto-retry", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 401,
+      json: async () => ({
+        success: false,
+        error: {
+          code: "AUTH_UNAUTHORIZED",
+          message: "Unauthorized",
+          request_id: "req-401",
+          details: null,
+          is_crisis_signal: false,
+        },
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CompanionPage />);
+
+    const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
+    fireEvent.change(input, { target: { value: "Chào AI" } });
+    fireEvent.submit(input.closest("form")!);
+
+    await waitFor(() => {
+      expect(screen.getByText("Vui lòng đăng nhập để trò chuyện.")).toBeTruthy();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
