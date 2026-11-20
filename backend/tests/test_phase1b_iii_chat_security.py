@@ -123,10 +123,14 @@ def test_foreign_conversation_id_returns_404(chat_client):
 
 
 def test_chat_requires_auth(chat_client):
-    client, _db, _tok_a, _tok_b = chat_client
+    client, db, _tok_a, _tok_b = chat_client
+    conv_before = db.query(Conversation).count()
+    msg_before = db.query(Message).count()
     res = client.post("/api/v1/ai/chat", json={"message": "Không có token"})
     assert res.status_code == 401
     assert res.json()["error"]["code"] == ErrorCode.AUTH_UNAUTHORIZED
+    assert db.query(Conversation).count() == conv_before
+    assert db.query(Message).count() == msg_before
 
 
 def test_db_error_not_silent(chat_client, monkeypatch, caplog):
