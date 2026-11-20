@@ -50,6 +50,7 @@
 | **D-21** | **Tầng A** | Thiết kế SQL Aggregation cho Dashboard (`1B-iii`) | Xem chi tiết mục `## D-21` bên dưới (X-Timezone, `weekly_mood_average`, `mood_trends.stress`, `emotion_distribution`, không cache trong `1B-iii`). | **Chờ duyệt** | 2026-11-20 |
 | **D-24** | **Tầng B** | Kiến trúc hai nguồn stress tách biệt (Tự báo cáo vs Ước tính từ trò chuyện) | Tách hoàn toàn `mood_trends[].stress` (`emotion_checkins.stress_level` tự báo cáo) khỏi `conversation_stress` (`conversation_stress_signals`), không trộn hai nguồn. | **Chờ duyệt** | 2026-11-20 |
 | **D-25** | **Tầng C** | Công thức và ngưỡng ước tính căng thẳng bằng AI từ trò chuyện | Trước = 3 tin đầu, sau = 3 tin cuối; `confidence < 0.5` -> `score=null`; loại phiên crisis; `delta = after_avg - before_avg`. **Điều kiện bật cờ `AI_STRESS_SCORING_ENABLED`: hoàn tất Phase 2 (`privacy_gateway` thật) + duyệt chuyên môn & Project Lead.** | **Chờ chuyên môn và Project Lead** | 2026-11-20 |
+| **D-26** | **Tầng B** | Tối ưu Dashboard Aggregation bằng cột `local_day` + `tz_name` | Phương án A (Khuyến nghị): thêm `local_day` (`YYYY-MM-DD`) + `tz_name` và index `(user_id, local_day)` trên `emotion_checkins` để `GROUP BY local_day` trong SQL thay vì duyệt 5.399 dòng thô. Đánh đổi: múi giờ cố định tại thời điểm ghi; backfill dữ liệu cũ mặc định `Asia/Ho_Chi_Minh`. | **Chờ duyệt** | 2026-11-20 |
 
 ## D-17: Vị trí bọc response envelope
 
@@ -118,3 +119,15 @@
   - Guardrail: kiểm tra consent `ai_sharing` trước; kiểm tra khủng hoảng trước (có cờ khủng hoảng -> `is_crisis_flagged=true`, `score_1_5=null`, không tính delta); `confidence < 0.5` -> `score_1_5=null`.
   - Log không ghi nội dung tin nhắn và không ghi `label` chi tiết.
 - **Điều kiện bật cờ:** **Phase 2 là điều kiện bắt buộc để bật cờ `AI_STRESS_SCORING_ENABLED`** (hoàn thiện `privacy_gateway` gọi AI thật, qua thẩm định chuyên môn tâm lý và Project Lead phê duyệt).
+
+## D-26: Tối ưu Dashboard Aggregation bằng cột `local_day` (`1B-iii`, Tầng B)
+
+- **Trạng thái:** Chờ duyệt
+- **Vấn đề:** `GET /api/v1/dashboard/overview` phải tải và duyệt `5.399` dòng `emotion_checkins` thô ở tầng Python để gom theo ngày địa phương (`p95` kịch bản nặng `20.09–29.79ms > 10ms`); thử nghiệm `GROUP BY strftime` không dùng index làm chậm thêm (`33.22–52.51ms`).
+- **Các phương án:**
+  - **Phương án A (Khuyến nghị):** Thêm cột `local_day` (`TEXT`, định dạng `YYYY-MM-DD`) + `tz_name` (`TEXT`) vào `emotion_checkins` và index `(user_id, local_day)` (`Migration 0005`), tính khi ghi check-in theo `X-Timezone` của request. Dashboard chỉ chạy `GROUP BY local_day, mood_label` trong SQL; Python chỉ điền đủ 7 ngày.
+  - **Phương án B:** Tạo bảng tổng hợp theo ngày, cập nhật mỗi khi ghi check-in. Nhiều code hơn, dễ lệch dữ liệu khi sửa/xóa bản ghi.
+  - **Phương án C:** Giữ nguyên, chấp nhận `p95 > 10ms`. Không đạt điều kiện hiệu năng đã chốt.
+- **Đánh đổi của Phương án A:**
+  - Múi giờ của mỗi check-in được cố định tại thời điểm ghi (`tz_name`); đổi `X-Timezone` sau khi ghi không tính lại ngày của check-in cũ.
+  - Dữ liệu cũ trước Migration 0005 được backfill với `tz_name` mặc định `Asia/Ho_Chi_Minh` và phải ghi lại đúng số dòng bị backfill.
