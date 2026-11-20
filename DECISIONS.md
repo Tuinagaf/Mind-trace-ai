@@ -47,6 +47,7 @@
 | **D-18** | **Tầng B** | Chiến lược Test tự động Frontend (`apiClient` & Cursor Reload `400`)         | `frontend/package.json` hiện chưa có Jest/Vitest. So sánh 2 lựa chọn:<br>• **Lựa chọn A (Khuyến nghị):** Cài `vitest` + `@testing-library/react` (dependency mới, tầng B) để test tự động `apiClient.ts` và luồng `BAD_REQUEST` -> reload trang đầu trên `journal/page.tsx`. _Lý do:_ Tự động hóa kiểm chứng breaking-change & error handling.<br>• **Lựa chọn B:** Giữ làm nợ kỹ thuật kèm checklist kiểm tra thủ công lặp lại được ở mỗi lần phát hành.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | **Chờ duyệt**                 | 2026-11-20 |
 | **D-19** | **Tầng B** | Auth Gate tối thiểu & Ngoại lệ tạm `middleware.ts` / `session_hint` đến `1C` | Bỏ `DEMO_USER` và `localStorage` khỏi `AuthContext.tsx`; lưu `accessToken` trong state bộ nhớ; kiểm tra phiên qua `GET /api/v1/auth/me` khi mount; đặt `AppShell` trong `(protected)/layout.tsx` (redirect `/login` khi `unauthenticated`, skeleton khi `loading`). **Ngoại lệ tạm thời đến `1C`:** chưa tạo `frontend/src/middleware.ts` và chưa đọc `session_hint` cookie vì cơ chế `refresh cookie` + `CSRF` thuộc phạm vi `1C` (không dùng client-side guard làm lớp bảo mật cuối cùng — mọi dữ liệu nhạy cảm vẫn do backend chặn `401`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | **Chờ duyệt**                 | 2026-11-20 |
 | **D-20** | **Tầng B** | Gọi API cùng origin qua Next.js rewrite & cấu hình CORS qua env              | Frontend (`apiClient.ts`) chỉ gọi đường dẫn tương đối `/api/v1/...` (bỏ `API_BASE_URL` / `NEXT_PUBLIC_API_URL` ở trình duyệt); `next.config.mjs` rewrite `/api/v1/:path*` → `${BACKEND_URL}/api/v1/:path*` (mặc định `http://127.0.0.1:8000`). Backend (`config.py`) đọc `BACKEND_CORS_ORIGINS` từ biến môi trường (phân tách dấu phẩy), mặc định dev chỉ giữ `http://localhost:3000` (bỏ các origin cứng khác).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | **Đã duyệt bởi Project Lead** | 2026-11-20 |
+| **D-21** | **Tầng A** | Thiết kế SQL Aggregation cho Dashboard (`1B-iii`) | Xem chi tiết mục `## D-21` bên dưới (X-Timezone, `weekly_mood_average`, `mood_trends.stress`, `emotion_distribution`, không cache trong `1B-iii`). | **Chờ duyệt** | 2026-11-20 |
 
 ## D-17: Vị trí bọc response envelope
 
@@ -80,3 +81,22 @@
 ## D-19 kèm theo, không đổi: 1B-ii
 
 - Cursor HMAC-SHA256 (CURSOR_SIGNING_KEY tách biệt); xoay khóa làm vô hiệu cursor đang lưu, frontend tự làm mới trang đầu.
+
+## D-21: Thiết kế SQL Aggregation cho Dashboard (`1B-iii`, Tầng A)
+
+- **Trạng thái:** Chờ duyệt
+- **1. Múi giờ `X-Timezone` với SQLite:**
+  - *Quyết định đề xuất:* Xử lý chuyển múi giờ IANA (`X-Timezone`, fallback `Asia/Ho_Chi_Minh`) **ở tầng ứng dụng** bằng `zoneinfo.ZoneInfo` sau khi SQLite lọc theo cửa sổ UTC mở rộng (`[start_utc - 1 ngày, end_utc + 1 ngày]`).
+  - *Lý do:* SQLite không có bảng múi giờ IANA tích hợp cho `datetime(...)` (chỉ hỗ trợ offset cố định hoặc `localtime` theo máy chủ), nên nhóm theo ngày tại tầng SQL sẽ sai ranh giới ngày với các múi giờ khác nhau.
+- **2. `weekly_mood_average`:**
+  - Trả `null` (`None`) khi không có check-in nào trong cửa sổ 7 ngày gần nhất (không trả số giả `3.8`).
+- **3. `mood_trends` và trường `stress`:**
+  - Ba phương án:
+    1. **Bỏ `stress` khỏi contract** (cần sửa `API_CONTRACT` và cập nhật biểu đồ frontend `EmotionalTrendCharts`).
+    2. **Tính `stress` từ `energy_level`** (ví dụ suy diễn từ `EmotionCheckin.energy_level`, rủi ro lệch nghĩa lâm sàng/tâm lý vì năng lượng thấp không đồng nghĩa với stress cao).
+    3. **Giữ trường `stress` và trả `null`** khi chưa có cột/nguồn dữ liệu stress chuyên biệt.
+  - *Khuyến nghị:* **Phương án 3 (`stress: null`)** để giữ tương thích schema hiện có và tránh suy diễn sai dữ liệu từ `energy_level`. **Chưa tự chọn — chờ duyệt.**
+- **4. `emotion_distribution` (làm tròn và tổng ≠ 100%):**
+  - Tính tỷ lệ phần trăm thực (`count_i / total * 100`), lấy phần nguyên và phân bổ phần dư còn thiếu (`100 - sum(floor)`) theo **phương pháp Largest Remainder (Hamilton)** (ưu tiên các nhóm có phần thập phân lớn nhất) để tổng phần trăm luôn đúng `100%` khi `total > 0`; trả `[]` khi `total == 0`.
+- **5. Cache:**
+  - **Không làm cache trong `1B-iii`** (truy vấn trực tiếp SQLite/SQLAlchemy, chỉ xét lại nếu `p95 > 10ms` ở `1C`/Phase 2).
