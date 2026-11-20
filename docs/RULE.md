@@ -344,10 +344,51 @@ Không hỗ trợ offline cho: sàng lọc PHQ-9/GAD-7 (cần chấm điểm ở
 
 ---
 
-## 15. Lịch Sử Phiên Bản RULE.md
+## 15. Thẩm Quyền Quyết Định Kỹ Thuật
 
-| Ngày       | Phiên bản | Thay đổi                                                                                                                                                                    |
-| ---------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-20 | 1.0       | Quy định chung, phân quyền, auth cơ bản.                                                                                                                                    |
-| 2026-11-20 | 1.2       | Thêm quyền riêng tư, auth theo nền tảng, cookie `session_hint`.                                                                                                             |
-| 2026-11-20 | 1.3       | Chốt D-01 (Expo) và D-02, D-03 và D-04. Giữ D-05 ở trạng thái chưa xác minh. Thêm mục 12 (lưu trữ), 13 (offline và đồng bộ), 14 (Gemini và Redis). Cập nhật mục 5 cho Expo. |
+### 15.1. Ba tầng quyết định
+
+| Tầng                                                   | Phạm vi                                                                                                                                                                                                       | Ai quyết                           | Điều kiện                                                                                       |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **A — AI tự quyết**                                    | Chọn thư viện trong stack đã duyệt; index; tối ưu truy vấn; cấu trúc thư mục trong quy định 4 tầng; thứ tự refactor; tổ chức component UI; viết test                                                          | AI                                 | Ghi bản quyết định (15.2); test pass; không hồi quy hiệu năng đo được; không vi phạm mục 1 và 2 |
+| **B — AI đề xuất, Project Lead duyệt trước khi merge** | Thêm dependency mới hoặc native module; đổi cấu hình DB engine; đổi field trong API contract; thay đổi có breaking change; migration chạm dữ liệu đã có; đổi luồng auth chi tiết; cấu hình Redis và TTL cache | AI lập bảng so sánh (15.2)         | Project Lead ghi "Duyệt" hoặc "Từ chối" vào PR                                                  |
+| **C — AI không được quyết, dừng và hỏi**               | Mục 1 và 2 của RULE; D-04, D-05, D-06; nội dung đồng ý (consent); thời hạn lưu trữ; dữ liệu gửi sang bên thứ ba; số đường dây nóng; công thức chấm điểm PHQ-9/GAD-7; nội dung y khoa hiển thị cho người dùng  | Project Lead và Pháp lý/Chuyên môn | Không có ngoại lệ                                                                               |
+
+### 15.2. Bản quyết định bắt buộc (Decision Record)
+
+Mọi quyết định tầng A và B phải có một mục trong `DECISIONS.md` theo mẫu:
+
+- **Mã:** D-xxx (tăng liên tục, không tái sử dụng).
+- **Vấn đề:** một câu.
+- **Phương án:** tối thiểu 2, tối đa 3.
+- **Tiêu chí đánh giá:**
+  - Xung đột với code/API hiện có: liệt kê file và endpoint bị ảnh hưởng (số lượng, không mô tả chung chung).
+  - Độ khó: số file thay đổi và ước lượng số giờ.
+  - Hiệu năng: số đo thực tế trước và sau, cùng phương pháp với `BASELINE.md`. Không chấp nhận "nhanh hơn" nếu không có số.
+  - Giao diện: đạt hay không đạt checklist Warm Daylight (mục 4.4). "Đẹp" không được đánh giá cảm tính.
+  - Khả năng đảo ngược: chi phí để quay lại phương án cũ.
+- **Lựa chọn và lý do:** nêu rõ phương án được chọn và vì sao không chọn phương án còn lại.
+- **Việc người dùng phải làm:** liệt kê các bước mà người không chuyên không tự làm được (cài đặt, tạo tài khoản dịch vụ, cấp khóa). Viết bằng bước cụ thể, không giả định người đọc biết kỹ thuật.
+
+### 15.3. Nguyên tắc chọn phương án
+
+1. **Không thêm dependency nếu không giải quyết được một vấn đề đã đo.** Ưu tiên thư viện đã có trong dự án hoặc thư viện chuẩn.
+2. **Tối ưu hiệu năng chỉ khi có số đo chứng minh vấn đề.** Không tối ưu theo cảm tính.
+3. **Chọn phương án ít xung đột hơn khi hiệu năng tương đương.**
+4. **Tránh over-engineering.** Dự án chưa có nhiều người dùng; không thêm hạ tầng (queue, microservice, cache nhiều tầng) nếu chưa có số liệu cho thấy cần.
+5. **Mọi thay đổi có thể đảo ngược phải có đường lui**, ghi trong Decision Record.
+
+### 15.4. Kiểm tra xung đột trước khi làm
+
+Trước khi bắt đầu một thay đổi, AI phải trả lời bằng văn bản:
+
+- Thay đổi chạm vào những file nào?
+- Endpoint nào trong contract bị ảnh hưởng?
+- Dữ liệu hiện có có bị ảnh hưởng không? Nếu có, cần backup và migration thử trên bản sao.
+- Có cần đổi contract không? Nếu có, đổi contract trước, rồi mới đổi code.
+
+Nếu không trả lời được một trong các câu trên, dừng và báo cáo.
+
+### 15.5. Hướng dẫn cho người dùng không chuyên
+
+Khi một việc cần người dùng tự làm (cài phần mềm, tạo tài khoản dịch vụ, nhập khóa, bật quyền trên thiết bị), AI phải ghi thành danh sách bước đánh số, mỗi bước một hành động cụ thể, kèm cách kiểm tra đã làm xong.

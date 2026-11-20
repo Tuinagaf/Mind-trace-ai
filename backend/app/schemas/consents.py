@@ -1,0 +1,40 @@
+"""Pydantic DTOs cho nhóm Quyền riêng tư & Consent (API_CONTRACT mục 4)."""
+
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
+
+
+class ConsentItemOut(BaseModel):
+    accepted: bool
+    policy_version: str
+    updated_at: datetime
+
+
+class ConsentsDataOut(BaseModel):
+    service: ConsentItemOut
+    analytics: ConsentItemOut
+    ai_sharing: ConsentItemOut
+
+
+class ConsentsEnvelopeOut(BaseModel):
+    success: bool = True
+    data: ConsentsDataOut
+
+
+class ConsentToggleIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    accepted: bool
+    policy_version: Optional[str] = None
+
+
+class ConsentsUpdateIn(BaseModel):
+    """Chỉ cho phép cập nhật `analytics` và `ai_sharing`.
+
+    Tuân thủ API_CONTRACT mục 4.2: `service` không thể thu hồi qua endpoint này.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+    analytics: Optional[ConsentToggleIn] = None
+    ai_sharing: Optional[ConsentToggleIn] = None

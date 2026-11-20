@@ -1,31 +1,32 @@
-from fastapi import FastAPI, Request, status
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 import logging
 
-from app.core.config import settings
-from app.core.database import engine, Base
-from app.models import *  # import all models to register metadata
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.v1.auth import router as auth_router
-from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.ai import router as ai_router
-from app.api.v1.journals import router as journals_router
-from app.api.v1.dashboard import router as dashboard_router
+from app.api.v1.auth import router as auth_router
 from app.api.v1.community import router as community_router
-from app.api.v1.professionals import router as professionals_router
-from app.api.v1.tarot import router as tarot_router
+from app.api.v1.consents import router as consents_router
+from app.api.v1.dashboard import router as dashboard_router
+from app.api.v1.journals import router as journals_router
 from app.api.v1.numerology import router as numerology_router
+from app.api.v1.professionals import router as professionals_router
+from app.api.v1.questionnaires import router as questionnaires_router
+from app.api.v1.tarot import router as tarot_router
+from app.core.config import settings
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Initialize database schema
-Base.metadata.create_all(bind=engine)
+# Tuân thủ RULE mục 6.3.1: Không gọi Base.metadata.create_all() ở đây; quản lý schema qua Alembic.
+# Tuân thủ RULE mục 6.4.4: Tắt /docs, /redoc, /openapi.json khi ENV=production.
+is_production = settings.ENV == "production"
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    openapi_url=None if is_production else f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
     description="MIND TRACE AI - Vietnamese-first AI-powered mental wellness API platform.",
     version="1.0.0",
 )
@@ -41,6 +42,7 @@ app.add_middleware(
 
 # Register versioned API v1 routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
+app.include_router(consents_router, prefix=settings.API_V1_STR)
 app.include_router(questionnaires_router, prefix=settings.API_V1_STR)
 app.include_router(ai_router, prefix=settings.API_V1_STR)
 app.include_router(journals_router, prefix=settings.API_V1_STR)
@@ -65,7 +67,6 @@ def health_check():
 def root():
     return {
         "message": "Welcome to Mind Trace AI API",
-        "docs": "/docs",
+        "docs": None if is_production else "/docs",
         "api_v1": settings.API_V1_STR,
     }
-

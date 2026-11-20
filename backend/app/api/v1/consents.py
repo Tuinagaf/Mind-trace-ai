@@ -1,0 +1,29 @@
+"""Router quản lý quyền riêng tư và Consent (API_CONTRACT mục 4.1 & 4.2)."""
+
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+
+from app.core.deps import get_current_user, get_db
+from app.schemas.consents import ConsentsEnvelopeOut, ConsentsUpdateIn
+from app.services.consent_service import ConsentService
+
+router = APIRouter(prefix="/me", tags=["Privacy & Consents"])
+
+
+@router.get("/consents", response_model=ConsentsEnvelopeOut)
+def get_my_consents(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    data = ConsentService.get_consents(db, user_id=current_user.id)
+    return ConsentsEnvelopeOut(success=True, data=data)
+
+
+@router.put("/consents", response_model=ConsentsEnvelopeOut)
+def update_my_consents(
+    payload: ConsentsUpdateIn,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    data = ConsentService.update_consents(db, user_id=current_user.id, payload=payload)
+    return ConsentsEnvelopeOut(success=True, data=data)

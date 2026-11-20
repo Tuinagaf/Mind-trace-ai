@@ -1,0 +1,217 @@
+"""Bộ kiểm thử Phase 1 — Backend Privacy Foundation.
+
+Kiểm tra:
+1. Không còn fallback demo_user (trả 401 khi thiếu token).
+2. Mã hóa mức trường cho identity_vault và journal_entries.content.
+3. Nhật ký từ chối is_private=False (422) và ghi audit_log đồng bộ không chứa nội dung.
+4. Consent endpoints GET/PUT /api/v1/me/consents (từ chối sửa service).
+5. Bảng analytics_user_snapshots không có cột định danh trực tiếp (DI).
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.core.database import Base
+from app.core.deps import get_db
+from app.core.encryption import ENC_PREFIX, decrypt_field, encrypt_field, pseudonymize_user_id
+from app.core.security import create_access_token, get_password_hash
+from app.main import app
+from app.models import AnalyticsUserSnapshot, AuditLog, IdentityVault, JournalEntry, User, UserProfile
+from app.repositories.identity_vault_repository import IdentityVaultRepository
+
+
+@pytest.fixture()
+def test_db_session():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+        engine.dispose()
+
+
+@pytest.fixture()
+def test_client_and_user(test_db_session):
+    user = User(
+        email="syn_phase1@example.com",
+        hashed_password=get_password_hash("SyntheticStrongPass@2026"),
+        role="USER",
+        is_active=True,
+        is_verified=True,
+    )
+    test_db_session.add(user)
+    test_db_session.flush()
+    test_db_session.add(UserProfile(user_id=user.id, full_name="Thanh Vien Tong Hop P1"))
+    test_db_session.commit()
+    test_db_session.refresh(user)
+
+    def _override_get_db():
+        try:
+            yield test_db_session
+        finally:
+            pass
+
+    app.dependency_overrides[get_db] = _override_get_db
+    client = TestClient(app)
+    token = create_access_token(subject=user.id, role=user.role)
+    try:
+        yield client, user, token, test_db_session
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_no_demo_user_fallback_returns_401(test_client_and_user):
+    client, _user, _token, _db = test_client_and_user
+    for path in ["/api/v1/auth/me", "/api/v1/journals", "/api/v1/me/consents"]:
+        res = client.get(path)
+        assert res.status_code == 401, f"Expected 401 on {path}, got {res.status_code}"
+
+
+def test_field_level_encryption_and_identity_vault(test_db_session):
+    user = User(
+        email="vault_test@example.com",
+        hashed_password=get_password_hash("SyntheticStrongPass@2026"),
+        role="USER",
+    )
+    test_db_session.add(user)
+    test_db_session.flush()
+
+    secret_name = "Thanh Vien Tong Hop Vault"
+    secret_phone = "0900000000"
+    secret_cccd = "000000000001"
+
+    vault = IdentityVaultRepository.upsert_identity(
+        db=test_db_session,
+        user_id=user.id,
+        full_name=secret_name,
+        email="vault_test@example.com",
+        phone=secret_phone,
+        national_id=secret_cccd,
+    )
+    test_db_session.commit()
+
+    # Dữ liệu lưu trong DB phải đã mã hóa, không chứa văn bản thuần
+    raw_vault = test_db_session.query(IdentityVault).filter(IdentityVault.user_id == user.id).first()
+    assert raw_vault.full_name_encrypted.startswith(ENC_PREFIX)
+    assert secret_name not in raw_vault.full_name_encrypted
+    assert secret_phone not in raw_vault.phone_encrypted
+    assert secret_cccd not in raw_vault.national_id_encrypted
+
+    decrypted = IdentityVaultRepository.get_decrypted_identity(test_db_session, user.id)
+    assert decrypted["full_name"] == secret_name
+    assert decrypted["phone"] == secret_phone
+    assert decrypted["national_id"] == secret_cccd
+
+    # Kiểm tra helper encrypt/decrypt cơ bản
+    ct = encrypt_field("nội dung nhạy cảm")
+    assert ct.startswith(ENC_PREFIX)
+    assert "nội dung" not in ct
+    assert decrypt_field(ct) == "nội dung nhạy cảm"
+
+
+def test_journal_encryption_privacy_and_sync_audit(test_client_and_user):
+    client, user, token, db = test_client_and_user
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Từ chối is_private=False (RULE mục 1.5)
+    bad_res = client.post(
+        "/api/v1/journals",
+        headers=headers,
+        json={
+            "title": "Nhat ky cong khai",
+            "content": "Khong duoc phep",
+            "is_private": False,
+        },
+    )
+    assert bad_res.status_code == 422
+
+    # 2. Tạo nhật ký hợp lệ -> lưu mã hóa trong DB, trả văn bản gốc cho chủ sở hữu
+    secret_text = "Hom nay toi cam thay lo lang ve ap luc hoc tap."
+    res = client.post(
+        "/api/v1/journals",
+        headers=headers,
+        json={
+            "title": "Buoi toi yen tinh",
+            "content": secret_text,
+            "mood_score": 4,
+            "mood_tag": "Binh yen",
+            "tags": ["tho-sau"],
+            "is_private": True,
+        },
+    )
+    assert res.status_code == 201
+    body = res.json()
+    assert body["content"] == secret_text
+    assert body["is_private"] is True
+
+    raw_entry = db.query(JournalEntry).filter(JournalEntry.id == body["id"]).first()
+    assert raw_entry.content.startswith(ENC_PREFIX)
+    assert secret_text not in raw_entry.content
+
+    # 3. Kiểm tra audit log đồng bộ đã được ghi và không chứa nội dung nhật ký
+    logs = db.query(AuditLog).filter(AuditLog.user_id == user.id, AuditLog.action == "journal_created").all()
+    assert len(logs) == 1
+    assert secret_text not in (logs[0].details_json or "")
+
+
+def test_consent_endpoints(test_client_and_user):
+    client, user, token, db = test_client_and_user
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Đọc mặc định
+    r_get = client.get("/api/v1/me/consents", headers=headers)
+    assert r_get.status_code == 200
+    data = r_get.json()["data"]
+    assert data["service"]["accepted"] is True
+    assert data["analytics"]["accepted"] is False
+    assert data["ai_sharing"]["accepted"] is False
+
+    # Cập nhật analytics & ai_sharing
+    r_put = client.put(
+        "/api/v1/me/consents",
+        headers=headers,
+        json={
+            "analytics": {"accepted": True},
+            "ai_sharing": {"accepted": True},
+        },
+    )
+    assert r_put.status_code == 200
+    updated = r_put.json()["data"]
+    assert updated["analytics"]["accepted"] is True
+    assert updated["ai_sharing"]["accepted"] is True
+
+    # Không cho phép gửi trường `service` (extra="forbid" -> 422)
+    r_bad = client.put(
+        "/api/v1/me/consents",
+        headers=headers,
+        json={"service": {"accepted": False}},
+    )
+    assert r_bad.status_code == 422
+
+    # Kiểm tra audit log đã ghi
+    audit = db.query(AuditLog).filter(AuditLog.user_id == user.id, AuditLog.action == "consent_updated").first()
+    assert audit is not None
+
+
+def test_analytics_schema_has_no_direct_identifiers():
+    cols = set(AnalyticsUserSnapshot.__table__.columns.keys())
+    forbidden_di_cols = {"user_id", "email", "full_name", "phone", "national_id", "date_of_birth", "address"}
+    assert cols.isdisjoint(forbidden_di_cols), f"Analytics table must not contain DI columns: {cols & forbidden_di_cols}"
+
+    sub1 = pseudonymize_user_id("user-abc-123")
+    sub2 = pseudonymize_user_id("user-abc-123")
+    sub3 = pseudonymize_user_id("user-xyz-999")
+    assert len(sub1) == 64
+    assert sub1 == sub2
+    assert sub1 != sub3
+    assert "user-abc-123" not in sub1

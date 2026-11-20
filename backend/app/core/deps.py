@@ -1,12 +1,12 @@
-from typing import Generator, Optional, List
-from fastapi import Depends, HTTPException, status, Request
+from typing import Generator, List, Optional
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
 from jose import jwt
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.database import SessionLocal
-from app.models.models import User, UserProfile
+from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(
     tokenUrl=f"{settings.API_V1_STR}/auth/login",
@@ -26,10 +26,8 @@ def get_token_from_request(
     request: Request,
     bearer_token: Optional[str] = Depends(oauth2_scheme),
 ) -> Optional[str]:
-    # Check Authorization header first
     if bearer_token:
         return bearer_token
-    # Check HTTP-only cookie
     cookie_token = request.cookies.get("access_token")
     if cookie_token:
         if cookie_token.startswith("Bearer "):
@@ -42,6 +40,10 @@ def get_current_user(
     token: Optional[str] = Depends(get_token_from_request),
     db: Session = Depends(get_db),
 ) -> User:
+    """Xác thực người dùng từ JWT.
+
+    Tuân thủ RULE mục 6.4.1: tuyệt đối không fallback về tài khoản demo khi thiếu token.
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Không thể xác thực thông tin tài khoản. Vui lòng đăng nhập lại.",
@@ -49,21 +51,22 @@ def get_current_user(
     )
 
     if not token:
-        # Fallback to demo user for easy inspection if configured
-        demo_user = db.query(User).filter(User.email == "demo@mindtrace.ai").first()
-        if demo_user:
-            return demo_user
         raise credentials_exception
 
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        user_id: str = payload.get("sub")
+        user_id: Optional[str] = payload.get("sub")
         if user_id is None:
             raise credentials_exception
     except Exception:
         raise credentials_exception
 
-    user = db.query(User).filter(User.id == user_id).first()
+    user = (
+        db.query(User)
+        .options(joinedload(User.profile))
+        .filter(User.id == user_id, User.is_active == True)  # noqa: E712
+        .first()
+    )
     if user is None:
         raise credentials_exception
     return user
@@ -79,4 +82,3 @@ def require_role(allowed_roles: List[str]):
         return current_user
 
     return role_checker
-

@@ -1,33 +1,43 @@
-from app.models.models import (
-    User,
-    UserRoleEnum,
-    UserProfile,
+from app.models.base import Base, generate_uuid, utc_now
+from app.models.clinical import (
     Questionnaire,
     QuestionnaireQuestion,
     QuestionnaireResponse,
     ScreeningResult,
-    EmotionCheckin,
-    JournalEntry,
-    AIAnalysis,
-    CommunityPost,
+)
+from app.models.community import (
     CommunityComment,
+    CommunityPost,
     CommunityReaction,
     CommunityReport,
-    Professional,
-    ProfessionalVerification,
-    Appointment,
-    Conversation,
-    Message,
-    TarotReading,
-    NumerologyProfile,
-    Notification,
-    AuditLog,
 )
+from app.models.companion import Conversation, Message
+from app.models.privacy import AnalyticsUserSnapshot, UserConsent
+from app.models.professional import Appointment, Professional, ProfessionalVerification
+from app.models.reflection import NumerologyProfile, TarotReading
+from app.models.system import AuditLog, Notification
+from app.models.user import (
+    DeviceToken,
+    IdentityVault,
+    RefreshToken,
+    User,
+    UserProfile,
+    UserRoleEnum,
+)
+from app.models.wellness import AIAnalysis, EmotionCheckin, JournalEntry
 
 __all__ = [
-    "User",
+    "Base",
+    "generate_uuid",
+    "utc_now",
     "UserRoleEnum",
+    "User",
     "UserProfile",
+    "IdentityVault",
+    "RefreshToken",
+    "DeviceToken",
+    "UserConsent",
+    "AnalyticsUserSnapshot",
     "Questionnaire",
     "QuestionnaireQuestion",
     "QuestionnaireResponse",
@@ -49,4 +59,3 @@ __all__ = [
     "Notification",
     "AuditLog",
 ]
-
