@@ -6,6 +6,7 @@ Create Date: 2026-11-20
 """
 
 from typing import Sequence, Union
+import os
 import uuid
 
 from alembic import op
@@ -110,8 +111,16 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Khôi phục users.email và user_profiles.full_name bằng cách giải mã từ identity_vault.
 
-    Yêu cầu FIELD_ENCRYPTION_KEY hợp lệ (xem docs/DOWNGRADE.md).
+    Chặn trên production trừ khi có ALLOW_DI_PLAINTEXT_DOWNGRADE=true (xem docs/DOWNGRADE.md).
     """
+    env = os.getenv("ENV", "development").strip().lower()
+    allow_prod = os.getenv("ALLOW_DI_PLAINTEXT_DOWNGRADE", "").strip().lower() == "true"
+    if env == "production" and not allow_prod:
+        raise RuntimeError(
+            "BỊ CHẶN: Không cho phép downgrade 0002 trên ENV=production vì sẽ đưa DI dạng rõ trở lại database. "
+            "Nếu xử lý sự cố khẩn cấp, hãy xem docs/DOWNGRADE.md và đặt ALLOW_DI_PLAINTEXT_DOWNGRADE=true."
+        )
+
     bind = op.get_bind()
     insp = sa.inspect(bind)
     user_cols = {c["name"] for c in insp.get_columns("users")}

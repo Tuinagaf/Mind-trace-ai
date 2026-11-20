@@ -15,7 +15,21 @@ Migration `0002_phase1_blind_index` thực hiện:
    - Quá trình `downgrade` sẽ **dừng lại và báo lỗi** (`RuntimeError` / `ValueError` / `InvalidToken`) để tránh ghi đè dữ liệu rác hoặc mất vĩnh viễn thông tin định danh.
    - **CẢNH BÁO MẤT DỮ LIỆU:** Nếu làm mất `FIELD_ENCRYPTION_KEY`, toàn bộ dữ liệu trong `identity_vault` (email, họ tên, ngày sinh, liên hệ khẩn cấp) và `journal_entries.content` sẽ **KHÔNG THỂ GIẢI MÃ** để khôi phục về dạng rõ — đồng nghĩa **mất dữ liệu vĩnh viễn**.
 
-### Lệnh thực thi mẫu trên bản sao
+### Hậu quả khi chạy `downgrade` & Chặn bảo vệ trên Production
+- **Hậu quả bảo mật:** Khi hạ xuống `0001_phase1_privacy`, toàn bộ dữ liệu định danh trực tiếp (**DI dạng rõ**: `email`, `full_name`, `date_of_birth`, `emergency_contact`) sẽ **trở lại các bảng `users` và `user_profiles` dưới dạng văn bản thuần**, làm mất lớp bảo vệ mã hóa mức trường.
+- **Cơ chế chặn trên Production:** Migration `0002` tự động **chặn và báo lỗi dừng ngay lập tức** nếu `ENV=production` mà không có `ALLOW_DI_PLAINTEXT_DOWNGRADE=true`.
+
+### Quy trình xử lý sự cố nếu bắt buộc phải `downgrade` trên Production
+1. **Bật chế độ bảo trì (Maintenance Mode)** và tạm dừng toàn bộ worker/API ghi dữ liệu.
+2. **Sao lưu (Backup) toàn bộ database** và xác minh bản sao lưu nguyên vẹn trước khi thao tác.
+3. Đảm bảo `FIELD_ENCRYPTION_KEY` khớp đúng với dữ liệu đang lưu.
+4. Chỉ truyền biến `ALLOW_DI_PLAINTEXT_DOWNGRADE=true` **tạm thời cho đúng 1 lệnh** trong terminal, **không lưu vào `.env`**:
+   ```bash
+   ENV=production ALLOW_DI_PLAINTEXT_DOWNGRADE=true alembic downgrade 0001_phase1_privacy
+   ```
+5. Ngay sau khi xử lý xong sự cố, chạy lại `alembic upgrade head` để loại bỏ DI dạng rõ, kiểm tra log truy cập và đánh giá nhu cầu xoay vòng khóa (`FIELD_ENCRYPTION_KEY`).
+
+### Lệnh thực thi mẫu trên bản sao (dev/test)
 ```bash
 cd backend
 cp mind_trace_phase1_test.db mind_trace_downgrade_check.db
