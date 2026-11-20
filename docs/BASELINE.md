@@ -141,12 +141,23 @@ cd backend && .venv-mac/bin/python -m pytest -v
 | `journals` | `1B-i` | `2.50 / 3.18 / 3.73 / 4.98` | `2.54 / 2.88 / 3.19 / 3.48` | `2.47 / 2.90 / 3.29 / 3.58` | `2.88–3.18ms` | **Không khác biệt có ý nghĩa** *(giao nhau ở 2.98–3.18ms)* |
 | `journals` | `1B-ii` | `2.76 / 3.27 / 3.80 / 3.96` | `2.69 / 2.98 / 3.44 / 4.82` | `2.65 / 3.37 / 3.66 / 4.20` | `2.98–3.37ms` | — |
 
-#### Phân tích Outlier `max = 15.05ms` của `journals` & Chi phí Middleware
+#### Phân tích Outlier `max = 15.05ms` của `journals`, Chi phí Middleware & Microbenchmark Cursor
 - **Outlier `15.05ms`:** Trong 3 lần lặp lại trên `uvicorn+httpx`, `max` của `journals` (`1B-ii`) chỉ ở mức `3.96ms`, `4.82ms`, `4.20ms`. Vậy `15.05ms` ở lần đo trước là **nhiễu đơn lẻ (GC / OS scheduling)**, không mang tính hệ thống.
-- **Chi phí Middleware (`uvicorn+httpx`, 3 × 50 vòng):**
-  - `GET /health` (không qua đọc/bọc lại body JSON): p50 `0.76–0.81ms`.
-  - `GET /api/v1/auth/me` (qua `EnvelopeAndRequestIDMiddleware` + 1 query auth + decrypt `identity_vault`): p50 `2.09–2.53ms`.
-  - **Mô tả:** `EnvelopeAndRequestIDMiddleware` đọc `response.body_iterator`, `json.loads()` rồi serialize lại `JSONResponse`. Đề xuất tối ưu (không đọc/ghi body 2 lần) được ghi vào `DECISIONS.md` (`D-17`), chưa sửa code trong bước này.
+- **Xác nhận `/health` & Đính chính báo cáo trước:** `/health` **CÓ** đi qua `EnvelopeAndRequestIDMiddleware` (bằng chứng: header `X-Request-ID` luôn có mặt trên `/health`), chỉ bỏ qua bước đọc/bọc lại JSON body. Do đó, phép so sánh `/health` với `/api/v1/auth/me` ở lần báo cáo trước là **so sánh sai** (vì `/api/v1/auth/me` còn kèm truy vấn DB + giải mã `identity_vault`).
+- **Đo chi phí Middleware đúng cách (`/api/v1/ping` trả `ok({"pong": True})`, `uvicorn+httpx`, 3 × 50 vòng):**
+  - *Không có `EnvelopeAndRequestIDMiddleware`:* `[(0.42/0.54/0.82/0.89), (0.46/0.55/0.78/1.09), (0.45/0.58/0.74/0.85)]` → p50 `0.54–0.58ms`.
+  - *Có `EnvelopeAndRequestIDMiddleware`:* `[(0.55/0.72/0.90/1.18), (0.61/0.70/1.00/1.12), (0.65/0.85/1.19/2.39)]` → p50 `0.70–0.85ms`.
+  - **Chi phí middleware thực tế:** `~0.16–0.27ms` (khác biệt có hệ thống do `BaseHTTPMiddleware` đọc `body_iterator`, `json.loads()` và serialize lại `JSONResponse`).
+- **Microbenchmark Cursor (`10.000` vòng) & Phân tích chênh `~0.5ms` của `journals` (`TestClient`):**
+  - `encode_cursor`: trung bình `0.00514ms` (`5.14µs`).
+  - `decode_cursor`: trung bình `0.00700ms` (`7.00µs`).
+  - Số lần gọi HMAC mỗi request `GET /api/v1/journals`: `1` lần `encode_cursor` ở trang đầu (`~0.005ms`), `1` `decode_cursor` + `1` `encode_cursor` ở trang tiếp (`~0.012ms`).
+  - **Kết luận:** Chi phí HMAC của cursor chỉ chiếm `~0.005–0.012ms` (`~1–2.4%`) trong mức chênh `~0.5ms` trên `TestClient`; phần chênh còn lại có **nguyên nhân chưa xác định**.
+
+### 4.7. Kiểm Tra UI (Do Người Dùng Thực Hiện — Để Trống Chờ Kết Quả Thật)
+- Có thông báo `"Danh sách đã được làm mới."` không: *(Chờ người dùng điền)*
+- Có tải lại 20 bản ghi đầu không: *(Chờ người dùng điền)*
+- Có lỗi kỹ thuật nào hiện ra không: *(Chờ người dùng điền)*
 
 ---
 
