@@ -1,8 +1,10 @@
 """Repository cho bảng `community_*` sử dụng `joinedload` để loại bỏ N+1 queries (RULE mục 6.2.3)."""
 
 import json
-from typing import List, Optional
+from datetime import datetime
+from typing import List, Optional, Tuple
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.community import CommunityComment, CommunityPost, CommunityReport
@@ -11,14 +13,28 @@ from app.models.user import User
 
 class CommunityRepository:
     @staticmethod
-    def list_posts(db: Session, skip: int = 0, limit: int = 20) -> List[CommunityPost]:
-        return (
+    def list_posts(
+        db: Session,
+        limit: int = 20,
+        cursor: Optional[Tuple[datetime, str]] = None,
+    ) -> List[CommunityPost]:
+        q = (
             db.query(CommunityPost)
             .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
             .filter(CommunityPost.is_flagged == False)  # noqa: E712
-            .order_by(CommunityPost.created_at.desc())
-            .offset(skip)
-            .limit(limit)
+        )
+        if cursor is not None:
+            cursor_t, cursor_i = cursor
+            cursor_t_cmp = cursor_t.replace(tzinfo=None) if cursor_t.tzinfo else cursor_t
+            q = q.filter(
+                or_(
+                    CommunityPost.created_at < cursor_t_cmp,
+                    and_(CommunityPost.created_at == cursor_t_cmp, CommunityPost.id < cursor_i),
+                )
+            )
+        return (
+            q.order_by(CommunityPost.created_at.desc(), CommunityPost.id.desc())
+            .limit(limit + 1)
             .all()
         )
 

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -11,14 +13,13 @@ router = APIRouter(prefix="/journals", tags=["Personal Journal"])
 
 @router.get("")
 def get_journals(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(50, ge=1, le=100),
+    cursor: Optional[str] = Query(None),
+    limit: int = Query(20, ge=1, le=50),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    data = JournalService.list_journals(db, user_id=current_user.id, skip=skip, limit=limit)
-    # Placeholder next_cursor=None ở bước 1B-i; cursor thật sẽ implement ở 1B-ii
-    return ok(data, meta={"next_cursor": None})
+    data, next_cursor = JournalService.list_journals(db, user_id=current_user.id, limit=limit, cursor=cursor)
+    return ok(data, meta={"next_cursor": next_cursor})
 
 
 @router.post("", response_model=JournalOut, status_code=status.HTTP_201_CREATED)

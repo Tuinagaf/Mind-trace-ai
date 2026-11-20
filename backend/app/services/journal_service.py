@@ -1,11 +1,12 @@
 """Service xử lý nhật ký riêng tư: mã hóa mức trường, kiểm tra quyền sở hữu và audit đồng bộ."""
 
 import json
-from typing import List
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.encryption import decrypt_field
 from app.repositories.audit_repository import AuditRepository
 from app.repositories.journal_repository import JournalRepository
@@ -29,10 +30,20 @@ def _to_journal_out(entry) -> JournalOut:
 
 class JournalService:
     @staticmethod
-    def list_journals(db: Session, user_id: str, skip: int = 0, limit: int = 50) -> List[JournalOut]:
-        entries = JournalRepository.list_by_user(db, user_id=user_id, skip=skip, limit=limit)
+    def list_journals(
+        db: Session,
+        user_id: str,
+        limit: int = 20,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[JournalOut], Optional[str]]:
+        parsed_cursor = decode_cursor(cursor) if cursor else None
+        rows = JournalRepository.list_by_user(db, user_id=user_id, limit=limit, cursor=parsed_cursor)
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id) if has_more and page_rows else None
+
         # Chuyển đổi sang DTO trước khi commit để tránh SQLAlchemy expire_on_commit gây N+1 SELECT
-        result = [_to_journal_out(e) for e in entries]
+        result = [_to_journal_out(e) for e in page_rows]
         AuditRepository.record(
             db=db,
             user_id=user_id,
@@ -41,7 +52,7 @@ class JournalService:
             metadata={"count": len(result)},
         )
         db.commit()
-        return result
+        return result, next_cursor
 
     @staticmethod
     def create_journal(db: Session, user_id: str, payload: JournalCreate) -> JournalOut:

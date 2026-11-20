@@ -1,8 +1,10 @@
 """Repository cho bảng `journal_entries` (mã hóa mức trường cho `content`, chỉ truy cập theo `user_id`)."""
 
 import json
-from typing import List, Optional
+from datetime import datetime
+from typing import List, Optional, Tuple
 
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.encryption import encrypt_field
@@ -11,13 +13,26 @@ from app.models.wellness import JournalEntry
 
 class JournalRepository:
     @staticmethod
-    def list_by_user(db: Session, user_id: str, skip: int = 0, limit: int = 50) -> List[JournalEntry]:
+    def list_by_user(
+        db: Session,
+        user_id: str,
+        limit: int = 20,
+        cursor: Optional[Tuple[datetime, str]] = None,
+    ) -> List[JournalEntry]:
+        q = db.query(JournalEntry).filter(JournalEntry.user_id == user_id)
+        if cursor is not None:
+            cursor_t, cursor_i = cursor
+            # SQLite lưu DateTime naive UTC nếu không có tzinfo, chuẩn hóa để so sánh nhất quán
+            cursor_t_cmp = cursor_t.replace(tzinfo=None) if cursor_t.tzinfo else cursor_t
+            q = q.filter(
+                or_(
+                    JournalEntry.created_at < cursor_t_cmp,
+                    and_(JournalEntry.created_at == cursor_t_cmp, JournalEntry.id < cursor_i),
+                )
+            )
         return (
-            db.query(JournalEntry)
-            .filter(JournalEntry.user_id == user_id)
-            .order_by(JournalEntry.created_at.desc())
-            .offset(skip)
-            .limit(limit)
+            q.order_by(JournalEntry.created_at.desc(), JournalEntry.id.desc())
+            .limit(limit + 1)
             .all()
         )
 

@@ -1,11 +1,12 @@
 """Service cộng đồng sử dụng CommunityRepository (joinedload chống N+1)."""
 
 import json
-from typing import List
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.cursor import decode_cursor, encode_cursor
 from app.core.encryption import decrypt_field
 from app.repositories.community_repository import CommunityRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
@@ -13,10 +14,19 @@ from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPos
 
 class CommunityService:
     @staticmethod
-    def list_posts(db: Session, skip: int = 0, limit: int = 20) -> List[CommunityPostOut]:
-        posts = CommunityRepository.list_posts(db, skip=skip, limit=limit)
+    def list_posts(
+        db: Session,
+        limit: int = 20,
+        cursor: Optional[str] = None,
+    ) -> Tuple[List[CommunityPostOut], Optional[str]]:
+        parsed_cursor = decode_cursor(cursor) if cursor else None
+        rows = CommunityRepository.list_posts(db, limit=limit, cursor=parsed_cursor)
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id) if has_more and page_rows else None
+
         out = []
-        for p in posts:
+        for p in page_rows:
             if p.is_anonymous:
                 author_name = "Thành viên Ẩn danh"
             elif p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
@@ -37,7 +47,7 @@ class CommunityService:
                     created_at=p.created_at,
                 )
             )
-        return out
+        return out, next_cursor
 
     @staticmethod
     def create_post(db: Session, user_id: str, full_name: str, payload: CommunityPostCreate) -> CommunityPostOut:

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -12,13 +14,12 @@ router = APIRouter(prefix="/community", tags=["Social Community"])
 
 @router.get("/posts")
 def get_posts(
-    skip: int = Query(0, ge=0),
-    limit: int = Query(20, ge=1, le=100),
+    cursor: Optional[str] = Query(None),
+    limit: int = Query(20, ge=1, le=50),
     db: Session = Depends(get_db),
 ):
-    data = CommunityService.list_posts(db, skip=skip, limit=limit)
-    # Placeholder next_cursor=None ở bước 1B-i; cursor thật sẽ implement ở 1B-ii
-    return ok(data, meta={"next_cursor": None})
+    data, next_cursor = CommunityService.list_posts(db, limit=limit, cursor=cursor)
+    return ok(data, meta={"next_cursor": next_cursor})
 
 
 @router.post("/posts", response_model=CommunityPostOut, status_code=status.HTTP_201_CREATED)

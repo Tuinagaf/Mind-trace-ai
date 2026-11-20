@@ -34,6 +34,8 @@ export default function JournalPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isUsingApi, setIsUsingApi] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function JournalPage() {
       if (!isAuthenticated) return;
       setIsLoading(true);
       try {
-        const { data } = await apiClient.getWithMeta<any[]>("/journals");
+        const { data, meta } = await apiClient.getWithMeta<any[]>("/journals?limit=20");
         if (Array.isArray(data) && data.length > 0 && isMounted) {
           const mapped: JournalEntry[] = data.map((d: any) => ({
             id: d.id,
@@ -67,6 +69,7 @@ export default function JournalPage() {
             updatedAt: d.updated_at,
           }));
           setEntries(mapped);
+          setNextCursor(meta?.next_cursor ?? null);
           setIsUsingApi(true);
         }
       } catch (err) {
@@ -90,6 +93,45 @@ export default function JournalPage() {
       isMounted = false;
     };
   }, [isAuthenticated]);
+
+  const handleLoadMore = async () => {
+    if (!nextCursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const { data, meta } = await apiClient.getWithMeta<any[]>(
+        `/journals?limit=20&cursor=${encodeURIComponent(nextCursor)}`
+      );
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped: JournalEntry[] = data.map((d: any) => ({
+          id: d.id,
+          title: d.title,
+          content: d.content,
+          moodScore: d.mood_score,
+          moodTag: d.mood_tag,
+          tags: d.tags || [],
+          isPrivate: d.is_private,
+          createdAt: d.created_at,
+          updatedAt: d.updated_at,
+        }));
+        setEntries((prev) => {
+          const existingIds = new Set(prev.map((item) => item.id));
+          return [...prev, ...mapped.filter((item) => !existingIds.has(item.id))];
+        });
+      }
+      setNextCursor(meta?.next_cursor ?? null);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setFeedbackMsg(err.message);
+        }
+      }
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
 
   const handleOpenNew = () => {
     setTitle("");
@@ -522,6 +564,18 @@ export default function JournalPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+      {isUsingApi && nextCursor && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={isLoadingMore}
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] border border-[#302848] text-[#F7F5FF] hover:border-[#6457E8] disabled:opacity-50 transition-colors"
+          >
+            {isLoadingMore ? "Đang tải thêm..." : "Tải thêm"}
+          </button>
         </div>
       )}
       <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />

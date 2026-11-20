@@ -1,7 +1,10 @@
 import json
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
+
+from app.core.cursor import decode_cursor, encode_cursor
 
 from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field
@@ -96,16 +99,31 @@ def book_appointment(
 
 @router.get("/user/appointments")
 def get_user_appointments(
+    cursor: Optional[str] = Query(None),
+    limit: int = Query(20, ge=1, le=50),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    apts = (
+    parsed_cursor = decode_cursor(cursor) if cursor else None
+    q = (
         db.query(Appointment)
         .options(joinedload(Appointment.professional).joinedload(Professional.user).joinedload(User.identity_vault))
         .filter(Appointment.user_id == current_user.id)
-        .order_by(Appointment.created_at.desc())
-        .all()
     )
+    if parsed_cursor is not None:
+        cursor_t, cursor_i = parsed_cursor
+        cursor_t_cmp = cursor_t.replace(tzinfo=None) if cursor_t.tzinfo else cursor_t
+        q = q.filter(
+            or_(
+                Appointment.created_at < cursor_t_cmp,
+                and_(Appointment.created_at == cursor_t_cmp, Appointment.id < cursor_i),
+            )
+        )
+    rows = q.order_by(Appointment.created_at.desc(), Appointment.id.desc()).limit(limit + 1).all()
+    has_more = len(rows) > limit
+    apts = rows[:limit]
+    next_cursor = encode_cursor(apts[-1].created_at, apts[-1].id) if has_more and apts else None
+
     out = []
     for a in apts:
         pro_name = _get_pro_name(a.professional)
@@ -121,4 +139,4 @@ def get_user_appointments(
                 created_at=a.created_at,
             )
         )
-    return ok(out, meta={"next_cursor": None})
+    return ok(out, meta={"next_cursor": next_cursor})
