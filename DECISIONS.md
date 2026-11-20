@@ -86,17 +86,15 @@
 
 - **Trạng thái:** Chờ duyệt
 - **1. Múi giờ `X-Timezone` với SQLite:**
-  - *Quyết định đề xuất:* Xử lý chuyển múi giờ IANA (`X-Timezone`, fallback `Asia/Ho_Chi_Minh`) **ở tầng ứng dụng** bằng `zoneinfo.ZoneInfo` sau khi SQLite lọc theo cửa sổ UTC mở rộng (`[start_utc - 1 ngày, end_utc + 1 ngày]`).
-  - *Lý do:* SQLite không có bảng múi giờ IANA tích hợp cho `datetime(...)` (chỉ hỗ trợ offset cố định hoặc `localtime` theo máy chủ), nên nhóm theo ngày tại tầng SQL sẽ sai ranh giới ngày với các múi giờ khác nhau.
-- **2. `weekly_mood_average`:**
-  - Trả `null` (`None`) khi không có check-in nào trong cửa sổ 7 ngày gần nhất (không trả số giả `3.8`).
+  - Mặc định `Asia/Ho_Chi_Minh` khi thiếu hoặc rỗng; trả **`422 VALIDATION_ERROR`** khi tên múi giờ IANA không hợp lệ.
+  - Xử lý chuyển múi giờ IANA **ở tầng ứng dụng** bằng `zoneinfo.ZoneInfo` sau khi SQLite lọc theo cửa sổ UTC mở rộng (`[start_utc - 1 ngày, end_utc + 1 ngày]`), vì SQLite không hỗ trợ tên múi giờ IANA trong `datetime()`.
+- **2. `checkins_count` và `weekly_mood_average`:**
+  - `checkins_count`: đếm số check-in trong **7 ngày gần nhất** theo `X-Timezone` (`0` khi rỗng, bỏ `max(count, 14)`).
+  - `weekly_mood_average`: trả **`null`** (`None`) khi không có check-in nào trong 7 ngày gần nhất (không trả số giả `3.8`).
 - **3. `mood_trends` và trường `stress`:**
-  - Ba phương án:
-    1. **Bỏ `stress` khỏi contract** (cần sửa `API_CONTRACT` và cập nhật biểu đồ frontend `EmotionalTrendCharts`).
-    2. **Tính `stress` từ `energy_level`** (ví dụ suy diễn từ `EmotionCheckin.energy_level`, rủi ro lệch nghĩa lâm sàng/tâm lý vì năng lượng thấp không đồng nghĩa với stress cao).
-    3. **Giữ trường `stress` và trả `null`** khi chưa có cột/nguồn dữ liệu stress chuyên biệt.
-  - *Khuyến nghị:* **Phương án 3 (`stress: null`)** để giữ tương thích schema hiện có và tránh suy diễn sai dữ liệu từ `energy_level`. **Chưa tự chọn — chờ duyệt.**
-- **4. `emotion_distribution` (làm tròn và tổng ≠ 100%):**
-  - Tính tỷ lệ phần trăm thực (`count_i / total * 100`), lấy phần nguyên và phân bổ phần dư còn thiếu (`100 - sum(floor)`) theo **phương pháp Largest Remainder (Hamilton)** (ưu tiên các nhóm có phần thập phân lớn nhất) để tổng phần trăm luôn đúng `100%` khi `total > 0`; trả `[]` khi `total == 0`.
+  - `mood_trends`: luôn trả đủ **7 phần tử** (7 ngày gần nhất theo `X-Timezone`, ngày ISO `YYYY-MM-DD`), `mood` trả `null` nếu ngày đó thiếu check-in.
+  - `stress`: kiểm kê frontend cho thấy `EmotionalTrendCharts.tsx` (dòng 69, 116) vẫn đang render `dataKey="stress"`. Vì vậy giữ trường `stress` ở trạng thái **deprecated (hạn gỡ bỏ: Phase 2)** và trả **`null`** (không suy diễn từ `energy_level`).
+- **4. `emotion_distribution` (làm tròn, tổng = 100%, tie-break ổn định):**
+  - Trả `[]` khi không có check-in nào trong 7 ngày; khi có dữ liệu, làm tròn phần trăm về số nguyên theo **Largest Remainder (Hamilton)** để tổng luôn bằng `100`, thứ tự ổn định khi hòa (`count` giảm dần, `key` alphabet tăng dần).
 - **5. Cache:**
-  - **Không làm cache trong `1B-iii`** (truy vấn trực tiếp SQLite/SQLAlchemy, chỉ xét lại nếu `p95 > 10ms` ở `1C`/Phase 2).
+  - **Không làm cache trong `1B-iii`** (chỉ xét lại nếu `p95 > 10ms`).
