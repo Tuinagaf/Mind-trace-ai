@@ -83,44 +83,49 @@ class DashboardService:
         now_utc = datetime.now(timezone.utc)
         today_local = now_utc.astimezone(tz).date()
         window_days = [today_local - timedelta(days=offset) for offset in range(6, -1, -1)]
-        day_set = set(window_days)
-
-        # Expanded UTC window by ±1 day to let Python map exact local date boundaries
+        start_day = window_days[0].isoformat()
+        end_day = window_days[-1].isoformat()
         since_utc = datetime.combine(window_days[0] - timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc).replace(tzinfo=None)
-        rows = DashboardRepository.get_checkins_since(db, user_id, since_utc)
 
-        moods_by_day: Dict[Any, List[int]] = defaultdict(list)
-        stress_by_day: Dict[Any, List[int]] = defaultdict(list)
-        all_moods: List[int] = []
+        agg_rows = DashboardRepository.get_daily_aggregates(db, user_id, start_day, end_day)
+
+        mood_sum_by_day: Dict[str, int] = defaultdict(int)
+        mood_cnt_by_day: Dict[str, int] = defaultdict(int)
+        stress_sum_by_day: Dict[str, int] = defaultdict(int)
+        stress_cnt_by_day: Dict[str, int] = defaultdict(int)
+        total_mood_sum = 0
+        checkins_count = 0
         label_counts: Counter[Tuple[str, str]] = Counter()
 
-        for mood_score, stress_level, mood_label, created_at in rows:
-            dt = created_at
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            local_date = dt.astimezone(tz).date()
-            if local_date not in day_set:
+        for local_day_str, mood_label, m_sum, m_cnt, s_sum, s_cnt in agg_rows:
+            if not local_day_str:
                 continue
-            moods_by_day[local_date].append(mood_score)
-            all_moods.append(mood_score)
-            if stress_level is not None:
-                stress_by_day[local_date].append(stress_level)
-            label_counts[_normalize_emotion(mood_label)] += 1
+            m_sum_i = int(m_sum or 0)
+            m_cnt_i = int(m_cnt or 0)
+            s_sum_i = int(s_sum or 0)
+            s_cnt_i = int(s_cnt or 0)
+            mood_sum_by_day[local_day_str] += m_sum_i
+            mood_cnt_by_day[local_day_str] += m_cnt_i
+            stress_sum_by_day[local_day_str] += s_sum_i
+            stress_cnt_by_day[local_day_str] += s_cnt_i
+            total_mood_sum += m_sum_i
+            checkins_count += m_cnt_i
+            label_counts[_normalize_emotion(mood_label)] += m_cnt_i
 
-        checkins_count = len(all_moods)
         weekly_mood_average = (
-            round(sum(all_moods) / checkins_count, 1) if checkins_count > 0 else None
+            round(total_mood_sum / checkins_count, 1) if checkins_count > 0 else None
         )
 
         mood_trends: List[Dict[str, Any]] = []
         for d in window_days:
-            day_moods = moods_by_day.get(d, [])
-            day_stresses = stress_by_day.get(d, [])
+            d_str = d.isoformat()
+            m_cnt = mood_cnt_by_day.get(d_str, 0)
+            s_cnt = stress_cnt_by_day.get(d_str, 0)
             mood_trends.append(
                 {
-                    "date": d.isoformat(),
-                    "mood": round(sum(day_moods) / len(day_moods), 1) if day_moods else None,
-                    "stress": round(sum(day_stresses) / len(day_stresses), 1) if day_stresses else None,
+                    "date": d_str,
+                    "mood": round(mood_sum_by_day[d_str] / m_cnt, 1) if m_cnt > 0 else None,
+                    "stress": round(stress_sum_by_day[d_str] / s_cnt, 1) if s_cnt > 0 else None,
                 }
             )
 
@@ -147,6 +152,7 @@ class DashboardService:
             }
 
         # Conversation stress estimation (7 days, non-crisis, both before & after non-null)
+        day_set = set(window_days)
         conv_rows = DashboardRepository.get_conversation_stress_signals_since(db, user_id, since_utc)
         conv_sessions: Dict[str, Dict[str, Any]] = {}
         for conv_id, phase, score_1_5, is_crisis, created_at in conv_rows:

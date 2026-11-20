@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import List, Optional, Tuple
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.models import ConversationStressSignal, EmotionCheckin, ScreeningResult
@@ -7,20 +8,28 @@ from app.models.models import ConversationStressSignal, EmotionCheckin, Screenin
 
 class DashboardRepository:
     @staticmethod
-    def get_checkins_since(
-        db: Session, user_id: str, since_utc: datetime
-    ) -> List[Tuple[int, Optional[int], str, datetime]]:
+    def get_daily_aggregates(
+        db: Session,
+        user_id: str,
+        start_day: str,
+        end_day: str,
+    ) -> List[Tuple[str, str, int, int, int, int]]:
         return (
             db.query(
-                EmotionCheckin.mood_score,
-                EmotionCheckin.stress_level,
+                EmotionCheckin.local_day,
                 EmotionCheckin.mood_label,
-                EmotionCheckin.created_at,
+                func.sum(EmotionCheckin.mood_score),
+                func.count(EmotionCheckin.id),
+                func.coalesce(func.sum(EmotionCheckin.stress_level), 0),
+                func.count(EmotionCheckin.stress_level),
             )
             .filter(
                 EmotionCheckin.user_id == user_id,
-                EmotionCheckin.created_at >= since_utc,
+                EmotionCheckin.local_day >= start_day,
+                EmotionCheckin.local_day <= end_day,
+                EmotionCheckin.tz_source.in_(("recorded", "backfilled_default")),
             )
+            .group_by(EmotionCheckin.local_day, EmotionCheckin.mood_label)
             .all()
         )
 

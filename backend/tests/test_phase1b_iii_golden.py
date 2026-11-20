@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
+from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -29,8 +30,9 @@ class _FrozenDatetime(datetime):
 
 
 @pytest.fixture()
-def golden_client(monkeypatch):
+def golden_client(monkeypatch, tz_name):
     monkeypatch.setattr(dashboard_service_module, "datetime", _FrozenDatetime)
+    tz_obj = ZoneInfo(tz_name)
 
     engine = create_engine(
         "sqlite:///:memory:",
@@ -89,6 +91,7 @@ def golden_client(monkeypatch):
     ]
     for days_ago, hh, mm, mood, stress, label in normal_specs:
         dt = (FIXED_NOW_UTC - timedelta(days=days_ago)).replace(hour=hh, minute=mm, second=0, microsecond=0, tzinfo=None)
+        local_day = dt.replace(tzinfo=timezone.utc).astimezone(tz_obj).date().isoformat()
         db.add(
             EmotionCheckin(
                 user_id="golden-normal",
@@ -96,6 +99,9 @@ def golden_client(monkeypatch):
                 stress_level=stress,
                 mood_label=label,
                 energy_level=3,
+                tz_name=tz_name,
+                local_day=local_day,
+                tz_source="recorded",
                 created_at=dt,
             )
         )
@@ -104,6 +110,7 @@ def golden_client(monkeypatch):
     labels = ["calm", "happy", "neutral", "anxious", "sad", "tired"]
     for i in range(480):
         dt = (FIXED_NOW_UTC - timedelta(minutes=i * 24)).replace(tzinfo=None)
+        local_day = dt.replace(tzinfo=timezone.utc).astimezone(tz_obj).date().isoformat()
         db.add(
             EmotionCheckin(
                 user_id="golden-heavy",
@@ -111,6 +118,9 @@ def golden_client(monkeypatch):
                 stress_level=((i % 5) + 1) if i % 3 != 0 else None,
                 mood_label=labels[i % len(labels)],
                 energy_level=(i % 5) + 1,
+                tz_name=tz_name,
+                local_day=local_day,
+                tz_source="recorded",
                 created_at=dt,
             )
         )

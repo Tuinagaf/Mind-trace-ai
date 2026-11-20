@@ -110,9 +110,10 @@ def test_overview_empty_and_self_reported_stress_avg(dash_client):
     assert all(item["mood"] is None and item["stress"] is None for item in d_empty["mood_trends"])
 
     # One checkin without stress_level, two with stress_level=2 and 5 -> avg=3.5
-    client.post("/api/v1/dashboard/checkin", headers=headers, json={"mood_score": 4, "mood_label": "calm"})
-    client.post("/api/v1/dashboard/checkin", headers=headers, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
-    client.post("/api/v1/dashboard/checkin", headers=headers, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
+    tz_headers = {**headers, "X-Timezone": "Asia/Ho_Chi_Minh"}
+    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 4, "mood_label": "calm"})
+    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
+    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
 
     res = client.get("/api/v1/dashboard/overview", headers=headers)
     assert res.status_code == 200
