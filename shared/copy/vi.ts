@@ -2,4 +2,10 @@ export const COPY_VI = {
   journal: {
     listRefreshed: "Danh sách đã được làm mới.",
   },
+  auth: {
+    missingCredentials: "Vui lòng điền đầy đủ email và mật khẩu.",
+    loginFailed: "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.",
+    registerFailed: "Đăng ký không thành công. Vui lòng thử lại.",
+    genericError: "Không thể kết nối máy chủ. Vui lòng thử lại sau.",
+  },
 } as const;
