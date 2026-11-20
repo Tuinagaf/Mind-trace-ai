@@ -450,7 +450,9 @@
       "is_crisis_signal": false,
       "created_at": "2026-11-20T03:00:00Z"
     },
-    "mood_trends": [{ "date": "2026-11-14", "mood": 3.5, "stress": 3.8 }],
+    "mood_trends": [
+      { "date": "2026-11-14", "mood": 3.5, "stress": null }
+    ],
     "emotion_distribution": [
       { "key": "calm", "label_vi": "Bình yên", "percent": 35 }
     ]
@@ -458,11 +460,15 @@
 }
 ```
 
-- Quy tắc:
-  - `mood_trends` trả ngày ISO, không trả nhãn như "T2". Client tự định dạng theo ngôn ngữ.
-  - `emotion_distribution` không trả màu. Màu lấy từ `shared/tokens`.
+- Quy tắc (`v1.1-draft-5`):
+  - `X-Timezone`: mặc định `Asia/Ho_Chi_Minh` khi thiếu hoặc rỗng; nếu không phải múi giờ IANA hợp lệ thì trả `422 VALIDATION_ERROR`.
+  - Dữ liệu tính theo **7 ngày gần nhất** (bao gồm ngày hiện tại) theo múi giờ `X-Timezone`.
+  - `checkins_count`: tổng số check-in trong **7 ngày gần nhất** (`0` khi không có).
+  - `weekly_mood_average`: trung bình cộng `mood_score` trong 7 ngày gần nhất (làm tròn 1 chữ số thập phân); trả `null` khi không có check-in nào trong 7 ngày.
+  - `mood_trends`: luôn trả đúng **7 phần tử** theo thứ tự tăng dần ngày ISO (`YYYY-MM-DD`); `mood` trả `null` nếu ngày đó không có check-in.
+  - `stress` *(deprecated — hạn gỡ bỏ: Phase 2)*: vẫn giữ key trong mỗi phần tử `mood_trends` với giá trị `null` để tương thích ngược với biểu đồ `EmotionalTrendCharts` hiện tại; sẽ bỏ hẳn ở Phase 2.
+  - `emotion_distribution`: không trả màu (màu lấy từ `shared/tokens`); trả `[]` khi không có check-in nào trong 7 ngày; khi có dữ liệu, tổng `percent` bằng đúng `100` (làm tròn Largest Remainder / Hamilton), thứ tự ổn định khi hòa (`count` giảm dần, `key` tăng dần).
   - `severity_key` nhận giá trị: `minimal`, `mild`, `moderate`, `moderately_severe`, `severe`.
-  - Dữ liệu tính theo 7 ngày gần nhất, theo `X-Timezone`.
 
 ### 5.2. Ghi nhận check-in `[Đang có — thêm Idempotency-Key ở v1.1]`
 
@@ -737,3 +743,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-phase1`  | Backend Team   | Triển khai Phase 1: kích hoạt `GET /api/v1/me/consents` và `PUT /api/v1/me/consents`, xóa fallback `demo_user` (trả `401`), bắt buộc `is_private=true` cho nhật ký (`422` nếu khác), mã hóa mức trường cho `identity_vault` & `journal_entries.content`. |
 | 2026-11-20 | `v1.1-draft-3` | Backend Team   | **Envelope v1.1 đã implement cho `/api/v1/*`**: bọc `{ success, data, meta }` và chuẩn hóa lỗi `{ success: false, error: { code, message, request_id, details, is_crisis_signal } }`, gắn `X-Request-ID`, kiểm tra `X-Client-Version` (`426`). Breaking change cho client v1.0. **Lưu ý:** `next_cursor` hiện là placeholder `null`, không dùng để phân trang. Giá trị thật có từ `v1.1-draft-4` (`1B-ii`). |
 | 2026-11-20 | `v1.1-draft-4` | Backend Team   | **Cursor Pagination (`1B-ii`)** cho `GET /api/v1/journals`, `GET /api/v1/community/posts`, `GET /api/v1/professionals/user/appointments`: sắp xếp `ORDER BY created_at DESC, id DESC`, `limit` mặc định `20` (tối đa `50`, vượt trả `422`), `cursor` ký HMAC-SHA256 (sai/bị sửa trả `400 BAD_REQUEST`). |
+| 2026-11-20 | `v1.1-draft-5` | Backend Team   | **Dashboard Overview (`1B-iii`)** cho `GET /api/v1/dashboard/overview`: `mood_trends` luôn 7 phần tử (`mood: null` khi thiếu), `stress` đánh dấu **deprecated (hạn gỡ bỏ: Phase 2)** trả `null`, `checkins_count` đếm trong 7 ngày, `weekly_mood_average` trả `null` khi rỗng, `X-Timezone` mặc định `Asia/Ho_Chi_Minh` (`422` khi không hợp lệ), `emotion_distribution` trả `[]` khi rỗng / tổng `100` khi có dữ liệu với thứ tự ổn định khi hòa. |
