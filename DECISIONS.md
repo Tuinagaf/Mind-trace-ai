@@ -152,3 +152,9 @@
 - **Nợ kỹ thuật (Job dọn `idempotency_keys`):** Chưa có cron/background job xóa định kỳ các dòng `idempotency_keys` đã hết hạn (`expires_at < now`). **Hạn xử lý:** hoàn thành trong **Phase 2 (trước khi triển khai production)**.
 
 1B-iii đã duyệt ngày 2026-11-20, kiểm tra tự động đạt, báo cáo /tmp/1b3-auto/report.md
+
+## Ghi chú phạm vi tag
+
+- `phase-1b-iii-approved` (`1366c45`): gồm dashboard, stress tự báo cáo, múi giờ `local_day`, bảo mật chat, idempotency check-in (`1B-iv`) và idempotency chat (`1B-v`). Điểm cuối đã kiểm tra thủ công.
+- `phase-1b-iv-idempotency-approved` (`208eb0d`): idempotency check-in.
+- `phase-1b-v-chat-idempotency-approved` (`1366c45`): idempotency chat.
