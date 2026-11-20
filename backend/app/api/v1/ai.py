@@ -64,7 +64,6 @@ def chat_companion(
             .filter(
                 Conversation.id == req.conversation_id,
                 Conversation.user_id == current_user.id,
-                Conversation.legacy_shared.is_(False),
             )
             .first()
         )
@@ -87,7 +86,6 @@ def chat_companion(
                 id=conv_id,
                 user_id=current_user.id,
                 title="Trò chuyện đồng hành",
-                legacy_shared=False,
             )
             db.add(conv)
             db.flush()
