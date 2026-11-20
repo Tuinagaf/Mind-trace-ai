@@ -150,3 +150,5 @@
 - **Trạng thái:** Đã duyệt thiết kế và triển khai (`Migration 0006`)
 - **Quyết định:** Bảng `idempotency_keys` lưu `checkin_id` và `status_code` (không lưu nội dung check-in như `note`); khi retry đọc lại từ `emotion_checkins`. `request_hash` dùng HMAC-SHA256 trên JSON body chuẩn hóa sắp xếp khóa (không gồm header). Lookup bỏ qua dòng có `expires_at < now` (TTL 24 giờ).
 - **Nợ kỹ thuật (Job dọn `idempotency_keys`):** Chưa có cron/background job xóa định kỳ các dòng `idempotency_keys` đã hết hạn (`expires_at < now`). **Hạn xử lý:** hoàn thành trong **Phase 2 (trước khi triển khai production)**.
+
+1B-iii đã duyệt ngày 2026-11-20, kiểm tra tự động đạt, báo cáo /tmp/1b3-auto/report.md
