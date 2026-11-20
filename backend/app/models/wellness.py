@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -8,6 +8,10 @@ class EmotionCheckin(Base):
     __tablename__ = "emotion_checkins"
     __table_args__ = (
         Index("ix_emotion_checkins_user_created", "user_id", "created_at"),
+        CheckConstraint(
+            "stress_level IS NULL OR (stress_level >= 1 AND stress_level <= 5)",
+            name="ck_emotion_checkins_stress_level_range",
+        ),
     )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
@@ -15,6 +19,7 @@ class EmotionCheckin(Base):
     mood_score = Column(Integer, nullable=False)  # 1-5
     mood_label = Column(String(50), nullable=False)
     energy_level = Column(Integer, default=3)  # 1-5
+    stress_level = Column(Integer, nullable=True)  # 1-5 self-reported, nullable
     note = Column(Text, nullable=True)
     tags_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
