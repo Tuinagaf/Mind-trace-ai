@@ -1,0 +1,44 @@
+{
+  "checkins_count": 0,
+  "conversation_stress": null,
+  "emotion_distribution": [],
+  "last_screening": null,
+  "mood_trends": [
+    {
+      "date": "2026-11-14",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-15",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-16",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-17",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-18",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-19",
+      "mood": null,
+      "stress": null
+    },
+    {
+      "date": "2026-11-20",
+      "mood": null,
+      "stress": null
+    }
+  ],
+  "weekly_mood_average": null
+}

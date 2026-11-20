@@ -1,0 +1,75 @@
+{
+  "checkins_count": 379,
+  "conversation_stress": null,
+  "emotion_distribution": [
+    {
+      "key": "calm",
+      "label_vi": "Bình yên",
+      "percent": 17
+    },
+    {
+      "key": "anxious",
+      "label_vi": "Lo âu",
+      "percent": 17
+    },
+    {
+      "key": "happy",
+      "label_vi": "Vui vẻ",
+      "percent": 17
+    },
+    {
+      "key": "neutral",
+      "label_vi": "Bình thường",
+      "percent": 17
+    },
+    {
+      "key": "sad",
+      "label_vi": "Buồn bã",
+      "percent": 16
+    },
+    {
+      "key": "tired",
+      "label_vi": "Mệt mỏi",
+      "percent": 16
+    }
+  ],
+  "last_screening": null,
+  "mood_trends": [
+    {
+      "date": "2026-11-14",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-15",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-16",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-17",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-18",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-19",
+      "mood": 3.0,
+      "stress": 3.0
+    },
+    {
+      "date": "2026-11-20",
+      "mood": 2.9,
+      "stress": 2.9
+    }
+  ],
+  "weekly_mood_average": 3.0
+}
