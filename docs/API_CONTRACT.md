@@ -455,7 +455,14 @@
     ],
     "emotion_distribution": [
       { "key": "calm", "label_vi": "Bình yên", "percent": 35 }
-    ]
+    ],
+    "conversation_stress": {
+      "before_avg": 4.0,
+      "after_avg": 2.5,
+      "delta": -1.5,
+      "sessions_count": 2,
+      "is_estimate": true
+    }
   }
 }
 ```
@@ -746,3 +753,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-4` | Backend Team   | **Cursor Pagination (`1B-ii`)** cho `GET /api/v1/journals`, `GET /api/v1/community/posts`, `GET /api/v1/professionals/user/appointments`: sắp xếp `ORDER BY created_at DESC, id DESC`, `limit` mặc định `20` (tối đa `50`, vượt trả `422`), `cursor` ký HMAC-SHA256 (sai/bị sửa trả `400 BAD_REQUEST`). |
 | 2026-11-20 | `v1.1-draft-5` | Backend Team   | **Dashboard Overview (`1B-iii`)** cho `GET /api/v1/dashboard/overview`: `mood_trends` luôn 7 phần tử (`mood: null` khi thiếu), `stress` đánh dấu **deprecated (hạn gỡ bỏ: Phase 2)** trả `null`, `checkins_count` đếm trong 7 ngày, `weekly_mood_average` trả `null` khi rỗng, `X-Timezone` mặc định `Asia/Ho_Chi_Minh` (`422` khi không hợp lệ), `emotion_distribution` trả `[]` khi rỗng / tổng `100` khi có dữ liệu với thứ tự ổn định khi hòa. |
 | 2026-11-20 | `v1.1-draft-6` | Backend Team   | **Self-reported Stress (`1B-iii` / D-23):** thêm `stress_level` (`1–5`, nullable) vào `POST /api/v1/dashboard/checkin` và `EmotionCheckinOut`; `mood_trends[].stress` trả `AVG(stress_level)` theo ngày (`null` khi không có). |
+| 2026-11-20 | `v1.1-draft-7` | Backend Team   | **Conversation Stress (`1B-iii` / D-24, D-25):** thêm `conversation_stress` (nullable: `before_avg`, `after_avg`, `delta`, `sessions_count`, `is_estimate: true`) vào `GET /api/v1/dashboard/overview` (7 ngày, chỉ phiên có đủ `before` & `after`, không crisis, tách biệt với `mood_trends[].stress`; cờ `AI_STRESS_SCORING_ENABLED` mặc định `false`). |
