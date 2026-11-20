@@ -13,7 +13,7 @@
 | `FIELD_ENCRYPTION_KEY` (dev) | 1Password, vault `"MindTrace"`, mục `"FIELD_ENCRYPTION_KEY (dev)"` | Sổ giấy trong két | 2026-11-20 | Chỉ lưu cục bộ tại `backend/.env` (đã `.gitignore`). **Khóa dev không dùng cho production.** |
 | `BLIND_INDEX_KEY` (dev) | 1Password, vault `"MindTrace"`, mục `"BLIND_INDEX_KEY (dev)"` | Sổ giấy trong két | 2026-11-20 | Tách riêng khỏi `FIELD_ENCRYPTION_KEY`; lưu cục bộ tại `backend/.env`. **Khóa dev không dùng cho production.** |
 | `ANALYTICS_SECRET` (dev) | 1Password, vault `"MindTrace"`, mục `"ANALYTICS_SECRET (dev)"` | Sổ giấy trong két | 2026-11-20 | Dùng cho HMAC-SHA256 giả danh `subject_id`; lưu cục bộ tại `backend/.env`. **Khóa dev không dùng cho production.** |
-| `CURSOR_SIGNING_KEY` (dev) | 1Password, vault `"MindTrace"`, mục `"CURSOR_SIGNING_KEY (dev)"` | Sổ giấy trong két | 2026-11-20 | Tách riêng khỏi các khóa khác; dùng ký HMAC-SHA256 cho `next_cursor` (`backend/.env`). **Khóa dev không dùng cho production.** |
+| `CURSOR_SIGNING_KEY` (dev) | 1Password, vault `"MindTrace"`, mục `"CURSOR_SIGNING_KEY (dev)"` | Sổ giấy trong két | 2026-11-20 | Tách riêng hoàn toàn khỏi `FIELD_ENCRYPTION_KEY` và `BLIND_INDEX_KEY`; dùng ký HMAC-SHA256 cho `next_cursor` (`backend/.env`). **Lưu ý:** Xoay `CURSOR_SIGNING_KEY` làm vô hiệu các cursor đang lưu; chấp nhận được vì cursor không chứa dữ liệu nhạy cảm. **Khóa dev không dùng cho production.** |
 
 ---
 
