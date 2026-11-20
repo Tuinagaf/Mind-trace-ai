@@ -12,6 +12,7 @@ from app.schemas.schemas import (
     AIChatResponse,
 )
 from app.services.ai_service import AIService
+from app.services.conversation_stress_service import ConversationStressService
 
 router = APIRouter(prefix="/ai", tags=["AI Intelligence"])
 
@@ -85,6 +86,11 @@ def chat_companion(
                 )
             )
             db.commit()
+            ConversationStressService.evaluate_and_record(
+                db,
+                user_id=current_user.id,
+                conversation_id=conv.id,
+            )
         except Exception:
             db.rollback()
 
