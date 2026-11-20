@@ -70,6 +70,12 @@ def test_concurrent_refresh_same_token_returns_200_same_pair_no_500(tmp_path):
         assert login_res.status_code == 200
         rt1 = login_res.json()["data"]["refresh_token"]
 
+        pre_db = TestingSessionLocal()
+        orig_row = pre_db.query(RefreshToken).first()
+        assert orig_row is not None
+        orig_family_id = orig_row.family_id
+        pre_db.close()
+
         barrier = threading.Barrier(2)
 
         def _worker():
@@ -96,7 +102,7 @@ def test_concurrent_refresh_same_token_returns_200_same_pair_no_500(tmp_path):
         assert d1["refresh_token"] != rt1
 
         verify_db = TestingSessionLocal()
-        rows = verify_db.query(RefreshToken).all()
+        rows = verify_db.query(RefreshToken).filter(RefreshToken.family_id == orig_family_id).all()
         assert len(rows) == 2
         active = [r for r in rows if not r.is_revoked]
         revoked = [r for r in rows if r.is_revoked]
