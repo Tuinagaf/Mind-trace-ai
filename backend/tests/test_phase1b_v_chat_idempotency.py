@@ -145,3 +145,94 @@ def test_chat_retry_after_lost_response_does_not_create_duplicate_pair(chat_idem
     assert first_res.json()["data"]["reply"] not in idemp_row.response_json
     stored_meta = json.loads(idemp_row.response_json)
     assert set(stored_meta.keys()) == {"conversation_id", "message_id", "status_code"}
+
+
+def test_concurrent_chat_same_idempotency_key_creates_single_pair_no_500(tmp_path, monkeypatch):
+    import app.api.v1.ai as ai_module
+
+    db_file = tmp_path / "concurrent_chat_idemp.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        setup_db = TestingSessionLocal()
+        user = User(
+            id="chat-concurrent-user",
+            email_blind_index=compute_blind_index("chatconcurrent@example.com"),
+            hashed_password=get_password_hash("Concurrent@2026"),
+            role="USER",
+            is_active=True,
+            is_verified=True,
+        )
+        setup_db.add(user)
+        setup_db.add(
+            IdentityVault(
+                user_id=user.id,
+                full_name_encrypted=encrypt_field("Chat Concurrent User"),
+                email_encrypted=encrypt_field("chatconcurrent@example.com"),
+            )
+        )
+        setup_db.commit()
+        setup_db.close()
+
+        token = create_access_token("chat-concurrent-user")
+        key = str(uuid.uuid4())
+        payload = {"message": "Gửi đồng thời hai request cùng key"}
+        headers = {"Authorization": f"Bearer {token}", "Idempotency-Key": key}
+
+        orig_get_key = ai_module.get_active_idempotency_key
+        barrier = threading.Barrier(2, timeout=5)
+        lock = threading.Lock()
+        initial_calls = 0
+
+        def synced_get_key(db, user_id, route, k, now_naive=None):
+            nonlocal initial_calls
+            res = orig_get_key(db, user_id, route, k, now_naive=now_naive)
+            with lock:
+                initial_calls += 1
+                should_wait = initial_calls <= 2
+            if should_wait:
+                barrier.wait()
+            return res
+
+        monkeypatch.setattr(ai_module, "get_active_idempotency_key", synced_get_key)
+
+        def send_request():
+            with TestClient(app) as c:
+                return c.post("/api/v1/ai/chat", headers=headers, json=payload)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(send_request)
+            f2 = pool.submit(send_request)
+            r1 = f1.result(timeout=10)
+            r2 = f2.result(timeout=10)
+
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r1.json()["data"] == r2.json()["data"]
+
+        verify_db = TestingSessionLocal()
+        try:
+            assert verify_db.query(Conversation).count() == 1
+            msgs = verify_db.query(Message).all()
+            assert len(msgs) == 2
+            assert sorted(m.sender_type for m in msgs) == ["companion", "user"]
+            assert verify_db.query(IdempotencyKey).count() == 1
+        finally:
+            verify_db.close()
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
