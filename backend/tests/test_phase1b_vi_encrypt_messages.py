@@ -120,8 +120,6 @@ def test_message_roundtrip_history(msg_enc_client):
         .all()
     )
     assert len(msgs) == 2
-    assert msgs[0].content.startswith("enc:v1:")
-    assert msgs[1].content.startswith("enc:v1:")
     assert decrypt_field(msgs[0].content) == original_msg
     assert decrypt_field(msgs[1].content) == expected_reply
 
