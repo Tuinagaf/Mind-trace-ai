@@ -110,6 +110,7 @@
 - **Trạng thái:** Chờ duyệt
 - **Quyết định:** Duy trì hai nguồn dữ liệu stress độc lập: (1) `mood_trends[].stress` từ tự báo cáo `emotion_checkins.stress_level` (`1–5`, nullable); (2) `conversation_stress` từ bảng `conversation_stress_signals` (chỉ tính các phiên trong 7 ngày có đủ `before` và `after`, không crisis). Tuyệt đối không trộn hai nguồn trên backend hoặc biểu đồ frontend.
 - **Lý do:** Đảm bảo minh bạch lâm sàng giữa cảm nhận chủ quan của người dùng và tín hiệu ước tính tự động.
+- **Lưu ý kỹ thuật (chưa tách phiên):** Chat không có `conversation_id` hiện dùng chung `conv_active`; **phải tách phiên trước khi bật `AI_STRESS_SCORING` (`AI_STRESS_SCORING_ENABLED`)**.
 
 ## D-25: Công thức và ngưỡng ước tính AI (`1B-iii`, Tầng C)
 

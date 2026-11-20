@@ -253,4 +253,58 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
       expect(screen.getByText("Xong")).toBeTruthy();
     });
   });
+
+  it("CompanionPage resets inFlightRef and isTyping in finally after 500 error so next message can be sent", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 500,
+        json: async () => ({
+          success: false,
+          error: {
+            code: "INTERNAL_ERROR",
+            message: "Lỗi máy chủ",
+            request_id: "req-ai-500",
+            details: null,
+            is_crisis_signal: false,
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: { reply: "Đã gửi được tin nhắn tiếp theo", conversation_id: "conv_active", is_crisis_signal: false },
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<CompanionPage />);
+
+    const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
+    const form = input.closest("form")!;
+
+    fireEvent.change(input, { target: { value: "Tin nhắn gây lỗi 500" } });
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(screen.getByText("Lỗi máy chủ")).toBeTruthy();
+    });
+
+    fireEvent.change(input, { target: { value: "Tin nhắn tiếp theo" } });
+    fireEvent.submit(form);
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Đã gửi được tin nhắn tiếp theo")).toBeTruthy();
+    });
+
+    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
+    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    expect(key1).toBeTruthy();
+    expect(key2).toBeTruthy();
+    expect(key1).not.toBe(key2);
+  });
 });
