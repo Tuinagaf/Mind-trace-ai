@@ -45,7 +45,8 @@ Migration `0007_encrypt_messages_content` thực hiện:
 1. Biến môi trường **`FIELD_ENCRYPTION_KEY`** phải khớp đúng với khóa đã dùng để mã hóa dữ liệu; nếu không khớp sẽ dừng ngay và rollback.
 2. **Hậu quả bảo mật:** Khi hạ xuống `0006_idempotency_keys`, nội dung hội thoại (`messages.content`) và nhật ký (`journal_entries.content`) sẽ trở lại dạng văn bản thuần trong database.
 3. **Cơ chế chặn trên Production:** Migration `0007` tự động chặn (`RuntimeError`) nếu `ENV=production` mà không truyền `ALLOW_PLAINTEXT_MESSAGES_DOWNGRADE=true`.
-4. **Lệnh thực thi trên bản sao (dev/test):**
+4. **Lưu ý vận hành:** Downgrade `0007` **không phải thao tác vận hành thường**; chỉ dùng khi xử lý sự cố khẩn cấp và **bắt buộc phải có bản backup database đầy đủ cùng khóa `FIELD_ENCRYPTION_KEY`** khớp với dữ liệu trước khi thực hiện.
+5. **Lệnh thực thi trên bản sao (dev/test):**
    ```bash
    cd backend
    DATABASE_URL="sqlite:////tmp/1b3-auto/mig0007.db" .venv-mac/bin/alembic downgrade 0006_idempotency_keys
