@@ -240,3 +240,19 @@ Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toà
 4. **Thiếu kiểm tra header chuẩn (`X-Client-Platform`, `X-Client-Version`, `X-CSRF-Token`, `Idempotency-Key`)** và mã trả về `426 UPGRADE_REQUIRED`.
 5. **`dashboard/overview` trả dữ liệu giả (`mood_trends`, `emotion_distribution`)** thay vì tổng hợp SQL thực tế theo `X-Timezone`.
 6. **Chưa có `mobile/` (Expo) và `DECISIONS.md`** trong repo hiện tại.
+
+---
+
+## 9. Baseline Dashboard trước SQL Aggregation (`1B-iii`)
+
+- **Endpoint:** `GET /api/v1/dashboard/overview`
+- **Phương pháp:** `uvicorn + httpx`, `3 × 50` vòng sau 1 warmup; reset bản sao DB (`mind_trace_mig_check.db`) trước mỗi đợt.
+- **Trạng thái dữ liệu hiện tại:** `mood_trends` (7 ngày T2–CN), `emotion_distribution` (5 nhóm cảm xúc), và `weekly_mood_average` (`3.8`) **đang hardcode** trong `backend/app/api/v1/dashboard.py`; chưa có SQL aggregation.
+- **Số câu SQL mỗi request (`SQL/req`):** **`3`** (`SELECT users`, `SELECT count(*) FROM emotion_checkins`, `SELECT screening_results ... LIMIT 1`).
+
+| Lần chạy | `min` (ms) | `p50` (ms) | `p95` (ms) | `max` (ms) | Khoảng `min–max` (ms) | `SQL/req` |
+|---|---|---|---|---|---|---|
+| Lần 1 (50 vòng) | `2.14` | `3.43` | `7.21` | `12.81` | `2.14–12.81` | `3` |
+| Lần 2 (50 vòng) | `1.91` | `2.44` | `3.01` | `3.28` | `1.91–3.28` | `3` |
+| Lần 3 (50 vòng) | `2.49` | `2.90` | `3.41` | `3.52` | `2.49–3.52` | `3` |
+| **Tổng hợp (`3 × 50`)** | **`1.91`** | **`2.44–3.43`** | **`3.01–7.21`** | **`12.81`** | **`1.91–12.81`** | **`3`** |
