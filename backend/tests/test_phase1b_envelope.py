@@ -366,6 +366,15 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             req_headers["Idempotency-Key"] = "envelope-checkin-key-1"
         elif method == "POST" and raw_path == "/api/v1/ai/chat":
             req_headers["Idempotency-Key"] = "envelope-chat-key-1"
+        elif method == "POST" and raw_path in ("/api/v1/auth/refresh", "/api/v1/auth/logout"):
+            login_r = client.post(
+                "/api/v1/auth/login",
+                headers={"X-Client-Platform": "ios"},
+                json={"email": "envelope_test@example.com", "password": "SyntheticStrongPass@2026"},
+            )
+            rt = login_r.json()["data"]["refresh_token"]
+            req_headers["X-Client-Platform"] = "ios"
+            payload = {"refresh_token": rt}
         res = client.request(method, url, headers=req_headers, json=payload)
         assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
         body = res.json()
