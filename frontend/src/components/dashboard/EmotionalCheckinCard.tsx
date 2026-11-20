@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Smile, CheckCircle, Flame } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Smile, CheckCircle, Flame, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface MoodOption {
   score: number;
@@ -20,16 +23,56 @@ const MOODS: MoodOption[] = [
 ];
 
 export function EmotionalCheckinCard() {
+  const queryClient = useQueryClient();
   const [selectedMood, setSelectedMood] = useState<number>(4);
   const [energyLevel, setEnergyLevel] = useState<number>(4);
+  const [stressLevel, setStressLevel] = useState<number | null>(null);
   const [note, setNote] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSave = () => {
-    setIsSaved(true);
-    setTimeout(() => {
-      setIsSaved(false);
-    }, 3500);
+  const handleSave = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setErrorMsg(null);
+    const moodOption = MOODS.find((m) => m.score === selectedMood);
+    const idempotencyKey =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+    try {
+      await apiClient.post(
+        "/dashboard/checkin",
+        {
+          mood_score: selectedMood,
+          mood_label: moodOption?.label ?? "bình thường",
+          energy_level: energyLevel,
+          stress_level: stressLevel,
+          note: note.trim() ? note.trim() : null,
+        },
+        {
+          headers: {
+            "Idempotency-Key": idempotencyKey,
+          },
+        }
+      );
+      setIsSaved(true);
+      setNote("");
+      await queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      setTimeout(() => {
+        setIsSaved(false);
+      }, 3500);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg(COPY_VI.dashboard.checkinError);
+      }
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -57,6 +100,7 @@ export function EmotionalCheckinCard() {
             const isSelected = selectedMood === m.score;
             return (
               <button
+                type="button"
                 key={m.score}
                 onClick={() => setSelectedMood(m.score)}
                 className={cn(
@@ -99,6 +143,49 @@ export function EmotionalCheckinCard() {
           </div>
         </div>
 
+        {/* Self-reported Stress Level (1-5, optional) */}
+        <div className="mb-4">
+          <div className="flex items-center justify-between text-xs text-[#A6A0BF] mb-1.5 font-medium">
+            <span className="flex items-center gap-1.5">
+              <Activity className="w-3.5 h-3.5 text-[#FF4D8D]" />
+              3. Mức độ căng thẳng (tùy chọn):
+            </span>
+            <span className="text-[#49C8DC] font-bold">
+              {stressLevel !== null ? `${stressLevel} / 5` : "Bỏ qua"}
+            </span>
+          </div>
+          <div className="grid grid-cols-6 gap-1.5">
+            {[1, 2, 3, 4, 5].map((lvl) => (
+              <button
+                type="button"
+                key={lvl}
+                aria-label={`Căng thẳng mức ${lvl}`}
+                onClick={() => setStressLevel(lvl)}
+                className={cn(
+                  "py-1.5 rounded-lg text-xs font-medium border transition-colors",
+                  stressLevel === lvl
+                    ? "bg-[#211B38] border-[#6457E8] text-[#F7F5FF]"
+                    : "bg-[#171329] border-[#302848] text-[#A6A0BF]"
+                )}
+              >
+                {lvl}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setStressLevel(null)}
+              className={cn(
+                "py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
+                stressLevel === null
+                  ? "bg-[#211B38] border-[#6457E8] text-[#F7F5FF]"
+                  : "bg-[#171329] border-[#302848] text-[#716A8E]"
+              )}
+            >
+              Không
+            </button>
+          </div>
+        </div>
+
         {/* Note field */}
         <div className="mb-4">
           <input
@@ -112,27 +199,30 @@ export function EmotionalCheckinCard() {
       </div>
 
       <div>
+        {errorMsg && (
+          <p role="alert" className="text-xs text-red-400 mb-2 text-center">
+            {errorMsg}
+          </p>
+        )}
         <button
+          type="button"
           onClick={handleSave}
-          disabled={isSaved}
+          disabled={isSaving || isSaved}
           className={cn(
             "w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all",
-            isSaved
-              ? "bg-[#10B981] text-white"
-              : "gradient-btn-primary"
+            isSaved ? "bg-[#10B981] text-white" : "gradient-btn-primary"
           )}
         >
           {isSaved ? (
             <>
               <CheckCircle className="w-4 h-4" />
-              <span>Đã lưu cảm xúc hôm nay!</span>
+              <span>{COPY_VI.dashboard.checkinSuccess}</span>
             </>
           ) : (
-            <span>Lưu điểm danh cảm xúc</span>
+            <span>{isSaving ? "Đang lưu..." : "Lưu điểm danh cảm xúc"}</span>
           )}
         </button>
       </div>
     </div>
   );
 }
-
