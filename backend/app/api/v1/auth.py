@@ -86,7 +86,7 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
 
 
 @router.post("/logout")
-def logout(response: Response):
+def logout(response: Response, current_user: User = Depends(get_current_user)):
     response.delete_cookie(key="access_token")
     return {"message": "Đăng xuất thành công."}
 

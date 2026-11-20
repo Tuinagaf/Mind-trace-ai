@@ -234,8 +234,8 @@ def test_health_unchanged(env_client):
     assert "X-Request-ID" in res.headers
 
 
-def test_all_api_v1_routes_envelope_coverage(env_client):
-    """Phủ toàn bộ các route /api/v1/* lấy từ app.routes (trừ openapi.json và _test/*)."""
+def test_all_api_v1_routes_envelope_format_coverage(env_client):
+    """Kiểm tra định dạng envelope trên toàn bộ route /api/v1/*, không kiểm tra tính đúng đắn của dữ liệu."""
     import json
     from fastapi.routing import APIRoute
     from app.models import (
@@ -320,7 +320,7 @@ def test_all_api_v1_routes_envelope_coverage(env_client):
     request_specs = {
         ("POST", "/api/v1/auth/register"): (False, {"email": "new_cov@example.com", "password": "StrongPass@2026", "full_name": "Cov"}),
         ("POST", "/api/v1/auth/login"): (False, {"email": "envelope_test@example.com", "password": "SyntheticStrongPass@2026"}),
-        ("POST", "/api/v1/auth/logout"): (False, None),
+        ("POST", "/api/v1/auth/logout"): (True, None),
         ("GET", "/api/v1/auth/me"): (True, None),
         ("GET", "/api/v1/me/consents"): (True, None),
         ("PUT", "/api/v1/me/consents"): (True, {"analytics": {"accepted": True}}),
@@ -402,3 +402,13 @@ def test_cors_headers_on_error_responses(env_client):
     )
     assert r404.status_code == 404
     assert r404.headers.get("access-control-allow-origin") == origin
+
+
+def test_logout_without_token_returns_401(env_client):
+    client, _token, _db, _user = env_client
+    res = client.post("/api/v1/auth/logout")
+    assert res.status_code == 401
+    body = res.json()
+    assert body["success"] is False
+    assert body["error"]["code"] == ErrorCode.AUTH_UNAUTHORIZED
+    assert body["error"]["is_crisis_signal"] is False
