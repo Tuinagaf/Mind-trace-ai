@@ -215,7 +215,9 @@ class DashboardService:
         if tz_raw:
             try:
                 tz = ZoneInfo(tz_raw)
-                tz_name = tz_raw
+                key = tz.key or tz_raw
+                # macOS/some tzdata builds keep Asia/Saigon as a distinct key instead of symlinking
+                tz_name = {"Asia/Saigon": "Asia/Ho_Chi_Minh"}.get(key, key)
                 local_day = now_utc.astimezone(tz).date().isoformat()
                 tz_source = "recorded"
             except (ZoneInfoNotFoundError, ValueError, KeyError):

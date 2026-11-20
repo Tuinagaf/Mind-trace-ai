@@ -215,6 +215,18 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     assert c_invalid.tz_name is None
     assert c_invalid.local_day is None
 
+    # 4. Alias X-Timezone: Asia/Saigon -> canonical Asia/Ho_Chi_Minh
+    r_alias = client.post(
+        "/api/v1/dashboard/checkin",
+        headers={**headers, "X-Timezone": "Asia/Saigon"},
+        json={"mood_score": 5, "mood_label": "happy"},
+    )
+    assert r_alias.status_code == 200
+    c_alias = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_alias.json()["data"]["id"]).first()
+    assert c_alias.tz_source == "recorded"
+    assert c_alias.tz_name == "Asia/Ho_Chi_Minh"
+    assert c_alias.local_day is not None and len(c_alias.local_day) == 10
+
 
 def test_backfilled_default_only_returns_null_trends_and_incomplete_true(dash_client):
     client, token, db, user = dash_client
