@@ -22,6 +22,7 @@ import {
 import { MOCK_JOURNAL_ENTRIES } from "@/lib/mockData";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
+import { COPY_VI } from "../../../../shared/copy/vi";
 import { JournalEntry } from "@/types";
 import { formatDateVi } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -124,6 +125,31 @@ export default function JournalPage() {
         if (err.is_crisis_signal) {
           setCrisisMessage(err.message);
           setCrisisOpen(true);
+        } else if (err.status === 400 || err.code === "BAD_REQUEST") {
+          // Cursor hết hạn hoặc không hợp lệ -> tự tải lại trang đầu, không hiện lỗi kỹ thuật
+          try {
+            const { data: freshData, meta: freshMeta } = await apiClient.getWithMeta<any[]>("/journals?limit=20");
+            if (Array.isArray(freshData)) {
+              setEntries(
+                freshData.map((d: any) => ({
+                  id: d.id,
+                  title: d.title,
+                  content: d.content,
+                  moodScore: d.mood_score,
+                  moodTag: d.mood_tag,
+                  tags: d.tags || [],
+                  isPrivate: d.is_private,
+                  createdAt: d.created_at,
+                  updatedAt: d.updated_at,
+                }))
+              );
+              setNextCursor(freshMeta?.next_cursor ?? null);
+            }
+          } catch {
+            // ignore
+          }
+          setFeedbackMsg(COPY_VI.journal.listRefreshed);
+          setTimeout(() => setFeedbackMsg(null), 3000);
         } else {
           setFeedbackMsg(err.message);
         }
