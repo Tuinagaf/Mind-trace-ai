@@ -126,9 +126,11 @@ class JournalOut(BaseModel):
 
 # Check-in Schemas
 class EmotionCheckinCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     mood_score: int = Field(..., ge=1, le=5)
     mood_label: str
     energy_level: int = Field(default=3, ge=1, le=5)
+    stress_level: Optional[int] = Field(default=None, ge=1, le=5)
     note: Optional[str] = None
     tags: List[str] = []
 
@@ -139,6 +141,7 @@ class EmotionCheckinOut(BaseModel):
     mood_score: int
     mood_label: str
     energy_level: int
+    stress_level: Optional[int] = None
     note: Optional[str] = None
     created_at: datetime
 
