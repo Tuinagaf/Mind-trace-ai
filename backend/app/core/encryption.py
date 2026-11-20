@@ -72,3 +72,17 @@ def pseudonymize_user_id(user_id: str) -> str:
         user_id.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
+
+
+def compute_blind_index(value: str) -> str:
+    """Sinh blind index (HMAC-SHA256) cho email đã chuẩn hóa lowercase + strip.
+
+    Cho phép tìm kiếm đăng nhập không phân biệt hoa/thường mà không cần lưu/truy vấn email thuần ở tầng index.
+    """
+    normalized = value.strip().lower()
+    secret = settings.FIELD_ENCRYPTION_KEY.strip() or f"dev-blind-index:{settings.SECRET_KEY}"
+    return hmac.new(
+        secret.encode("utf-8"),
+        normalized.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()

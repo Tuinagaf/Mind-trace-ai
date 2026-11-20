@@ -18,6 +18,7 @@ class User(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     email = Column(String(255), unique=True, index=True, nullable=False)
+    email_blind_index = Column(String(64), unique=True, index=True, nullable=True)
     hashed_password = Column(String(255), nullable=False)
     role = Column(String(20), default=UserRoleEnum.USER.value, nullable=False)
     is_active = Column(Boolean, default=True)

@@ -1,41 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_db, get_current_user
-from app.core.security import verify_password, get_password_hash, create_access_token
-from app.models.models import User, UserProfile, UserRoleEnum
-from app.schemas.schemas import UserCreate, UserLogin, UserOut, Token
+from app.core.deps import get_current_user, get_db
+from app.core.security import create_access_token, get_password_hash, verify_password
+from app.models.user import User
+from app.repositories.consent_repository import ConsentRepository
+from app.repositories.identity_vault_repository import IdentityVaultRepository
+from app.repositories.user_repository import UserRepository
+from app.schemas.schemas import Token, UserCreate, UserLogin, UserOut
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
-    # Check if user already exists
-    existing = db.query(User).filter(User.email == user_in.email).first()
+    existing = UserRepository.find_by_email(db, user_in.email)
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email này đã được đăng ký trên hệ thống.",
         )
 
-    # Force role to USER (users cannot assign themselves privileged roles)
-    new_user = User(
+    new_user = UserRepository.create_user(
+        db=db,
         email=user_in.email,
         hashed_password=get_password_hash(user_in.password),
-        role=UserRoleEnum.USER.value,
-        is_active=True,
-        is_verified=False,
-    )
-    db.add(new_user)
-    db.flush()
-
-    # Create profile
-    profile = UserProfile(
-        user_id=new_user.id,
         full_name=user_in.full_name,
     )
-    db.add(profile)
+    IdentityVaultRepository.upsert_identity(
+        db=db,
+        user_id=new_user.id,
+        full_name=user_in.full_name,
+        email=user_in.email.strip().lower(),
+    )
+    ConsentRepository.upsert_consent(db, new_user.id, "service", True)
+    ConsentRepository.upsert_consent(db, new_user.id, "analytics", False)
+    ConsentRepository.upsert_consent(db, new_user.id, "ai_sharing", False)
+
     db.commit()
     db.refresh(new_user)
 
@@ -51,7 +52,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=Token)
 def login(response: Response, login_data: UserLogin, db: Session = Depends(get_db)):
-    user = db.query(User).filter(User.email == login_data.email).first()
+    user = UserRepository.find_by_email(db, login_data.email)
     if not user or not verify_password(login_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -60,7 +61,6 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
 
     token = create_access_token(subject=user.id, role=user.role)
 
-    # Set HTTP-only cookie for secure browser access
     response.set_cookie(
         key="access_token",
         value=f"Bearer {token}",
@@ -98,7 +98,6 @@ def logout(response: Response):
 def get_me(current_user: User = Depends(get_current_user)):
     full_name = current_user.profile.full_name if current_user.profile else current_user.email.split("@")[0]
     avatar_url = current_user.profile.avatar_url if current_user.profile else None
-
     return UserOut(
         id=current_user.id,
         email=current_user.email,
@@ -108,4 +107,3 @@ def get_me(current_user: User = Depends(get_current_user)):
         is_verified=current_user.is_verified,
         created_at=current_user.created_at,
     )
-

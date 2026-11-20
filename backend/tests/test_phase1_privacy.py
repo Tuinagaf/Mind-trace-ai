@@ -215,3 +215,57 @@ def test_analytics_schema_has_no_direct_identifiers():
     assert sub1 == sub2
     assert sub1 != sub3
     assert "user-abc-123" not in sub1
+
+
+def test_login_success_correct_password(test_client_and_user):
+    client, _user, _token, _db = test_client_and_user
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "syn_phase1@example.com", "password": "SyntheticStrongPass@2026"},
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert "access_token" in body
+    assert body["user"]["email"] == "syn_phase1@example.com"
+
+
+def test_login_fails_wrong_password(test_client_and_user):
+    client, _user, _token, _db = test_client_and_user
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": "syn_phase1@example.com", "password": "WrongPassword!123"},
+    )
+    assert res.status_code == 401
+
+
+def test_login_case_insensitive_email_via_blind_index(test_client_and_user):
+    client, _user, _token, db = test_client_and_user
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "MixedCase.User@Example.com",
+            "password": "SyntheticStrongPass@2026",
+            "full_name": "Thanh Vien Blind Index",
+        },
+    )
+    assert reg_res.status_code == 201
+
+    created_user = db.query(User).filter(User.email == "mixedcase.user@example.com").first()
+    assert created_user is not None
+    assert created_user.email_blind_index is not None
+    assert len(created_user.email_blind_index) == 64
+
+    # Đăng nhập bằng chữ thường hoàn toàn
+    res_lower = client.post(
+        "/api/v1/auth/login",
+        json={"email": "mixedcase.user@example.com", "password": "SyntheticStrongPass@2026"},
+    )
+    assert res_lower.status_code == 200
+
+    # Đăng nhập bằng chữ hoa/thường lẫn lộn
+    res_upper = client.post(
+        "/api/v1/auth/login",
+        json={"email": "MIXEDCASE.USER@EXAMPLE.COM", "password": "SyntheticStrongPass@2026"},
+    )
+    assert res_upper.status_code == 200
+    assert res_upper.json()["user"]["id"] == created_user.id

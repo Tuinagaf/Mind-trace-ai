@@ -4,6 +4,8 @@
 .env.*.local
 *.pem
 *.key
+MindTrace FIELD_ENCRYPTION_KEY (dev)/
+PASS.md
 
 # Databases
 *.db
