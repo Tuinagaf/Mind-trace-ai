@@ -22,7 +22,7 @@ import {
 import { MOCK_JOURNAL_ENTRIES } from "@/lib/mockData";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
-import { COPY_VI } from "../../../../shared/copy/vi";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import { JournalEntry } from "@/types";
 import { formatDateVi } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
