@@ -35,7 +35,7 @@ interface HistoryEntry {
 }
 
 export default function HistoryPage() {
-  const { user, isAuthenticated, login } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [filter, setFilter] = useState<"all" | "screening" | "ai">("all");
   const [historyList, setHistoryList] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -201,13 +201,12 @@ export default function HistoryPage() {
               Đăng nhập để xem toàn bộ lịch sử được đồng bộ an toàn từ máy chủ.
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => login("demo@mindtrace.ai")}
+          <a
+            href="/login"
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#6457E8] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
           >
-            Đăng nhập tài khoản Demo
-          </button>
+            Đăng nhập
+          </a>
         </div>
       )}
 
