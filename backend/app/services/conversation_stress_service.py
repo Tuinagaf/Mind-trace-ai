@@ -4,6 +4,7 @@ from typing import Optional, Sequence
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.encryption import decrypt_field
 from app.models.models import ConversationStressSignal, Message
 from app.repositories.consent_repository import ConsentRepository
 from app.services.crisis_service import CrisisService
@@ -53,7 +54,15 @@ class ConversationStressService:
             .order_by(Message.created_at.asc(), Message.id.asc())
             .all()
         )
-        contents = [m[0] for m in user_msgs]
+        try:
+            contents = [decrypt_field(m[0]) or "" for m in user_msgs]
+        except Exception as exc:
+            logger.error(
+                "conversation_stress_decrypt_failed conversation_id=%s exc_type=%s",
+                conversation_id,
+                type(exc).__name__,
+            )
+            return None
         if len(contents) < MIN_MESSAGES_PER_PHASE:
             logger.info(
                 "conversation_stress_skipped conversation_id=%s reason=insufficient_messages count=%d",
