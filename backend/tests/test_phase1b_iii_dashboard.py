@@ -9,7 +9,7 @@ from app.core.deps import get_db
 from app.core.security import create_access_token, get_password_hash
 from app.core.encryption import compute_blind_index, encrypt_field
 from app.main import app
-from app.models.models import ConversationStressSignal, IdentityVault, User
+from app.models.models import ConversationStressSignal, EmotionCheckin, IdentityVault, User
 
 
 @pytest.fixture()
@@ -172,3 +172,44 @@ def test_conversation_stress_isolation_sessions_count_and_delta(dash_client):
         "sessions_count": 2,
         "is_estimate": True,
     }
+
+
+def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
+    client, token, db, _user = dash_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # 1. Valid X-Timezone -> tz_source='recorded', tz_name='America/New_York', local_day set
+    r_valid = client.post(
+        "/api/v1/dashboard/checkin",
+        headers={**headers, "X-Timezone": "America/New_York"},
+        json={"mood_score": 4, "mood_label": "calm"},
+    )
+    assert r_valid.status_code == 200
+    c_valid = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_valid.json()["data"]["id"]).first()
+    assert c_valid.tz_source == "recorded"
+    assert c_valid.tz_name == "America/New_York"
+    assert c_valid.local_day is not None and len(c_valid.local_day) == 10
+
+    # 2. Missing X-Timezone -> tz_source='unknown', tz_name=None, local_day=None
+    r_missing = client.post(
+        "/api/v1/dashboard/checkin",
+        headers=headers,
+        json={"mood_score": 3, "mood_label": "neutral"},
+    )
+    assert r_missing.status_code == 200
+    c_missing = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_missing.json()["data"]["id"]).first()
+    assert c_missing.tz_source == "unknown"
+    assert c_missing.tz_name is None
+    assert c_missing.local_day is None
+
+    # 3. Invalid X-Timezone -> tz_source='unknown', tz_name=None, local_day=None (no guessing)
+    r_invalid = client.post(
+        "/api/v1/dashboard/checkin",
+        headers={**headers, "X-Timezone": "Mars/Olympus"},
+        json={"mood_score": 2, "mood_label": "tired"},
+    )
+    assert r_invalid.status_code == 200
+    c_invalid = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_invalid.json()["data"]["id"]).first()
+    assert c_invalid.tz_source == "unknown"
+    assert c_invalid.tz_name is None
+    assert c_invalid.local_day is None

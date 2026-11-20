@@ -191,8 +191,28 @@ class DashboardService:
 
     @staticmethod
     def record_checkin(
-        db: Session, user_id: str, checkin_in: EmotionCheckinCreate
+        db: Session,
+        user_id: str,
+        checkin_in: EmotionCheckinCreate,
+        x_timezone: Optional[str] = None,
     ) -> EmotionCheckinOut:
+        now_utc = datetime.now(timezone.utc)
+        tz_raw = (x_timezone or "").strip()
+        tz_name: Optional[str] = None
+        local_day: Optional[str] = None
+        tz_source = "unknown"
+
+        if tz_raw:
+            try:
+                tz = ZoneInfo(tz_raw)
+                tz_name = tz_raw
+                local_day = now_utc.astimezone(tz).date().isoformat()
+                tz_source = "recorded"
+            except (ZoneInfoNotFoundError, ValueError, KeyError):
+                tz_name = None
+                local_day = None
+                tz_source = "unknown"
+
         checkin = DashboardRepository.create_checkin(
             db,
             user_id=user_id,
@@ -201,6 +221,10 @@ class DashboardService:
             energy_level=checkin_in.energy_level,
             stress_level=checkin_in.stress_level,
             note=checkin_in.note,
+            tz_name=tz_name,
+            local_day=local_day,
+            tz_source=tz_source,
+            created_at=now_utc.replace(tzinfo=None),
         )
         return EmotionCheckinOut(
             id=checkin.id,

@@ -24,5 +24,6 @@ def record_checkin(
     checkin_in: EmotionCheckinCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    x_timezone: Optional[str] = Header(default=None, alias="X-Timezone"),
 ):
-    return DashboardService.record_checkin(db, current_user.id, checkin_in)
+    return DashboardService.record_checkin(db, current_user.id, checkin_in, x_timezone=x_timezone)

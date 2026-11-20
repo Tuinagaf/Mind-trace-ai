@@ -62,6 +62,10 @@ class DashboardRepository:
         energy_level: int,
         stress_level: Optional[int],
         note: Optional[str],
+        tz_name: Optional[str] = None,
+        local_day: Optional[str] = None,
+        tz_source: str = "unknown",
+        created_at: Optional[datetime] = None,
     ) -> EmotionCheckin:
         checkin = EmotionCheckin(
             user_id=user_id,
@@ -70,6 +74,10 @@ class DashboardRepository:
             energy_level=energy_level,
             stress_level=stress_level,
             note=note,
+            tz_name=tz_name,
+            local_day=local_day,
+            tz_source=tz_source,
+            **({"created_at": created_at} if created_at is not None else {}),
         )
         db.add(checkin)
         db.commit()
