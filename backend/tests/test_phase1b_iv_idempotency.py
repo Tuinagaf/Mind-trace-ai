@@ -1,7 +1,9 @@
 """Tests cho Idempotency-Key trên POST /api/v1/dashboard/checkin (Phase 1B-iv)."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import json
+import threading
 import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -201,3 +203,95 @@ def test_expired_idempotency_key_treated_as_new_key(idemp_client):
     assert res2.status_code == 200
     assert res2.json()["data"]["id"] != res1.json()["data"]["id"]
     assert db.query(EmotionCheckin).count() == 2
+
+
+def test_concurrent_same_idempotency_key_creates_single_row_no_500(tmp_path, monkeypatch):
+    from app.repositories.dashboard_repository import DashboardRepository
+
+    db_file = tmp_path / "concurrent_idemp.db"
+    engine = create_engine(
+        f"sqlite:///{db_file}",
+        connect_args={"check_same_thread": False, "timeout": 30},
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        setup_db = TestingSessionLocal()
+        user = User(
+            id="idemp-concurrent-user",
+            email_blind_index=compute_blind_index("concurrent@example.com"),
+            hashed_password=get_password_hash("Concurrent@2026"),
+            role="USER",
+            is_active=True,
+            is_verified=True,
+        )
+        setup_db.add(user)
+        setup_db.add(
+            IdentityVault(
+                user_id=user.id,
+                full_name_encrypted=encrypt_field("Concurrent User"),
+                email_encrypted=encrypt_field("concurrent@example.com"),
+            )
+        )
+        setup_db.commit()
+        setup_db.close()
+
+        token = create_access_token("idemp-concurrent-user")
+        key = str(uuid.uuid4())
+        payload = {"mood_score": 4, "mood_label": "calm", "energy_level": 4, "note": "Song song"}
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Idempotency-Key": key,
+            "X-Timezone": "Asia/Ho_Chi_Minh",
+        }
+
+        orig_get_key = DashboardRepository.get_idempotency_key
+        barrier = threading.Barrier(2, timeout=5)
+        lock = threading.Lock()
+        initial_calls = 0
+
+        def synced_get_key(db, user_id, route, k, now_naive=None):
+            nonlocal initial_calls
+            res = orig_get_key(db, user_id, route, k, now_naive=now_naive)
+            with lock:
+                initial_calls += 1
+                should_wait = initial_calls <= 2
+            if should_wait:
+                barrier.wait()
+            return res
+
+        monkeypatch.setattr(DashboardRepository, "get_idempotency_key", staticmethod(synced_get_key))
+
+        def send_request():
+            with TestClient(app) as c:
+                return c.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(send_request)
+            f2 = pool.submit(send_request)
+            r1 = f1.result(timeout=10)
+            r2 = f2.result(timeout=10)
+
+        assert r1.status_code == 200
+        assert r2.status_code == 200
+        assert r1.json()["data"]["id"] == r2.json()["data"]["id"]
+
+        verify_db = TestingSessionLocal()
+        try:
+            assert verify_db.query(EmotionCheckin).count() == 1
+            assert verify_db.query(IdempotencyKey).count() == 1
+        finally:
+            verify_db.close()
+    finally:
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
