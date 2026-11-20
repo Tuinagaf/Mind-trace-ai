@@ -1,4 +1,7 @@
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import secrets
 from typing import Any, Optional, Union
 import bcrypt
 from jose import jwt
@@ -26,18 +29,19 @@ def create_access_token(
     subject: Union[str, Any],
     role: str = "USER",
     expires_delta: Optional[timedelta] = None,
+    now: Optional[datetime] = None,
 ) -> str:
-    now = datetime.now(timezone.utc)
+    current_time = now or datetime.now(timezone.utc)
     if expires_delta:
-        expire = now + expires_delta
+        expire = current_time + expires_delta
     else:
-        expire = now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = current_time + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
     to_encode = {
         "exp": expire,
         "sub": str(subject),
         "role": role,
-        "iat": now,
+        "iat": current_time,
     }
     encoded_jwt = jwt.encode(
         to_encode,
@@ -57,3 +61,23 @@ def decode_access_token(token: str) -> Optional[dict]:
         return payload
     except Exception:
         return None
+
+
+def generate_refresh_token() -> str:
+    """Sinh chuỗi refresh token ngẫu nhiên đủ entropy."""
+    return f"rt_{secrets.token_urlsafe(36)}"
+
+
+def hash_refresh_token(raw_token: str) -> str:
+    """Băm SHA-256 hex (64 ký tự) để lưu trong refresh_tokens."""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+
+
+def generate_csrf_token() -> str:
+    """Sinh chuỗi CSRF token ngẫu nhiên cho double-submit cookie."""
+    return secrets.token_urlsafe(32)
+
+
+def constant_time_equals(a: str, b: str) -> bool:
+    """So sánh chuỗi an toàn theo thời gian hằng số."""
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
