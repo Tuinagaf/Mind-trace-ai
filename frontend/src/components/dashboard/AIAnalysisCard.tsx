@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { Sparkles, Send, AlertCircle, RefreshCw, CheckCircle2, ArrowRight } from "lucide-react";
 import { AIEmotionAnalysis } from "@/types";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 
 export function AIAnalysisCard() {
   const [text, setText] = useState(
@@ -11,44 +13,27 @@ export function AIAnalysisCard() {
   );
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AIEmotionAnalysis | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
   const handleAnalyze = async () => {
     if (!text.trim()) return;
     setLoading(true);
+    setErrorMsg(null);
 
     try {
-      // First try calling backend API
-      const res = await fetch("/api/v1/ai/analyze-emotion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setResult(data);
-      } else {
-        // Fallback structured simulation matching prompt specifications
-        setTimeout(() => {
-          setResult({
-            sentiment: "negative",
-            emotions: [
-              { name: "Mệt mỏi & Buồn bã (Sadness)", confidence: 0.82 },
-              { name: "Lo âu & Căng thẳng (Anxiety)", confidence: 0.71 },
-              { name: "Quá tải (Overwhelmed)", confidence: 0.65 },
-            ],
-            topics: ["Áp lực công việc (Work Pressure)", "Thu mình xã hội (Social Withdrawal)"],
-            stress_signals: ["Cảm giác áp lực kéo dài", "Kiệt sức thể chất"],
-            summary: "Nội dung thể hiện cảm giác mệt mỏi và áp lực công việc rõ rệt, kèm theo xu hướng thu mình lại khỏi các mối quan hệ xã hội.",
-            supportive_response: "Thấu hiểu rằng bạn đang trải qua khoảng thời gian nhiều gánh nặng. Đừng cố gắng gồng gánh tất cả một mình; bạn có thể cân nhắc nghỉ ngơi ngắn hạn, giảm bớt kỳ vọng cho bản thân hôm nay và chia sẻ với một người bạn đáng tin cậy.",
-            disclaimer: "LƯU Ý: Đây là phân tích xử lý ngôn ngữ tự nhiên (NLP), KHÔNG PHẢI là chẩn đoán y khoa hay kết luận bệnh lý.",
-            is_mock: true,
-          });
-          setLoading(false);
-        }, 800);
-        return;
+      const data = await apiClient.post<AIEmotionAnalysis>("/ai/analyze-emotion", { text });
+      setResult(data);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setErrorMsg(err.message);
+        }
       }
-    } catch {
       // Offline fallback
       setResult({
         sentiment: "negative",
@@ -199,6 +184,8 @@ export function AIAnalysisCard() {
           <span>Nhấn nút "Phân tích" để trải nghiệm trích xuất cảm xúc có cấu trúc với AI.</span>
         </div>
       )}
+      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
