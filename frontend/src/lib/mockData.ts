@@ -5,19 +5,8 @@ import {
   CommunityPost, 
   Professional, 
   TarotCard, 
-  DashboardOverview,
-  User 
+  DashboardOverview
 } from "@/types";
-
-export const DEMO_USER: User = {
-  id: "usr_demo_001",
-  email: "demo@mindtrace.ai",
-  fullName: "Nguyễn Minh Khang",
-  role: "USER",
-  avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-  isVerified: true,
-  createdAt: "2026-01-15T08:00:00Z",
-};
 
 export const PHQ9_QUESTIONNAIRE: Questionnaire = {
   id: "q_phq9",
