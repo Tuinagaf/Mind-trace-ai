@@ -1,0 +1,168 @@
+# BASELINE.md — Báo Cáo Hiện Trạng & Số Liệu Đo Lường Thực Tế (Phase 0)
+
+> **Ngày đo:** 2026-11-20
+> **Môi trường & Phiên bản phần mềm:**
+> - **OS:** macOS (Apple Silicon)
+> - **Python:** `3.12.13` (`.venv-mac`)
+> - **FastAPI:** `0.165.0`
+> - **SQLAlchemy:** `2.1.9`
+> - **Pydantic:** `2.14.4`
+> - **Database đo:** SQLite (`backend/mind_trace.db` gốc và bản sao `backend/mind_trace_synthetic.db`)
+
+---
+
+## 1. Kiểm Tra `mind_trace.db` Gốc
+
+- Các tài khoản hiện có trong `backend/mind_trace.db`:
+  - `demo@mindtrace.ai` (`USER`)
+  - `admin@mindtrace.ai` (`ADMIN`)
+  - `pro.leha@mindtrace.ai` (`PROFESSIONAL`)
+- **Kết luận:** `mind_trace.db` gốc chỉ chứa 3 tài khoản mẫu (demo/seed), không có dữ liệu người dùng thật. Database gốc được giữ nguyên vẹn, không bị ghi đè.
+
+---
+
+## 2. Kết Quả Chạy `pytest` Hiện Có
+
+Lệnh thực thi (sau khi bổ sung `backend/pytest.ini` với `asyncio_default_fixture_loop_scope = function`):
+```bash
+cd backend && .venv-mac/bin/python -m pytest -v
+```
+
+- **Tổng số test:** `11`
+- **Kết quả:** **`11 passed, 2 warnings in 1.25s`**
+- **Chi tiết:**
+  - `test_health_check_function`: PASSED
+  - `test_root_function`: PASSED
+  - `test_phq9_scoring_minimal`: PASSED
+  - `test_phq9_scoring_mild`: PASSED
+  - `test_phq9_scoring_severe_and_crisis`: PASSED
+  - `test_gad7_scoring`: PASSED
+  - `test_crisis_detection_service`: PASSED
+  - `test_password_hashing_and_jwt`: PASSED *(2 cảnh báo `DeprecationWarning: datetime.datetime.utcnow()` tại `backend/app/core/security.py:33, 41`)*
+  - `test_numerology_calculate`: PASSED
+  - `test_ai_emotion_analysis`: PASSED
+  - `test_ai_chat_crisis_escalation`: PASSED
+- **Ghi chú:** Cảnh báo `PytestDeprecationWarning: asyncio_default_fixture_loop_scope is unset` đã được xử lý triệt để nhờ `backend/pytest.ini`.
+
+---
+
+## 3. Phương Pháp Đo Độ Trễ (Latency Methodology)
+
+1. **Công cụ đo:** FastAPI `TestClient` gọi trực tiếp ASGI app (`app.main:app`) qua `time.perf_counter()` tính bằng mili-giây (`ms`).
+2. **Cách thức:**
+   - Gửi `POST /api/v1/auth/login` lấy `access_token` hợp lệ, gắn `Authorization: Bearer <token>`.
+   - Thực hiện **1 request warmup** trước khi đo để loại bỏ chi phí khởi tạo kết nối/module lần đầu.
+   - Thực hiện **20 vòng lặp** cho DB gốc (trước seed) và **50 vòng lặp** cho DB tổng hợp (sau seed), tính `min`, `p50` (trung vị), `p95` và `max`.
+3. **Dữ liệu sau seed (`backend/mind_trace_synthetic.db`):**
+   - Sinh bởi `backend/scripts/seed_synthetic.py` trên bản sao của `mind_trace.db`:
+     - `users`: `503` (500 synthetic + 3 seed gốc)
+     - `user_profiles`: `503`
+     - `emotion_checkins`: `10,000`
+     - `journal_entries`: `5,001`
+     - `community_posts`: `2,001`
+     - `messages`: `146` (tăng thêm trong quá trình chạy benchmark `POST /api/v1/ai/chat`)
+
+---
+
+## 4. Số Liệu Latency Trước và Sau Seed
+
+### 4.1. Trước Seed (`backend/mind_trace.db` — 20 vòng lặp)
+
+| Endpoint | HTTP Status | Min (ms) | p50 (ms) | p95 (ms) | Max (ms) |
+|---|---|---|---|---|---|
+| `GET /api/v1/community/posts` | `200` | `2.25` | `2.98` | `3.86` | `27.43` |
+| `GET /api/v1/dashboard/overview` | `200` | `3.57` | `4.11` | `5.69` | `6.26` |
+| `GET /api/v1/journals` | `200` | `3.23` | `3.92` | `4.45` | `8.48` |
+| `POST /api/v1/ai/chat` (messages) | `200` | `4.95` | `5.58` | `6.26` | `6.68` |
+| `GET /api/v1/messages` | `404` | — | — | — | — |
+
+### 4.2. Sau Seed (`backend/mind_trace_synthetic.db` — 50 vòng lặp)
+
+| Endpoint | HTTP Status | Min (ms) | p50 (ms) | p95 (ms) | Max (ms) | Biến động vs Trước Seed |
+|---|---|---|---|---|---|---|
+| `GET /api/v1/community/posts?skip=0&limit=20` | `200` | `4.87` | `5.67` | `15.48` | `76.85` | p50 tăng `~1.9x`, p95 tăng `~4.0x` (N+1 + full scan) |
+| `GET /api/v1/dashboard/overview` | `200` | `3.85` | `4.28` | `9.04` | `32.82` | p95 tăng `~1.6x` (full scan `emotion_checkins` 10k dòng) |
+| `GET /api/v1/journals?skip=0&limit=50` | `200` | `3.29` | `4.20` | `5.03` | `5.89` | p50 tăng nhẹ (full scan `journal_entries` 5k dòng) |
+| `POST /api/v1/ai/chat` (messages) | `200` | `4.94` | `6.37` | `15.15` | `27.47` | p95 tăng `~2.4x` (mock AI, chưa gọi LLM thật) |
+
+---
+
+## 5. Kết Quả `EXPLAIN QUERY PLAN` Trên `backend/mind_trace_synthetic.db`
+
+Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toàn bộ bảng (`SCAN`)** và **tạo B-Tree tạm để sắp xếp (`USE TEMP B-TREE FOR ORDER BY`)** do chưa có index:
+
+1. **Community Posts:**
+   ```sql
+   SELECT * FROM community_posts WHERE is_flagged = 0 ORDER BY created_at DESC LIMIT 20 OFFSET 0;
+   ```
+   - `SCAN community_posts`
+   - `USE TEMP B-TREE FOR ORDER BY`
+
+2. **Dashboard — Đếm Check-in (`10,000` dòng):**
+   ```sql
+   SELECT COUNT(*) FROM emotion_checkins WHERE user_id = 'dummy';
+   ```
+   - `SCAN emotion_checkins`
+
+3. **Dashboard — Sàng lọc gần nhất:**
+   ```sql
+   SELECT * FROM screening_results WHERE user_id = 'dummy' ORDER BY created_at DESC LIMIT 1;
+   ```
+   - `SCAN screening_results`
+   - `USE TEMP B-TREE FOR ORDER BY`
+
+4. **Journal List (`5,001` dòng):**
+   ```sql
+   SELECT * FROM journal_entries WHERE user_id = 'dummy' ORDER BY created_at DESC LIMIT 50 OFFSET 0;
+   ```
+   - `SCAN journal_entries`
+   - `USE TEMP B-TREE FOR ORDER BY`
+
+5. **Messages List:**
+   ```sql
+   SELECT * FROM messages WHERE conversation_id = 'dummy' ORDER BY created_at ASC LIMIT 50;
+   ```
+   - `SCAN messages`
+   - `USE TEMP B-TREE FOR ORDER BY`
+
+---
+
+## 6. Danh Sách Các Điểm Mâu Thuẫn Với `RULE.md` & `API_CONTRACT.md` (Chỉ Liệt Kê, Chưa Sửa)
+
+### 6.1. Vi phạm `RULE.md` — Bảo mật, Xác thực & Kiến trúc Backend
+1. **Fallback đăng nhập ngầm (`demo_user`) — Vi phạm nghiêm trọng RULE mục 6.4.1:**
+   - `backend/app/core/deps.py` (dòng 51–56): `get_current_user()` tự động trả về `demo@mindtrace.ai` khi request không có token thay vì trả `401 Unauthorized`.
+2. **Dùng `Base.metadata.create_all()` trực tiếp — Vi phạm RULE mục 6.3.1:**
+   - `backend/app/main.py` (dòng 24) và `backend/app/seed.py` (dòng 17) gọi `create_all()`, chưa có cấu hình `alembic/`.
+3. **Chưa đúng kiến trúc 4 tầng & `privacy_gateway` — Vi phạm RULE mục 6.2 & 14.1:**
+   - Các router (`backend/app/api/v1/auth.py`, `community.py`, `dashboard.py`, `journals.py`, `professionals.py`, `questionnaires.py`, `ai.py`, `tarot.py`) gọi `db.query(...)` trực tiếp trong Router; chưa có tầng `repositories/` và chưa có `backend/app/services/privacy_gateway.py`.
+4. **Thiếu Composite Index & còn N+1 query — Vi phạm RULE mục 6.2.3 & 6.3.2:**
+   - `backend/app/models/models.py` chỉ có index ở `User.email`; toàn bộ bảng lịch sử thiếu index `(user_id, created_at DESC)`.
+   - `backend/app/api/v1/community.py` (dòng 19–32) không dùng `joinedload`/`selectinload` khi truy cập `p.author.profile.full_name`.
+5. **Chưa có bảng `identity_vault`, `refresh_tokens`, `device_tokens` & mã hóa trường nhạy cảm — Vi phạm RULE mục 2.1, 6.4.2, 12.1:**
+   - DI (`full_name`, `date_of_birth`, `email`) lưu chung trong `users` và `user_profiles`, chưa mã hóa mức trường.
+   - `access_token` có hạn 7 ngày (`backend/app/core/config.py:10`) thay vì 30 phút + `refresh_token` rotation 30 ngày.
+6. **Chưa tắt `/docs`, `/redoc`, `/openapi.json` khi `ENV=production` & chưa có Rate Limit Redis — Vi phạm RULE mục 6.4.3, 6.4.4, 14.2:**
+   - `backend/app/main.py` luôn bật docs công khai; `docker-compose.yml` chưa có service Redis.
+7. **Dùng `datetime.utcnow()` đã lỗi thời (Python 3.12 warning):**
+   - `backend/app/core/security.py` và `backend/app/models/models.py` dùng `datetime.utcnow` (naive datetime) thay vì UTC timezone-aware.
+
+### 6.2. Vi phạm `RULE.md` — Frontend Web (`frontend/`)
+1. **Không có Auth Gate, tự động đăng nhập `DEMO_USER` & lưu `localStorage` — Vi phạm RULE mục 4.2, 4.3, 4.5:**
+   - `frontend/src/features/auth/AuthContext.tsx` (dòng 5, 21, 28, 49, 68, 84) gán cứng `DEMO_USER` và lưu user vào `localStorage`.
+   - Đã có `frontend/src/app/(auth)/login/page.tsx` và `register/page.tsx` nhưng chưa có `/welcome` và chưa có `frontend/src/middleware.ts` kiểm tra `session_hint`; `AuthContext.tsx` gán cứng `DEMO_USER` nên người dùng vào thẳng Dashboard mà không qua Auth Gate.
+   - `frontend/src/app/layout.tsx` bọc mọi route trong `AppShell`.
+2. **Dùng `mockData.ts` ở luồng chính — Vi phạm RULE mục 1.2 & 4.5:**
+   - `mockData.ts` đang được import trực tiếp tại: `journal/page.tsx`, `tarot/page.tsx`, `experts/page.tsx`, `community/page.tsx`, `screening/page.tsx`, `AuthContext.tsx`, `SelfExplorationCard.tsx`, `CommunityHighlightCard.tsx`, `ScreeningCard.tsx`, `EmotionalTrendCharts.tsx`, `ExpertConsultationCard.tsx`.
+3. **Giao diện vi phạm quy chuẩn "Warm Daylight" — Vi phạm RULE mục 4.4:**
+   - `frontend/src/app/globals.css`, `layout.tsx`, `AppShell.tsx` và các page (`journal`, `ai-analysis`, `settings`, `numerology`, `appointments`, `profile`) dùng màu tối neon `#0B0916`, `#6457E8`, `#FFCB24`, `#49C8DC`, `cosmic-bg-glow`, `backdrop-filter: blur(12px)`.
+4. **Hardcode chuỗi tiếng Việt trong component — Vi phạm RULE mục 3.2:**
+   - Chưa có `shared/tokens/` và `shared/copy/vi.ts`; toàn bộ text tiếng Việt đang viết trực tiếp trong component.
+
+### 6.3. Vi phạm `API_CONTRACT.md`
+1. **Chưa có Envelope v1.1 (`{ success, data, meta }` / `{ success: false, error }`)** tại mọi endpoint.
+2. **Thiếu các endpoint v1.1 bắt buộc:** `POST /api/v1/auth/refresh`, `GET /api/v1/app/config`, `POST /api/v1/devices/register`, `DELETE /api/v1/devices/{device_id}`, `POST /api/v1/sync/batch`.
+3. **Chưa hỗ trợ Cursor Pagination** (`cursor`, `limit`, `next_cursor`) ở `community/posts` và `journals` (hiện dùng `skip/limit`).
+4. **Thiếu kiểm tra header chuẩn (`X-Client-Platform`, `X-Client-Version`, `X-CSRF-Token`, `Idempotency-Key`)** và mã trả về `426 UPGRADE_REQUIRED`.
+5. **`dashboard/overview` trả dữ liệu giả (`mood_trends`, `emotion_distribution`)** thay vì tổng hợp SQL thực tế theo `X-Timezone`.
+6. **Chưa có `mobile/` (Expo) và `DECISIONS.md`** trong repo hiện tại.

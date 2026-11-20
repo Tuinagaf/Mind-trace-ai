@@ -1,0 +1,735 @@
+# API_CONTRACT.md — Hợp Đồng Giao Tiếp API Backend (Web & Mobile)
+
+> **Đơn vị cập nhật:** Backend Team (duyệt bởi Project Lead)
+> **Đối tượng:** Frontend Web (`frontend/`) và Mobile (`mobile/`, Expo)
+> **Base URL local:** `http://localhost:8000/api/v1` (trừ `/health`)
+> **Phiên bản đang chạy:** `v1.0`. **Phiên bản mục tiêu:** `v1.1` (Envelope, Refresh Token, Consent, Cursor, Sync).
+> **Phiên bản contract:** `v1.1-draft-2`
+
+**Ký hiệu trạng thái:**
+
+- `[Đang có]`: đã có trong mã nguồn hiện tại.
+- `[v1.1]`: sẽ thêm hoặc sửa trong Giai đoạn 1.
+- `[Đề xuất]`: chưa duyệt, chưa implement.
+
+---
+
+## 0. Quy Tắc Phiên Bản
+
+1. Client phát triển theo **v1.1**. Mọi endpoint v1.0 chuyển sang Envelope v1.1 trong **cùng một bản phát hành**, không chuyển từng endpoint riêng lẻ.
+2. Trước bản phát hành v1.1, Frontend và Mobile chỉ được viết một lớp chuyển đổi (adapter) trong `apiClient`. Không để code nghiệp vụ phụ thuộc vào định dạng v1.0.
+3. Khi v1.1 phát hành, mọi lớp chuyển đổi tạm phải được xóa trong vòng một sprint.
+
+---
+
+## 1. Quy Ước Chung
+
+### 1.1. Header yêu cầu
+
+| Header                                     | Bắt buộc                 | Dùng khi                                              | Ý nghĩa                                      |
+| ------------------------------------------ | ------------------------ | ----------------------------------------------------- | -------------------------------------------- |
+| `Authorization: Bearer <access_token>`     | Có với endpoint riêng tư | Mobile và Web                                         | Xác thực                                     |
+| `Cookie: refresh_token=...`                | Tự động                  | Web (`/auth/refresh`, `/auth/logout`)                 | Refresh token của Web                        |
+| `Cookie: session_hint=1`                   | Tự động                  | Web (middleware)                                      | Cho biết có phiên, không chứa bí mật         |
+| `X-CSRF-Token: <csrf_token>`               | Có                       | Web: mọi request ghi, `/auth/refresh`, `/auth/logout` | Chống CSRF, khớp cookie `csrf_token`         |
+| `X-Client-Platform: web \| ios \| android` | Có                       | Mọi request                                           | Xác định nơi nhận refresh token              |
+| `X-Client-Version: 1.0.0`                  | Có                       | Mọi request                                           | Kiểm tra bắt buộc cập nhật                   |
+| `Accept-Language: vi`                      | Có                       | Mọi request                                           | Ngôn ngữ thông báo lỗi                       |
+| `X-Timezone: Asia/Ho_Chi_Minh`             | Có                       | Mọi request                                           | Tính thống kê theo múi giờ người dùng        |
+| `Idempotency-Key: <uuid v4>`               | Có                       | Mọi POST tạo dữ liệu                                  | Tránh tạo trùng khi mạng rớt và client retry |
+| `Accept-Encoding: gzip`                    | Khuyến nghị              | Mobile                                                | Giảm băng thông                              |
+| `If-None-Match: <etag>`                    | Khuyến nghị              | Endpoint hỗ trợ ETag                                  | Nhận `304` khi không đổi                     |
+
+### 1.2. Xác thực theo nền tảng
+
+|                        | Web                                                                                           | Mobile                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Access token           | Trả trong body, giữ trong bộ nhớ                                                              | Trả trong body, lưu `expo-secure-store`                                                 |
+| Refresh token          | Cookie `refresh_token`: HTTP-only, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` (production) | Trả trong body khi `X-Client-Platform` là `ios` hoặc `android`. Lưu `expo-secure-store` |
+| Cookie gợi ý phiên     | `session_hint=1`: không HTTP-only, `Path=/`, không chứa bí mật                                | Không dùng                                                                              |
+| Cookie CSRF            | `csrf_token`: không HTTP-only, `Path=/`                                                       | Không dùng                                                                              |
+| Gửi refresh            | Không cần body, trình duyệt tự gửi cookie                                                     | Body `{ "refresh_token": "..." }`                                                       |
+| Thời hạn access token  | 30 phút                                                                                       | 30 phút                                                                                 |
+| Thời hạn refresh token | 30 ngày                                                                                       | 30 ngày                                                                                 |
+
+### 1.3. Cấu trúc Response `[v1.1]`
+
+**Thành công:**
+
+```json
+{
+  "success": true,
+  "data": {},
+  "meta": {
+    "next_cursor": "eyJjIjoiMjAyNi0xMS0yMFQwNDowMDowMFoiLCJpIjoiMDFKQ1..."
+  }
+}
+```
+
+- `meta` chỉ có ở endpoint danh sách có phân trang. Các endpoint khác không có `meta`.
+- `next_cursor` là chuỗi **không trong suốt**. Client không được parse hay tự tạo cursor. Khi hết trang, `next_cursor` là `null`.
+
+**Lỗi:**
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "AUTH_UNAUTHORIZED",
+    "message": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "request_id": "req_9f8a7b6c",
+    "details": null,
+    "is_crisis_signal": false
+  }
+}
+```
+
+- `details` dùng cho `VALIDATION_ERROR`: danh sách `{ "field": "...", "reason": "..." }`.
+- `is_crisis_signal` luôn có mặt trong lỗi, mặc định `false`. Client kiểm tra trường này trước mọi thông báo khác.
+
+### 1.4. Mã lỗi chuẩn
+
+| HTTP  | `error.code`             | Cách client xử lý                                                                                     |
+| ----- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `400` | `BAD_REQUEST`            | Request sai định dạng (JSON hỏng). Hiển thị thông báo chung.                                          |
+| `401` | `AUTH_UNAUTHORIZED`      | Thiếu hoặc hết hạn access token. Gọi refresh một lần. Nếu refresh thất bại, về `/login`.              |
+| `401` | `AUTH_TOKEN_REUSED`      | Refresh token đã dùng rồi bị tái sử dụng. Xóa toàn bộ phiên, về `/login`, hiển thị thông báo bảo mật. |
+| `403` | `AUTH_FORBIDDEN`         | Không có quyền với tài nguyên.                                                                        |
+| `404` | `RESOURCE_NOT_FOUND`     | Không tìm thấy, hoặc không thuộc về người dùng. Không tiết lộ là có tồn tại hay không.                |
+| `409` | `IDEMPOTENCY_CONFLICT`   | Cùng `Idempotency-Key` nhưng nội dung khác. Tạo key mới.                                              |
+| `409` | `APPOINTMENT_SLOT_TAKEN` | Chuyên gia đã có lịch vào thời điểm đó. Chọn giờ khác.                                                |
+| `422` | `VALIDATION_ERROR`       | Dữ liệu không hợp lệ. Hiển thị lỗi dưới từng trường theo `details`.                                   |
+| `426` | `UPGRADE_REQUIRED`       | `X-Client-Version` thấp hơn `min_supported_version`. Hiển thị màn hình cập nhật bắt buộc.             |
+| `429` | `RATE_LIMIT_EXCEEDED`    | Đọc header `Retry-After` (giây). Hiển thị thông báo chờ.                                              |
+| `500` | `INTERNAL_ERROR`         | Hiển thị thông báo chung kèm `request_id`.                                                            |
+
+> **Ghi chú:** v1.0 trả `422` cho lỗi validation (mặc định của FastAPI). Contract chốt `422` và không dùng `400` cho validation.
+
+### 1.5. Quy ước dữ liệu
+
+- Thời gian: ISO-8601 UTC, ví dụ `2026-11-20T04:00:00Z`. Client tự đổi sang giờ địa phương.
+- ID: UUID v4 dạng chuỗi.
+- Enum viết thường với snake_case, ví dụ `calm`, `moderately_severe`. Riêng `X-Client-Platform` viết thường: `web`, `ios`, `android`.
+- Điểm cảm xúc: số nguyên (xem mục 5.2).
+
+### 1.6. Giới hạn tốc độ
+
+- `/auth/*`: 10 request mỗi phút cho mỗi IP.
+- `/ai/*`: 20 request mỗi phút cho mỗi người dùng.
+- `/sync/batch`: 30 request mỗi phút cho mỗi người dùng.
+- Vượt giới hạn: `429`, kèm header `Retry-After`. Bộ đếm lưu trong Redis.
+
+---
+
+## 2. Nhóm Hệ Thống và Thiết Bị
+
+### 2.1. Health Check `[Đang có]`
+
+- `GET /health` (không có prefix `/api/v1`), public.
+
+```json
+{
+  "status": "healthy",
+  "service": "Mind Trace AI",
+  "version": "1.0.0",
+  "ai_provider": "mock"
+}
+```
+
+> `ai_provider` chỉ dùng cho kiểm tra nội bộ. Không hiển thị cho người dùng cuối.
+
+### 2.2. Cấu hình ứng dụng và đường dây nóng `[v1.1]`
+
+- `GET /api/v1/app/config`, public.
+
+```json
+{
+  "success": true,
+  "data": {
+    "min_supported_version": {
+      "ios": "1.0.0",
+      "android": "1.0.0",
+      "web": "1.0.0"
+    },
+    "crisis_hotlines": [
+      { "label_vi": "Hỗ trợ sức khỏe tâm thần", "number": "1900 599 930" },
+      { "label_vi": "Cấp cứu", "number": "115" }
+    ],
+    "config_version": "2026-11-20"
+  }
+}
+```
+
+- Số điện thoại trong response này phải được Project Lead xác nhận theo D-05 trước khi phát hành.
+- Client dùng `config_version` để nhận biết thay đổi.
+
+### 2.3. Đăng ký thiết bị nhận thông báo `[v1.1]`
+
+- `POST /api/v1/devices/register`, cần xác thực. Cần `Idempotency-Key`.
+- Request:
+
+```json
+{
+  "platform": "ios",
+  "push_token": "ExponentPushToken_hoặc_token_FCM_APNs",
+  "app_version": "1.0.0"
+}
+```
+
+- Response `201`: `{ "success": true, "data": { "device_id": "uuid" } }`.
+- Nội dung thông báo không chứa dữ liệu cá nhân.
+
+### 2.4. Hủy thiết bị `[v1.1]`
+
+- `DELETE /api/v1/devices/{device_id}`, cần xác thực. Trả `204 No Content`.
+
+### 2.5. Đồng bộ dữ liệu offline `[v1.1 — D-03]`
+
+- `POST /api/v1/sync/batch`, cần xác thực. Cần `Idempotency-Key` ở header ngoài (dùng cho cả lô).
+- Giới hạn: tối đa **100 mục** mỗi lô. Vượt giới hạn trả `422`.
+- Request:
+
+```json
+{
+  "items": [
+    {
+      "local_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+      "op": "create",
+      "resource": "checkin",
+      "created_at_local": "2026-11-20T04:00:00Z",
+      "payload": {
+        "mood_score": 4,
+        "mood_key": "calm",
+        "energy_level": 4,
+        "note": "Hôm nay ngủ đủ giấc."
+      }
+    },
+    {
+      "local_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+      "op": "create",
+      "resource": "journal",
+      "created_at_local": "2026-11-20T04:05:00Z",
+      "payload": {
+        "title": "Buổi chiều yên tĩnh",
+        "content": "Hôm nay mình đã đi bộ 15 phút...",
+        "mood_score": 4,
+        "mood_key": "calm",
+        "tags": ["đi bộ"],
+        "is_private": true
+      }
+    }
+  ]
+}
+```
+
+- Quy tắc:
+  - `op` hiện chỉ nhận `create`. `update` và `delete` cho nhật ký sẽ thêm ở phiên bản sau, khi có quy trình giải quyết xung đột đã duyệt (RULE mục 13.4).
+  - `resource`: `checkin` hoặc `journal`.
+  - `local_id` là định danh duy nhất trên thiết bị; server dùng làm khóa chống trùng cho từng mục.
+  - Server xử lý từng mục độc lập. Một mục lỗi không làm hỏng cả lô.
+- Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "results": [
+      {
+        "local_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "status": "created",
+        "server_id": "uuid"
+      },
+      {
+        "local_id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427",
+        "status": "rejected",
+        "error": {
+          "code": "VALIDATION_ERROR",
+          "message": "Nội dung nhật ký vượt quá 10.000 ký tự."
+        }
+      }
+    ]
+  }
+}
+```
+
+- Trạng thái từng mục: `created` (tạo mới), `already_processed` (đã nhận trước đó, không tạo lại), `rejected` (kèm `error`).
+- Client xóa mục `created` và `already_processed` khỏi hàng đợi. Mục `rejected` giữ lại để người dùng xem.
+
+---
+
+## 3. Nhóm Xác Thực (`/api/v1/auth`)
+
+### 3.1. Đăng ký `[Đang có — thêm consents ở v1.1]`
+
+- `POST /api/v1/auth/register`, public. Cần `Idempotency-Key`.
+- Request:
+
+```json
+{
+  "email": "user@example.com",
+  "full_name": "Nguyễn Văn A",
+  "password": "Mật-khẩu-mạnh-tối-thiểu-12-ký-tự",
+  "consents": {
+    "service": { "accepted": true, "policy_version": "2026-11-01" },
+    "analytics": { "accepted": false, "policy_version": "2026-11-01" },
+    "ai_sharing": { "accepted": false, "policy_version": "2026-11-01" }
+  }
+}
+```
+
+- Quy tắc:
+  - `consents.service.accepted` bắt buộc là `true`. Nếu không, trả `422`.
+  - `analytics` và `ai_sharing` là tùy chọn, mặc định `false`. Client không được chọn sẵn ô nào.
+  - Mật khẩu tối thiểu 12 ký tự.
+- Response `201`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "email": "user@example.com",
+    "full_name": "Nguyễn Văn A",
+    "role": "USER",
+    "is_verified": false,
+    "created_at": "2026-11-20T04:00:00Z"
+  }
+}
+```
+
+- Response không chứa token. Người dùng đăng nhập sau khi đăng ký.
+
+### 3.2. Đăng nhập `[Đang có — đổi cấu trúc ở v1.1]`
+
+- `POST /api/v1/auth/login`, public.
+- Request:
+
+```json
+{
+  "email": "user@example.com",
+  "password": "mật_khẩu_của_người_dùng"
+}
+```
+
+- Response `200` (v1.1):
+
+```json
+{
+  "success": true,
+  "data": {
+    "access_token": "eyJhbGciOi...",
+    "token_type": "bearer",
+    "expires_in": 1800,
+    "refresh_token": "rt_...",
+    "user": {
+      "id": "uuid",
+      "email": "user@example.com",
+      "full_name": "Nguyễn Văn A",
+      "role": "USER",
+      "is_verified": true,
+      "created_at": "2026-11-12T10:00:00Z"
+    }
+  }
+}
+```
+
+- Quy tắc theo nền tảng:
+  - `X-Client-Platform: web`: `refresh_token` **không** có trong body. Server đặt cookie `refresh_token`, `session_hint=1`, và `csrf_token`. Nếu có trường `refresh_token` trong response, Web bỏ qua.
+  - `X-Client-Platform: ios` hoặc `android`: `refresh_token` có trong body. Server không đặt cookie.
+- Thông tin đăng nhập demo không được ghi trong tài liệu này. Backend cung cấp riêng và chỉ có ở môi trường không phải production.
+
+### 3.3. Làm mới token `[v1.1]`
+
+- `POST /api/v1/auth/refresh`, không cần access token, nhưng cần refresh token hợp lệ.
+- Web: không có body. Cookie `refresh_token` được gửi tự động. Header `X-CSRF-Token` bắt buộc.
+- Mobile: body `{ "refresh_token": "rt_..." }`.
+- Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "access_token": "eyJhbGciOi...",
+    "token_type": "bearer",
+    "expires_in": 1800,
+    "refresh_token": "rt_mới..."
+  }
+}
+```
+
+- Web: `refresh_token` không có trong body. Server đặt lại cookie `refresh_token`, `session_hint`, và `csrf_token`.
+- **Token rotation:** mỗi lần refresh, refresh token cũ bị vô hiệu hóa và cấp refresh token mới.
+- **Phát hiện tái sử dụng:** nếu refresh token đã vô hiệu hóa bị dùng lại, server thu hồi toàn bộ phiên của thiết bị đó và trả `401 AUTH_TOKEN_REUSED`.
+- `401 AUTH_UNAUTHORIZED` ở endpoint này nghĩa là refresh token hết hạn hoặc không hợp lệ. Client về `/login`.
+
+### 3.4. Lấy thông tin người dùng hiện tại `[Đang có]`
+
+- `GET /api/v1/auth/me`, cần xác thực. Thiếu token trả `401`.
+- Response: object `UserOut` như mục 3.1.
+
+### 3.5. Đăng xuất `[Đang có — thêm thu hồi refresh ở v1.1]`
+
+- `POST /api/v1/auth/logout`, cần xác thực. Web cần thêm `X-CSRF-Token`.
+- Thu hồi refresh token của thiết bị hiện tại. Với Web, xóa cookie `refresh_token`, `session_hint`, và `csrf_token`.
+- Response `200`: `{ "success": true, "data": { "message": "Đăng xuất thành công." } }`
+
+### 3.6. Đăng xuất mọi thiết bị `[Đề xuất]`
+
+- `POST /api/v1/auth/logout-all`, cần xác thực. Thu hồi tất cả refresh token của người dùng.
+
+---
+
+## 4. Nhóm Quyền Riêng Tư và Consent `[Đề xuất]`
+
+### 4.1. Đọc consent hiện tại
+
+- `GET /api/v1/me/consents`, cần xác thực.
+
+```json
+{
+  "success": true,
+  "data": {
+    "service": {
+      "accepted": true,
+      "policy_version": "2026-11-01",
+      "updated_at": "2026-11-12T10:00:00Z"
+    },
+    "analytics": {
+      "accepted": false,
+      "policy_version": "2026-11-01",
+      "updated_at": "2026-11-12T10:00:00Z"
+    },
+    "ai_sharing": {
+      "accepted": true,
+      "policy_version": "2026-11-01",
+      "updated_at": "2026-11-15T08:00:00Z"
+    }
+  }
+}
+```
+
+### 4.2. Cập nhật consent
+
+- `PUT /api/v1/me/consents`, cần xác thực. Cần `Idempotency-Key`.
+- Request: `{ "analytics": { "accepted": false }, "ai_sharing": { "accepted": false } }`.
+- `service` không thu hồi được qua endpoint này. Muốn xóa tài khoản, dùng mục 4.4.
+- Khi rút consent, server dừng xử lý mới ngay. Dữ liệu tổng hợp đã ẩn danh được giữ theo chính sách lưu trữ (RULE mục 12).
+
+### 4.3. Xuất dữ liệu cá nhân `[Đề xuất]`
+
+- `POST /api/v1/me/data-export`, cần xác thực. Trả `202 Accepted` kèm `job_id`.
+- `GET /api/v1/me/data-export/{job_id}`: trả `status` (`pending`, `ready`, `failed`). Khi `ready`, trả `download_url` có hiệu lực 15 phút.
+
+### 4.4. Xóa tài khoản `[Đề xuất]`
+
+- `DELETE /api/v1/me`, cần xác thực. Body `{ "password": "..." }` để xác nhận.
+- Trả `202 Accepted`. Dữ liệu bị xóa trong vòng 30 ngày theo RULE mục 12. Các token đang có bị thu hồi ngay.
+
+---
+
+## 5. Nhóm Dashboard và Check-in (`/api/v1/dashboard`)
+
+### 5.1. Tổng quan `[Đang có — cần SQL thật ở v1.1]`
+
+- `GET /api/v1/dashboard/overview`, cần xác thực.
+
+```json
+{
+  "success": true,
+  "data": {
+    "weekly_mood_average": 3.8,
+    "checkins_count": 14,
+    "last_screening": {
+      "id": "uuid",
+      "questionnaire_code": "PHQ-9",
+      "score": 6,
+      "max_score": 27,
+      "severity_key": "mild",
+      "interpretation_vi": "Mức độ nhẹ. Hãy tiếp tục theo dõi cảm xúc của bạn.",
+      "is_crisis_signal": false,
+      "created_at": "2026-11-20T03:00:00Z"
+    },
+    "mood_trends": [{ "date": "2026-11-14", "mood": 3.5, "stress": 3.8 }],
+    "emotion_distribution": [
+      { "key": "calm", "label_vi": "Bình yên", "percent": 35 }
+    ]
+  }
+}
+```
+
+- Quy tắc:
+  - `mood_trends` trả ngày ISO, không trả nhãn như "T2". Client tự định dạng theo ngôn ngữ.
+  - `emotion_distribution` không trả màu. Màu lấy từ `shared/tokens`.
+  - `severity_key` nhận giá trị: `minimal`, `mild`, `moderate`, `moderately_severe`, `severe`.
+  - Dữ liệu tính theo 7 ngày gần nhất, theo `X-Timezone`.
+
+### 5.2. Ghi nhận check-in `[Đang có — thêm Idempotency-Key ở v1.1]`
+
+- `POST /api/v1/dashboard/checkin`, cần xác thực. Cần `Idempotency-Key`.
+- Request:
+
+```json
+{
+  "mood_score": 4,
+  "mood_key": "calm",
+  "energy_level": 4,
+  "note": "Hôm nay ngủ đủ giấc."
+}
+```
+
+- Quy tắc:
+  - `mood_score`: số nguyên từ `1` đến `5`.
+  - `energy_level`: số nguyên từ `1` đến `5`.
+  - `mood_key`: `calm`, `happy`, `neutral`, `anxious`, `sad`, `tired`.
+  - `note`: tối đa 500 ký tự.
+- Response `201`: `EmotionCheckinOut` gồm `id`, `mood_score`, `mood_key`, `energy_level`, `note`, `created_at`.
+
+---
+
+## 6. Nhóm Nhật Ký Riêng Tư (`/api/v1/journals`)
+
+| Method và Path                         | Mô tả                                                  | Auth     | Trạng thái                      |
+| -------------------------------------- | ------------------------------------------------------ | -------- | ------------------------------- |
+| `GET /api/v1/journals`                 | Danh sách, query `cursor`, `limit` (1–50, mặc định 20) | Bắt buộc | `[Đang có]` (cursor ở `[v1.1]`) |
+| `POST /api/v1/journals`                | Tạo nhật ký. Cần `Idempotency-Key`                     | Bắt buộc | `[Đang có]`                     |
+| `GET /api/v1/journals/{journal_id}`    | Chi tiết (chỉ chủ sở hữu)                              | Bắt buộc | `[Đề xuất]`                     |
+| `PATCH /api/v1/journals/{journal_id}`  | Sửa (chỉ chủ sở hữu). Chưa hỗ trợ qua sync             | Bắt buộc | `[Đang có]`                     |
+| `DELETE /api/v1/journals/{journal_id}` | Xóa (chỉ chủ sở hữu). Trả `204`                        | Bắt buộc | `[Đang có]`                     |
+
+**Payload `POST /api/v1/journals`:**
+
+```json
+{
+  "title": "Buổi chiều yên tĩnh",
+  "content": "Hôm nay mình đã đi bộ 15 phút...",
+  "mood_score": 4,
+  "mood_key": "calm",
+  "tags": ["đi bộ", "thở sâu"],
+  "is_private": true
+}
+```
+
+- `is_private` chỉ chấp nhận `true`. Giá trị khác trả `422`.
+- `title` tối đa 120 ký tự. `content` tối đa 10.000 ký tự. `tags` tối đa 10 mục, mỗi mục tối đa 30 ký tự.
+- Nội dung được mã hóa mức trường ở Backend. Client không cần xử lý mã hóa.
+- Response `201`: `JournalEntryOut` gồm `id`, `title`, `content`, `mood_score`, `mood_key`, `tags`, `is_private`, `created_at`, `updated_at`.
+
+**Phân trang danh sách:**
+
+```json
+{
+  "success": true,
+  "data": [{ "id": "uuid", "title": "...", "created_at": "..." }],
+  "meta": { "next_cursor": "eyJj..." }
+}
+```
+
+---
+
+## 7. Nhóm Sàng Lọc Tâm Lý (`/api/v1/questionnaires`)
+
+| Method và Path                              | Mô tả                                                                   | Auth     | Trạng thái  |
+| ------------------------------------------- | ----------------------------------------------------------------------- | -------- | ----------- |
+| `GET /api/v1/questionnaires`                | Danh sách bộ câu hỏi (PHQ-9, GAD-7). Hỗ trợ `ETag`                      | Public   | `[Đang có]` |
+| `GET /api/v1/questionnaires/{q_id}`         | Chi tiết câu hỏi theo thứ tự. Hỗ trợ `ETag`                             | Public   | `[Đang có]` |
+| `POST /api/v1/questionnaires/{q_id}/submit` | Nộp câu trả lời, chấm điểm, kiểm tra khủng hoảng. Cần `Idempotency-Key` | Bắt buộc | `[Đang có]` |
+| `GET /api/v1/questionnaires/user/results`   | Lịch sử kết quả của người dùng                                          | Bắt buộc | `[Đang có]` |
+
+**Request `POST .../submit`:**
+
+```json
+{
+  "answers": [
+    { "question_id": "phq9_q1", "value": 1 },
+    { "question_id": "phq9_q9", "value": 0 }
+  ]
+}
+```
+
+- `value`: số nguyên từ 0 đến 3, theo thang điểm của bộ câu hỏi.
+- Mọi câu hỏi của PHQ-9 và GAD-7 đều bắt buộc. Thiếu câu trả lời, hoặc gửi `null`, trả `422`.
+- Sàng lọc không hỗ trợ offline (RULE mục 13.1).
+
+**Response `ScreeningResultOut`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid",
+    "questionnaire_code": "PHQ-9",
+    "score": 14,
+    "max_score": 27,
+    "severity_key": "moderate",
+    "interpretation_vi": "Mức độ trung bình. Bạn nên cân nhắc trao đổi với chuyên gia.",
+    "is_crisis_signal": false,
+    "is_private": true,
+    "created_at": "2026-11-20T03:00:00Z"
+  }
+}
+```
+
+- **Quy tắc khủng hoảng:** nếu `is_crisis_signal` là `true`, client hiển thị hộp thoại cảnh báo đường dây nóng ngay, trước khi hiển thị điểm số.
+- Điểm số, mức độ, và `interpretation_vi` do Backend tính. Client không tự tính lại.
+
+---
+
+## 8. Nhóm Trí Tuệ Nhân Tạo (`/api/v1/ai`)
+
+> Mọi lời gọi AI bên ngoài đi qua `privacy_gateway` ở Backend. Dữ liệu gửi đi đã được ẩn định danh. Contract không lộ tên nhà cung cấp cho client.
+
+### 8.1. Phân tích cảm xúc từ văn bản `[Đang có]`
+
+- `POST /api/v1/ai/analyze-emotion`, cần xác thực. Cần `Idempotency-Key`.
+- Request:
+
+```json
+{ "text": "Dạo này mình thấy mệt và hay lo lắng." }
+```
+
+- `text`: tối đa 2.000 ký tự.
+- Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "emotions": [{ "key": "anxious", "label_vi": "Lo lắng", "score": 0.72 }],
+    "is_crisis_signal": false,
+    "ai_disclosure_vi": "Kết quả do trợ lý AI tạo ra, không phải chẩn đoán y tế."
+  }
+}
+```
+
+### 8.2. Trò chuyện thấu cảm `[Đang có]`
+
+- `POST /api/v1/ai/chat`, cần xác thực. Cần `Idempotency-Key`.
+- Request:
+
+```json
+{
+  "conversation_id": "uuid hoặc null",
+  "message": "Hôm nay mình không muốn đi làm."
+}
+```
+
+- `message`: tối đa 2.000 ký tự. `conversation_id` là `null` để tạo hội thoại mới.
+- Response `200`:
+
+```json
+{
+  "success": true,
+  "data": {
+    "conversation_id": "uuid",
+    "reply": "Cảm ơn bạn đã chia sẻ. Điều gì khiến hôm nay khó khăn hơn?",
+    "is_crisis_signal": false,
+    "ai_disclosure_vi": "Trợ lý AI, không phải chuyên gia y tế.",
+    "crisis_hotlines": null
+  }
+}
+```
+
+- Khi `is_crisis_signal` là `true`: `reply` là câu trả lời an toàn do hệ thống chọn sẵn (không do mô hình sinh ra), và `crisis_hotlines` chứa danh sách số đường dây nóng. Client hiển thị hộp thoại khủng hoảng.
+- Bộ lọc khủng hoảng chạy **trước** khi gọi Gemini.
+
+---
+
+## 9. Nhóm Cộng Đồng (`/api/v1/community`)
+
+| Method và Path                                    | Mô tả                                 | Auth     | Trạng thái                      |
+| ------------------------------------------------- | ------------------------------------- | -------- | ------------------------------- |
+| `GET /api/v1/community/posts`                     | Danh sách bài viết, `cursor`, `limit` | Bắt buộc | `[Đang có]` (cursor ở `[v1.1]`) |
+| `POST /api/v1/community/posts`                    | Đăng bài. Cần `Idempotency-Key`       | Bắt buộc | `[Đang có]`                     |
+| `POST /api/v1/community/posts/{post_id}/comments` | Bình luận. Cần `Idempotency-Key`      | Bắt buộc | `[Đang có]`                     |
+| `POST /api/v1/community/posts/{post_id}/report`   | Báo cáo bài viết                      | Bắt buộc | `[Đang có]`                     |
+
+**Payload đăng bài:**
+
+```json
+{
+  "content": "Hôm nay mình đã thử thở sâu và thấy dễ chịu hơn.",
+  "tags": ["thở sâu"],
+  "is_anonymous": true
+}
+```
+
+- Khi `is_anonymous` là `true`: response không trả họ tên, avatar, hay `user_id` của tác giả. Trả `author_label: "Ẩn danh"`.
+- Không được đăng số điện thoại, email, địa chỉ. Backend kiểm tra và trả `422` nếu phát hiện.
+
+---
+
+## 10. Nhóm Chuyên Gia và Lịch Hẹn (`/api/v1/professionals`)
+
+| Method và Path                                | Mô tả                                         | Auth     | Trạng thái                                 |
+| --------------------------------------------- | --------------------------------------------- | -------- | ------------------------------------------ |
+| `GET /api/v1/professionals`                   | Danh bạ chuyên gia đã xác minh. Hỗ trợ `ETag` | Public   | `[Đang có]`                                |
+| `POST /api/v1/professionals/appointments`     | Đặt lịch. Cần `Idempotency-Key`               | Bắt buộc | `[Đang có — đổi sang scheduled_at ở v1.1]` |
+| `GET /api/v1/professionals/user/appointments` | Lịch hẹn của người dùng, `cursor`, `limit`    | Bắt buộc | `[Đang có]`                                |
+
+**Payload đặt lịch `[v1.1]`:**
+
+```json
+{
+  "professional_id": "uuid",
+  "scheduled_at": "2026-11-25T02:00:00Z",
+  "note": "Muốn trao đổi về giấc ngủ."
+}
+```
+
+- `scheduled_at`: ISO-8601 UTC. Trả `422` nếu không đúng định dạng.
+- Trùng lịch chuyên gia: trả `409 APPOINTMENT_SLOT_TAKEN`.
+- `note`: tối đa 500 ký tự.
+- Response `201`: `AppointmentOut` gồm `id`, `professional_id`, `scheduled_at`, `status` (`pending`, `confirmed`, `cancelled`), `created_at`.
+
+---
+
+## 11. Nhóm Góc Chiêm Nghiệm (`/api/v1/tarot`, `/api/v1/numerology`)
+
+### 11.1. Tarot `[Đang có]`
+
+- `POST /api/v1/tarot/reading`, cần xác thực. Kết quả lưu theo người dùng.
+- Request: `{ "spread": "three_card", "question": "..." }`. `question` tối đa 300 ký tự.
+
+### 11.2. Thần số học `[Đang có — đổi cách xử lý ở v1.1]`
+
+- `POST /api/v1/numerology/calculate`, cần xác thực.
+- Request:
+
+```json
+{
+  "full_name": "Nguyễn Văn A",
+  "birth_date": "1990-05-20"
+}
+```
+
+- **Quy tắc bắt buộc:**
+  - Ngày sinh và họ tên là dữ liệu định danh. Backend xử lý trong bộ nhớ, **không lưu vào database**, **không ghi log**.
+  - Client hiển thị thông báo xin đồng ý trước khi gửi, theo consent mục 4.
+  - Response chỉ trả kết quả tính toán, không trả lại `full_name` hay `birth_date`.
+
+---
+
+## 12. Lộ Trình Endpoint Mới `[Đề xuất]`
+
+| Endpoint                                     | Mục đích                           | Ghi chú                                |
+| -------------------------------------------- | ---------------------------------- | -------------------------------------- |
+| `GET /api/v1/notifications`                  | Danh sách thông báo, `cursor`      | Dùng bảng `notifications`              |
+| `GET /api/v1/notifications/unread-count`     | Số thông báo chưa đọc              | Dùng cho badge                         |
+| `POST /api/v1/notifications/{id}/read`       | Đánh dấu đã đọc                    |                                        |
+| `GET /api/v1/ai/conversations`               | Danh sách hội thoại                | Thay cho việc tải lịch sử chat         |
+| `GET /api/v1/ai/conversations/{id}/messages` | Tin nhắn trong hội thoại, `cursor` |                                        |
+| `PATCH` và `DELETE` nhật ký qua sync         | Đồng bộ sửa và xóa nhật ký offline | Chờ quy trình xung đột (RULE mục 13.4) |
+
+Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được thêm vào mục tương ứng và được Project Lead duyệt.
+
+---
+
+## 13. Nhật Ký Cập Nhật Contract
+
+> **Quy định:** Mỗi thay đổi endpoint hoặc schema phải có một dòng ở đây trong cùng PR.
+
+| Ngày       | Phiên bản      | Người cập nhật | Nội dung                                                                                                                                                                                                                                                           |
+| ---------- | -------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-11-20 | `v1.0`         | Project Lead   | Khởi tạo contract từ router hiện có trong `backend/app/api/v1/`.                                                                                                                                                                                                   |
+| 2026-11-20 | `v1.1-draft`   | Project Lead   | Chuẩn hóa Envelope; Refresh Token theo nền tảng; cookie `session_hint`; `consents` khi đăng ký; `422` cho validation; ETag cho `professionals`; `scheduled_at` cho lịch hẹn; không lưu ngày sinh trong thần số học; bỏ thông tin đăng nhập demo khỏi tài liệu.     |
+| 2026-11-20 | `v1.1-draft-2` | Project Lead   | Thêm `POST /api/v1/sync/batch` (D-03); thêm mã `APPOINTMENT_SLOT_TAKEN`; giới hạn tốc độ cho sync (Redis, D-02); ghi chú Gemini không lộ cho client (D-04); đổi ví dụ push token sang định dạng nhà cung cấp; thêm endpoint sửa/xóa nhật ký qua sync vào lộ trình. |
