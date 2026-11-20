@@ -344,3 +344,27 @@ def test_all_api_v1_routes_envelope_coverage(env_client):
             assert err_body["error"]["code"] == ErrorCode.AUTH_UNAUTHORIZED
             assert err_body["error"]["request_id"] == err_res.headers.get("X-Request-ID")
             assert err_body["error"]["is_crisis_signal"] is False
+
+
+def test_cors_headers_on_error_responses(env_client):
+    client, token, _db, _user = env_client
+    origin = "http://localhost:3000"
+
+    # 401 Unauthorized
+    r401 = client.get("/api/v1/auth/me", headers={"Origin": origin})
+    assert r401.status_code == 401
+    assert r401.headers.get("access-control-allow-origin") == origin
+
+    # 422 Validation Error
+    r422 = client.post("/api/v1/auth/login", headers={"Origin": origin}, json={"email": "bad"})
+    assert r422.status_code == 422
+    assert r422.headers.get("access-control-allow-origin") == origin
+
+    # 404 Not Found
+    r404 = client.patch(
+        "/api/v1/journals/non-existent-cors-check",
+        headers={"Origin": origin, "Authorization": f"Bearer {token}"},
+        json={"title": "Test"},
+    )
+    assert r404.status_code == 404
+    assert r404.headers.get("access-control-allow-origin") == origin
