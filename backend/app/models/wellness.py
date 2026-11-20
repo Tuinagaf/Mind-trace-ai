@@ -8,9 +8,14 @@ class EmotionCheckin(Base):
     __tablename__ = "emotion_checkins"
     __table_args__ = (
         Index("ix_emotion_checkins_user_created", "user_id", "created_at"),
+        Index("ix_emotion_checkins_user_local_day", "user_id", "local_day"),
         CheckConstraint(
             "stress_level IS NULL OR (stress_level >= 1 AND stress_level <= 5)",
             name="ck_emotion_checkins_stress_level_range",
+        ),
+        CheckConstraint(
+            "tz_source IN ('recorded', 'backfilled_default', 'unknown')",
+            name="ck_emotion_checkins_tz_source",
         ),
     )
 
@@ -20,6 +25,9 @@ class EmotionCheckin(Base):
     mood_label = Column(String(50), nullable=False)
     energy_level = Column(Integer, default=3)  # 1-5
     stress_level = Column(Integer, nullable=True)  # 1-5 self-reported, nullable
+    tz_name = Column(String(64), nullable=True)
+    local_day = Column(String(10), nullable=True)  # YYYY-MM-DD
+    tz_source = Column(String(24), nullable=False, default="unknown")
     note = Column(Text, nullable=True)
     tags_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
