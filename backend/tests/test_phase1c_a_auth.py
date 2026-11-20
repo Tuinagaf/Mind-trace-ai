@@ -253,10 +253,10 @@ def test_refresh_without_csrf_returns_403(auth_client):
     assert login_res.status_code == 200
     rt_val = _extract_cookie_value(_parse_set_cookies(login_res.headers)["refresh_token"])
 
+    client.cookies.set("refresh_token", rt_val)
     res = client.post(
         "/api/v1/auth/refresh",
         headers={"X-Client-Platform": "web"},
-        cookies={"refresh_token": rt_val},
     )
     assert res.status_code == 403
     assert res.json()["error"]["code"] == ErrorCode.AUTH_FORBIDDEN
@@ -272,10 +272,11 @@ def test_refresh_with_wrong_csrf_returns_403(auth_client):
     rt_val = _extract_cookie_value(cookies["refresh_token"])
     csrf_val = _extract_cookie_value(cookies["csrf_token"])
 
+    client.cookies.set("refresh_token", rt_val)
+    client.cookies.set("csrf_token", csrf_val)
     res = client.post(
         "/api/v1/auth/refresh",
         headers={"X-Client-Platform": "web", "X-CSRF-Token": f"wrong-{csrf_val}"},
-        cookies={"refresh_token": rt_val, "csrf_token": csrf_val},
     )
     assert res.status_code == 403
     assert res.json()["error"]["code"] == ErrorCode.AUTH_FORBIDDEN
@@ -291,6 +292,8 @@ def test_logout_revokes_current_token_and_clears_cookies(auth_client):
     rt_val = _extract_cookie_value(cookies["refresh_token"])
     csrf_val = _extract_cookie_value(cookies["csrf_token"])
 
+    client.cookies.set("refresh_token", rt_val)
+    client.cookies.set("csrf_token", csrf_val)
     logout_res = client.post(
         "/api/v1/auth/logout",
         headers={
@@ -298,7 +301,6 @@ def test_logout_revokes_current_token_and_clears_cookies(auth_client):
             "X-Client-Platform": "web",
             "X-CSRF-Token": csrf_val,
         },
-        cookies={"refresh_token": rt_val, "csrf_token": csrf_val},
     )
     assert logout_res.status_code == 200
     cleared = _parse_set_cookies(logout_res.headers)
@@ -307,10 +309,11 @@ def test_logout_revokes_current_token_and_clears_cookies(auth_client):
         assert "max-age=0" in cleared[cname].lower()
 
     # Refreshing with revoked token must fail with 401
+    client.cookies.set("refresh_token", rt_val)
+    client.cookies.set("csrf_token", csrf_val)
     refresh_res = client.post(
         "/api/v1/auth/refresh",
         headers={"X-Client-Platform": "web", "X-CSRF-Token": csrf_val},
-        cookies={"refresh_token": rt_val, "csrf_token": csrf_val},
     )
     assert refresh_res.status_code == 401
 
