@@ -3,6 +3,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.middleware.envelope import EnvelopeAndRequestIDMiddleware
 from app.api.v1.ai import router as ai_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.community import router as community_router
@@ -14,6 +15,7 @@ from app.api.v1.professionals import router as professionals_router
 from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.tarot import router as tarot_router
 from app.core.config import settings
+from app.core.exceptions import register_exception_handlers
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -30,6 +32,10 @@ app = FastAPI(
     description="MIND TRACE AI - Vietnamese-first AI-powered mental wellness API platform.",
     version="1.0.0",
 )
+
+# Register global exception handlers & Envelope v1.1 / X-Request-ID middleware
+register_exception_handlers(app)
+app.add_middleware(EnvelopeAndRequestIDMiddleware)
 
 # CORS Middleware
 app.add_middleware(

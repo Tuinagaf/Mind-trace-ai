@@ -17,8 +17,9 @@
 ## 0. Quy Tắc Phiên Bản
 
 1. Client phát triển theo **v1.1**. Mọi endpoint v1.0 chuyển sang Envelope v1.1 trong **cùng một bản phát hành**, không chuyển từng endpoint riêng lẻ.
-2. Trước bản phát hành v1.1, Frontend và Mobile chỉ được viết một lớp chuyển đổi (adapter) trong `apiClient`. Không để code nghiệp vụ phụ thuộc vào định dạng v1.0.
-3. Khi v1.1 phát hành, mọi lớp chuyển đổi tạm phải được xóa trong vòng một sprint.
+2. **Lưu ý Breaking Change (Web & Mobile):** Kể từ `v1.1-draft-3`, toàn bộ `/api/v1/*` đã trả về Envelope v1.1 (`{ success, data, meta }` và `{ success: false, error }`). Client cũ (v1.0) sẽ không parse được trực tiếp nếu chưa qua adapter trong `apiClient`; mọi client phải phát hành đồng bộ cùng bản cập nhật này.
+3. Trước bản phát hành v1.1, Frontend và Mobile chỉ được viết một lớp chuyển đổi (adapter) trong `apiClient`. Không để code nghiệp vụ phụ thuộc vào định dạng v1.0.
+4. Khi v1.1 phát hành, mọi lớp chuyển đổi tạm phải được xóa trong vòng một sprint.
 
 ---
 
@@ -734,3 +735,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft`   | Project Lead   | Chuẩn hóa Envelope; Refresh Token theo nền tảng; cookie `session_hint`; `consents` khi đăng ký; `422` cho validation; ETag cho `professionals`; `scheduled_at` cho lịch hẹn; không lưu ngày sinh trong thần số học; bỏ thông tin đăng nhập demo khỏi tài liệu.     |
 | 2026-11-20 | `v1.1-draft-2` | Project Lead   | Thêm `POST /api/v1/sync/batch` (D-03); thêm mã `APPOINTMENT_SLOT_TAKEN`; giới hạn tốc độ cho sync (Redis, D-02); ghi chú Gemini không lộ cho client (D-04); đổi ví dụ push token sang định dạng nhà cung cấp; thêm endpoint sửa/xóa nhật ký qua sync vào lộ trình. |
 | 2026-11-20 | `v1.1-phase1`  | Backend Team   | Triển khai Phase 1: kích hoạt `GET /api/v1/me/consents` và `PUT /api/v1/me/consents`, xóa fallback `demo_user` (trả `401`), bắt buộc `is_private=true` cho nhật ký (`422` nếu khác), mã hóa mức trường cho `identity_vault` & `journal_entries.content`. |
+| 2026-11-20 | `v1.1-draft-3` | Backend Team   | **Envelope v1.1 đã implement cho `/api/v1/*`**: bọc `{ success, data, meta }` và chuẩn hóa lỗi `{ success: false, error: { code, message, request_id, details, is_crisis_signal } }`, gắn `X-Request-ID`, kiểm tra `X-Client-Version` (`426`). Breaking change cho client v1.0. |

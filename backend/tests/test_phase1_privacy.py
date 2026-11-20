@@ -156,7 +156,7 @@ def test_journal_encryption_privacy_and_sync_audit(test_client_and_user):
         },
     )
     assert res.status_code == 201
-    body = res.json()
+    body = res.json()["data"]
     assert body["content"] == secret_text
     assert body["is_private"] is True
 
@@ -230,7 +230,7 @@ def test_login_success_correct_password(test_client_and_user):
         json={"email": "syn_phase1@example.com", "password": "SyntheticStrongPass@2026"},
     )
     assert res.status_code == 200
-    body = res.json()
+    body = res.json()["data"]
     assert "access_token" in body
     assert body["user"]["email"] == "syn_phase1@example.com"
 
@@ -274,7 +274,7 @@ def test_login_case_insensitive_email_via_blind_index(test_client_and_user):
         json={"email": "MIXEDCASE.USER@EXAMPLE.COM", "password": "SyntheticStrongPass@2026"},
     )
     assert res_upper.status_code == 200
-    assert res_upper.json()["user"]["id"] == created_user.id
+    assert res_upper.json()["data"]["user"]["id"] == created_user.id
 
 
 def test_blind_index_key_separation_and_whitespace_normalization(test_client_and_user, monkeypatch):
@@ -383,13 +383,13 @@ def test_journal_roundtrip_read_after_encrypt(test_client_and_user):
         },
     )
     assert create_res.status_code == 201
-    jid = create_res.json()["id"]
+    jid = create_res.json()["data"]["id"]
 
     raw = db.query(JournalEntry).filter(JournalEntry.id == jid).first()
     assert raw.content.startswith(ENC_PREFIX)
 
     list_res = client.get("/api/v1/journals", headers=headers)
     assert list_res.status_code == 200
-    items = [item for item in list_res.json() if item["id"] == jid]
+    items = [item for item in list_res.json()["data"] if item["id"] == jid]
     assert len(items) == 1
     assert items[0]["content"] == original_content

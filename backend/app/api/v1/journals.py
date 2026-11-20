@@ -1,23 +1,24 @@
-from typing import List
-
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
+from app.core.responses import ok
 from app.schemas.schemas import JournalCreate, JournalOut, JournalUpdate
 from app.services.journal_service import JournalService
 
 router = APIRouter(prefix="/journals", tags=["Personal Journal"])
 
 
-@router.get("", response_model=List[JournalOut])
+@router.get("")
 def get_journals(
     skip: int = Query(0, ge=0),
     limit: int = Query(50, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    return JournalService.list_journals(db, user_id=current_user.id, skip=skip, limit=limit)
+    data = JournalService.list_journals(db, user_id=current_user.id, skip=skip, limit=limit)
+    # Placeholder next_cursor=None ở bước 1B-i; cursor thật sẽ implement ở 1B-ii
+    return ok(data, meta={"next_cursor": None})
 
 
 @router.post("", response_model=JournalOut, status_code=status.HTTP_201_CREATED)

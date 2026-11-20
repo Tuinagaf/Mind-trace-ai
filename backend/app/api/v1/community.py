@@ -1,9 +1,8 @@
-from typing import List
-
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
+from app.core.responses import ok
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
 from app.services.community_service import CommunityService
@@ -11,13 +10,15 @@ from app.services.community_service import CommunityService
 router = APIRouter(prefix="/community", tags=["Social Community"])
 
 
-@router.get("/posts", response_model=List[CommunityPostOut])
+@router.get("/posts")
 def get_posts(
     skip: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
-    return CommunityService.list_posts(db, skip=skip, limit=limit)
+    data = CommunityService.list_posts(db, skip=skip, limit=limit)
+    # Placeholder next_cursor=None ở bước 1B-i; cursor thật sẽ implement ở 1B-ii
+    return ok(data, meta={"next_cursor": None})
 
 
 @router.post("/posts", response_model=CommunityPostOut, status_code=status.HTTP_201_CREATED)

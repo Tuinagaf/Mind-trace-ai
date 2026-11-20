@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field
+from app.core.responses import ok
 from app.models.professional import Appointment, Professional
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
@@ -93,7 +94,7 @@ def book_appointment(
     )
 
 
-@router.get("/user/appointments", response_model=List[AppointmentOut])
+@router.get("/user/appointments")
 def get_user_appointments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -120,4 +121,4 @@ def get_user_appointments(
                 created_at=a.created_at,
             )
         )
-    return out
+    return ok(out, meta={"next_cursor": None})

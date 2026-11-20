@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Mind Trace AI"
     ENV: str = "development"  # "development", "staging", "production"
     API_V1_STR: str = "/api/v1"
+    MIN_SUPPORTED_VERSION: str = "1.0.0"
     SECRET_KEY: str = "mind-trace-ai-dev-secret-key-change-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30  # RULE 6.4.2 & API_CONTRACT 1.2
