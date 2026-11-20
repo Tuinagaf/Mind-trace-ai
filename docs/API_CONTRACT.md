@@ -337,8 +337,8 @@
 - Quy tắc theo nền tảng:
   - `X-Client-Platform: web` (mặc định nếu không gửi): `refresh_token` **không** có trong body (`data` không trả `refresh_token`). Server đặt 3 cookie:
     - `refresh_token`: `HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure=true` khi `ENV=production`, `Max-Age=2592000` (30 ngày).
-    - `session_hint=1`: không `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure=true` khi `ENV=production` (chỉ báo hiệu có phiên, không chứa bí mật).
-    - `csrf_token=<chuỗi ngẫu nhiên>`: không `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure=true` khi `ENV=production`.
+    - `session_hint=1`: không `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure=true` khi `ENV=production`, `Max-Age=2592000` (chỉ báo hiệu có phiên, không chứa bí mật).
+    - `csrf_token=<chuỗi ngẫu nhiên>`: không `HttpOnly`, `Path=/`, `SameSite=Lax`, `Secure=true` khi `ENV=production`, `Max-Age=2592000`.
   - `X-Client-Platform: ios` hoặc `android`: `refresh_token` trả trong `data.refresh_token`. Server **không** đặt `Set-Cookie`.
   - Lưu trữ DB (`refresh_tokens`): chỉ lưu `token_hash` (SHA-256 hex) kèm `family_id`, `platform`, `expires_at`; tuyệt đối không lưu token gốc.
 - Thông tin đăng nhập demo không được ghi trong tài liệu này. Backend cung cấp riêng và chỉ có ở môi trường không phải production.
@@ -364,7 +364,9 @@
 
 - Web: `refresh_token` **không** có trong body. Server đặt lại 3 cookie `refresh_token` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` khi `production`), `session_hint=1`, và `csrf_token`.
 - **Token rotation:** mỗi lần refresh, refresh token cũ bị đánh dấu `is_revoked=true` (`replaced_by_id` trỏ tới bản ghi mới) và cấp refresh token mới cùng `family_id`.
-- **Phát hiện tái sử dụng (`AUTH_TOKEN_REUSED`):** nếu refresh token đã bị thu hồi (`is_revoked=true`) bị dùng lại, server thu hồi toàn bộ refresh token thuộc cùng `family_id` (thiết bị đó) và trả **`401 AUTH_TOKEN_REUSED`**.
+- **Cửa sổ ân hạn 10 giây & Phát hiện tái sử dụng (`AUTH_TOKEN_REUSED`):**
+  - **Trong cửa sổ ân hạn (`<= 10 giây` kể từ thời điểm token đó vừa được rotation):** nếu client gửi lại refresh token cũ vừa rotation (do retry/mạng song song) và `family_id` chưa bị thu hồi hoàn toàn, server trả về cặp token mới cùng `family_id` và **không** thu hồi family.
+  - **Ngoài cửa sổ ân hạn (`> 10 giây`)** hoặc `family_id` đã bị thu hồi: server thu hồi toàn bộ refresh token thuộc cùng `family_id` (thiết bị đó) và trả **`401 AUTH_TOKEN_REUSED`**.
 - `401 AUTH_UNAUTHORIZED` ở endpoint này nghĩa là thiếu refresh token, token không tồn tại hoặc đã hết hạn. Client về `/login`.
 
 ### 3.4. Lấy thông tin người dùng hiện tại `[Đang có]`
@@ -376,7 +378,7 @@
 
 - `POST /api/v1/auth/logout`, cần xác thực.
 - Web (`X-Client-Platform: web`): bắt buộc header `X-CSRF-Token` khớp cookie `csrf_token` (thiếu/sai trả **`403 AUTH_FORBIDDEN`**). Thu hồi refresh token của thiết bị hiện tại (từ cookie `refresh_token`) và xóa 3 cookie `refresh_token` (`Path=/api/v1/auth`), `session_hint` (`Path=/`), `csrf_token` (`Path=/`).
-- Mobile (`X-Client-Platform: ios` hoặc `android`): chấp nhận body `{ "refresh_token": "rt_..." }` để thu hồi refresh token của thiết bị hiện tại.
+- Mobile (`X-Client-Platform: ios` hoặc `android`): bắt buộc gửi body `{ "refresh_token": "rt_..." }` kèm `Authorization: Bearer <access_token>` để thu hồi refresh token của thiết bị hiện tại. Thiếu body hoặc thiếu `refresh_token` trả **`400 BAD_REQUEST`**.
 - Ghi chú CSRF cho Web: mọi request ghi (`POST`, `PUT`, `PATCH`, `DELETE`) từ Web có phiên cookie (`csrf_token` / `session_hint`) đều bắt buộc header `X-CSRF-Token` khớp cookie `csrf_token` (trừ `/auth/login`, `/auth/register`); thiếu/sai trả **`403 AUTH_FORBIDDEN`**.
 - Response `200`: `{ "success": true, "data": { "message": "Đăng xuất thành công." } }`
 
@@ -776,3 +778,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-12` | Backend Team  | **Idempotency `POST /api/v1/ai/chat` (`1B-v`):** bắt buộc header `Idempotency-Key` (`route = "ai.chat"`, TTL 24h); lưu `conversation_id` và `message_id` của companion trong `idempotency_keys` (không lưu nội dung); khi replay đọc lại từ `messages`; thiếu/sai key trả `400 BAD_REQUEST`, lệch body trả `409 IDEMPOTENCY_CONFLICT`. |
 | 2026-11-20 | `v1.1-draft-13` | Backend Team  | **Mã hóa nội dung tin nhắn & nhật ký (`1B-vi`, Migration `0007`):** `messages.content` và `journal_entries.content` được mã hóa mức trường (`enc:v1:`) trong DB; schema và response JSON trả về client **không đổi** (backend giải mã trước khi trả về; nếu giải mã thất bại trả `500 INTERNAL_ERROR`). |
 | 2026-11-20 | `v1.1-draft-14` | Backend Team  | **Auth Cookie, Refresh Rotation & CSRF (`1C-a`):** `POST /auth/login` và `POST /auth/refresh` cấp `refresh_token` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` khi `production`), `session_hint=1`, `csrf_token` cho Web (không trả `refresh_token` trong body) và trả `refresh_token` trong body cho Mobile (`ios`/`android`). Lưu `token_hash` trong `refresh_tokens`; tái sử dụng token đã thu hồi trả `401 AUTH_TOKEN_REUSED` và thu hồi toàn bộ `family_id`. Thiếu/sai `X-CSRF-Token` ở Web trả `403 AUTH_FORBIDDEN`. `POST /auth/logout` thu hồi token thiết bị hiện tại và xóa cookie. |
+| 2026-11-20 | `v1.1-draft-15` | Backend Team  | **Bổ sung `1C-a`:** (a) thêm cửa sổ ân hạn `10 giây` cho refresh token vừa rotation (trong cửa sổ trả cặp token mới cùng family, ngoài cửa sổ trả `401 AUTH_TOKEN_REUSED` và thu hồi family); (b) ghi rõ `Max-Age=2592000` cho `csrf_token` và `session_hint` (`Path=/`, không `HttpOnly`, `SameSite=Lax`, `Secure` khi `production`); (c) Mobile `POST /auth/logout` bắt buộc body `{"refresh_token":"..."}` kèm `Authorization: Bearer`, thiếu trả `400 BAD_REQUEST`. |
