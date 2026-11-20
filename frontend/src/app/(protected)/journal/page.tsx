@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { MOCK_JOURNAL_ENTRIES } from "@/lib/mockData";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { loadMoreJournalsWithCursorFallback } from "@/features/journal/journalPagination";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import { JournalEntry } from "@/types";
@@ -99,57 +100,26 @@ export default function JournalPage() {
     if (!nextCursor || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const { data, meta } = await apiClient.getWithMeta<any[]>(
-        `/journals?limit=20&cursor=${encodeURIComponent(nextCursor)}`
-      );
-      if (Array.isArray(data) && data.length > 0) {
-        const mapped: JournalEntry[] = data.map((d: any) => ({
-          id: d.id,
-          title: d.title,
-          content: d.content,
-          moodScore: d.mood_score,
-          moodTag: d.mood_tag,
-          tags: d.tags || [],
-          isPrivate: d.is_private,
-          createdAt: d.created_at,
-          updatedAt: d.updated_at,
-        }));
-        setEntries((prev) => {
-          const existingIds = new Set(prev.map((item) => item.id));
-          return [...prev, ...mapped.filter((item) => !existingIds.has(item.id))];
-        });
+      const result = await loadMoreJournalsWithCursorFallback(nextCursor);
+      if (result.refreshed) {
+        setEntries(result.entries);
+        setNextCursor(result.nextCursor);
+        setFeedbackMsg(COPY_VI.journal.listRefreshed);
+        setTimeout(() => setFeedbackMsg(null), 3000);
+      } else {
+        if (result.entries.length > 0) {
+          setEntries((prev) => {
+            const existingIds = new Set(prev.map((item) => item.id));
+            return [...prev, ...result.entries.filter((item) => !existingIds.has(item.id))];
+          });
+        }
+        setNextCursor(result.nextCursor);
       }
-      setNextCursor(meta?.next_cursor ?? null);
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.is_crisis_signal) {
           setCrisisMessage(err.message);
           setCrisisOpen(true);
-        } else if (err.status === 400 || err.code === "BAD_REQUEST") {
-          // Cursor hết hạn hoặc không hợp lệ -> tự tải lại trang đầu, không hiện lỗi kỹ thuật
-          try {
-            const { data: freshData, meta: freshMeta } = await apiClient.getWithMeta<any[]>("/journals?limit=20");
-            if (Array.isArray(freshData)) {
-              setEntries(
-                freshData.map((d: any) => ({
-                  id: d.id,
-                  title: d.title,
-                  content: d.content,
-                  moodScore: d.mood_score,
-                  moodTag: d.mood_tag,
-                  tags: d.tags || [],
-                  isPrivate: d.is_private,
-                  createdAt: d.created_at,
-                  updatedAt: d.updated_at,
-                }))
-              );
-              setNextCursor(freshMeta?.next_cursor ?? null);
-            }
-          } catch {
-            // ignore
-          }
-          setFeedbackMsg(COPY_VI.journal.listRefreshed);
-          setTimeout(() => setFeedbackMsg(null), 3000);
         } else {
           setFeedbackMsg(err.message);
         }
