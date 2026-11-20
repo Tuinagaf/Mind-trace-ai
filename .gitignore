@@ -30,3 +30,4 @@ frontend/tsconfig.tsbuildinfo
 # OS / IDE
 .DS_Store
 Thumbs.db
+.vscode/
