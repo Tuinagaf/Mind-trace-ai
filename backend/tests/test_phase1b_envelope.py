@@ -320,6 +320,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     request_specs = {
         ("POST", "/api/v1/auth/register"): (False, {"email": "new_cov@example.com", "password": "StrongPass@2026", "full_name": "Cov"}),
         ("POST", "/api/v1/auth/login"): (False, {"email": "envelope_test@example.com", "password": "SyntheticStrongPass@2026"}),
+        ("POST", "/api/v1/auth/refresh"): (False, None),
         ("POST", "/api/v1/auth/logout"): (True, None),
         ("GET", "/api/v1/auth/me"): (True, None),
         ("GET", "/api/v1/me/consents"): (True, None),
