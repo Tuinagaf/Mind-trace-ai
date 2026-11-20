@@ -51,7 +51,6 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   idempotencyKey?: string;
 }
 
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "");
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
 
 function buildHeaders(options: ApiRequestOptions): HeadersInit {
@@ -79,9 +78,9 @@ function buildHeaders(options: ApiRequestOptions): HeadersInit {
 }
 
 async function rawRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<ApiSuccessEnvelope<T>> {
-  const url = path.startsWith("http")
+  const url = path.startsWith("/api/v1")
     ? path
-    : `${API_BASE_URL}${path.startsWith("/api/v1") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`}`;
+    : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
 
   const response = await fetch(url, {
     ...options,
