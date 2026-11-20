@@ -9,7 +9,7 @@ from app.core.deps import get_db
 from app.core.security import create_access_token, get_password_hash
 from app.core.encryption import compute_blind_index, encrypt_field
 from app.main import app
-from app.models.models import IdentityVault, User
+from app.models.models import ConversationStressSignal, IdentityVault, User
 
 
 @pytest.fixture()
@@ -124,3 +124,51 @@ def test_overview_empty_and_self_reported_stress_avg(dash_client):
     assert all(item["stress"] is None for item in data["mood_trends"][:-1])
     assert data["mood_trends"][-1]["stress"] == 3.5
     assert sum(item["percent"] for item in data["emotion_distribution"]) == 100
+    assert data["conversation_stress"] is None
+
+
+def test_conversation_stress_isolation_sessions_count_and_delta(dash_client):
+    client, token, db, user = dash_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create second user with their own signals (must never leak to user 1)
+    other = User(
+        id="dash-user-2",
+        email_blind_index=compute_blind_index("dash2@example.com"),
+        hashed_password=get_password_hash("DashPass@2026"),
+        role="USER",
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(other)
+    db.flush()
+
+    # Valid session 1 for user 1: before=4, after=2
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c1", phase="before", score_1_5=4, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h1", is_crisis_flagged=False))
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c1", phase="after", score_1_5=2, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h2", is_crisis_flagged=False))
+    # Valid session 2 for user 1: before=5, after=3
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c2", phase="before", score_1_5=5, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h3", is_crisis_flagged=False))
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c2", phase="after", score_1_5=3, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h4", is_crisis_flagged=False))
+    # Incomplete session (only before) -> ignored
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c3", phase="before", score_1_5=5, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h5", is_crisis_flagged=False))
+    # Crisis session -> ignored
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c4", phase="before", score_1_5=5, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h6", is_crisis_flagged=True))
+    db.add(ConversationStressSignal(user_id=user.id, conversation_id="c4", phase="after", score_1_5=1, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h7", is_crisis_flagged=False))
+    # Other user's session -> ignored
+    db.add(ConversationStressSignal(user_id=other.id, conversation_id="c-other", phase="before", score_1_5=1, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h8", is_crisis_flagged=False))
+    db.add(ConversationStressSignal(user_id=other.id, conversation_id="c-other", phase="after", score_1_5=5, confidence=0.9, label="m", model_version="v1", prompt_version="p1", input_hash="h9", is_crisis_flagged=False))
+    db.commit()
+
+    res = client.get("/api/v1/dashboard/overview", headers=headers)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    # Self-reported mood_trends[].stress stays None (never mixed with conversation_stress)
+    assert all(item["stress"] is None for item in data["mood_trends"])
+    cs = data["conversation_stress"]
+    assert cs == {
+        "before_avg": 4.5,
+        "after_avg": 2.5,
+        "delta": -2.0,
+        "sessions_count": 2,
+        "is_estimate": True,
+    }
