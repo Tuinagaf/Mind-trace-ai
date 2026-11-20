@@ -20,6 +20,8 @@ import {
   X
 } from "lucide-react";
 import { MOCK_JOURNAL_ENTRIES } from "@/lib/mockData";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { JournalEntry } from "@/types";
 import { formatDateVi } from "@/lib/utils";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -33,6 +35,8 @@ export default function JournalPage() {
   const [isUsingApi, setIsUsingApi] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
   // Form State
   const [title, setTitle] = useState("");
@@ -49,26 +53,31 @@ export default function JournalPage() {
       if (!isAuthenticated) return;
       setIsLoading(true);
       try {
-        const res = await fetch("/api/v1/journals");
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0 && isMounted) {
-            const mapped: JournalEntry[] = data.map((d: any) => ({
-              id: d.id,
-              title: d.title,
-              content: d.content,
-              moodScore: d.mood_score,
-              moodTag: d.mood_tag,
-              tags: d.tags || [],
-              isPrivate: d.is_private,
-              createdAt: d.created_at,
-              updatedAt: d.updated_at,
-            }));
-            setEntries(mapped);
-            setIsUsingApi(true);
+        const { data } = await apiClient.getWithMeta<any[]>("/journals");
+        if (Array.isArray(data) && data.length > 0 && isMounted) {
+          const mapped: JournalEntry[] = data.map((d: any) => ({
+            id: d.id,
+            title: d.title,
+            content: d.content,
+            moodScore: d.mood_score,
+            moodTag: d.mood_tag,
+            tags: d.tags || [],
+            isPrivate: d.is_private,
+            createdAt: d.created_at,
+            updatedAt: d.updated_at,
+          }));
+          setEntries(mapped);
+          setIsUsingApi(true);
+        }
+      } catch (err) {
+        if (err instanceof ApiError) {
+          if (err.is_crisis_signal) {
+            setCrisisMessage(err.message);
+            setCrisisOpen(true);
+          } else {
+            setFeedbackMsg(err.message);
           }
         }
-      } catch {
         // Fallback to local data
         if (isMounted) setIsUsingApi(false);
       } finally {
@@ -108,9 +117,16 @@ export default function JournalPage() {
     if (!confirm("Bạn có chắc chắn muốn xóa bài nhật ký này?")) return;
 
     try {
-      await fetch(`/api/v1/journals/${id}`, { method: "DELETE" });
-    } catch {
-      // offline fallback
+      await apiClient.delete(`/journals/${id}`);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setFeedbackMsg(err.message);
+        }
+      }
     }
 
     setEntries((prev) => prev.filter((e) => e.id !== id));
@@ -140,22 +156,21 @@ export default function JournalPage() {
 
     try {
       if (editingId) {
-        const res = await fetch(`/api/v1/journals/${editingId}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) savedRemote = true;
+        await apiClient.patch(`/journals/${editingId}`, payload);
+        savedRemote = true;
       } else {
-        const res = await fetch("/api/v1/journals", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        if (res.ok) savedRemote = true;
+        await apiClient.post("/journals", payload);
+        savedRemote = true;
       }
-    } catch {
-      // API call failed
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setFeedbackMsg(err.message);
+        }
+      }
     }
 
     if (editingId) {
@@ -509,6 +524,7 @@ export default function JournalPage() {
           ))}
         </div>
       )}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
