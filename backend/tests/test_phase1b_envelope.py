@@ -56,7 +56,7 @@ def env_client():
     client = TestClient(app, raise_server_exceptions=False)
     token = create_access_token(subject=user.id, role=user.role)
     try:
-        yield client, token
+        yield client, token, db, user
     finally:
         app.dependency_overrides.clear()
         db.close()
@@ -64,7 +64,7 @@ def env_client():
 
 
 def test_success_envelope_without_meta(env_client):
-    client, token = env_client
+    client, token, _db, _user = env_client
     res = client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
     body = res.json()
@@ -75,7 +75,7 @@ def test_success_envelope_without_meta(env_client):
 
 
 def test_success_envelope_with_meta(env_client):
-    client, token = env_client
+    client, token, _db, _user = env_client
     res = client.get("/api/v1/journals", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == 200
     body = res.json()
@@ -87,7 +87,7 @@ def test_success_envelope_with_meta(env_client):
 
 
 def test_error_401_envelope(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
     res = client.get("/api/v1/auth/me")
     assert res.status_code == 401
     body = res.json()
@@ -97,7 +97,7 @@ def test_error_401_envelope(env_client):
 
 
 def test_error_404_envelope(env_client):
-    client, token = env_client
+    client, token, _db, _user = env_client
     res = client.patch(
         "/api/v1/journals/non-existent-id-123",
         headers={"Authorization": f"Bearer {token}"},
@@ -111,7 +111,7 @@ def test_error_404_envelope(env_client):
 
 
 def test_error_422_envelope_with_details(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
     res = client.post("/api/v1/auth/login", json={"email": "not-an-email"})
     assert res.status_code == 422
     body = res.json()
@@ -128,7 +128,7 @@ def test_error_422_envelope_with_details(env_client):
 def test_error_426_upgrade_required(env_client, monkeypatch):
     from app.core.config import settings
 
-    client, _token = env_client
+    client, _token, _db, _user = env_client
     monkeypatch.setattr(settings, "MIN_SUPPORTED_VERSION", "2.0.0")
     res = client.get("/api/v1/community/posts", headers={"X-Client-Version": "1.0.0"})
     assert res.status_code == 426
@@ -139,7 +139,7 @@ def test_error_426_upgrade_required(env_client, monkeypatch):
 
 
 def test_error_429_retry_after(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
 
     route_path = "/api/v1/_test/rate-limit"
     if not any(getattr(r, "path", None) == route_path for r in app.routes):
@@ -162,7 +162,7 @@ def test_error_429_retry_after(env_client):
 
 
 def test_error_500_no_stack_trace(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
 
     route_path = "/api/v1/_test/crash"
     if not any(getattr(r, "path", None) == route_path for r in app.routes):
@@ -182,7 +182,7 @@ def test_error_500_no_stack_trace(env_client):
 
 
 def test_request_id_present_in_header_and_error(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
     res = client.get("/api/v1/auth/me")
     assert res.status_code == 401
     header_rid = res.headers.get("X-Request-ID")
@@ -191,10 +191,156 @@ def test_request_id_present_in_header_and_error(env_client):
 
 
 def test_health_unchanged(env_client):
-    client, _token = env_client
+    client, _token, _db, _user = env_client
     res = client.get("/health")
     assert res.status_code == 200
     body = res.json()
     assert body["status"] == "healthy"
     assert "success" not in body
     assert "X-Request-ID" in res.headers
+
+
+def test_all_api_v1_routes_envelope_coverage(env_client):
+    """Phủ toàn bộ các route /api/v1/* lấy từ app.routes (trừ openapi.json và _test/*)."""
+    import json
+    from fastapi.routing import APIRoute
+    from app.models import (
+        CommunityPost,
+        JournalEntry,
+        Professional,
+        Questionnaire,
+        QuestionnaireQuestion,
+    )
+    from app.core.encryption import encrypt_field
+
+    client, token, db, user = env_client
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Chuẩn bị dữ liệu mẫu cho các route có path param
+    q = Questionnaire(
+        id="phq9-test-id",
+        code="PHQ-9",
+        title="PHQ-9 Test",
+        description="Test",
+        disclaimer="Disclaimer",
+        estimated_minutes=3,
+        is_active=True,
+    )
+    db.add(q)
+    db.flush()
+    for idx in range(1, 10):
+        db.add(QuestionnaireQuestion(id=f"phq9_{idx}", questionnaire_id=q.id, order=idx, text=f"Q{idx}"))
+
+    pro = Professional(
+        id="pro-test-id",
+        user_id=user.id,
+        title="ThS Tâm lý",
+        bio="Bio",
+        hourly_rate="500k",
+        specializations_json=json.dumps(["Lo âu"]),
+        is_verified=True,
+    )
+    db.add(pro)
+
+    jrn = JournalEntry(
+        id="jrn-test-id",
+        user_id=user.id,
+        title="Test",
+        content=encrypt_field("Noi dung test"),
+        mood_score=4,
+        mood_tag="Binh yen",
+        tags_json=json.dumps(["test"]),
+        is_private=True,
+    )
+    db.add(jrn)
+
+    post = CommunityPost(
+        id="post-test-id",
+        author_id=user.id,
+        title="Post test",
+        content="Content test",
+        tags_json=json.dumps(["chia-se"]),
+        is_anonymous=True,
+    )
+    db.add(post)
+    db.commit()
+
+    # Thu thập toàn bộ route /api/v1/* từ app.openapi()["paths"]
+    openapi_paths = app.openapi()["paths"]
+    discovered = []
+    for path, path_item in openapi_paths.items():
+        if not path.startswith("/api/v1") or path.startswith("/api/v1/_test/"):
+            continue
+        for method in path_item.keys():
+            m_upper = method.upper()
+            if m_upper in {"GET", "POST", "PATCH", "PUT", "DELETE"}:
+                discovered.append((m_upper, path))
+
+    paginated_paths = {
+        "/api/v1/journals",
+        "/api/v1/community/posts",
+        "/api/v1/professionals/user/appointments",
+    }
+
+    # Bản đồ request hợp lệ cho từng (method, path)
+    request_specs = {
+        ("POST", "/api/v1/auth/register"): (False, {"email": "new_cov@example.com", "password": "StrongPass@2026", "full_name": "Cov"}),
+        ("POST", "/api/v1/auth/login"): (False, {"email": "envelope_test@example.com", "password": "SyntheticStrongPass@2026"}),
+        ("POST", "/api/v1/auth/logout"): (False, None),
+        ("GET", "/api/v1/auth/me"): (True, None),
+        ("GET", "/api/v1/me/consents"): (True, None),
+        ("PUT", "/api/v1/me/consents"): (True, {"analytics": {"accepted": True}}),
+        ("GET", "/api/v1/questionnaires"): (False, None),
+        ("GET", "/api/v1/questionnaires/{q_id}"): (False, None),
+        ("POST", "/api/v1/questionnaires/{q_id}/submit"): (True, {"answers": {f"phq9_{i}": 0 for i in range(1, 10)}}),
+        ("GET", "/api/v1/questionnaires/user/results"): (True, None),
+        ("POST", "/api/v1/ai/analyze-emotion"): (True, {"text": "Hôm nay tôi thấy bình yên"}),
+        ("POST", "/api/v1/ai/chat"): (True, {"message": "Chào bạn", "conversation_id": None}),
+        ("GET", "/api/v1/journals"): (True, None),
+        ("POST", "/api/v1/journals"): (True, {"title": "T", "content": "C", "is_private": True}),
+        ("PATCH", "/api/v1/journals/{journal_id}"): (True, {"title": "T2"}),
+        ("DELETE", "/api/v1/journals/{journal_id}"): (True, None),
+        ("GET", "/api/v1/dashboard/overview"): (True, None),
+        ("POST", "/api/v1/dashboard/checkin"): (True, {"mood_score": 4, "mood_label": "Bình yên", "energy_level": 4}),
+        ("GET", "/api/v1/community/posts"): (False, None),
+        ("POST", "/api/v1/community/posts"): (True, {"title": "P", "content": "C", "is_anonymous": True}),
+        ("POST", "/api/v1/community/posts/{post_id}/comments"): (True, {"content": "Cmt", "is_anonymous": True}),
+        ("POST", "/api/v1/community/posts/{post_id}/report"): (True, {"reason": "spam"}),
+        ("GET", "/api/v1/professionals"): (False, None),
+        ("POST", "/api/v1/professionals/appointments"): (True, {"professional_id": "pro-test-id", "scheduled_time": "2026-11-25 09:00"}),
+        ("GET", "/api/v1/professionals/user/appointments"): (True, None),
+        ("POST", "/api/v1/tarot/reading"): (True, {"reading_type": "daily", "question": "Hôm nay thế nào?"}),
+        ("POST", "/api/v1/numerology/calculate"): (False, {"full_name": "Nguyen Van A", "birth_date": "1995-05-20"}),
+    }
+
+    assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
+
+    # Chạy DELETE /journals/{journal_id} cuối cùng để không xóa jrn-test-id trước PATCH
+    ordered = [item for item in discovered if item != ("DELETE", "/api/v1/journals/{journal_id}")]
+    ordered.append(("DELETE", "/api/v1/journals/{journal_id}"))
+
+    for method, raw_path in ordered:
+        need_auth, payload = request_specs[(method, raw_path)]
+        url = (
+            raw_path.replace("{q_id}", "phq9-test-id")
+            .replace("{journal_id}", "jrn-test-id")
+            .replace("{post_id}", "post-test-id")
+        )
+        req_headers = headers if need_auth else {}
+        res = client.request(method, url, headers=req_headers, json=payload)
+        assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
+        body = res.json()
+        assert body["success"] is True, f"{method} {url} missing success=true"
+        assert "data" in body, f"{method} {url} missing data"
+        if raw_path in paginated_paths and method == "GET":
+            assert "meta" in body and "next_cursor" in body["meta"], f"{method} {url} missing meta.next_cursor"
+
+        # Kiểm tra error envelope khi route yêu cầu auth mà thiếu token -> 401
+        if need_auth:
+            err_res = client.request(method, url, json=payload)
+            assert err_res.status_code == 401
+            err_body = err_res.json()
+            assert err_body["success"] is False
+            assert err_body["error"]["code"] == ErrorCode.AUTH_UNAUTHORIZED
+            assert err_body["error"]["request_id"] == err_res.headers.get("X-Request-ID")
+            assert err_body["error"]["is_crisis_signal"] is False
