@@ -40,5 +40,6 @@
       "stress": null
     }
   ],
+  "timezone_data_incomplete": false,
   "weekly_mood_average": null
 }

@@ -214,3 +214,35 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     assert c_invalid.tz_source == "unknown"
     assert c_invalid.tz_name is None
     assert c_invalid.local_day is None
+
+
+def test_backfilled_default_only_returns_null_trends_and_incomplete_true(dash_client):
+    client, token, db, user = dash_client
+    headers = {"Authorization": f"Bearer {token}", "X-Timezone": "Asia/Ho_Chi_Minh"}
+
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    today_str = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Ho_Chi_Minh")).date().isoformat()
+    db.add(
+        EmotionCheckin(
+            user_id=user.id,
+            mood_score=4,
+            stress_level=3,
+            mood_label="calm",
+            energy_level=4,
+            tz_name="Asia/Ho_Chi_Minh",
+            local_day=today_str,
+            tz_source="backfilled_default",
+        )
+    )
+    db.commit()
+
+    res = client.get("/api/v1/dashboard/overview", headers=headers)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert data["timezone_data_incomplete"] is True
+    assert data["checkins_count"] == 0
+    assert data["weekly_mood_average"] is None
+    assert data["emotion_distribution"] == []
+    assert all(item["mood"] is None and item["stress"] is None for item in data["mood_trends"])

@@ -71,5 +71,6 @@
       "stress": 2.0
     }
   ],
+  "timezone_data_incomplete": false,
   "weekly_mood_average": 3.1
 }

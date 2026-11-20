@@ -239,3 +239,67 @@ def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatc
 
     assert trends.get("2026-03-07") == 2.0
     assert trends.get("2026-03-08") == 4.0
+
+
+def test_backfilled_only_golden_json(monkeypatch):
+    """Người dùng chỉ có backfilled_default -> mood_trends toàn null, timezone_data_incomplete=true."""
+    monkeypatch.setattr(dashboard_service_module, "datetime", _FrozenDatetime)
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    db = TestingSessionLocal()
+    u = User(
+        id="golden-backfilled",
+        email_blind_index=compute_blind_index("backfilled@golden.test"),
+        hashed_password=get_password_hash("GoldenPass@2026"),
+        role="USER",
+        is_active=True,
+        is_verified=True,
+    )
+    db.add(u)
+    db.flush()
+    db.add(IdentityVault(user_id=u.id, full_name_encrypted=encrypt_field("Backfilled"), email_encrypted=encrypt_field("backfilled@golden.test")))
+    db.add(
+        EmotionCheckin(
+            user_id=u.id,
+            mood_score=5,
+            stress_level=2,
+            mood_label="calm",
+            energy_level=4,
+            tz_name="Asia/Ho_Chi_Minh",
+            local_day="2026-11-20",
+            tz_source="backfilled_default",
+            created_at=FIXED_NOW_UTC.replace(tzinfo=None),
+        )
+    )
+    db.commit()
+
+    client = TestClient(app)
+    token = create_access_token(u.id)
+    res = client.get(
+        "/api/v1/dashboard/overview",
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "Asia/Ho_Chi_Minh"},
+    )
+    assert res.status_code == 200
+    actual_str = json.dumps(res.json()["data"], sort_keys=True, ensure_ascii=False, indent=2)
+    golden_path = GOLDEN_DIR / "backfilled_only__Asia__Ho_Chi_Minh.json"
+    expected_str = golden_path.read_text(encoding="utf-8").strip()
+
+    db.close()
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(bind=engine)
+
+    assert actual_str == expected_str
