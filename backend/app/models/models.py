@@ -14,6 +14,7 @@ from app.models import (  # noqa: F401
     ConversationStressSignal,
     DeviceToken,
     EmotionCheckin,
+    IdempotencyKey,
     IdentityVault,
     JournalEntry,
     Message,

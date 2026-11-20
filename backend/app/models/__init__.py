@@ -12,6 +12,7 @@ from app.models.community import (
     CommunityReport,
 )
 from app.models.companion import Conversation, Message
+from app.models.idempotency import IdempotencyKey
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import Appointment, Professional, ProfessionalVerification
 from app.models.reflection import NumerologyProfile, TarotReading
@@ -54,6 +55,7 @@ __all__ = [
     "Appointment",
     "Conversation",
     "Message",
+    "IdempotencyKey",
     "TarotReading",
     "NumerologyProfile",
     "Notification",
