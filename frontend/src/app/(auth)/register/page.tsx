@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sparkles, Lock, Mail, User, ArrowRight, ShieldCheck, AlertCircle } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -40,11 +41,11 @@ export default function RegisterPage() {
       return;
     }
 
-    const success = await register(email, fullName, password);
-    if (success) {
-      router.push("/");
+    const res = await register(email, fullName, password);
+    if (res.ok) {
+      router.replace("/");
     } else {
-      setError("Đăng ký không thành công. Vui lòng thử lại.");
+      setError(res.message || COPY_VI.auth.registerFailed);
     }
   };
 
