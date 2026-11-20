@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Smile, CheckCircle, Flame, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { apiClient, ApiError } from "@/lib/apiClient";
+import { apiClient } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface MoodOption {
@@ -31,16 +31,21 @@ export function EmotionalCheckinCard() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const inFlightRef = useRef(false);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const handleSave = async () => {
-    if (isSaving) return;
+    if (inFlightRef.current || isSaving || isSaved) return;
+    inFlightRef.current = true;
     setIsSaving(true);
     setErrorMsg(null);
     const moodOption = MOODS.find((m) => m.score === selectedMood);
-    const idempotencyKey =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
 
     try {
       await apiClient.post(
@@ -54,7 +59,7 @@ export function EmotionalCheckinCard() {
         },
         {
           headers: {
-            "Idempotency-Key": idempotencyKey,
+            "Idempotency-Key": idempotencyKeyRef.current,
           },
         }
       );
@@ -64,13 +69,12 @@ export function EmotionalCheckinCard() {
       setTimeout(() => {
         setIsSaved(false);
       }, 3500);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMsg(err.message);
-      } else {
-        setErrorMsg(COPY_VI.dashboard.checkinError);
-      }
+    } catch {
+      setIsSaved(false);
+      setErrorMsg(COPY_VI.dashboard.checkinError);
     } finally {
+      idempotencyKeyRef.current = null;
+      inFlightRef.current = false;
       setIsSaving(false);
     }
   };
