@@ -412,3 +412,21 @@ def test_logout_without_token_returns_401(env_client):
     assert body["success"] is False
     assert body["error"]["code"] == ErrorCode.AUTH_UNAUTHORIZED
     assert body["error"]["is_crisis_signal"] is False
+
+
+def test_cors_preflight_options_protected_route(env_client):
+    client, _token, _db, _user = env_client
+    req_headers = "authorization,x-client-version,x-client-platform,x-timezone,accept-language"
+    res = client.options(
+        "/api/v1/journals",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": req_headers,
+        },
+    )
+    assert res.status_code in (200, 204)
+    assert res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    allowed_headers = (res.headers.get("access-control-allow-headers") or "").lower()
+    for h in ["authorization", "x-client-version", "x-client-platform", "x-timezone", "accept-language"]:
+        assert h in allowed_headers, f"Header {h} not allowed in CORS preflight: {allowed_headers}"
