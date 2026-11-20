@@ -204,7 +204,7 @@ def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatc
     monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_before))
     r1 = client.post(
         "/api/v1/dashboard/checkin",
-        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York"},
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York", "Idempotency-Key": "dst-test-1"},
         json={"mood_score": 2, "mood_label": "anxious", "energy_level": 2},
     )
     assert r1.status_code == 200
@@ -215,7 +215,7 @@ def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatc
     monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_after))
     r2 = client.post(
         "/api/v1/dashboard/checkin",
-        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York"},
+        headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York", "Idempotency-Key": "dst-test-2"},
         json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
     )
     assert r2.status_code == 200

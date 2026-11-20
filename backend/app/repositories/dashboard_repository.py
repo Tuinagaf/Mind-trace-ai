@@ -3,7 +3,12 @@ from typing import List, Optional, Tuple
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.models import ConversationStressSignal, EmotionCheckin, ScreeningResult
+from app.models.models import (
+    ConversationStressSignal,
+    EmotionCheckin,
+    IdempotencyKey,
+    ScreeningResult,
+)
 
 
 class DashboardRepository:
@@ -81,6 +86,23 @@ class DashboardRepository:
         )
 
     @staticmethod
+    def get_idempotency_key(
+        db: Session,
+        user_id: str,
+        route: str,
+        key: str,
+    ) -> Optional[IdempotencyKey]:
+        return (
+            db.query(IdempotencyKey)
+            .filter(
+                IdempotencyKey.user_id == user_id,
+                IdempotencyKey.route == route,
+                IdempotencyKey.key == key,
+            )
+            .first()
+        )
+
+    @staticmethod
     def create_checkin(
         db: Session,
         *,
@@ -94,6 +116,7 @@ class DashboardRepository:
         local_day: Optional[str] = None,
         tz_source: str = "unknown",
         created_at: Optional[datetime] = None,
+        commit: bool = True,
     ) -> EmotionCheckin:
         checkin = EmotionCheckin(
             user_id=user_id,
@@ -108,6 +131,9 @@ class DashboardRepository:
             **({"created_at": created_at} if created_at is not None else {}),
         )
         db.add(checkin)
-        db.commit()
-        db.refresh(checkin)
+        if commit:
+            db.commit()
+            db.refresh(checkin)
+        else:
+            db.flush()
         return checkin

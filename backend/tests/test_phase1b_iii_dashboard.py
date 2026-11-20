@@ -62,7 +62,7 @@ def test_checkin_without_stress_level_is_valid(dash_client):
     client, token, _db, _user = dash_client
     res = client.post(
         "/api/v1/dashboard/checkin",
-        headers={"Authorization": f"Bearer {token}"},
+        headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "dash-test-1"},
         json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
     )
     assert res.status_code == 200
@@ -111,9 +111,9 @@ def test_overview_empty_and_self_reported_stress_avg(dash_client):
 
     # One checkin without stress_level, two with stress_level=2 and 5 -> avg=3.5
     tz_headers = {**headers, "X-Timezone": "Asia/Ho_Chi_Minh"}
-    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 4, "mood_label": "calm"})
-    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
-    client.post("/api/v1/dashboard/checkin", headers=tz_headers, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
+    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-1"}, json={"mood_score": 4, "mood_label": "calm"})
+    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-2"}, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
+    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-3"}, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
 
     res = client.get("/api/v1/dashboard/overview", headers=headers)
     assert res.status_code == 200
@@ -182,7 +182,7 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     # 1. Valid X-Timezone -> tz_source='recorded', tz_name='America/New_York', local_day set
     r_valid = client.post(
         "/api/v1/dashboard/checkin",
-        headers={**headers, "X-Timezone": "America/New_York"},
+        headers={**headers, "X-Timezone": "America/New_York", "Idempotency-Key": "tz-test-1"},
         json={"mood_score": 4, "mood_label": "calm"},
     )
     assert r_valid.status_code == 200
@@ -194,7 +194,7 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     # 2. Missing X-Timezone -> tz_source='unknown', tz_name=None, local_day=None
     r_missing = client.post(
         "/api/v1/dashboard/checkin",
-        headers=headers,
+        headers={**headers, "Idempotency-Key": "tz-test-2"},
         json={"mood_score": 3, "mood_label": "neutral"},
     )
     assert r_missing.status_code == 200
@@ -206,7 +206,7 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     # 3. Invalid X-Timezone -> tz_source='unknown', tz_name=None, local_day=None (no guessing)
     r_invalid = client.post(
         "/api/v1/dashboard/checkin",
-        headers={**headers, "X-Timezone": "Mars/Olympus"},
+        headers={**headers, "X-Timezone": "Mars/Olympus", "Idempotency-Key": "tz-test-3"},
         json={"mood_score": 2, "mood_label": "tired"},
     )
     assert r_invalid.status_code == 200
@@ -218,7 +218,7 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
     # 4. Alias X-Timezone: Asia/Saigon -> canonical Asia/Ho_Chi_Minh
     r_alias = client.post(
         "/api/v1/dashboard/checkin",
-        headers={**headers, "X-Timezone": "Asia/Saigon"},
+        headers={**headers, "X-Timezone": "Asia/Saigon", "Idempotency-Key": "tz-test-4"},
         json={"mood_score": 5, "mood_label": "happy"},
     )
     assert r_alias.status_code == 200

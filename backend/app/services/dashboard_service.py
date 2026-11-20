@@ -1,15 +1,34 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
 import math
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.exceptions import AppException, ErrorCode
+from app.models.models import IdempotencyKey
 from app.repositories.dashboard_repository import DashboardRepository
 from app.schemas.schemas import EmotionCheckinCreate, EmotionCheckinOut
 
 DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
+CHECKIN_IDEMPOTENCY_ROUTE = "POST:/api/v1/dashboard/checkin"
+IDEMPOTENCY_TTL_HOURS = 24
+
+
+def _compute_checkin_request_hash(checkin_in: EmotionCheckinCreate) -> str:
+    canonical = json.dumps(
+        checkin_in.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    secret = (settings.CURSOR_SIGNING_KEY or settings.SECRET_KEY).encode("utf-8")
+    return hmac.new(secret, canonical.encode("utf-8"), hashlib.sha256).hexdigest()
 
 _EMOTION_KEY_MAP: Dict[str, Tuple[str, str]] = {
     "calm": ("calm", "Bình yên"),
@@ -205,7 +224,22 @@ class DashboardService:
         user_id: str,
         checkin_in: EmotionCheckinCreate,
         x_timezone: Optional[str] = None,
+        idempotency_key: Optional[str] = None,
     ) -> EmotionCheckinOut:
+        request_hash = _compute_checkin_request_hash(checkin_in)
+        if idempotency_key:
+            existing = DashboardRepository.get_idempotency_key(
+                db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key
+            )
+            if existing is not None:
+                if existing.request_hash != request_hash:
+                    raise AppException(
+                        status_code=409,
+                        code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                        message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
+                    )
+                return EmotionCheckinOut.model_validate_json(existing.response_json)
+
         now_utc = datetime.now(timezone.utc)
         tz_raw = (x_timezone or "").strip()
         tz_name: Optional[str] = None
@@ -225,6 +259,7 @@ class DashboardService:
                 local_day = None
                 tz_source = "unknown"
 
+        now_naive = now_utc.replace(tzinfo=None)
         checkin = DashboardRepository.create_checkin(
             db,
             user_id=user_id,
@@ -236,9 +271,10 @@ class DashboardService:
             tz_name=tz_name,
             local_day=local_day,
             tz_source=tz_source,
-            created_at=now_utc.replace(tzinfo=None),
+            created_at=now_naive,
+            commit=(idempotency_key is None),
         )
-        return EmotionCheckinOut(
+        out = EmotionCheckinOut(
             id=checkin.id,
             mood_score=checkin.mood_score,
             mood_label=checkin.mood_label,
@@ -247,3 +283,30 @@ class DashboardService:
             note=checkin.note,
             created_at=checkin.created_at,
         )
+        if idempotency_key:
+            record = IdempotencyKey(
+                user_id=user_id,
+                route=CHECKIN_IDEMPOTENCY_ROUTE,
+                key=idempotency_key,
+                request_hash=request_hash,
+                response_json=out.model_dump_json(),
+                status_code=200,
+                created_at=now_naive,
+                expires_at=now_naive + timedelta(hours=IDEMPOTENCY_TTL_HOURS),
+            )
+            db.add(record)
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                existing = DashboardRepository.get_idempotency_key(
+                    db, user_id, CHECKIN_IDEMPOTENCY_ROUTE, idempotency_key
+                )
+                if existing is not None and existing.request_hash == request_hash:
+                    return EmotionCheckinOut.model_validate_json(existing.response_json)
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
+                )
+        return out
