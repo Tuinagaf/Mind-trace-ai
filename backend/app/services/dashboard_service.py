@@ -88,6 +88,9 @@ class DashboardService:
         since_utc = datetime.combine(window_days[0] - timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc).replace(tzinfo=None)
 
         agg_rows = DashboardRepository.get_daily_aggregates(db, user_id, start_day, end_day)
+        timezone_data_incomplete = DashboardRepository.has_backfilled_checkins_in_window(
+            db, user_id, start_day, end_day
+        )
 
         mood_sum_by_day: Dict[str, int] = defaultdict(int)
         mood_cnt_by_day: Dict[str, int] = defaultdict(int)
@@ -193,6 +196,7 @@ class DashboardService:
             "mood_trends": mood_trends,
             "emotion_distribution": emotion_distribution,
             "conversation_stress": conversation_stress,
+            "timezone_data_incomplete": timezone_data_incomplete,
         }
 
     @staticmethod

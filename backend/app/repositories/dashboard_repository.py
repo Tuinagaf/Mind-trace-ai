@@ -27,10 +27,29 @@ class DashboardRepository:
                 EmotionCheckin.user_id == user_id,
                 EmotionCheckin.local_day >= start_day,
                 EmotionCheckin.local_day <= end_day,
-                EmotionCheckin.tz_source.in_(("recorded", "backfilled_default")),
+                EmotionCheckin.tz_source == "recorded",
             )
             .group_by(EmotionCheckin.local_day, EmotionCheckin.mood_label)
             .all()
+        )
+
+    @staticmethod
+    def has_backfilled_checkins_in_window(
+        db: Session,
+        user_id: str,
+        start_day: str,
+        end_day: str,
+    ) -> bool:
+        return (
+            db.query(EmotionCheckin.id)
+            .filter(
+                EmotionCheckin.user_id == user_id,
+                EmotionCheckin.local_day >= start_day,
+                EmotionCheckin.local_day <= end_day,
+                EmotionCheckin.tz_source == "backfilled_default",
+            )
+            .first()
+            is not None
         )
 
     @staticmethod
