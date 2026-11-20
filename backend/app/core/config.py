@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "mock"  # "mock", "gemini"
     AI_API_KEY: str = ""
     AI_MODEL_NAME: str = "gemini-1.5-flash"
+    AI_STRESS_SCORING_ENABLED: bool = False
 
     # Emergency Hotline Settings (D-05: provisional, pending official verification)
     CRISIS_HOTLINE_PHONE: str = "1900 599 930"
