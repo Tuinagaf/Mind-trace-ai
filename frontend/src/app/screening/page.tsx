@@ -17,6 +17,8 @@ import {
   Server
 } from "lucide-react";
 import { PHQ9_QUESTIONNAIRE, GAD7_QUESTIONNAIRE } from "@/lib/mockData";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { Questionnaire, ScreeningResult } from "@/types";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 
@@ -33,21 +35,29 @@ export default function ScreeningPage() {
   const [result, setResult] = useState<ScreeningResult | null>(null);
   const [isUsingApi, setIsUsingApi] = useState(false);
   const [dataSourceLabel, setDataSourceLabel] = useState<string>("Dữ liệu chuẩn hóa (Local Rule-based)");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
   // Attempt to fetch questionnaires list from backend API on mount
   useEffect(() => {
     let isMounted = true;
     async function loadQuestionnaires() {
       try {
-        const res = await fetch("/api/v1/questionnaires");
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0 && isMounted) {
-            setIsUsingApi(true);
-            setDataSourceLabel("API Backend đã kết nối");
+        const data = await apiClient.get<any[]>("/questionnaires");
+        if (Array.isArray(data) && data.length > 0 && isMounted) {
+          setIsUsingApi(true);
+          setDataSourceLabel("API Backend đã kết nối");
+        }
+      } catch (err) {
+        if (err instanceof ApiError && isMounted) {
+          if (err.is_crisis_signal) {
+            setCrisisMessage(err.message);
+            setCrisisOpen(true);
+          } else {
+            setErrorMsg(err.message);
           }
         }
-      } catch {
         // Fallback to local standardized questionnaires
         if (isMounted) {
           setIsUsingApi(false);
@@ -111,34 +121,37 @@ export default function ScreeningPage() {
 
     // Try submitting to backend API if available
     try {
-      const res = await fetch(`/api/v1/questionnaires/${selectedQuestionnaire.code}/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers }),
-      });
-
-      if (res.ok) {
-        const apiData = await res.json();
-        setResult({
-          id: apiData.id,
-          questionnaireCode: apiData.questionnaire_code,
-          questionnaireTitle: selectedQuestionnaire.title,
-          score: apiData.score,
-          maxScore: apiData.max_score,
-          severityLevel: apiData.severity_level,
-          severityLabelVi: apiData.severity_label_vi,
-          interpretationVi: apiData.interpretation_vi,
-          recommendationsVi: apiData.recommendations_vi,
-          isCrisisSignal: apiData.is_crisis_signal,
-          createdAt: apiData.created_at,
-          is_mock: false,
-        } as ScreeningResult);
-        setIsUsingApi(true);
-        setInProgress(false);
-        setIsSubmitting(false);
-        return;
+      const apiData = await apiClient.post<any>(`/questionnaires/${selectedQuestionnaire.code}/submit`, { answers });
+      setResult({
+        id: apiData.id,
+        questionnaireCode: apiData.questionnaire_code,
+        questionnaireTitle: selectedQuestionnaire.title,
+        score: apiData.score,
+        maxScore: apiData.max_score,
+        severityLevel: apiData.severity_level,
+        severityLabelVi: apiData.severity_label_vi,
+        interpretationVi: apiData.interpretation_vi,
+        recommendationsVi: apiData.recommendations_vi,
+        isCrisisSignal: apiData.is_crisis_signal,
+        createdAt: apiData.created_at,
+        is_mock: false,
+      } as ScreeningResult);
+      if (apiData.is_crisis_signal) {
+        setCrisisOpen(true);
       }
-    } catch {
+      setIsUsingApi(true);
+      setInProgress(false);
+      setIsSubmitting(false);
+      return;
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setErrorMsg(err.message);
+        }
+      }
       // Fallback to strict local evaluation if API is offline
     }
 
@@ -562,6 +575,8 @@ export default function ScreeningPage() {
           </div>
         </div>
       )}
+      {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
