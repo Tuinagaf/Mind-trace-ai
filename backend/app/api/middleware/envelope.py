@@ -74,11 +74,18 @@ class EnvelopeAndRequestIDMiddleware(BaseHTTPMiddleware):
             else:
                 wrapped = ok(parsed)
 
-            new_headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
-            return JSONResponse(
+            wrapped_resp = JSONResponse(
                 status_code=response.status_code,
                 content=wrapped,
-                headers=new_headers,
             )
+            for k, v in response.headers.multi_items():
+                kl = k.lower()
+                if kl in ("content-length", "content-type"):
+                    continue
+                if kl == "set-cookie":
+                    wrapped_resp.headers.append(k, v)
+                else:
+                    wrapped_resp.headers[k] = v
+            return wrapped_resp
 
         return response
