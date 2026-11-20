@@ -110,6 +110,7 @@
 - **Trạng thái:** Chờ duyệt
 - **Quyết định:** Duy trì hai nguồn dữ liệu stress độc lập: (1) `mood_trends[].stress` từ tự báo cáo `emotion_checkins.stress_level` (`1–5`, nullable); (2) `conversation_stress` từ bảng `conversation_stress_signals` (chỉ tính các phiên trong 7 ngày có đủ `before` và `after`, không crisis). Tuyệt đối không trộn hai nguồn trên backend hoặc biểu đồ frontend.
 - **Lý do:** Đảm bảo minh bạch lâm sàng giữa cảm nhận chủ quan của người dùng và tín hiệu ước tính tự động.
+- **Cập nhật bảo mật (2026-11-20):** Đã sửa lỗi `conv_active` dùng chung giữa các user trên `POST /api/v1/ai/chat` (Migration `0005b` cô lập `legacy_shared=1`, server sinh UUID v4 cho hội thoại mới, lọc `(id, user_id, legacy_shared=False)`). **Điều kiện bắt buộc trước khi bật `AI_STRESS_SCORING_ENABLED`:** hoàn tất Migration `0006` (mã hóa `messages.content`), Phase 2 (`privacy_gateway`), và kiểm tra cách ly hội thoại theo từng `user_id` pass 100%.
 - **Lưu ý kỹ thuật (chưa tách phiên):** Chat không có `conversation_id` hiện dùng chung `conv_active`; **phải tách phiên trước khi bật `AI_STRESS_SCORING` (`AI_STRESS_SCORING_ENABLED`)**.
 
 ## D-25: Công thức và ngưỡng ước tính AI (`1B-iii`, Tầng C)
@@ -132,6 +133,8 @@
 - **Số đo xác nhận sau triển khai Phương án A (`Migration 0005` + backfill `20.000` dòng):**
   - User thông thường (`20` check-in): `p50` `2.62–3.44ms`, `p95` `3.18–4.26ms`, `min–max` `2.19–4.87ms`, `SQL/req = 4`.
   - User nặng (`10.000` check-in): `p50` `5.76–6.17ms`, `p95` **`6.14–6.81ms`** (`<= 10ms`), `min–max` `5.08–7.33ms`, `SQL/req = 4`.
+- **Workaround múi giờ canonical & danh sách bản sao cần chạy lại normalize (2026-11-20):**
+  - Với các bản sao DB cũ có check-in trước `0005`, chạy lại `scripts/backfill_checkin_local_day.py` (chuẩn hóa `tz_name` canonical theo IANA, mặc định `Asia/Ho_Chi_Minh`) trên các bản sao dùng kiểm thử/benchmark: `backend/mind_trace_bench_1b3.db`, `backend/mind_trace_uitest.db`, `backend/mind_trace_mig_check.db`, `backend/mind_trace_manual_test.db` (không chạy trực tiếp lên `mind_trace.db` gốc nếu chưa có kế hoạch phát hành).
 - **Các phương án:**
   - **Phương án A (Khuyến nghị):** Thêm cột `local_day` (`TEXT`, định dạng `YYYY-MM-DD`) + `tz_name` (`TEXT`) vào `emotion_checkins` và index `(user_id, local_day)` (`Migration 0005`), tính khi ghi check-in theo `X-Timezone` của request. Dashboard chỉ chạy `GROUP BY local_day, mood_label` trong SQL; Python chỉ điền đủ 7 ngày.
   - **Phương án B:** Tạo bảng tổng hợp theo ngày, cập nhật mỗi khi ghi check-in. Nhiều code hơn, dễ lệch dữ liệu khi sửa/xóa bản ghi.
