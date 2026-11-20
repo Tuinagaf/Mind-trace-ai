@@ -35,3 +35,18 @@ cd backend
 cp mind_trace_phase1_test.db mind_trace_downgrade_check.db
 DATABASE_URL="sqlite:///./mind_trace_downgrade_check.db" .venv-mac/bin/alembic downgrade 0001_phase1_privacy
 ```
+
+## 3. Hạ Phiên Bản Migration `0007_encrypt_messages_content` (Giải mã `messages.content` và `journal_entries.content`)
+Migration `0007_encrypt_messages_content` thực hiện:
+- **Upgrade:** Mã hóa toàn bộ dòng dạng rõ (`PLAIN`) trong `messages.content` và `journal_entries.content` sang `enc:v1:<ciphertext>` bằng `FIELD_ENCRYPTION_KEY`; bỏ qua dòng đã `ENC_OK`; nếu gặp `ENC_FAIL` sẽ `raise RuntimeError("dòng ENC_FAIL, khóa không khớp")` và rollback toàn bộ.
+- **Downgrade:** Giải mã ngược các dòng `ENC_OK` trong `messages.content` và `journal_entries.content` về dạng rõ.
+
+### Yêu cầu & Cơ chế chặn trên Production
+1. Biến môi trường **`FIELD_ENCRYPTION_KEY`** phải khớp đúng với khóa đã dùng để mã hóa dữ liệu; nếu không khớp sẽ dừng ngay và rollback.
+2. **Hậu quả bảo mật:** Khi hạ xuống `0006_idempotency_keys`, nội dung hội thoại (`messages.content`) và nhật ký (`journal_entries.content`) sẽ trở lại dạng văn bản thuần trong database.
+3. **Cơ chế chặn trên Production:** Migration `0007` tự động chặn (`RuntimeError`) nếu `ENV=production` mà không truyền `ALLOW_PLAINTEXT_MESSAGES_DOWNGRADE=true`.
+4. **Lệnh thực thi trên bản sao (dev/test):**
+   ```bash
+   cd backend
+   DATABASE_URL="sqlite:////tmp/1b3-auto/mig0007.db" .venv-mac/bin/alembic downgrade 0006_idempotency_keys
+   ```
