@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.core.deps import get_db
-from app.core.encryption import compute_blind_index, encrypt_field
+from app.core.encryption import compute_blind_index, decrypt_field, encrypt_field
 from app.core.exceptions import ErrorCode
 from app.core.security import create_access_token, get_password_hash
 from app.main import app
@@ -93,8 +93,8 @@ def test_two_users_do_not_share_conversation(chat_client):
     uuid.UUID(cid_a)
     uuid.UUID(cid_b)
 
-    msgs_a = [m.content for m in db.query(Message).filter(Message.conversation_id == cid_a).all()]
-    msgs_b = [m.content for m in db.query(Message).filter(Message.conversation_id == cid_b).all()]
+    msgs_a = [decrypt_field(m.content) for m in db.query(Message).filter(Message.conversation_id == cid_a).all()]
+    msgs_b = [decrypt_field(m.content) for m in db.query(Message).filter(Message.conversation_id == cid_b).all()]
     assert "Tin nhắn riêng của A" in msgs_a
     assert "Tin nhắn riêng của B" not in msgs_a
     assert "Tin nhắn riêng của B" in msgs_b
