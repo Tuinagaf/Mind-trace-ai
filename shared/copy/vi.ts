@@ -8,4 +8,13 @@ export const COPY_VI = {
     registerFailed: "Đăng ký không thành công. Vui lòng thử lại.",
     genericError: "Không thể kết nối máy chủ. Vui lòng thử lại sau.",
   },
+  // chờ chuyên môn duyệt wording
+  dashboard: {
+    noStressData: "Chưa có dữ liệu căng thẳng",
+    conversationStressDisclaimer: "Ước tính từ trò chuyện — không phải chẩn đoán",
+    conversationStressBefore: "Mức trước trò chuyện",
+    conversationStressAfter: "Mức sau trò chuyện",
+    conversationStressDelta: "Mức thay đổi",
+    conversationStressSessions: "Số phiên ghi nhận",
+  },
 } as const;
