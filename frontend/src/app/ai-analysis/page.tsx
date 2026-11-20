@@ -17,6 +17,8 @@ import {
   Server
 } from "lucide-react";
 import { AIEmotionAnalysis } from "@/types";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 
 export default function AIAnalysisPage() {
   const [inputText, setInputText] = useState(
@@ -26,6 +28,8 @@ export default function AIAnalysisPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AIEmotionAnalysis | null>(null);
   const [isUsingApi, setIsUsingApi] = useState(false);
+  const [crisisOpen, setCrisisOpen] = useState(false);
+  const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
 
   const sampleTexts = [
     "Dạo gần đây tôi cảm thấy rất mệt mỏi, áp lực công việc nhiều và không còn muốn gặp gỡ bạn bè.",
@@ -47,25 +51,20 @@ export default function AIAnalysisPage() {
     setIsLoading(true);
 
     try {
-      const res = await fetch("/api/v1/ai/analyze-emotion", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: inputText }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAnalysisResult(data);
-        setIsUsingApi(true);
-        setIsLoading(false);
-        return;
-      } else {
-        const errorData = await res.json().catch(() => null);
-        const detail = errorData?.detail || `Mã lỗi máy chủ: ${res.status}`;
-        console.warn("Backend API returned non-OK, using verified NLP fallback:", detail);
+      const data = await apiClient.post<AIEmotionAnalysis>("/ai/analyze-emotion", { text: inputText });
+      setAnalysisResult(data);
+      setIsUsingApi(true);
+      setIsLoading(false);
+      return;
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.is_crisis_signal) {
+          setCrisisMessage(err.message);
+          setCrisisOpen(true);
+        } else {
+          setErrorMsg(err.message);
+        }
       }
-    } catch (err: any) {
-      console.warn("API request failed, switching to local NLP model simulation:", err.message);
     }
 
     // Local verified NLP simulation fallback
@@ -351,6 +350,7 @@ export default function AIAnalysisPage() {
           </div>
         </div>
       )}
+      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );
 }
