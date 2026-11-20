@@ -110,8 +110,7 @@
 - **Trạng thái:** Chờ duyệt
 - **Quyết định:** Duy trì hai nguồn dữ liệu stress độc lập: (1) `mood_trends[].stress` từ tự báo cáo `emotion_checkins.stress_level` (`1–5`, nullable); (2) `conversation_stress` từ bảng `conversation_stress_signals` (chỉ tính các phiên trong 7 ngày có đủ `before` và `after`, không crisis). Tuyệt đối không trộn hai nguồn trên backend hoặc biểu đồ frontend.
 - **Lý do:** Đảm bảo minh bạch lâm sàng giữa cảm nhận chủ quan của người dùng và tín hiệu ước tính tự động.
-- **Cập nhật bảo mật (2026-11-20):** Đã sửa lỗi `conv_active` dùng chung giữa các user trên `POST /api/v1/ai/chat` (Migration `0005b` cô lập `legacy_shared=1`, server sinh UUID v4 cho hội thoại mới, lọc `(id, user_id, legacy_shared=False)`). **Điều kiện bắt buộc trước khi bật `AI_STRESS_SCORING_ENABLED`:** hoàn tất Migration `0006` (mã hóa `messages.content`), Phase 2 (`privacy_gateway`), và kiểm tra cách ly hội thoại theo từng `user_id` pass 100%.
-- **Lưu ý kỹ thuật (chưa tách phiên):** Chat không có `conversation_id` hiện dùng chung `conv_active`; **phải tách phiên trước khi bật `AI_STRESS_SCORING` (`AI_STRESS_SCORING_ENABLED`)**.
+- **Cập nhật bảo mật (2026-11-20):** Lỗi `conv_active` (hội thoại dùng chung) đã được sửa trong code (`POST /api/v1/ai/chat` yêu cầu auth, server sinh UUID v4 cho hội thoại mới, lọc `Conversation` theo `(id, user_id)` và trả `404` khi không khớp). Dữ liệu `conv_active` trên bản dev là dữ liệu test của chủ dự án; không có sự cố rò rỉ dữ liệu người dùng. **Điều kiện bắt buộc trước khi bật `AI_STRESS_SCORING_ENABLED`:** hoàn tất Migration `0006` (mã hóa `messages.content`), Phase 2 (`privacy_gateway`), và kiểm tra cách ly hội thoại theo từng `user_id` pass 100%.
 
 ## D-25: Công thức và ngưỡng ước tính AI (`1B-iii`, Tầng C)
 
