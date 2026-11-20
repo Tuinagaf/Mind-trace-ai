@@ -17,5 +17,7 @@ export const COPY_VI = {
     conversationStressDelta: "Mức thay đổi",
     conversationStressSessions: "Số phiên ghi nhận",
     timezoneDataIncomplete: "Một số dữ liệu cũ chưa có múi giờ chính xác nên chưa hiển thị trên biểu đồ theo ngày.",
+    checkinSuccess: "Đã lưu điểm danh cảm xúc hôm nay.",
+    checkinError: "Không thể lưu điểm danh cảm xúc. Vui lòng thử lại.",
   },
 } as const;
