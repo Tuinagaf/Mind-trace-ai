@@ -21,44 +21,31 @@ def seed_database():
     db = SessionLocal()
     try:
         # 1. Seed Demo User
-        demo_user = db.query(User).filter(User.email == "demo@mindtrace.ai").first()
+        from app.repositories.user_repository import UserRepository
+        demo_user = UserRepository.find_by_email(db, "demo@mindtrace.ai")
         if not demo_user:
-            demo_user = User(
+            demo_user = UserRepository.create_user(
+                db=db,
                 email="demo@mindtrace.ai",
                 hashed_password=get_password_hash("MindTrace@2026"),
+                full_name="Nguyễn Minh Khang",
                 role=UserRoleEnum.USER.value,
-                is_active=True,
                 is_verified=True,
             )
-            db.add(demo_user)
-            db.flush()
-
-            demo_profile = UserProfile(
-                user_id=demo_user.id,
-                full_name="Nguyễn Minh Khang",
-                avatar_url="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-                bio="Người tìm kiếm sự cân bằng và thấu hiểu nội tâm.",
-            )
-            db.add(demo_profile)
+            demo_user.profile.avatar_url = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
+            demo_user.profile.bio = "Người tìm kiếm sự cân bằng và thấu hiểu nội tâm."
 
         # 2. Seed Admin User
-        admin_user = db.query(User).filter(User.email == "admin@mindtrace.ai").first()
+        admin_user = UserRepository.find_by_email(db, "admin@mindtrace.ai")
         if not admin_user:
-            admin_user = User(
+            admin_user = UserRepository.create_user(
+                db=db,
                 email="admin@mindtrace.ai",
                 hashed_password=get_password_hash("Admin@MindTrace2026"),
+                full_name="Quản Trị Viên Hệ Thống",
                 role=UserRoleEnum.ADMIN.value,
-                is_active=True,
                 is_verified=True,
             )
-            db.add(admin_user)
-            db.flush()
-
-            admin_profile = UserProfile(
-                user_id=admin_user.id,
-                full_name="Quản Trị Viên Hệ Thống",
-            )
-            db.add(admin_profile)
 
         # 3. Seed Questionnaires (PHQ-9 & GAD-7)
         phq9 = db.query(Questionnaire).filter(Questionnaire.code == "PHQ-9").first()
@@ -114,26 +101,18 @@ def seed_database():
                 db.add(QuestionnaireQuestion(questionnaire_id=gad7.id, order=order, text=q_text))
 
         # 4. Seed Demo Professional
-        pro_user = db.query(User).filter(User.email == "pro.leha@mindtrace.ai").first()
+        pro_user = UserRepository.find_by_email(db, "pro.leha@mindtrace.ai")
         if not pro_user:
-            pro_user = User(
+            pro_user = UserRepository.create_user(
+                db=db,
                 email="pro.leha@mindtrace.ai",
                 hashed_password=get_password_hash("ProLeHa@2026"),
+                full_name="ThS. Tâm lý học Lê Thanh Hà",
                 role=UserRoleEnum.PROFESSIONAL.value,
-                is_active=True,
                 is_verified=True,
             )
-            db.add(pro_user)
-            db.flush()
-
-            db.add(
-                UserProfile(
-                    user_id=pro_user.id,
-                    full_name="ThS. Tâm lý học Lê Thanh Hà",
-                    avatar_url="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-                    bio="Thạc sĩ Tâm lý học Lâm sàng ĐHQG với 9 năm kinh nghiệm tham vấn trầm cảm và quản lý stress.",
-                )
-            )
+            pro_user.profile.avatar_url = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80"
+            pro_user.profile.bio = "Thạc sĩ Tâm lý học Lâm sàng ĐHQG với 9 năm kinh nghiệm tham vấn trầm cảm và quản lý stress."
 
             db.add(
                 Professional(

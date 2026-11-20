@@ -1,23 +1,38 @@
 import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
-from app.core.deps import get_db, get_current_user
-from app.models.models import Professional, Appointment, User
+from app.core.deps import get_current_user, get_db
+from app.core.encryption import decrypt_field
+from app.models.professional import Appointment, Professional
+from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
 
 router = APIRouter(prefix="/professionals", tags=["Professional Directory & Consultation"])
 
 
+def _get_pro_name(pro: Professional | None) -> str:
+    if pro and pro.user and pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+        return decrypt_field(pro.user.identity_vault.full_name_encrypted) or "Chuyên gia"
+    return "Chuyên gia"
+
+
 @router.get("")
 def list_professionals(db: Session = Depends(get_db)):
-    pros = db.query(Professional).all()
+    pros = (
+        db.query(Professional)
+        .options(
+            joinedload(Professional.user).joinedload(User.profile),
+            joinedload(Professional.user).joinedload(User.identity_vault),
+        )
+        .all()
+    )
     out = []
     for p in pros:
         specs = json.loads(p.specializations_json) if p.specializations_json else []
         slots = json.loads(p.available_slots_json) if p.available_slots_json else []
-        full_name = p.user.profile.full_name if p.user and p.user.profile else "Chuyên gia"
+        full_name = _get_pro_name(p)
         avatar_url = p.user.profile.avatar_url if p.user and p.user.profile else ""
         out.append({
             "id": p.id,
@@ -43,7 +58,12 @@ def book_appointment(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    pro = db.query(Professional).filter(Professional.id == apt_in.professional_id).first()
+    pro = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Professional.id == apt_in.professional_id)
+        .first()
+    )
     if not pro:
         raise HTTPException(status_code=404, detail="Không tìm thấy chuyên gia tương ứng.")
 
@@ -59,7 +79,7 @@ def book_appointment(
     db.commit()
     db.refresh(apt)
 
-    pro_name = pro.user.profile.full_name if pro.user and pro.user.profile else "Chuyên gia"
+    pro_name = _get_pro_name(pro)
 
     return AppointmentOut(
         id=apt.id,
@@ -78,10 +98,16 @@ def get_user_appointments(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    apts = db.query(Appointment).filter(Appointment.user_id == current_user.id).order_by(Appointment.created_at.desc()).all()
+    apts = (
+        db.query(Appointment)
+        .options(joinedload(Appointment.professional).joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Appointment.user_id == current_user.id)
+        .order_by(Appointment.created_at.desc())
+        .all()
+    )
     out = []
     for a in apts:
-        pro_name = a.professional.user.profile.full_name if a.professional and a.professional.user and a.professional.user.profile else "Chuyên gia"
+        pro_name = _get_pro_name(a.professional)
         out.append(
             AppointmentOut(
                 id=a.id,
@@ -95,4 +121,3 @@ def get_user_appointments(
             )
         )
     return out
-

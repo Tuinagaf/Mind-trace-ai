@@ -14,7 +14,7 @@ class CommunityRepository:
     def list_posts(db: Session, skip: int = 0, limit: int = 20) -> List[CommunityPost]:
         return (
             db.query(CommunityPost)
-            .options(joinedload(CommunityPost.author).joinedload(User.profile))
+            .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
             .filter(CommunityPost.is_flagged == False)  # noqa: E712
             .order_by(CommunityPost.created_at.desc())
             .offset(skip)

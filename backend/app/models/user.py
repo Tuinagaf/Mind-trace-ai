@@ -17,8 +17,7 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
-    email = Column(String(255), unique=True, index=True, nullable=False)
-    email_blind_index = Column(String(64), unique=True, index=True, nullable=True)
+    email_blind_index = Column(String(64), unique=True, index=True, nullable=False)
     hashed_password = Column(String(255), nullable=False)
     role = Column(String(20), default=UserRoleEnum.USER.value, nullable=False)
     is_active = Column(Boolean, default=True)
@@ -51,12 +50,9 @@ class UserProfile(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    full_name = Column(String(255), nullable=False)
     avatar_url = Column(String(500), nullable=True)
     bio = Column(Text, nullable=True)
-    date_of_birth = Column(String(20), nullable=True)
     gender = Column(String(20), nullable=True)
-    emergency_contact = Column(String(100), nullable=True)
     consent_health_data = Column(Boolean, default=True)
     consent_anonymized_analytics = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)

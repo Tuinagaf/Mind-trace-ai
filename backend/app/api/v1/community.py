@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
+from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
 from app.services.community_service import CommunityService
 
@@ -25,7 +26,8 @@ def create_post(
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    full_name = current_user.profile.full_name if current_user.profile else "Thành viên"
+    identity = IdentityVaultRepository.get_decrypted_identity(db, current_user.id) or {}
+    full_name = identity.get("full_name") or "Thành viên"
     return CommunityService.create_post(db, user_id=current_user.id, full_name=full_name, payload=post_in)
 
 

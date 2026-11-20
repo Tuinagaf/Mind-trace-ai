@@ -1,33 +1,22 @@
-"""Repository cho `User` và tìm kiếm đăng nhập qua `email_blind_index`."""
+"""Repository cho `User` và tìm kiếm đăng nhập qua `email_blind_index` (không lưu DI dạng rõ)."""
 
 from typing import Optional
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.encryption import compute_blind_index
 from app.models.user import User, UserProfile, UserRoleEnum
+from app.repositories.identity_vault_repository import IdentityVaultRepository
 
 
 class UserRepository:
     @staticmethod
     def find_by_email(db: Session, email: str) -> Optional[User]:
         blind_idx = compute_blind_index(email)
-        user = (
-            db.query(User)
-            .options(joinedload(User.profile))
-            .filter(User.email_blind_index == blind_idx)
-            .first()
-        )
-        if user:
-            return user
-
-        # Fallback cho dữ liệu cũ chưa chạy migrate_encrypt_existing.py
-        normalized = email.strip().lower()
         return (
             db.query(User)
-            .options(joinedload(User.profile))
-            .filter(func.lower(User.email) == normalized)
+            .options(joinedload(User.profile), joinedload(User.identity_vault))
+            .filter(User.email_blind_index == blind_idx)
             .first()
         )
 
@@ -37,22 +26,27 @@ class UserRepository:
         email: str,
         hashed_password: str,
         full_name: str,
+        role: str = UserRoleEnum.USER.value,
+        is_verified: bool = False,
     ) -> User:
         normalized_email = email.strip().lower()
         user = User(
-            email=normalized_email,
             email_blind_index=compute_blind_index(normalized_email),
             hashed_password=hashed_password,
-            role=UserRoleEnum.USER.value,
+            role=role,
             is_active=True,
-            is_verified=False,
+            is_verified=is_verified,
         )
         db.add(user)
         db.flush()
 
-        profile = UserProfile(
+        profile = UserProfile(user_id=user.id)
+        db.add(profile)
+
+        IdentityVaultRepository.upsert_identity(
+            db=db,
             user_id=user.id,
             full_name=full_name,
+            email=normalized_email,
         )
-        db.add(profile)
         return user

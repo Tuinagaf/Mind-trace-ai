@@ -6,6 +6,7 @@ from typing import List
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.encryption import decrypt_field
 from app.repositories.community_repository import CommunityRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
 
@@ -16,11 +17,12 @@ class CommunityService:
         posts = CommunityRepository.list_posts(db, skip=skip, limit=limit)
         out = []
         for p in posts:
-            author_name = (
-                "Thành viên Ẩn danh"
-                if p.is_anonymous
-                else (p.author.profile.full_name if p.author and p.author.profile else "Người dùng")
-            )
+            if p.is_anonymous:
+                author_name = "Thành viên Ẩn danh"
+            elif p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
+                author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Người dùng"
+            else:
+                author_name = "Người dùng"
             tags = json.loads(p.tags_json) if p.tags_json else []
             out.append(
                 CommunityPostOut(

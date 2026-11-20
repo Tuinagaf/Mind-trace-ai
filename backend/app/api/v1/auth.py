@@ -17,21 +17,16 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     existing = UserRepository.find_by_email(db, user_in.email)
     if existing:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_409_CONFLICT,
             detail="Email này đã được đăng ký trên hệ thống.",
         )
 
+    normalized_email = user_in.email.strip().lower()
     new_user = UserRepository.create_user(
         db=db,
-        email=user_in.email,
+        email=normalized_email,
         hashed_password=get_password_hash(user_in.password),
         full_name=user_in.full_name,
-    )
-    IdentityVaultRepository.upsert_identity(
-        db=db,
-        user_id=new_user.id,
-        full_name=user_in.full_name,
-        email=user_in.email.strip().lower(),
     )
     ConsentRepository.upsert_consent(db, new_user.id, "service", True)
     ConsentRepository.upsert_consent(db, new_user.id, "analytics", False)
@@ -42,7 +37,7 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
 
     return UserOut(
         id=new_user.id,
-        email=new_user.email,
+        email=normalized_email,
         full_name=user_in.full_name,
         role=new_user.role,
         is_verified=new_user.is_verified,
@@ -70,7 +65,9 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
         max_age=60 * 60 * 24 * 7,
     )
 
-    full_name = user.profile.full_name if user.profile else user.email.split("@")[0]
+    identity = IdentityVaultRepository.get_decrypted_identity(db, user.id) or {}
+    email = identity.get("email") or ""
+    full_name = identity.get("full_name") or (email.split("@")[0] if email else "Người dùng")
     avatar_url = user.profile.avatar_url if user.profile else None
 
     return Token(
@@ -78,7 +75,7 @@ def login(response: Response, login_data: UserLogin, db: Session = Depends(get_d
         token_type="bearer",
         user=UserOut(
             id=user.id,
-            email=user.email,
+            email=email,
             full_name=full_name,
             role=user.role,
             avatar_url=avatar_url,
@@ -95,12 +92,17 @@ def logout(response: Response):
 
 
 @router.get("/me", response_model=UserOut)
-def get_me(current_user: User = Depends(get_current_user)):
-    full_name = current_user.profile.full_name if current_user.profile else current_user.email.split("@")[0]
+def get_me(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    identity = IdentityVaultRepository.get_decrypted_identity(db, current_user.id) or {}
+    email = identity.get("email") or ""
+    full_name = identity.get("full_name") or (email.split("@")[0] if email else "Người dùng")
     avatar_url = current_user.profile.avatar_url if current_user.profile else None
     return UserOut(
         id=current_user.id,
-        email=current_user.email,
+        email=email,
         full_name=full_name,
         role=current_user.role,
         avatar_url=avatar_url,

@@ -63,7 +63,7 @@ def get_current_user(
 
     user = (
         db.query(User)
-        .options(joinedload(User.profile))
+        .options(joinedload(User.profile), joinedload(User.identity_vault))
         .filter(User.id == user_id, User.is_active == True)  # noqa: E712
         .first()
     )

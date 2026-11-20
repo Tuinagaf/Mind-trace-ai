@@ -20,11 +20,13 @@ from sqlalchemy.orm import sessionmaker
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
+from app.core.encryption import compute_blind_index, encrypt_field  # noqa: E402
 from app.core.security import get_password_hash  # noqa: E402
-from app.models.models import (  # noqa: E402
+from app.models import (  # noqa: E402
     Base,
     CommunityPost,
     EmotionCheckin,
+    IdentityVault,
     JournalEntry,
     User,
     UserProfile,
@@ -54,16 +56,18 @@ def seed_synthetic_data(target_db_path: Path, source_db_path: Path | None = None
 
         users = []
         profiles = []
+        vaults = []
         user_ids = []
 
         for i in range(1, 501):
             uid = str(uuid.uuid4())
             user_ids.append(uid)
             created_at = now - timedelta(days=(i % 90))
+            syn_email = f"syn_user_{i:04d}@example.com"
             users.append(
                 User(
                     id=uid,
-                    email=f"syn_user_{i:04d}@example.com",
+                    email_blind_index=compute_blind_index(syn_email),
                     hashed_password=shared_hash,
                     role=UserRoleEnum.USER.value,
                     is_active=True,
@@ -76,8 +80,18 @@ def seed_synthetic_data(target_db_path: Path, source_db_path: Path | None = None
                 UserProfile(
                     id=str(uuid.uuid4()),
                     user_id=uid,
-                    full_name=f"Thanh Vien Tong Hop {i:04d}",
                     bio="Ho so du lieu tong hop phuc vu kiem thu hieu nang.",
+                    created_at=created_at,
+                    updated_at=created_at,
+                )
+            )
+            vaults.append(
+                IdentityVault(
+                    id=str(uuid.uuid4()),
+                    user_id=uid,
+                    full_name_encrypted=encrypt_field(f"Thanh Vien Tong Hop {i:04d}"),
+                    email_encrypted=encrypt_field(syn_email),
+                    key_version="v1",
                     created_at=created_at,
                     updated_at=created_at,
                 )
@@ -85,6 +99,7 @@ def seed_synthetic_data(target_db_path: Path, source_db_path: Path | None = None
 
         db.bulk_save_objects(users)
         db.bulk_save_objects(profiles)
+        db.bulk_save_objects(vaults)
         db.commit()
 
         mood_labels = ["Binh yen", "Thu thai", "Binh thuong", "Hoi lo au", "Met moi"]

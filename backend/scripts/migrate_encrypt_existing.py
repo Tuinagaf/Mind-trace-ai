@@ -18,9 +18,8 @@ from sqlalchemy.orm import sessionmaker
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from app.core.encryption import ENC_PREFIX, compute_blind_index, encrypt_field  # noqa: E402
-from app.models import JournalEntry, User  # noqa: E402
-from app.repositories.identity_vault_repository import IdentityVaultRepository  # noqa: E402
+from app.core.encryption import ENC_PREFIX, encrypt_field  # noqa: E402
+from app.models import JournalEntry  # noqa: E402
 
 
 def migrate_encrypt_existing(target_db_path: Path) -> None:
@@ -38,7 +37,6 @@ def migrate_encrypt_existing(target_db_path: Path) -> None:
     db = SessionLocal()
 
     try:
-        # 1. Mã hóa nhật ký cũ
         journals = db.query(JournalEntry).all()
         encrypted_journals = 0
         for entry in journals:
@@ -46,28 +44,10 @@ def migrate_encrypt_existing(target_db_path: Path) -> None:
                 entry.content = encrypt_field(entry.content)
                 encrypted_journals += 1
 
-        # 2. Cập nhật email_blind_index & identity_vault cho users
-        users = db.query(User).all()
-        updated_blind = 0
-        vaulted_users = 0
-        for u in users:
-            if not u.email_blind_index and u.email:
-                u.email_blind_index = compute_blind_index(u.email)
-                updated_blind += 1
-            if not u.identity_vault:
-                full_name = u.profile.full_name if u.profile else None
-                IdentityVaultRepository.upsert_identity(
-                    db=db,
-                    user_id=u.id,
-                    full_name=full_name,
-                    email=u.email,
-                )
-                vaulted_users += 1
-
         db.commit()
         print(
             f"Completed migrate_encrypt_existing on {target_db_path.name}: "
-            f"encrypted_journals={encrypted_journals}, updated_blind_index={updated_blind}, vaulted_users={vaulted_users}"
+            f"encrypted_journals={encrypted_journals}"
         )
     finally:
         db.close()

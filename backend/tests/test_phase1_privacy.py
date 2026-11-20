@@ -16,7 +16,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core.database import Base
 from app.core.deps import get_db
-from app.core.encryption import ENC_PREFIX, decrypt_field, encrypt_field, pseudonymize_user_id
+from app.core.encryption import ENC_PREFIX, compute_blind_index, decrypt_field, encrypt_field, pseudonymize_user_id
 from app.core.security import create_access_token, get_password_hash
 from app.main import app
 from app.models import AnalyticsUserSnapshot, AuditLog, IdentityVault, JournalEntry, User, UserProfile
@@ -43,7 +43,7 @@ def test_db_session():
 @pytest.fixture()
 def test_client_and_user(test_db_session):
     user = User(
-        email="syn_phase1@example.com",
+        email_blind_index=compute_blind_index("syn_phase1@example.com"),
         hashed_password=get_password_hash("SyntheticStrongPass@2026"),
         role="USER",
         is_active=True,
@@ -51,7 +51,13 @@ def test_client_and_user(test_db_session):
     )
     test_db_session.add(user)
     test_db_session.flush()
-    test_db_session.add(UserProfile(user_id=user.id, full_name="Thanh Vien Tong Hop P1"))
+    test_db_session.add(UserProfile(user_id=user.id))
+    IdentityVaultRepository.upsert_identity(
+        db=test_db_session,
+        user_id=user.id,
+        full_name="Thanh Vien Tong Hop P1",
+        email="syn_phase1@example.com",
+    )
     test_db_session.commit()
     test_db_session.refresh(user)
 
@@ -79,7 +85,7 @@ def test_no_demo_user_fallback_returns_401(test_client_and_user):
 
 def test_field_level_encryption_and_identity_vault(test_db_session):
     user = User(
-        email="vault_test@example.com",
+        email_blind_index=compute_blind_index("vault_test@example.com"),
         hashed_password=get_password_hash("SyntheticStrongPass@2026"),
         role="USER",
     )
@@ -250,7 +256,7 @@ def test_login_case_insensitive_email_via_blind_index(test_client_and_user):
     )
     assert reg_res.status_code == 201
 
-    created_user = db.query(User).filter(User.email == "mixedcase.user@example.com").first()
+    created_user = db.query(User).filter(User.email_blind_index == compute_blind_index("mixedcase.user@example.com")).first()
     assert created_user is not None
     assert created_user.email_blind_index is not None
     assert len(created_user.email_blind_index) == 64
