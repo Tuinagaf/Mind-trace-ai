@@ -78,7 +78,9 @@ class EnvelopeAndRequestIDMiddleware(BaseHTTPMiddleware):
                 status_code=response.status_code,
                 content=wrapped,
             )
-            for k, v in response.headers.multi_items():
+            for k_bytes, v_bytes in response.headers.raw:
+                k = k_bytes.decode("latin-1")
+                v = v_bytes.decode("latin-1")
                 kl = k.lower()
                 if kl in ("content-length", "content-type"):
                     continue
