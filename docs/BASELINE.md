@@ -277,3 +277,14 @@ Tất cả 5 truy vấn trọng tâm trên dữ liệu lớn đều **quét toà
 | **Tổng hợp (`3 × 50`)** | **`2.06`** | **`2.48–2.79`** | **`3.16–3.50`** | **`3.82`** | **`2.06–3.82`** | **`3`** |
 
 - **Kết luận (dựa trên `p50`/`p95`):** Cả 2 kịch bản đều đạt `p50` **`2.38–2.94ms`** (thông thường) và **`2.48–2.79ms`** (nặng), `p95` **`3.01–5.94ms`** (thông thường) và **`3.16–3.50ms`** (nặng) với **`3` SQL/req** khi chưa có aggregation thật.
+
+### 9.3. Kết quả sau tối ưu `D-26` (`Migration 0005` `local_day` + backfill `20.000` dòng)
+
+- **SHA-256 DB gốc (`mind_trace_bench_1b3.db`):** `f2ee06d24809e807db9a98144729ee0ca04e8e4d50bd46773fcec54376c65c4a`
+- **SHA-256 sau Migration `0005` + backfill `20.000` dòng (`backfilled_default`):** `41a0e05464ae72308702263b76ba14e566ba6f27dbf8450db728888e89de75eb`
+- **Lý do số `SQL/req` tăng từ `3` → `4`:** thêm 1 truy vấn `SELECT ... FROM conversation_stress_signals` cho tính năng `conversation_stress` trong `1B-iii` (vẫn `<= 5` câu SQL/req).
+
+| Kịch bản | `p50` (ms) | `p95` (ms) | `min–max` (ms) | `SQL/req` |
+|---|---|---|---|---|
+| Thông thường (`20` check-in) | `2.62–3.44` | `3.18–4.26` | `2.19–4.87` | `4` |
+| Nặng (`10.000` check-in) | `5.76–6.17` | **`6.14–6.81`** (`<= 10ms`) | `5.08–7.33` | `4` |
