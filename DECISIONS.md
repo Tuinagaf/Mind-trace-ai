@@ -57,6 +57,9 @@
 - Quyết định: Giữ EnvelopeAndRequestIDMiddleware (Phương án A). Tối ưu trong middleware nếu cần.
 - Lý do: 1 file bị ảnh hưởng; mọi endpoint mới tự động có envelope; chi phí ~0.2ms.
 - Điều kiện xét lại: p95 dashboard > 10ms, hoặc chi phí middleware đo được > 1ms.
+- Cập nhật (2026-11-20 — mở lại khi `p95` kịch bản nặng `10.000` check-in > `10ms`):
+  - Kết quả profile chỉ ra nút thắt nằm ở aggregation (`96.6%` thời gian ở fetch + duyệt `5.399` dòng thô), không phải ở middleware.
+  - Thử nghiệm `GROUP BY strftime` theo bucket 15 phút bị **bác bỏ** vì làm chậm thêm (`p95` kịch bản nặng `33.22–52.51ms`, `p50` `31.76–32.11ms` so với `20.09–29.79ms`, `p50` `18.64–19.38ms` trước đó). Chuyển sang đề xuất **D-26** (`local_day` + `tz_name`).
 
 ## D-18: Test frontend
 
