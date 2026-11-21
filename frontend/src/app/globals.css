@@ -117,10 +117,7 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
-  background: 
-    radial-gradient(circle at 15% 20%, rgba(100, 87, 232, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 85% 75%, rgba(73, 200, 220, 0.06) 0%, transparent 40%),
-    radial-gradient(circle at 50% 50%, rgba(255, 203, 36, 0.03) 0%, transparent 50%);
+  background: #FAF8F5;
   z-index: 0;
 }
 
