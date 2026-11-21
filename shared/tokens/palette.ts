@@ -8,17 +8,18 @@ export const PALETTE = {
   "terra-600": "#9A5D3F",
 
   // Nền
-  canvas: "#F5F1EA",
-  surface: "#FBF9F5",
+  canvas: "#EAE5DB",
+  surface: "#F7F4EE",
   "surface-raised": "#FFFFFF",
-  "surface-muted": "#EFE9DF",
+  "surface-muted": "#E1DACD",
+  sidebar: "#DDE4DD",
 
   // Đường viền
   border: "#E4DDD1",
-  "border-strong": "#8E8679",
+  "border-strong": "#7A7267",
 
   // Chữ phụ & chữ trên nền nhấn
-  "text-muted": "#5A665F",
+  "text-muted": "#4E5A53",
   "text-on-accent": "#FFFFFF",
 
   // Màu phụ ngữ nghĩa

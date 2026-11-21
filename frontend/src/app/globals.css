@@ -21,13 +21,14 @@
     --sage-600: #4A6B5D;
     --sage-800: #2E3A33;
     --terra-600: #9A5D3F;
-    --canvas: #F5F1EA;
-    --surface: #FBF9F5;
+    --canvas: #EAE5DB;
+    --surface: #F7F4EE;
     --surface-raised: #FFFFFF;
-    --surface-muted: #EFE9DF;
+    --surface-muted: #E1DACD;
+    --sidebar: #DDE4DD;
     --border-token: #E4DDD1;
-    --border-strong: #8E8679;
-    --text-muted: #5A665F;
+    --border-strong: #7A7267;
+    --text-muted: #4E5A53;
     --text-on-accent: #FFFFFF;
     --sage-soft: #E3EBE6;
     --terra-soft: #F1E4DA;
@@ -136,7 +137,7 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
-  background: var(--canvas);
+  background: linear-gradient(180deg, #ECE7DD 0%, #E7E1D6 100%);
   z-index: 0;
 }
 
