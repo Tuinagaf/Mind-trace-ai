@@ -64,7 +64,7 @@ export default function HistoryPage() {
       title: "Phân tích cảm xúc văn bản tự do",
       score: "Sadness 82%, Anxiety 71%",
       result: "Sắc thái: Tiêu cực / Trầm lắng",
-      color: "text-[#FF4D8D]",
+      color: "text-[#9A5D3F]",
       date: "2026-11-09T20:15:00Z",
       desc: "Nội dung ghi nhận áp lực công việc và sự kiệt sức tạm thời kèm xu hướng thu mình xã hội.",
       isMock: true,
@@ -103,7 +103,7 @@ export default function HistoryPage() {
             title: `Sàng lọc ${d.questionnaire_code}`,
             score: `${d.score} / ${d.max_score}`,
             result: d.severity_label_vi || d.severity_level,
-            color: d.score >= 15 ? "text-[#FF4D8D]" : d.score >= 10 ? "text-[#9A5D3F]" : "text-[#4A6B5D]",
+            color: d.score >= 15 ? "text-[#9A5D3F]" : d.score >= 10 ? "text-[#9A5D3F]" : "text-[#4A6B5D]",
             date: d.created_at,
             desc: d.interpretation_vi || "Đã hoàn thành bài đánh giá lâm sàng.",
             isMock: false,
@@ -218,7 +218,7 @@ export default function HistoryPage() {
             className={`text-[10px] px-2 py-0.5 rounded border flex items-center gap-1 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#C98A6B]/30"
+                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -270,7 +270,7 @@ export default function HistoryPage() {
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-bold text-[#232925]">{item.title}</h3>
                       {item.isMock ? (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#C98A6B]/30">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
                           Dữ liệu minh họa
                         </span>
                       ) : (
@@ -279,7 +279,7 @@ export default function HistoryPage() {
                         </span>
                       )}
                       {item.isCrisis && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FF4D8D]/20 text-[#FF4D8D] border border-[#FF4D8D]/40 font-bold flex items-center gap-1">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F] font-bold flex items-center gap-1">
                           <ShieldAlert className="w-3 h-3" /> Cần hỗ trợ
                         </span>
                       )}

@@ -280,7 +280,7 @@ export default function JournalPage() {
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#C98A6B]/30"
+                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -552,7 +552,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(entry.id)}
-                    className="p-1.5 rounded-lg text-[#FF4D8D]/70 hover:text-[#FF4D8D] hover:bg-[#FF4D8D]/15 transition-colors"
+                    className="p-1.5 rounded-lg text-[#9A5D3F] hover:text-[#9A5D3F] hover:bg-[#F3EFE9] transition-colors"
                     title="Xóa bài"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

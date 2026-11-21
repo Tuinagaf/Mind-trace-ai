@@ -116,12 +116,12 @@ export function AIAnalysisCard() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-[#646D67]">Sắc thái chủ đạo:</span>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#FF4D8D]/20 text-[#FF4D8D] border border-[#FF4D8D]/40 uppercase">
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F] uppercase">
                   {result.sentiment === "negative" ? "Trầm / Tiêu cực" : result.sentiment}
                 </span>
               </div>
               {result.is_mock && (
-                <span className="text-[10px] text-[#9A5D3F] bg-[#C98A6B]/10 border border-[#C98A6B]/30 px-2 py-0.5 rounded">
+                <span className="text-[10px] text-[#9A5D3F] bg-[#C98A6B]/10 border border-[#9A5D3F] px-2 py-0.5 rounded">
                   Chế độ demo / mẫu
                 </span>
               )}
@@ -156,7 +156,7 @@ export function AIAnalysisCard() {
                 </span>
               ))}
               {result.stress_signals.map((s, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#FF4D8D]/15 text-[#FF4D8D] border border-[#FF4D8D]/30">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F]">
                   ⚠️ {s}
                 </span>
               ))}

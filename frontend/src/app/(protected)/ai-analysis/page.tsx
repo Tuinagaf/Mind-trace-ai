@@ -136,7 +136,7 @@ export default function AIAnalysisPage() {
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#C98A6B]/30"
+                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -165,7 +165,7 @@ export default function AIAnalysisPage() {
 
         {/* Error reporting alert */}
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-[#FF4D8D]/15 border border-[#FF4D8D]/50 flex items-center gap-2.5 text-xs text-[#FF4D8D] animate-in fade-in duration-200">
+          <div className="p-3.5 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F] flex items-center gap-2.5 text-xs text-[#9A5D3F] animate-in fade-in duration-200">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -224,14 +224,14 @@ export default function AIAnalysisPage() {
                 className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${
                   analysisResult.sentiment === "positive"
                     ? "bg-[#10B981]/20 text-[#4A6B5D] border-[#10B981]/40"
-                    : "bg-[#FF4D8D]/20 text-[#FF4D8D] border-[#FF4D8D]/40"
+                    : "bg-[#F3EFE9] text-[#9A5D3F] border-[#9A5D3F]"
                 }`}
               >
                 {analysisResult.sentiment === "positive" ? "Tích cực / Hân hoan" : "Trầm lắng / Căng thẳng"}
               </span>
             </div>
             {analysisResult.is_mock && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#C98A6B]/30">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
                 Dữ liệu minh họa
               </span>
             )}
@@ -290,13 +290,13 @@ export default function AIAnalysisPage() {
 
             <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
               <span className="text-xs font-semibold text-[#646D67] flex items-center gap-1.5 mb-2">
-                <AlertCircle className="w-3.5 h-3.5 text-[#FF4D8D]" />
+                <AlertCircle className="w-3.5 h-3.5 text-[#9A5D3F]" />
                 Tín hiệu căng thẳng nhận diện:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {analysisResult.stress_signals.length > 0 ? (
                   analysisResult.stress_signals.map((s, idx) => (
-                    <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-[#FF4D8D]/15 text-[#FF4D8D] border border-[#FF4D8D]/30">
+                    <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F]">
                       ⚠️ {s}
                     </span>
                   ))

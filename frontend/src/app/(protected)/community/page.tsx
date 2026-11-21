@@ -120,7 +120,7 @@ export default function CommunityPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#9D4EDD] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <Users className="w-4 h-4" />
             <span>KHÔNG GIAN CỘNG ĐỒNG ĐỒNG CẢM & NÂNG ĐỠ</span>
           </div>
@@ -249,7 +249,7 @@ export default function CommunityPage() {
 
               <button
                 onClick={() => setReportingPostId(post.id)}
-                className="text-[#646D67] hover:text-[#FF4D8D] p-1.5 rounded-lg transition-colors"
+                className="text-[#646D67] hover:text-[#9A5D3F] p-1.5 rounded-lg transition-colors"
                 title="Báo cáo vi phạm"
               >
                 <Flag className="w-3.5 h-3.5" />
@@ -275,10 +275,10 @@ export default function CommunityPage() {
               <button
                 onClick={() => handleToggleLike(post.id)}
                 className={`flex items-center gap-1.5 transition-colors ${
-                  post.isLikedByUser ? "text-[#FF4D8D] font-bold" : "text-[#646D67] hover:text-[#FF4D8D]"
+                  post.isLikedByUser ? "text-[#9A5D3F] font-bold" : "text-[#646D67] hover:text-[#9A5D3F]"
                 }`}
               >
-                <Heart className={`w-4 h-4 ${post.isLikedByUser ? "fill-[#FF4D8D]" : ""}`} />
+                <Heart className={`w-4 h-4 ${post.isLikedByUser ? "fill-[#9A5D3F]" : ""}`} />
                 <span>{post.likesCount} đồng cảm</span>
               </button>
 
@@ -339,7 +339,7 @@ export default function CommunityPage() {
       {/* Report Modal */}
       {reportingPostId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#FFFFFF] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#FFFFFF] border border-[#9A5D3F] rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setReportingPostId(null)}
               className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
@@ -357,7 +357,7 @@ export default function CommunityPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-[#FF4D8D]">
+                <div className="flex items-center gap-2 text-[#9A5D3F]">
                   <AlertTriangle className="w-5 h-5" />
                   <h3 className="text-sm font-bold">Báo cáo nội dung không phù hợp</h3>
                 </div>
@@ -396,7 +396,7 @@ export default function CommunityPage() {
                   <button
                     onClick={submitReport}
                     disabled={!reportReason}
-                    className="px-4 py-2 rounded-xl bg-[#FF4D8D] text-white text-xs font-semibold disabled:opacity-40"
+                    className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-white text-xs font-semibold disabled:opacity-40"
                   >
                     Gửi báo cáo
                   </button>

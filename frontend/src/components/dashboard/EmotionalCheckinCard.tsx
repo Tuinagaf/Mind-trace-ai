@@ -15,10 +15,10 @@ interface MoodOption {
 }
 
 const MOODS: MoodOption[] = [
-  { score: 1, emoji: "🌧️", label: "rất tệ", color: "hover:border-[#FF4D8D]" },
-  { score: 2, emoji: "⛅", label: "buồn", color: "hover:border-[#9D4EDD]" },
-  { score: 3, emoji: "🌤️", label: "bình thường", color: "hover:border-[#6B8CAE]" },
-  { score: 4, emoji: "☀️", label: "tốt", color: "hover:border-[#C98A6B]" },
+  { score: 1, emoji: "🌧️", label: "rất tệ", color: "hover:border-[#9A5D3F]" },
+  { score: 2, emoji: "⛅", label: "buồn", color: "hover:border-[#4A6B5D]" },
+  { score: 3, emoji: "🌤️", label: "bình thường", color: "hover:border-[#4A6B5D]" },
+  { score: 4, emoji: "☀️", label: "tốt", color: "hover:border-[#9A5D3F]" },
   { score: 5, emoji: "🌟", label: "tuyệt vời", color: "hover:border-[#4A6B5D]" },
 ];
 
@@ -171,7 +171,7 @@ export function EmotionalCheckinCard() {
         <div className="mb-4">
           <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-[#FF4D8D]" />
+              <Activity className="w-3.5 h-3.5 text-[#9A5D3F]" />
               3. Mức độ căng thẳng (tùy chọn):
             </span>
             <span className="text-[#4A6B5D] font-bold">

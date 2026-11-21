@@ -209,14 +209,14 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       {/* Emergency Helpline Modal */}
       {showCrisisModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#FFFFFF] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#FFFFFF] border border-[#9A5D3F] rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setShowCrisisModal(false)}
               className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
             >
               <X className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-3 text-[#FF4D8D] mb-4">
+            <div className="flex items-center gap-3 text-[#9A5D3F] mb-4">
               <ShieldAlert className="w-7 h-7" />
               <h3 className="text-lg font-bold">Hỗ trợ khẩn cấp 24/7</h3>
             </div>
@@ -239,11 +239,11 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               <div className="border-t border-[#E6E1D8] pt-2 flex items-center justify-between">
                 <div>
                   <p className="text-xs text-[#646D67]">Cấp cứu Y tế Quốc gia</p>
-                  <p className="text-lg font-bold text-[#FF4D8D]">{CRISIS_HOTLINE_VI.emergencyPhone}</p>
+                  <p className="text-lg font-bold text-[#9A5D3F]">{CRISIS_HOTLINE_VI.emergencyPhone}</p>
                 </div>
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.emergencyPhone}`}
-                  className="px-3 py-1.5 rounded-lg bg-[#FF4D8D] text-white font-semibold text-xs"
+                  className="px-3 py-1.5 rounded-lg bg-[#9A5D3F] text-white font-semibold text-xs"
                 >
                   Gọi 115
                 </a>

@@ -66,7 +66,7 @@ export default function RegisterPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-[#FF4D8D]/15 border border-[#FF4D8D]/30 text-[#FF4D8D] text-xs">
+          <div className="mb-4 p-3 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F] text-[#9A5D3F] text-xs">
             {error}
           </div>
         )}

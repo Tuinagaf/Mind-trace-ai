@@ -92,7 +92,7 @@ export default function SettingsPage() {
           </div>
           <button
             onClick={handleExportData}
-            className="px-4 py-2 rounded-xl bg-[#F3EFE9] text-xs font-semibold text-[#4A6B5D] border border-[#6B8CAE]/40 hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#F3EFE9] text-xs font-semibold text-[#4A6B5D] border border-[#4A6B5D] hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Xuất dữ liệu</span>
@@ -107,14 +107,14 @@ export default function SettingsPage() {
         )}
 
         {/* Delete Account */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FF4D8D]/10 border border-[#FF4D8D]/30">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F]">
           <div>
-            <p className="text-xs font-semibold text-[#FF4D8D]">Yêu cầu xóa toàn bộ dữ liệu & tài khoản</p>
+            <p className="text-xs font-semibold text-[#9A5D3F]">Yêu cầu xóa toàn bộ dữ liệu & tài khoản</p>
             <p className="text-[11px] text-[#646D67]">Hủy vĩnh viễn tài khoản và xóa mọi hồ sơ y tế theo yêu cầu</p>
           </div>
           <button
             onClick={handleDeleteAccount}
-            className="px-4 py-2 rounded-xl bg-[#FF4D8D] text-xs font-semibold text-white hover:bg-[#FF4D8D]/90 flex items-center gap-2 flex-shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-xs font-semibold text-white hover:bg-[#F3EFE9] flex items-center gap-2 flex-shrink-0"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Xóa tài khoản</span>
