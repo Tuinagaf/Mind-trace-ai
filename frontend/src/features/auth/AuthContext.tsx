@@ -66,7 +66,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
     async function restoreSession() {
       try {
-        const refreshed = await apiClient.post<{ access_token: string }>("/auth/refresh");
+        const refreshPromise = apiClient.post<{ access_token: string }>("/auth/refresh");
+        const timeoutPromise = new Promise<never>((_resolve, reject) => {
+          setTimeout(() => reject(new Error("refresh_timeout")), 5000);
+        });
+        const refreshed = await Promise.race([refreshPromise, timeoutPromise]);
         setInMemoryAccessToken(refreshed.access_token);
         const me = await apiClient.get<any>("/auth/me", {
           accessToken: refreshed.access_token,
