@@ -18,4 +18,5 @@ export const WARM_DAYLIGHT_COLORS = {
     secondary: "#646D67",
   },
   border: "#E6E1D8",
+  chart: ["#4A6B5D", "#9A5D3F", "#6B8CAE", "#232925", "#8D6A1F"],
 } as const;

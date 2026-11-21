@@ -15,8 +15,9 @@ import {
 import { TrendingUp, PieChart as PieIcon, Info } from "lucide-react";
 import { DashboardOverviewApi } from "@/types";
 import { COPY_VI } from "../../../../shared/copy/vi";
+import { WARM_DAYLIGHT_COLORS } from "../../../../shared/tokens/colors";
 
-const EMOTION_COLORS = ["#4A6B5D", "#C98A6B", "#6B8CAE", "#9D4EDD", "#FF4D8D", "#10B981"];
+const EMOTION_COLORS = WARM_DAYLIGHT_COLORS.chart;
 
 interface EmotionalTrendChartsProps {
   overview: DashboardOverviewApi | null;
@@ -121,22 +122,22 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <AreaChart data={trendsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorMood" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4A6B5D" stopOpacity={0.6} />
-                    <stop offset="95%" stopColor="#4A6B5D" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor={WARM_DAYLIGHT_COLORS.chart[0]} stopOpacity={0.45} />
+                    <stop offset="95%" stopColor={WARM_DAYLIGHT_COLORS.chart[0]} stopOpacity={0.0} />
                   </linearGradient>
                   <linearGradient id="colorStress" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#FF4D8D" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#FF4D8D" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor={WARM_DAYLIGHT_COLORS.chart[1]} stopOpacity={0.35} />
+                    <stop offset="95%" stopColor={WARM_DAYLIGHT_COLORS.chart[1]} stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <XAxis dataKey="day" stroke="#716A8E" fontSize={11} tickLine={false} />
-                <YAxis stroke="#716A8E" fontSize={11} domain={[0, 5]} tickLine={false} />
+                <XAxis dataKey="day" stroke={WARM_DAYLIGHT_COLORS.text.secondary} fontSize={11} tickLine={false} />
+                <YAxis stroke={WARM_DAYLIGHT_COLORS.text.secondary} fontSize={11} domain={[0, 5]} tickLine={false} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: "#171329",
-                    borderColor: "#302848",
+                    backgroundColor: WARM_DAYLIGHT_COLORS.bg.surface,
+                    borderColor: WARM_DAYLIGHT_COLORS.border,
                     borderRadius: "12px",
-                    color: "#F7F5FF",
+                    color: WARM_DAYLIGHT_COLORS.text.primary,
                     fontSize: "12px",
                   }}
                 />
@@ -144,8 +145,9 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   type="monotone"
                   dataKey="mood"
                   name="Tâm trạng (1-5)"
-                  stroke="#4A6B5D"
+                  stroke={WARM_DAYLIGHT_COLORS.chart[0]}
                   strokeWidth={2.5}
+                  dot={{ r: 3, fill: WARM_DAYLIGHT_COLORS.chart[0] }}
                   fillOpacity={1}
                   fill="url(#colorMood)"
                   connectNulls={false}
@@ -155,9 +157,10 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                     type="monotone"
                     dataKey="stress"
                     name="Căng thẳng (1-5)"
-                    stroke="#FF4D8D"
+                    stroke={WARM_DAYLIGHT_COLORS.chart[1]}
                     strokeWidth={2}
-                    strokeDasharray="4 4"
+                    strokeDasharray="5 4"
+                    dot={{ r: 3, fill: "#FFFFFF", stroke: WARM_DAYLIGHT_COLORS.chart[1], strokeWidth: 2, strokeDasharray: "" }}
                     fillOpacity={1}
                     fill="url(#colorStress)"
                     connectNulls={false}
@@ -165,6 +168,18 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                 )}
               </AreaChart>
             </ResponsiveContainer>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 mt-2 text-[11px] text-[#646D67]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-[#232925]">
+              <span className="inline-block w-5 h-0.5 bg-[#4A6B5D]" />
+              Tâm trạng (1-5) — nét liền
+            </span>
+            {hasStressData && (
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#232925]">
+                <span className="inline-block w-5 border-t-2 border-dashed border-[#9A5D3F]" />
+                Căng thẳng (1-5) — nét đứt
+              </span>
+            )}
           </div>
         </div>
 
@@ -213,16 +228,16 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                       dataKey="value"
                     >
                       {pieData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} stroke="#171329" strokeWidth={2} />
+                        <Cell key={`cell-${index}`} fill={entry.color} stroke={WARM_DAYLIGHT_COLORS.bg.surface} strokeWidth={2} />
                       ))}
                     </Pie>
                     <Tooltip
                       formatter={(val: any) => [`${val}%`, "Tỷ lệ"]}
                       contentStyle={{
-                        backgroundColor: "#171329",
-                        borderColor: "#302848",
+                        backgroundColor: WARM_DAYLIGHT_COLORS.bg.surface,
+                        borderColor: WARM_DAYLIGHT_COLORS.border,
                         borderRadius: "12px",
-                        color: "#F7F5FF",
+                        color: WARM_DAYLIGHT_COLORS.text.primary,
                         fontSize: "11px",
                       }}
                     />
