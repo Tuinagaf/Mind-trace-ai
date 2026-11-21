@@ -172,3 +172,10 @@
 - **Khóa refresh đồng thời:** Dùng unique constraint `uq_idempotency_user_route_key` (`route="auth.refresh"`, `key=old_token.id` trên bảng `idempotency_keys`) kết hợp cập nhật nguyên tử `grace_available -> grace_used`, bắt `IntegrityError` và đọc lại theo mẫu idempotency (không dùng `BEGIN IMMEDIATE`).
 - **Chính sách ân hạn:** Mỗi refresh token cũ chỉ được ân hạn **đúng một lần** trong cửa sổ `10 giây` kể từ lần rotation đầu tiên và trả lại **cùng cặp token đã tạo từ lần rotation đầu tiên** (không tạo token mới). Lần ân hạn thứ hai với cùng token cũ (hoặc ngoài cửa sổ `10 giây`) → `401 AUTH_TOKEN_REUSED` và thu hồi toàn bộ `family_id`.
 - **Cookie & CSRF (Web):** `refresh_token` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` khi `production`), `session_hint=1` (`Path=/`), `csrf_token` (`Path=/`, không `HttpOnly`, `Max-Age=2592000`). Web thiếu/sai `X-CSRF-Token` → `403 AUTH_FORBIDDEN`. Mobile (`ios`/`android`) nhận và gửi `refresh_token` trong body.
+
+## D-30: Chiến lược Refresh phía Client & Hành vi F5 mới (`1C-a` Frontend)
+
+- **Trạng thái:** Chờ duyệt
+- **Single-flight refresh (`apiClient.ts`):** Khi có phiên (`inMemoryAccessToken` hoặc `session_hint=1`) và gặp `401 AUTH_UNAUTHORIZED`, `apiClient` gộp các request đồng thời vào một `refreshInFlight` promise duy nhất gọi `POST /api/v1/auth/refresh` (`credentials: "include"` + `X-CSRF-Token`), rồi retry mỗi request gốc tối đa 1 lần.
+- **Xử lý lỗi refresh:** Nếu `/auth/refresh` trả `401 AUTH_TOKEN_REUSED` hoặc `AUTH_UNAUTHORIZED`, xóa access token trong bộ nhớ và dispatch sự kiện `mindtrace:auth-logout` để `AuthContext` chuyển về `/login`. Nếu lỗi mạng hoặc `5xx`, giữ nguyên phiên và ném lỗi gốc để UI hiển thị.
+- **Hành vi F5 mới (`AuthContext.tsx`):** Không lưu token trong `localStorage`/`sessionStorage`; access token chỉ giữ trong bộ nhớ. Khi mount (hoặc F5), `AuthContext` gọi `POST /auth/refresh` trước để lấy access token mới từ cookie `HttpOnly`, sau đó gọi `GET /auth/me` khôi phục phiên mà không cần đăng nhập lại (thay thế giới hạn F5 tạm của `D-19`).
