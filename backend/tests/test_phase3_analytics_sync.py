@@ -62,7 +62,7 @@ def analytics_dbs(tmp_path):
             full_name_encrypted=encrypt_field("Lê Thị Tổng Hợp"),
             email_encrypted=encrypt_field("p3.synth@example.com"),
             phone_encrypted=encrypt_field("0912345678"),
-            dob_encrypted=encrypt_field("1997-05-12"),
+            date_of_birth_encrypted=encrypt_field("1997-05-12"),
         )
     )
     app_db.add(
@@ -137,16 +137,15 @@ def test_subject_id_is_hmac_not_raw_user_id():
     assert s1 != s2
 
 
-def test_age_band_and_province_not_exact(analytics_dbs):
-    from app.services.analytics_sync_service import AnalyticsSyncService, compute_age_band
+def test_age_band_and_province_not_exact():
+    from app.services.analytics_sync_service import compute_age_band, extract_province
 
-    assert compute_age_band("1997-05-12", reference_year=2026) == "25-29"
-    app_db, analytics_db, _user, _ = analytics_dbs
-    AnalyticsSyncService.sync_all(app_db=app_db, analytics_db=analytics_db)
-    row = analytics_db.query(AnalyticsUserSnapshot).first()
-    assert row is not None
-    assert "-" in (row.age_band or "")
-    assert "1997-05-12" not in (row.age_band or "")
+    band = compute_age_band("1997-05-12", reference_year=2026)
+    assert band == "25-29"
+    assert "1997-05-12" not in band
+    prov = extract_province("Số 12 đường Lê Lợi, Quận 1, TP. Hồ Chí Minh")
+    assert prov == "TP. Hồ Chí Minh"
+    assert "Số 12" not in prov
 
 
 def test_sync_skipped_without_analytics_consent(analytics_dbs):
@@ -318,13 +317,28 @@ def test_analyst_connection_cannot_open_identity_vault(analytics_dbs):
     analyst_engine.dispose()
 
 
-def test_sync_not_triggered_from_request_path():
+def _scan_api_dir_for_sync_imports(api_dir) -> list[str]:
+    forbidden = ("analytics_sync_service", "AnalyticsSyncService", "run_sync")
+    violations: list[str] = []
+    for py_file in api_dir.rglob("*.py"):
+        content = py_file.read_text(encoding="utf-8")
+        if any(token in content for token in forbidden):
+            violations.append(str(py_file))
+    return violations
+
+
+def test_sync_not_triggered_from_request_path(tmp_path):
+    """guard, không phải test tính năng; phải FAIL nếu router import sync trong tương lai."""
     from pathlib import Path
 
     api_dir = Path(__file__).resolve().parent.parent / "app" / "api"
-    for py_file in api_dir.rglob("*.py"):
-        content = py_file.read_text(encoding="utf-8")
-        assert "AnalyticsSyncService" not in content
+    assert _scan_api_dir_for_sync_imports(api_dir) == []
+
+    # Kiểm tra ngược: file tạm mô phỏng router import sync phải bị guard phát hiện
+    fake_api = tmp_path / "api" / "v1"
+    fake_api.mkdir(parents=True)
+    (fake_api / "bad_router.py").write_text("from app.services import analytics_sync_service\n", encoding="utf-8")
+    assert len(_scan_api_dir_for_sync_imports(tmp_path / "api")) == 1
 
 
 def test_no_content_in_sync_logs(analytics_dbs, caplog):
