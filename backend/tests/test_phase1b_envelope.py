@@ -206,6 +206,10 @@ def test_no_test_routes_in_production_app(monkeypatch):
 
     monkeypatch.setenv("ENV", "production")
     monkeypatch.setattr(config_mod.settings, "ENV", "production")
+    monkeypatch.setattr(config_mod.settings, "REDIS_URL", "redis://localhost:6379/0")
+    monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED", True)
+    monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED_SOURCE", "Ministry of Health")
+    monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED_ON", "2026-11-21")
     reloaded_main = importlib.reload(main_mod)
     try:
         paths = [getattr(r, "path", "") for r in reloaded_main.app.routes]
@@ -242,6 +246,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     from fastapi.routing import APIRoute
     from app.models import (
         CommunityPost,
+        DeviceToken,
         JournalEntry,
         Professional,
         Questionnaire,
@@ -299,6 +304,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         is_anonymous=True,
     )
     db.add(post)
+    db.add(DeviceToken(id="dev-test-id", user_id=user.id, platform="ios", push_token="tok-env-seed", app_version="1.0.0"))
     db.commit()
 
     # Thu thập toàn bộ route /api/v1/* từ app.openapi()["paths"]
@@ -348,6 +354,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/professionals/user/appointments"): (True, None),
         ("POST", "/api/v1/tarot/reading"): (True, {"reading_type": "daily", "question": "Hôm nay thế nào?"}),
         ("POST", "/api/v1/numerology/calculate"): (False, {"full_name": "Nguyen Van A", "birth_date": "1995-05-20"}),
+        ("GET", "/api/v1/app/config"): (False, None),
+        ("POST", "/api/v1/devices/register"): (True, {"platform": "ios", "push_token": "tok-env-cov", "app_version": "1.0.0"}),
+        ("DELETE", "/api/v1/devices/{device_id}"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -362,6 +371,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             raw_path.replace("{q_id}", "phq9-test-id")
             .replace("{journal_id}", "jrn-test-id")
             .replace("{post_id}", "post-test-id")
+            .replace("{device_id}", "dev-test-id")
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
@@ -381,6 +391,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             payload = {"refresh_token": rt}
         res = client.request(method, url, headers=req_headers, json=payload)
         assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
+        if res.status_code == 204:
+            continue
         body = res.json()
         assert body["success"] is True, f"{method} {url} missing success=true"
         assert "data" in body, f"{method} {url} missing data"
