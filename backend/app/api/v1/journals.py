@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.schemas.schemas import JournalCreate, JournalOut, JournalUpdate
@@ -27,6 +28,7 @@ def create_journal(
     journal_in: JournalCreate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return JournalService.create_journal(db, user_id=current_user.id, payload=journal_in)
 
@@ -37,6 +39,7 @@ def update_journal(
     journal_in: JournalUpdate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return JournalService.update_journal(db, user_id=current_user.id, journal_id=journal_id, payload=journal_in)
 
@@ -46,5 +49,6 @@ def delete_journal(
     journal_id: str,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return JournalService.delete_journal(db, user_id=current_user.id, journal_id=journal_id)
