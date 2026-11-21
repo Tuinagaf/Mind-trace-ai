@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { PALETTE } from "./palette";
 
@@ -142,5 +144,34 @@ describe("PALETTE WCAG AA & Machado 2009 CVD checks", () => {
       }
       console.log("CVD_PAIR:", JSON.stringify(row));
     }
+  });
+
+  it("v2 backgrounds: canvas luminance in [0.77, 0.80] and exact approved hexes", () => {
+    const lum = relativeLuminance(PALETTE.canvas);
+    expect(lum).toBeGreaterThanOrEqual(0.77);
+    expect(lum).toBeLessThanOrEqual(0.80);
+    expect(PALETTE.surface).toBe("#F7F4EE");
+    expect(PALETTE["surface-muted"]).toBe("#E1DACD");
+    expect((PALETTE as Record<string, unknown>).sidebar).toBe("#DDE4DD");
+  });
+
+  it("v2 text-muted >= 4.5:1 on surface-muted and border-strong >= 3.0:1 on surface-muted & sidebar", () => {
+    expect(contrastRatio(PALETTE["text-muted"], PALETTE["surface-muted"])).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(PALETTE["border-strong"], PALETTE["surface-muted"])).toBeGreaterThanOrEqual(3.0);
+    const sidebar = (PALETTE as Record<string, string>).sidebar ?? "#DDE4DD";
+    expect(contrastRatio(PALETTE["border-strong"], sidebar)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it("v2 font: Nunito with system-ui, sans-serif fallback, weights 400/600/700, line-height >= 1.5", () => {
+    const layoutPath = path.resolve(__dirname, "../../frontend/src/app/layout.tsx");
+    const globalsPath = path.resolve(__dirname, "../../frontend/src/app/globals.css");
+    const layout = fs.readFileSync(layoutPath, "utf8");
+    const globals = fs.readFileSync(globalsPath, "utf8");
+    expect(layout).toContain("Nunito");
+    expect(layout).toContain("400");
+    expect(layout).toContain("600");
+    expect(layout).toContain("700");
+    expect(globals).toMatch(/font-family:[^;]*Nunito[^;]*system-ui[^;]*sans-serif/);
+    expect(globals).toMatch(/line-height:\s*1\.[56]/);
   });
 });
