@@ -54,28 +54,28 @@ export default function LoginPage() {
 
         <div className="text-center mb-6">
           <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#C98A6B] p-[1px] mb-3">
-            <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center">
-              <Sparkles className="w-6 h-6 text-[#C98A6B]" />
+            <div className="w-full h-full bg-[#F3EFE9] rounded-2xl flex items-center justify-center">
+              <Sparkles className="w-6 h-6 text-[#9A5D3F]" />
             </div>
           </div>
-          <h2 className="text-xl font-extrabold text-[#F7F5FF]">Đăng nhập Mind Trace AI</h2>
-          <p className="text-xs text-[#A6A0BF] mt-1">Đồng hành cùng sức khỏe tâm trí và cảm xúc của bạn</p>
+          <h2 className="text-xl font-extrabold text-[#232925]">Đăng nhập Mind Trace AI</h2>
+          <p className="text-xs text-[#646D67] mt-1">Đồng hành cùng sức khỏe tâm trí và cảm xúc của bạn</p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-[#FF4D8D]/15 border border-[#FF4D8D]/30 text-[#FF4D8D] text-xs">
+          <div className="mb-4 p-3 rounded-xl bg-[#F3EFE9] border border-[#C98A6B] text-[#9A5D3F] text-xs">
             {error}
           </div>
         )}
 
         {/* Demo Fast Login Pill - chỉ hiển thị ở môi trường không phải production */}
         {process.env.NODE_ENV !== "production" && (
-          <div className="mb-5 p-3 rounded-xl bg-[#211B38]/80 border border-[#4A6B5D]/40 flex items-center justify-between">
+          <div className="mb-5 p-3 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+              <CheckCircle2 className="w-4 h-4 text-[#4A6B5D]" />
               <div>
-                <p className="text-[11px] font-semibold text-[#F7F5FF]">Trải nghiệm nhanh (Demo)</p>
-                <p className="text-[10px] text-[#A6A0BF]">Chỉ dùng cho môi trường dev</p>
+                <p className="text-[11px] font-semibold text-[#232925]">Trải nghiệm nhanh (Demo)</p>
+                <p className="text-[10px] text-[#646D67]">Chỉ dùng cho môi trường dev</p>
               </div>
             </div>
             <button
@@ -90,9 +90,9 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-xs text-[#A6A0BF] font-medium block mb-1.5">Địa chỉ Email</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1.5">Địa chỉ Email</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 value={email}
@@ -106,13 +106,13 @@ export default function LoginPage() {
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="text-xs text-[#A6A0BF] font-medium">Mật khẩu</label>
-              <a href="#" className="text-[11px] text-[#6B8CAE] hover:underline">
+              <label className="text-xs text-[#646D67] font-medium">Mật khẩu</label>
+              <a href="#" className="text-[11px] text-[#4A6B5D] hover:underline">
                 Quên mật khẩu?
               </a>
             </div>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
@@ -134,15 +134,15 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-[#302848] text-center text-xs text-[#A6A0BF]">
+        <div className="mt-6 pt-4 border-t border-[#E6E1D8] text-center text-xs text-[#646D67]">
           Chưa có tài khoản?{" "}
-          <Link href="/register" className="text-[#C98A6B] font-semibold hover:underline">
+          <Link href="/register" className="text-[#9A5D3F] font-semibold hover:underline">
             Đăng ký miễn phí
           </Link>
         </div>
 
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[#716A8E]">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[#646D67]">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#4A6B5D]" />
           <span>Mã hóa bảo mật thông tin & cam kết quyền riêng tư</span>
         </div>
       </div>
