@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     BLIND_INDEX_KEY: str = ""
     ANALYTICS_SECRET: str = ""
     CURSOR_SIGNING_KEY: str = ""
+    AUDIT_HASH_KEY: str = ""
 
     # Database
     DATABASE_URL: str = "sqlite:///./mind_trace.db"

@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from datetime import date
+import logging
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def validate_production_startup(
@@ -15,11 +18,18 @@ def validate_production_startup(
     verified_on: str = "",
     allow_unverified_hotlines: bool = False,
     allow_unverified_until: str = "",
+    audit_hash_key: str = "",
     today: str | None = None,
 ) -> None:
     """Kiểm tra điều kiện bắt buộc khi khởi động ở ENV=production."""
-    if (env or "").strip().lower() != "production":
+    normalized_env = (env or "").strip().lower()
+    if normalized_env != "production":
+        if not (audit_hash_key or "").strip():
+            logger.warning("AUDIT_HASH_KEY chưa được cấu hình (chỉ dùng cho môi trường dev).")
         return
+
+    if not (audit_hash_key or "").strip():
+        raise RuntimeError("ENV=production bắt buộc phải cấu hình AUDIT_HASH_KEY cho ai_gateway_audit.")
 
     if not (redis_url or "").strip():
         raise RuntimeError("ENV=production bắt buộc phải cấu hình REDIS_URL cho rate limiter.")
@@ -60,4 +70,5 @@ def validate_startup(settings_obj: Any) -> None:
         verified_on=getattr(settings_obj, "HOTLINES_VERIFIED_ON", ""),
         allow_unverified_hotlines=bool(getattr(settings_obj, "ALLOW_UNVERIFIED_HOTLINES", False)),
         allow_unverified_until=getattr(settings_obj, "ALLOW_UNVERIFIED_HOTLINES_UNTIL", ""),
+        audit_hash_key=getattr(settings_obj, "AUDIT_HASH_KEY", ""),
     )
