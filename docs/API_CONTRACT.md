@@ -164,7 +164,8 @@
 
 - Số điện thoại trong response này là **giá trị tạm, chưa xác minh (D-05)**; bắt buộc có cờ `hotlines_verified` (`false` cho tới khi được Project Lead xác nhận):
   - Khi `hotlines_verified=false`: client không hiển thị số đường dây nóng như số đã kiểm chứng; hiển thị nhãn "đang cập nhật" hoặc ẩn.
-  - Khi `ENV=production`, ứng dụng từ chối khởi động nếu `hotlines_verified=false`, trừ khi có `ALLOW_UNVERIFIED_HOTLINES=true` (ghi trong `DECISIONS.md`).
+  - Khi `hotlines_verified=true`: bắt buộc phải kèm `verified_source` (tên nguồn chính thức) và `verified_on` (`YYYY-MM-DD`). Thiếu một trong hai → `ENV=production` từ chối khởi động.
+  - Khi `ENV=production`, ứng dụng từ chối khởi động nếu `hotlines_verified=false`, trừ khi có `ALLOW_UNVERIFIED_HOTLINES=true` kèm `ALLOW_UNVERIFIED_HOTLINES_UNTIL=YYYY-MM-DD` (chỉ dùng cho bản thử nội bộ, không bao giờ trên bản phát hành cho người dùng thật; sau ngày hết hạn, production từ chối khởi động dù cờ được đặt).
 - Client dùng `config_version` để nhận biết thay đổi.
 
 ### 2.3. Đăng ký thiết bị nhận thông báo `[v1.1]`

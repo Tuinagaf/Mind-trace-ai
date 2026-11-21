@@ -202,3 +202,7 @@
 ### D-31: Siết chặt CSRF cho mọi request ghi từ Web (Phương án A — Chờ duyệt)
 - **Quyết định:** Mọi request ghi (`POST`, `PUT`, `PATCH`, `DELETE`) có `X-Client-Platform` không phải `ios`/`android` (chuẩn hóa `strip().lower()`; nếu thiếu hoặc giá trị lạ đều coi là `web`, fail-closed) **bắt buộc** phải có ít nhất một cookie phiên (`refresh_token`, `csrf_token`, hoặc `session_hint`) và `X-CSRF-Token` khớp `csrf_token` qua `constant_time_equals`. Thiếu cookie phiên → `403 AUTH_FORBIDDEN`. Mobile (`ios`/`android`) không đổi.
 - **Lý do:** Access token lưu trong bộ nhớ trình duyệt vẫn có thể bị đánh cắp qua XSS; việc yêu cầu cookie phiên + double-submit CSRF token ngăn chặn kẻ tấn công dùng Bearer token thuần túy từ context không có phiên web hợp lệ. Trạng thái: **Chờ duyệt**.
+
+### D-05 (Bổ sung): Quy tắc xác minh đường dây nóng khẩn cấp (`hotlines_verified`)
+- `hotlines_verified=true` bắt buộc kèm `verified_source` (tên nguồn chính thức) và `verified_on` (`YYYY-MM-DD`); thiếu một trong hai → `ENV=production` từ chối khởi động.
+- `ALLOW_UNVERIFIED_HOTLINES=true` chỉ dành cho bản thử nội bộ, không bao giờ dùng trên bản phát hành cho người dùng thật, và bắt buộc kèm ngày hết hiệu lực `ALLOW_UNVERIFIED_HOTLINES_UNTIL=YYYY-MM-DD`. Sau ngày đó, `ENV=production` từ chối khởi động dù cờ được đặt.
