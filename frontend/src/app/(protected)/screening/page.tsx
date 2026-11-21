@@ -312,7 +312,7 @@ export default function ScreeningPage() {
             <div className="astra-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
                     Thang PHQ-9
                   </span>
                   <span className="text-xs text-[#646D67]">9 câu hỏi • ~3 phút</span>
