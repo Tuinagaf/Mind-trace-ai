@@ -95,30 +95,30 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-[#090813]/90 backdrop-blur-md border-b border-[#302848] px-4 lg:px-8 flex items-center justify-between">
+      <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E6E1D8] px-4 lg:px-8 flex items-center justify-between">
         {/* Left: Mobile Toggle & Breadcrumb */}
         <div className="flex items-center gap-3">
           <button
             onClick={onToggleMobileMenu}
-            className="lg:hidden p-2 text-[#A6A0BF] hover:text-[#F7F5FF] hover:bg-[#171329] rounded-lg"
+            className="lg:hidden p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg"
           >
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#716A8E]">Mind Trace</span>
-            <span className="text-xs text-[#716A8E]">/</span>
-            <span className="text-sm font-semibold text-[#F7F5FF]">{getBreadcrumbTitle()}</span>
+            <span className="text-xs text-[#646D67]">Mind Trace</span>
+            <span className="text-xs text-[#646D67]">/</span>
+            <span className="text-sm font-semibold text-[#232925]">{getBreadcrumbTitle()}</span>
           </div>
         </div>
 
         {/* Center: Search input */}
         <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-[#171329] border border-[#302848] text-[#F7F5FF] placeholder-[#716A8E] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
+              className="w-full bg-[#FFFFFF] border border-[#E6E1D8] text-[#232925] placeholder-[#646D67] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
             />
           </div>
         </div>
@@ -128,7 +128,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* Crisis Hotline Button */}
           <button
             onClick={() => setShowCrisisModal(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FF4D8D]/15 border border-[#FF4D8D]/30 text-[#FF4D8D] text-xs font-semibold hover:bg-[#FF4D8D]/25 transition-all shadow-[0_0_12px_rgba(255,77,141,0.2)]"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#C98A6B] text-[#9A5D3F] text-xs font-semibold hover:bg-[#E6E1D8] transition-all"
           >
             <PhoneCall className="w-3.5 h-3.5 animate-pulse" />
             <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>
@@ -138,9 +138,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* AI Shortcut Button */}
           <Link
             href="/companion"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#211B38] border border-[#4A6B5D]/50 text-[#F7F5FF] text-xs font-medium hover:border-[#4A6B5D] transition-colors shadow-glow"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#E6E1D8] text-[#232925] text-xs font-medium hover:border-[#4A6B5D] transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#C98A6B]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#9A5D3F]" />
             <span>Trợ lý AI</span>
           </Link>
 
@@ -148,17 +148,17 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           <div className="relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              className="p-2 text-[#A6A0BF] hover:text-[#F7F5FF] hover:bg-[#171329] rounded-lg transition-colors relative"
+              className="p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg transition-colors relative"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4A6B5D] ring-2 ring-[#090813]" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4A6B5D] ring-2 ring-[#FFFFFF]" />
             </button>
 
             {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-[#171329] border border-[#302848] rounded-2xl shadow-card p-3 z-50">
-                <div className="flex items-center justify-between pb-2 border-b border-[#302848] mb-2">
-                  <span className="text-xs font-semibold text-[#F7F5FF]">Thông báo</span>
-                  <span className="text-[10px] text-[#6B8CAE] cursor-pointer hover:underline">Đã đọc tất cả</span>
+              <div className="absolute right-0 mt-2 w-80 bg-[#FFFFFF] border border-[#E6E1D8] rounded-2xl shadow-card p-3 z-50">
+                <div className="flex items-center justify-between pb-2 border-b border-[#E6E1D8] mb-2">
+                  <span className="text-xs font-semibold text-[#232925]">Thông báo</span>
+                  <span className="text-[10px] text-[#4A6B5D] cursor-pointer hover:underline">Đã đọc tất cả</span>
                 </div>
                 <div className="space-y-2">
                   {notifications.map((n) => {
@@ -166,15 +166,15 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
                     return (
                       <div
                         key={n.id}
-                        className="p-2.5 rounded-xl bg-[#211B38]/60 hover:bg-[#211B38] border border-[#302848]/60 transition-colors flex gap-2.5 text-left"
+                        className="p-2.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE9] border border-[#E6E1D8] transition-colors flex gap-2.5 text-left"
                       >
-                        <div className="p-1.5 rounded-lg bg-[#090813] h-fit">
+                        <div className="p-1.5 rounded-lg bg-[#FFFFFF] h-fit">
                           <Icon className={`w-4 h-4 ${n.color}`} />
                         </div>
                         <div>
-                          <p className="text-xs font-medium text-[#F7F5FF]">{n.title}</p>
-                          <p className="text-[11px] text-[#A6A0BF] mt-0.5 line-clamp-2">{n.message}</p>
-                          <span className="text-[9px] text-[#716A8E] mt-1 block">{n.time}</span>
+                          <p className="text-xs font-medium text-[#232925]">{n.title}</p>
+                          <p className="text-[11px] text-[#646D67] mt-0.5 line-clamp-2">{n.message}</p>
+                          <span className="text-[9px] text-[#646D67] mt-1 block">{n.time}</span>
                         </div>
                       </div>
                     );
@@ -187,9 +187,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* User Avatar & Menu */}
           <Link
             href="/profile"
-            className="flex items-center gap-2 pl-2 border-l border-[#302848] text-left hover:opacity-90 transition-opacity"
+            className="flex items-center gap-2 pl-2 border-l border-[#E6E1D8] text-left hover:opacity-90 transition-opacity"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#211B38] border border-[#4A6B5D]/60">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#F3EFE9] border border-[#4A6B5D]/60">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
@@ -199,8 +199,8 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               )}
             </div>
             <div className="hidden xl:block">
-              <p className="text-xs font-medium text-[#F7F5FF] leading-tight">{user?.fullName || "Người dùng"}</p>
-              <span className="text-[10px] text-[#6B8CAE] font-medium">{user?.role || "USER"}</span>
+              <p className="text-xs font-medium text-[#232925] leading-tight">{user?.fullName || "Người dùng"}</p>
+              <span className="text-[10px] text-[#4A6B5D] font-medium">{user?.role || "USER"}</span>
             </div>
           </Link>
         </div>

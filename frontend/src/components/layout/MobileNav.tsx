@@ -52,13 +52,13 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
       {/* Drawer content */}
-      <div className="relative w-72 bg-[#090813] border-r border-[#302848] h-full flex flex-col z-10 p-4">
-        <div className="flex items-center justify-between pb-4 border-b border-[#302848]">
+      <div className="relative w-72 bg-[#FFFFFF] border-r border-[#E6E1D8] h-full flex flex-col z-10 p-4">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D8]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#C98A6B]" />
-            <span className="font-bold text-sm tracking-wider text-[#F7F5FF]">MIND TRACE AI</span>
+            <Sparkles className="w-5 h-5 text-[#9A5D3F]" />
+            <span className="font-bold text-sm tracking-wider text-[#232925]">MIND TRACE AI</span>
           </div>
-          <button onClick={onClose} className="p-1.5 text-[#A6A0BF] hover:text-[#F7F5FF]">
+          <button onClick={onClose} className="p-1.5 text-[#646D67] hover:text-[#232925]">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -75,11 +75,11 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40"
-                    : "text-[#A6A0BF] hover:bg-[#171329] hover:text-[#F7F5FF]"
+                    ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40"
+                    : "text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
                 )}
               >
-                <Icon className={cn("w-4 h-4", isActive ? "text-[#4A6B5D]" : "text-[#716A8E]")} />
+                <Icon className={cn("w-4 h-4", isActive ? "text-[#4A6B5D]" : "text-[#646D67]")} />
                 <span>{link.name}</span>
               </Link>
             );
