@@ -103,7 +103,7 @@ export class ApiClient {
   }
 
   private initBroadcastChannel(): void {
-    if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+    if (typeof BroadcastChannel !== "undefined") {
       try {
         this.authChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
         this.onMessageBound = (e: MessageEvent) => {
@@ -237,6 +237,7 @@ export class ApiClient {
     if (response.status === 200 && parsed && parsed.success === true && parsed.data?.access_token) {
       const freshToken = parsed.data.access_token;
       this.setInMemoryAccessToken(freshToken);
+      this.bumpRefreshEpoch();
       this.broadcast({ type: "REFRESH_SUCCESS", accessToken: freshToken });
       return freshToken;
     }
@@ -251,6 +252,30 @@ export class ApiClient {
     return null;
   }
 
+  private readRefreshEpoch(): number {
+    if (typeof localStorage === "undefined") {
+      return 0;
+    }
+    try {
+      const raw = localStorage.getItem("mindtrace.refreshEpoch");
+      if (!raw) return 0;
+      const parsed = Number.parseInt(raw, 10);
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private bumpRefreshEpoch(): void {
+    if (typeof localStorage === "undefined") {
+      return;
+    }
+    try {
+      const next = this.readRefreshEpoch() + 1;
+      localStorage.setItem("mindtrace.refreshEpoch", String(next));
+    } catch {}
+  }
+
   public async performRefresh(): Promise<string | null> {
     if (this.refreshInFlight) {
       return this.refreshInFlight;
@@ -258,6 +283,7 @@ export class ApiClient {
 
     this.refreshInFlight = (async () => {
       const tokenBeforeLock = this.inMemoryAccessToken;
+      const epochBeforeLock = this.readRefreshEpoch();
 
       const hasWebLocks =
         typeof navigator !== "undefined" &&
@@ -271,6 +297,12 @@ export class ApiClient {
           async () => {
             if (this.inMemoryAccessToken && this.inMemoryAccessToken !== tokenBeforeLock) {
               return this.inMemoryAccessToken;
+            }
+            if (this.readRefreshEpoch() !== epochBeforeLock) {
+              const peerToken = await this.waitForPeerRefresh(1000);
+              if (peerToken) {
+                return peerToken;
+              }
             }
             return await this.executeRefreshFetch();
           }
