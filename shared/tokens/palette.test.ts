@@ -124,4 +124,23 @@ describe("PALETTE WCAG AA & Machado 2009 CVD checks", () => {
       }
     }
   });
+
+  it("Machado 2009 severity 1.0 CVD simulation: primary text-bg pairs >= DeltaE 10", () => {
+    const pairs: Array<[string, string, string]> = [
+      ["sage-800 on surface", PALETTE["sage-800"], PALETTE.surface],
+      ["text-muted on surface", PALETTE["text-muted"], PALETTE.surface],
+      ["text-on-accent on sage-600", PALETTE["text-on-accent"], PALETTE["sage-600"]],
+      ["terra-600 on surface", PALETTE["terra-600"], PALETTE.surface],
+      ["terra-600 on terra-soft", PALETTE["terra-600"], PALETTE["terra-soft"]],
+    ];
+    for (const [label, fg, bg] of pairs) {
+      const row: Record<string, string> = { pair: label };
+      for (const type of ["protanopia", "deuteranopia", "tritanopia"] as const) {
+        const de = deltaE76(rgbToLab(simulateCvd(fg, type)), rgbToLab(simulateCvd(bg, type)));
+        row[type] = de.toFixed(2);
+        expect(de, `${type} ${label}`).toBeGreaterThanOrEqual(10);
+      }
+      console.log("CVD_PAIR:", JSON.stringify(row));
+    }
+  });
 });
