@@ -162,16 +162,16 @@ describe("PALETTE WCAG AA & Machado 2009 CVD checks", () => {
     expect(contrastRatio(PALETTE["border-strong"], sidebar)).toBeGreaterThanOrEqual(3.0);
   });
 
-  it("v2 font: Nunito with system-ui, sans-serif fallback, weights 400/600/700, line-height >= 1.5", () => {
+  it("v2 font: Quicksand with system-ui, sans-serif fallback, weights 500/600/700, line-height >= 1.5", () => {
     const layoutPath = path.resolve(__dirname, "../../frontend/src/app/layout.tsx");
     const globalsPath = path.resolve(__dirname, "../../frontend/src/app/globals.css");
     const layout = fs.readFileSync(layoutPath, "utf8");
     const globals = fs.readFileSync(globalsPath, "utf8");
-    expect(layout).toContain("Nunito");
-    expect(layout).toContain("400");
+    expect(layout).toContain("Quicksand");
+    expect(layout).toContain("500");
     expect(layout).toContain("600");
     expect(layout).toContain("700");
-    expect(globals).toMatch(/font-family:[^;]*Nunito[^;]*system-ui[^;]*sans-serif/);
+    expect(globals).toMatch(/font-family:[^;]*Quicksand[^;]*system-ui[^;]*sans-serif/);
     expect(globals).toMatch(/line-height:\s*1\.[56]/);
   });
 });

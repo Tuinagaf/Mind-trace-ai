@@ -67,8 +67,8 @@ const config: Config = {
         "slate-info": PALETTE["slate-info"],
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Nunito", "system-ui", "-apple-system", "sans-serif"],
-        heading: ["var(--font-sans)", "Nunito", "system-ui", "-apple-system", "sans-serif"],
+        sans: ["var(--font-sans)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
+        heading: ["var(--font-heading)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
       },
       boxShadow: {
         glow: "0 0 25px -5px rgba(100, 87, 232, 0.25)",

@@ -1,14 +1,21 @@
 import type { Metadata } from "next";
-import { Nunito } from "next/font/google";
+import { Quicksand } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 
-const nunito = Nunito({
+const quicksandSans = Quicksand({
   subsets: ["vietnamese", "latin"],
-  weight: ["400", "600", "700"],
+  weight: ["500", "600", "700"],
   display: "swap",
   variable: "--font-sans",
+});
+
+const quicksandHeading = Quicksand({
+  subsets: ["vietnamese", "latin"],
+  weight: ["500", "600", "700"],
+  display: "swap",
+  variable: "--font-heading",
 });
 
 export const metadata: Metadata = {
@@ -22,7 +29,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className={nunito.variable}>
+    <html lang="vi" className={`${quicksandSans.variable} ${quicksandHeading.variable}`}>
       <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white font-sans">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>

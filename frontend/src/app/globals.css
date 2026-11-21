@@ -43,15 +43,17 @@
   body {
     background-color: var(--canvas);
     color: var(--sage-800);
-    font-family: var(--font-sans), 'Nunito', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans), 'Quicksand', system-ui, -apple-system, sans-serif;
     font-size: 16px;
-    line-height: 1.55;
+    font-weight: 500;
+    line-height: 1.6;
     overflow-x: hidden;
     min-height: 100vh;
   }
 
   h1, h2, h3, h4 {
-    font-weight: 600;
+    font-family: var(--font-heading), 'Quicksand', system-ui, -apple-system, sans-serif;
+    font-weight: 700;
   }
 }
 
@@ -153,12 +155,13 @@
 
 .text-secondary-soft {
   font-size: max(14px, 0.875rem);
+  font-weight: 600;
   line-height: 1.5;
   color: var(--text-muted);
 }
 
 .font-ai-reply {
-  font-family: var(--font-sans), 'Nunito', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), 'Quicksand', system-ui, -apple-system, sans-serif;
 }
 
 @media (prefers-reduced-motion: no-preference) {
