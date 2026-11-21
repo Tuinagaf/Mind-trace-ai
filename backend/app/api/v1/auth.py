@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.exceptions import AppException, ErrorCode
+from app.core.rate_limit import get_client_ip, get_rate_limiter, raise_rate_limit_exceeded
 from app.core.security import (
     generate_csrf_token,
     get_password_hash,
@@ -26,7 +27,14 @@ from app.schemas.schemas import (
 )
 from app.services.auth_service import AuthService
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
+def rate_limit_auth_ip(request: Request) -> None:
+    ip = get_client_ip(request)
+    allowed, retry_after = get_rate_limiter().check(f"rl:auth:{ip}", limit=10, window_seconds=60)
+    if not allowed:
+        raise_rate_limit_exceeded(retry_after)
+
+
+router = APIRouter(prefix="/auth", tags=["Authentication"], dependencies=[Depends(rate_limit_auth_ip)])
 
 MOBILE_PLATFORMS = {"ios", "android"}
 
