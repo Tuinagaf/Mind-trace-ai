@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.middleware.envelope import EnvelopeAndRequestIDMiddleware
 from app.api.v1.ai import router as ai_router
 from app.api.v1.app import router as app_config_router
+from app.api.v1.devices import router as devices_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.community import router as community_router
 from app.api.v1.consents import router as consents_router
@@ -53,6 +54,7 @@ app.add_middleware(
 # Register versioned API v1 routers
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(app_config_router, prefix=settings.API_V1_STR)
+app.include_router(devices_router, prefix=settings.API_V1_STR)
 app.include_router(consents_router, prefix=settings.API_V1_STR)
 app.include_router(questionnaires_router, prefix=settings.API_V1_STR)
 app.include_router(ai_router, prefix=settings.API_V1_STR)
