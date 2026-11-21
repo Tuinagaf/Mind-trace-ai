@@ -13,7 +13,7 @@ export function SelfExplorationCard() {
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#FFCB24]/20 text-[#FFCB24]">
+            <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#C98A6B]">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
@@ -21,18 +21,18 @@ export function SelfExplorationCard() {
               <p className="text-[11px] text-[#A6A0BF]">Tarot & Thần số học dẫn lối suy ngẫm</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#6457E8]/20 text-[#6457E8] border border-[#6457E8]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
             Chiêm nghiệm
           </span>
         </div>
 
         {/* Daily Card Preview */}
-        <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#211B38] to-[#090813] border border-[#FFCB24]/30 mb-4 flex items-center gap-3.5">
-          <div className="w-14 h-20 rounded-lg overflow-hidden border border-[#FFCB24]/50 flex-shrink-0 shadow-[0_0_12px_rgba(255,203,36,0.2)]">
+        <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#211B38] to-[#090813] border border-[#C98A6B]/30 mb-4 flex items-center gap-3.5">
+          <div className="w-14 h-20 rounded-lg overflow-hidden border border-[#C98A6B]/50 flex-shrink-0 shadow-[0_0_12px_rgba(255,203,36,0.2)]">
             <img src={dailyCard.imageUrl} alt={dailyCard.nameVi} className="w-full h-full object-cover" />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] text-[#FFCB24] font-semibold uppercase tracking-wider block">
+            <span className="text-[10px] text-[#C98A6B] font-semibold uppercase tracking-wider block">
               Lá bài hôm nay
             </span>
             <h4 className="text-xs font-bold text-[#F7F5FF] truncate">{dailyCard.nameVi}</h4>
@@ -46,18 +46,18 @@ export function SelfExplorationCard() {
         <div className="grid grid-cols-2 gap-2 mb-4">
           <Link
             href="/tarot"
-            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#6457E8] transition-colors flex flex-col items-center text-center group"
+            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#4A6B5D] transition-colors flex flex-col items-center text-center group"
           >
-            <Layers className="w-5 h-5 text-[#6457E8] mb-1 group-hover:scale-110 transition-transform" />
+            <Layers className="w-5 h-5 text-[#4A6B5D] mb-1 group-hover:scale-110 transition-transform" />
             <span className="text-xs font-semibold text-[#F7F5FF]">Trải bài Tarot</span>
             <span className="text-[9px] text-[#716A8E]">1 lá / 3 lá</span>
           </Link>
 
           <Link
             href="/numerology"
-            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#FFCB24] transition-colors flex flex-col items-center text-center group"
+            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#C98A6B] transition-colors flex flex-col items-center text-center group"
           >
-            <Compass className="w-5 h-5 text-[#FFCB24] mb-1 group-hover:scale-110 transition-transform" />
+            <Compass className="w-5 h-5 text-[#C98A6B] mb-1 group-hover:scale-110 transition-transform" />
             <span className="text-xs font-semibold text-[#F7F5FF]">Thần số học</span>
             <span className="text-[9px] text-[#716A8E]">Con số đường đời</span>
           </Link>
