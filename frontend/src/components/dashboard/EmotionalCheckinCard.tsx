@@ -6,20 +6,20 @@ import { Smile, CheckCircle, Flame, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
+import { MoodIcon, type MoodScore } from "@/components/icons/MoodIcons";
 
 interface MoodOption {
-  score: number;
-  emoji: string;
+  score: MoodScore;
   label: "rất tệ" | "buồn" | "bình thường" | "tốt" | "tuyệt vời";
   color: string;
 }
 
 const MOODS: MoodOption[] = [
-  { score: 1, emoji: "🌧️", label: "rất tệ", color: "hover:border-[#9A5D3F]" },
-  { score: 2, emoji: "⛅", label: "buồn", color: "hover:border-[#4A6B5D]" },
-  { score: 3, emoji: "🌤️", label: "bình thường", color: "hover:border-[#4A6B5D]" },
-  { score: 4, emoji: "☀️", label: "tốt", color: "hover:border-[#9A5D3F]" },
-  { score: 5, emoji: "🌟", label: "tuyệt vời", color: "hover:border-[#4A6B5D]" },
+  { score: 1, label: "rất tệ", color: "hover:border-[#9A5D3F]" },
+  { score: 2, label: "buồn", color: "hover:border-[#4A6B5D]" },
+  { score: 3, label: "bình thường", color: "hover:border-[#4A6B5D]" },
+  { score: 4, label: "tốt", color: "hover:border-[#9A5D3F]" },
+  { score: 5, label: "tuyệt vời", color: "hover:border-[#4A6B5D]" },
 ];
 
 export function EmotionalCheckinCard() {
@@ -134,7 +134,9 @@ export function EmotionalCheckinCard() {
                     : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
                 )}
               >
-                <span className="text-2xl mb-1">{m.emoji}</span>
+                <span className="mb-1 flex items-center justify-center">
+                  <MoodIcon score={m.score} selected={isSelected} />
+                </span>
                 <span className="text-[10px] font-medium capitalize truncate w-full">
                   {m.label}
                 </span>
