@@ -17,6 +17,7 @@ from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.tarot import router as tarot_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
+from app.core.startup_checks import validate_startup
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -24,6 +25,8 @@ logger = logging.getLogger(__name__)
 # Tuân thủ RULE mục 6.3.1: Không gọi Base.metadata.create_all() ở đây; quản lý schema qua Alembic.
 # Tuân thủ RULE mục 6.4.4: Tắt /docs, /redoc, /openapi.json khi ENV=production.
 is_production = settings.ENV == "production"
+
+validate_startup(settings)
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
