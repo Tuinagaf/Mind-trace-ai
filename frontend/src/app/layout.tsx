@@ -14,7 +14,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi" className="dark">
+    <html lang="vi">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -23,7 +23,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#FAF8F5] text-[#F7F5FF] antialiased selection:bg-[#4A6B5D] selection:text-white">
+      <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>

@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import { WARM_DAYLIGHT_COLORS } from "../shared/tokens/colors";
 
 const config: Config = {
   darkMode: ["class"],
@@ -11,45 +12,45 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#0B0916",
-        foreground: "#F7F5FF",
+        background: WARM_DAYLIGHT_COLORS.bg.canvas,
+        foreground: WARM_DAYLIGHT_COLORS.text.primary,
         sidebar: {
-          DEFAULT: "#090813",
-          hover: "#141126",
-          active: "#1E1838",
+          DEFAULT: WARM_DAYLIGHT_COLORS.bg.surface,
+          hover: WARM_DAYLIGHT_COLORS.bg.surfaceAlt,
+          active: WARM_DAYLIGHT_COLORS.bg.surfaceAlt,
         },
         card: {
-          DEFAULT: "#171329",
-          hover: "#1F1A37",
-          border: "#302848",
+          DEFAULT: WARM_DAYLIGHT_COLORS.bg.surface,
+          hover: WARM_DAYLIGHT_COLORS.bg.surfaceAlt,
+          border: WARM_DAYLIGHT_COLORS.border,
         },
         surface: {
-          secondary: "#211B38",
-          subtle: "#120E22",
+          secondary: WARM_DAYLIGHT_COLORS.bg.surfaceAlt,
+          subtle: WARM_DAYLIGHT_COLORS.bg.canvas,
         },
         primary: {
-          DEFAULT: "#6457E8",
-          hover: "#786DF0",
-          glow: "rgba(100, 87, 232, 0.35)",
+          DEFAULT: WARM_DAYLIGHT_COLORS.primary,
+          hover: "#3E5B4F",
+          glow: "rgba(74, 107, 93, 0.2)",
         },
         accent: {
-          gold: "#FFCB24",
-          goldGlow: "rgba(255, 203, 36, 0.3)",
-          cyan: "#49C8DC",
-          cyanGlow: "rgba(73, 200, 220, 0.3)",
-          purple: "#9D4EDD",
-          rose: "#FF4D8D",
-          emerald: "#10B981",
+          gold: WARM_DAYLIGHT_COLORS.accent.warm,
+          goldGlow: "rgba(201, 138, 107, 0.25)",
+          cyan: WARM_DAYLIGHT_COLORS.accent.cool,
+          cyanGlow: "rgba(107, 140, 174, 0.25)",
+          purple: WARM_DAYLIGHT_COLORS.primary,
+          rose: "#C94A5A",
+          emerald: WARM_DAYLIGHT_COLORS.primary,
         },
         text: {
-          primary: "#F7F5FF",
-          secondary: "#A6A0BF",
-          muted: "#716A8E",
+          primary: WARM_DAYLIGHT_COLORS.text.primary,
+          secondary: WARM_DAYLIGHT_COLORS.text.secondary,
+          muted: WARM_DAYLIGHT_COLORS.text.secondary,
         },
         border: {
-          DEFAULT: "#302848",
-          subtle: "rgba(48, 40, 72, 0.6)",
-          active: "#6457E8",
+          DEFAULT: WARM_DAYLIGHT_COLORS.border,
+          subtle: WARM_DAYLIGHT_COLORS.border,
+          active: WARM_DAYLIGHT_COLORS.primary,
         },
       },
       fontFamily: {

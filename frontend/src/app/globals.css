@@ -5,26 +5,26 @@
 @layer base {
   :root {
     --background: #FAF8F5;
-    --foreground: #F7F5FF;
-    --sidebar: #090813;
-    --card: #171329;
-    --surface-secondary: #211B38;
+    --foreground: #232925;
+    --sidebar: #FFFFFF;
+    --card: #FFFFFF;
+    --surface-secondary: #F3EFE9;
     --primary: #4A6B5D;
-    --primary-hover: #786DF0;
+    --primary-hover: #3E5B4F;
     --accent-gold: #C98A6B;
     --accent-cyan: #6B8CAE;
-    --text-primary: #F7F5FF;
-    --text-secondary: #A6A0BF;
-    --border: #302848;
+    --text-primary: #232925;
+    --text-secondary: #646D67;
+    --border: #E6E1D8;
   }
 
   * {
-    border-color: #302848;
+    border-color: #E6E1D8;
   }
 
   body {
     background-color: #FAF8F5;
-    color: #F7F5FF;
+    color: #232925;
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
     min-height: 100vh;
@@ -38,11 +38,11 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #090813;
+  background: #FAF8F5;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #302848;
+  background: #E6E1D8;
   border-radius: 4px;
 }
 
