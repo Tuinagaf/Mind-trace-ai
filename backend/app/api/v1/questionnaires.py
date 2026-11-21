@@ -3,6 +3,7 @@ from typing import List, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.models.models import Questionnaire, QuestionnaireQuestion, ScreeningResult, User
 from app.schemas.schemas import QuestionnaireSubmit, ScreeningResultOut
@@ -76,6 +77,7 @@ def submit_questionnaire(
     submission: QuestionnaireSubmit,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     q = db.query(Questionnaire).filter(
         (Questionnaire.id == q_id) | (Questionnaire.code == q_id.upper())
