@@ -193,3 +193,8 @@
   - Không kiểm tra CSRF cho `POST /api/v1/auth/login` và `POST /api/v1/auth/register` (chưa thiết lập phiên).
 - **Thứ tự xác thực:** Xác thực JWT (`get_current_user` -> `401 AUTH_UNAUTHORIZED`) chạy TRƯỚC, kiểm tra CSRF (`verify_web_csrf` -> `403 AUTH_FORBIDDEN`) chạy SAU.
 - **Cơ chế so sánh & lỗi:** Dùng `constant_time_equals` chống timing attack. Khi vi phạm trả `403 AUTH_FORBIDDEN` với message tiếng Việt tiêu chuẩn, không rò rỉ token hay danh tính user.
+
+### D-30 (Bổ sung): Đồng bộ Cross-Tab Refresh qua `refreshEpoch` trong `localStorage` (Chờ duyệt)
+- **Vấn đề:** `BroadcastChannel.postMessage` truyền tin bất đồng bộ; khi tab A nhả khóa `navigator.locks` sau `REFRESH_SUCCESS`, tab B có thể nhận khóa trước khi `onmessage` kịp chạy, dẫn tới gọi refresh lần 2.
+- **Giải pháp:** Lưu bộ đếm số nguyên `mindtrace.refreshEpoch` trong `localStorage` (tăng +1 đồng bộ khi refresh thành công). Tab vào khóa sau thấy `epoch` đã thay đổi sẽ chờ token qua `BroadcastChannel` tối đa 1000ms trước khi fallback gọi refresh.
+- **Quy định storage:** Nới quy định `localStorage` chỉ cho phép lưu **duy nhất số nguyên đếm epoch** (`mindtrace.refreshEpoch`), tuyệt đối không lưu access token, refresh token hay dữ liệu nhạy cảm. Trạng thái: **Chờ duyệt**.
