@@ -40,11 +40,15 @@
   }
 
   body {
-    background-color: #FAF8F5;
-    color: #232925;
+    background-color: var(--canvas);
+    color: var(--sage-800);
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     overflow-x: hidden;
     min-height: 100vh;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 600;
   }
 }
 
@@ -69,12 +73,12 @@
 
 /* Glow effects & custom cards */
 .astra-card {
-  background: #FFFFFF;
-  border: 1px solid #E6E1D8;
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(35, 41, 37, 0.06);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-token);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(46, 58, 51, 0.06);
 
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .astra-card:hover {
@@ -90,10 +94,11 @@
 }
 
 .gradient-btn-primary {
-  background: #4A6B5D;
-  color: #FFFFFF;
+  background: var(--sage-600);
+  color: var(--text-on-accent);
+  border-radius: 12px;
   font-weight: 500;
-  transition: all 0.25s ease;
+  transition: all 0.22s ease;
 }
 
 .gradient-btn-primary:hover {
@@ -102,11 +107,12 @@
 }
 
 .gradient-btn-gold {
-  background: #FFFFFF;
-  color: #232925;
-  border: 1px solid #E6E1D8;
+  background: var(--surface-raised);
+  color: var(--sage-800);
+  border: 1px solid var(--border-token);
+  border-radius: 12px;
   font-weight: 600;
-  transition: all 0.25s ease;
+  transition: all 0.22s ease;
 }
 
 .gradient-btn-gold:hover {
@@ -130,7 +136,41 @@
   right: 0;
   bottom: 0;
   pointer-events: none;
-  background: #FAF8F5;
+  background: var(--canvas);
   z-index: 0;
+}
+
+.soft-input {
+  border-radius: 12px;
+}
+
+.soft-chip {
+  border-radius: 999px;
+}
+
+.text-secondary-soft {
+  font-size: max(14px, 0.875rem);
+  color: var(--text-muted);
+}
+
+.font-ai-reply {
+  font-family: 'Lora', Georgia, serif;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .soft-fade-in {
+    animation: softFadeIn 220ms ease-out both;
+  }
+
+  @keyframes softFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
