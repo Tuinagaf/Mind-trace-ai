@@ -257,4 +257,8 @@
 - **Kiểm tra tự động (`shared/tokens/palette.test.ts`):** Đạt `6/6` ca WCAG AA (text `>= 4.5:1`, border/chart `>= 3:1`) và mô phỏng Machado 2009 severity `1.0` (`ΔE CIE76 >= 10` cho mọi cặp biểu đồ).
 - **CSS & Tailwind (`frontend/src/app/globals.css`, `frontend/tailwind.config.ts`):** Gắn biến CSS `:root` và ánh xạ Tailwind; áp dụng bo góc mềm (`20px` thẻ, `12px` nút/input, `999px` chip), bóng nhẹ trung tính, heading `600`, font `Lora` (`.font-ai-reply`), và fade-in `220ms` trong `@media (prefers-reduced-motion: no-preference)`.
 - **Biểu tượng cảm xúc (`frontend/src/components/icons/MoodIcons.tsx`):** Thay 5 emoji trong `EmotionalCheckinCard.tsx` bằng 5 SVG nét mảnh (`strokeWidth: 1.5`, `28px`) dùng màu token và `aria-label` tiếng Việt; kèm test `noEmojiInMoodCheckin.test.ts`.
-- **Trạng thái:** Chờ duyệt.
+- **Cập nhật v2 (làm dịu nền & font Nunito):**
+  - **Nền mới:** `canvas` `#EAE5DB` (lum `0.7865`), `surface` `#F7F4EE`, `surface-muted` `#E1DACD`, `sidebar` `#DDE4DD`, `border-strong` `#7A7267` (`>= 3.0:1` trên `surface-muted` & `sidebar`), `text-muted` `#4E5A53` (`>= 4.5:1` trên `surface-muted`), kèm gradient nhẹ `linear-gradient(180deg, #ECE7DD 0%, #E7E1D6 100%)` trên `.warm-daylight-bg`.
+  - **Font Nunito:** Nạp qua `next/font/google` (`subsets: ['vietnamese', 'latin']`, `weight: ['400', '600', '700']`, `display: 'swap'`), gắn `--font-sans` và `fontFamily.sans/heading` với fallback `system-ui, -apple-system, sans-serif`. Thay Lora bằng Nunito cho `.font-ai-reply` để giảm tải nhận thức và đồng nhất họ font.
+  - **Kiểm tra:** `palette.test.ts` `10/10` PASS; `foundation` + frontend tests `10 files, 46 tests` PASS; `tsc --noEmit` và `next build` đạt; Playwright đo thực tế 5 trang × 2 kích thước đạt `0` chữ `< 4.5:1`, `0` viền `< 3.0:1`, `0` chart `< 3.0:1`.
+- **Trạng thái:** Chờ duyệt thị giác.
