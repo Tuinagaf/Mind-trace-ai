@@ -137,9 +137,9 @@ export const INITIAL_DASHBOARD_DATA: DashboardOverview = {
     { day: "CN", mood: 4.4, stress: 1.9 },
   ],
   emotionDistribution: [
-    { name: "Bình yên / Thư thái", value: 35, color: "#6457E8" },
-    { name: "Căng thẳng công việc", value: 25, color: "#FFCB24" },
-    { name: "Hy vọng / Hào hứng", value: 20, color: "#49C8DC" },
+    { name: "Bình yên / Thư thái", value: 35, color: "#4A6B5D" },
+    { name: "Căng thẳng công việc", value: 25, color: "#C98A6B" },
+    { name: "Hy vọng / Hào hứng", value: 20, color: "#6B8CAE" },
     { name: "Lo âu mơ hồ", value: 12, color: "#9D4EDD" },
     { name: "Mệt mỏi kiệt sức", value: 8, color: "#FF4D8D" },
   ],
