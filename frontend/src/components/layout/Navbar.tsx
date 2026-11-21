@@ -73,7 +73,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Bạn chưa ghi nhận tâm trạng hôm nay. Hãy dành 1 phút để lắng nghe bản thân!",
       time: "10 phút trước",
       icon: Heart,
-      color: "text-[#6457E8]",
+      color: "text-[#4A6B5D]",
     },
     {
       id: 2,
@@ -81,7 +81,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Phiên tham vấn trực tuyến với ThS. Lê Thanh Hà vào Thứ 7 tuần này.",
       time: "2 giờ trước",
       icon: CalendarCheck,
-      color: "text-[#49C8DC]",
+      color: "text-[#6B8CAE]",
     },
     {
       id: 3,
@@ -89,7 +89,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Hãy đối xử dịu dàng với chính mình, bạn đã làm rất tốt ngày hôm nay.",
       time: "Hôm qua",
       icon: Sparkles,
-      color: "text-[#FFCB24]",
+      color: "text-[#C98A6B]",
     },
   ];
 
@@ -118,7 +118,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-[#171329] border border-[#302848] text-[#F7F5FF] placeholder-[#716A8E] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#6457E8] transition-colors"
+              className="w-full bg-[#171329] border border-[#302848] text-[#F7F5FF] placeholder-[#716A8E] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
             />
           </div>
         </div>
@@ -138,9 +138,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* AI Shortcut Button */}
           <Link
             href="/companion"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#211B38] border border-[#6457E8]/50 text-[#F7F5FF] text-xs font-medium hover:border-[#6457E8] transition-colors shadow-glow"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#211B38] border border-[#4A6B5D]/50 text-[#F7F5FF] text-xs font-medium hover:border-[#4A6B5D] transition-colors shadow-glow"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#FFCB24]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#C98A6B]" />
             <span>Trợ lý AI</span>
           </Link>
 
@@ -151,14 +151,14 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               className="p-2 text-[#A6A0BF] hover:text-[#F7F5FF] hover:bg-[#171329] rounded-lg transition-colors relative"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#6457E8] ring-2 ring-[#090813]" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4A6B5D] ring-2 ring-[#090813]" />
             </button>
 
             {showNotifications && (
               <div className="absolute right-0 mt-2 w-80 bg-[#171329] border border-[#302848] rounded-2xl shadow-card p-3 z-50">
                 <div className="flex items-center justify-between pb-2 border-b border-[#302848] mb-2">
                   <span className="text-xs font-semibold text-[#F7F5FF]">Thông báo</span>
-                  <span className="text-[10px] text-[#49C8DC] cursor-pointer hover:underline">Đã đọc tất cả</span>
+                  <span className="text-[10px] text-[#6B8CAE] cursor-pointer hover:underline">Đã đọc tất cả</span>
                 </div>
                 <div className="space-y-2">
                   {notifications.map((n) => {
@@ -189,18 +189,18 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             href="/profile"
             className="flex items-center gap-2 pl-2 border-l border-[#302848] text-left hover:opacity-90 transition-opacity"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#211B38] border border-[#6457E8]/60">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#211B38] border border-[#4A6B5D]/60">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#6457E8]">
+                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#4A6B5D]">
                   {user?.fullName.charAt(0) || "U"}
                 </div>
               )}
             </div>
             <div className="hidden xl:block">
               <p className="text-xs font-medium text-[#F7F5FF] leading-tight">{user?.fullName || "Người dùng"}</p>
-              <span className="text-[10px] text-[#49C8DC] font-medium">{user?.role || "USER"}</span>
+              <span className="text-[10px] text-[#6B8CAE] font-medium">{user?.role || "USER"}</span>
             </div>
           </Link>
         </div>
@@ -227,11 +227,11 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs text-[#716A8E]">Đường dây nóng hỗ trợ tâm lý</p>
-                  <p className="text-lg font-bold text-[#FFCB24]">{CRISIS_HOTLINE_VI.phone}</p>
+                  <p className="text-lg font-bold text-[#C98A6B]">{CRISIS_HOTLINE_VI.phone}</p>
                 </div>
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-                  className="px-3 py-1.5 rounded-lg bg-[#FFCB24] text-black font-semibold text-xs"
+                  className="px-3 py-1.5 rounded-lg bg-[#C98A6B] text-black font-semibold text-xs"
                 >
                   Gọi ngay
                 </a>
