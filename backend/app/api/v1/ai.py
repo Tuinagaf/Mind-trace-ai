@@ -28,6 +28,7 @@ from app.schemas.schemas import (
 )
 from app.services.ai_service import AIService
 from app.services.conversation_stress_service import ConversationStressService
+from app.services.privacy_gateway import PrivacyGateway
 
 def rate_limit_ai_user(current_user: User = Depends(get_current_user)) -> None:
     key = f"rl:ai:{hash_identifier(str(current_user.id))}"
@@ -172,7 +173,13 @@ def chat_companion(
         conv = None
         conv_id = str(uuid.uuid4())
 
-    chat_result = AIService.chat_companion(req.message)
+    req_id = getattr(request.state, "request_id", None) or request.headers.get("X-Request-ID") or "unknown"
+    gateway_res = PrivacyGateway.process_chat(
+        db=db,
+        user_id=current_user.id,
+        message=req.message,
+        request_id=req_id,
+    )
 
     try:
         if conv is None:
@@ -189,14 +196,14 @@ def chat_companion(
                 conversation_id=conv.id,
                 sender_type="user",
                 content=encrypt_field(req.message),
-                is_crisis_flag=chat_result["is_crisis_signal"],
+                is_crisis_flag=gateway_res.is_crisis_signal,
             )
         )
         companion_msg = Message(
             conversation_id=conv.id,
             sender_type="companion",
-            content=encrypt_field(chat_result["reply"]),
-            is_crisis_flag=chat_result["is_crisis_signal"],
+            content=encrypt_field(gateway_res.reply),
+            is_crisis_flag=gateway_res.is_crisis_signal,
         )
         db.add(companion_msg)
         db.flush()
@@ -248,8 +255,8 @@ def chat_companion(
     )
 
     return AIChatResponse(
-        reply=chat_result["reply"],
+        reply=gateway_res.reply,
         conversation_id=conv_id,
-        is_crisis_signal=chat_result["is_crisis_signal"],
-        emergency_contacts=chat_result.get("emergency_contacts"),
+        is_crisis_signal=gateway_res.is_crisis_signal,
+        emergency_contacts=gateway_res.emergency_contacts,
     )

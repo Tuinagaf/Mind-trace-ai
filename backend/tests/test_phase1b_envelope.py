@@ -210,6 +210,7 @@ def test_no_test_routes_in_production_app(monkeypatch):
     monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED", True)
     monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED_SOURCE", "Ministry of Health")
     monkeypatch.setattr(config_mod.settings, "HOTLINES_VERIFIED_ON", "2026-11-21")
+    monkeypatch.setattr(config_mod.settings, "AUDIT_HASH_KEY", "test-audit-hash-key")
     reloaded_main = importlib.reload(main_mod)
     try:
         paths = [getattr(r, "path", "") for r in reloaded_main.app.routes]
