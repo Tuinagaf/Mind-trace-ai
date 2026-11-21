@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.core.exceptions import AppException, ErrorCode
 from app.models.models import User
@@ -51,6 +52,7 @@ def record_checkin(
     current_user: User = Depends(get_current_user),
     x_timezone: Optional[str] = Header(default=None, alias="X-Timezone"),
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     validated_key = _validate_idempotency_key(idempotency_key)
     return DashboardService.record_checkin(
