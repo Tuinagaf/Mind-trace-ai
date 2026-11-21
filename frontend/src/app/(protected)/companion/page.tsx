@@ -174,9 +174,9 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#6457E8] to-[#49C8DC] p-[1px] shadow-glow flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow flex items-center justify-center">
             <div className="w-full h-full bg-[#090813] rounded-xl flex items-center justify-center">
-              <BotMessageSquare className="w-4 h-4 text-[#FFCB24]" />
+              <BotMessageSquare className="w-4 h-4 text-[#C98A6B]" />
             </div>
           </div>
           <div>
@@ -224,8 +224,8 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
               <div
                 className={`w-7 h-7 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${
                   isUser
-                    ? "bg-[#6457E8] text-white"
-                    : "bg-[#211B38] border border-[#6457E8]/50 text-[#FFCB24]"
+                    ? "bg-[#4A6B5D] text-white"
+                    : "bg-[#211B38] border border-[#4A6B5D]/50 text-[#C98A6B]"
                 }`}
               >
                 {isUser ? <User className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
@@ -236,7 +236,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
                   msg.isCrisisAlert
                     ? "bg-[#FF4D8D]/15 border-2 border-[#FF4D8D] text-[#F7F5FF]"
                     : isUser
-                    ? "bg-[#6457E8] text-white rounded-tr-none"
+                    ? "bg-[#4A6B5D] text-white rounded-tr-none"
                     : "bg-[#171329] border border-[#302848] text-[#F7F5FF] rounded-tl-none"
                 }`}
               >
@@ -249,7 +249,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
 
         {isTyping && (
           <div className="flex items-center gap-2 text-xs text-[#716A8E] pl-2">
-            <Sparkles className="w-3.5 h-3.5 animate-spin text-[#6457E8]" />
+            <Sparkles className="w-3.5 h-3.5 animate-spin text-[#4A6B5D]" />
             <span>Mind Trace AI đang lắng nghe và suy ngẫm...</span>
           </div>
         )}
@@ -263,7 +263,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Tâm sự cùng Mind Trace AI (Tiếng Việt)..."
-          className="w-full bg-[#171329] border border-[#302848] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+          className="w-full bg-[#171329] border border-[#302848] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
         />
         <button
           type="submit"
