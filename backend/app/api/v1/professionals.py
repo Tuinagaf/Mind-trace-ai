@@ -5,7 +5,7 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cursor import decode_cursor, encode_cursor
-
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field
 from app.core.responses import ok
@@ -61,6 +61,7 @@ def book_appointment(
     apt_in: AppointmentCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     pro = (
         db.query(Professional)
