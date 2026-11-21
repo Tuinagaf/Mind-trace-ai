@@ -30,7 +30,7 @@ export function CommunityHighlightCard() {
         {topPost && (
           <div className="p-4 rounded-xl bg-[#090813] border border-[#302848] mb-4 space-y-2.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#FFCB24] font-semibold flex items-center gap-1.5">
+              <span className="text-[#C98A6B] font-semibold flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#10B981]" />
                 {topPost.authorName} {topPost.isAnonymous && "(Ẩn danh)"}
               </span>
@@ -50,12 +50,12 @@ export function CommunityHighlightCard() {
                   <Heart className="w-3.5 h-3.5 fill-[#FF4D8D]/30" />
                   {topPost.likesCount}
                 </span>
-                <span className="flex items-center gap-1 text-[#49C8DC]">
+                <span className="flex items-center gap-1 text-[#6B8CAE]">
                   <MessageSquare className="w-3.5 h-3.5" />
                   {topPost.commentsCount}
                 </span>
               </div>
-              <span className="text-[10px] text-[#6457E8]">Xem thảo luận</span>
+              <span className="text-[10px] text-[#4A6B5D]">Xem thảo luận</span>
             </div>
           </div>
         )}
@@ -68,7 +68,7 @@ export function CommunityHighlightCard() {
 
       <Link
         href="/community"
-        className="w-full py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] text-[#F7F5FF] border border-[#302848] hover:border-[#6457E8] transition-colors flex items-center justify-center gap-2"
+        className="w-full py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] text-[#F7F5FF] border border-[#302848] hover:border-[#4A6B5D] transition-colors flex items-center justify-center gap-2"
       >
         <span>Tham gia thảo luận cộng đồng</span>
         <ArrowRight className="w-3.5 h-3.5" />
