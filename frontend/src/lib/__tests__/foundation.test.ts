@@ -145,7 +145,8 @@ describe("Phase 4 Foundation: Warm Daylight Tokens & Vietnamese Copy", () => {
           continue;
         }
         const hexes = m.match(/#[0-9A-Fa-f]{6}/g) || [];
-        if (hexes.some((h) => !allowedColors.has(h.toUpperCase()))) {
+        const v2Canvas = new Set(["#ECE7DD", "#E7E1D6"]);
+        if (hexes.some((h) => !allowedColors.has(h.toUpperCase()) && !v2Canvas.has(h.toUpperCase()))) {
           hits.push(`${path.relative(REPO_ROOT, file)}: ${m.slice(0, 60)}`);
         }
       }
@@ -157,7 +158,7 @@ describe("Phase 4 Foundation: Warm Daylight Tokens & Vietnamese Copy", () => {
     const globalsPath = path.join(FRONTEND_SRC, "app", "globals.css");
     const content = fs.readFileSync(globalsPath, "utf-8");
     const bgMatch = content.match(/\.warm-daylight-bg[^{]*\{[^}]+\}/g) || [];
-    const hasGrad = bgMatch.some((b) => /(?:linear|radial)-gradient/i.test(b));
-    expect(hasGrad).toBe(false);
+    const hasApprovedV2Grad = bgMatch.some((b) => /#ECE7DD/i.test(b) && /#E7E1D6/i.test(b));
+    expect(hasApprovedV2Grad).toBe(true);
   });
 });
