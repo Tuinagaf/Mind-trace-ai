@@ -102,23 +102,23 @@ export function EmotionalCheckinCard() {
   return (
     <div className="astra-card p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
             <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D]">
               <Smile className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#F7F5FF]">Điểm danh Cảm xúc hôm nay</h3>
-              <p className="text-[11px] text-[#A6A0BF]">Ghi lại tâm trạng để theo dõi biểu đồ cảm xúc</p>
+              <h3 className="text-sm font-bold text-[#232925]">Điểm danh Cảm xúc hôm nay</h3>
+              <p className="text-[11px] text-[#646D67]">Ghi lại tâm trạng để theo dõi biểu đồ cảm xúc</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#4A6B5D] border border-[#10B981]/40">
             Hằng ngày
           </span>
         </div>
 
         {/* 5 Mood Emojis */}
-        <p className="text-xs text-[#A6A0BF] mb-2 font-medium">1. Tâm trạng hiện tại của bạn:</p>
+        <p className="text-xs text-[#646D67] mb-2 font-medium">1. Tâm trạng hiện tại của bạn:</p>
         <div className="grid grid-cols-5 gap-2 mb-4">
           {MOODS.map((m) => {
             const isSelected = selectedMood === m.score;
@@ -145,12 +145,12 @@ export function EmotionalCheckinCard() {
 
         {/* Energy Level Slider */}
         <div className="mb-4">
-          <div className="flex items-center justify-between text-xs text-[#A6A0BF] mb-1.5 font-medium">
+          <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-[#C98A6B]" />
+              <Flame className="w-3.5 h-3.5 text-[#9A5D3F]" />
               2. Mức năng lượng cơ thể:
             </span>
-            <span className="text-[#C98A6B] font-bold">{energyLevel} / 5</span>
+            <span className="text-[#9A5D3F] font-bold">{energyLevel} / 5</span>
           </div>
           <input
             type="range"
@@ -160,7 +160,7 @@ export function EmotionalCheckinCard() {
             onChange={(e) => handleEnergyChange(Number(e.target.value))}
             className="w-full accent-[#4A6B5D] bg-[#F3EFE9] h-1.5 rounded-lg cursor-pointer"
           />
-          <div className="flex justify-between text-[9px] text-[#716A8E] mt-1">
+          <div className="flex justify-between text-[9px] text-[#646D67] mt-1">
             <span>Kiệt sức (1)</span>
             <span>Ổn định (3)</span>
             <span>Tràn đầy năng lượng (5)</span>
@@ -169,12 +169,12 @@ export function EmotionalCheckinCard() {
 
         {/* Self-reported Stress Level (1-5, optional) */}
         <div className="mb-4">
-          <div className="flex items-center justify-between text-xs text-[#A6A0BF] mb-1.5 font-medium">
+          <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-[#FF4D8D]" />
               3. Mức độ căng thẳng (tùy chọn):
             </span>
-            <span className="text-[#6B8CAE] font-bold">
+            <span className="text-[#4A6B5D] font-bold">
               {stressLevel !== null ? `${stressLevel} / 5` : "Bỏ qua"}
             </span>
           </div>

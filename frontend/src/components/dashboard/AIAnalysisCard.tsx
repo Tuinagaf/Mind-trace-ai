@@ -56,14 +56,14 @@ export function AIAnalysisCard() {
   return (
     <div className="astra-card p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#C98A6B]">
+            <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#9A5D3F]">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#F7F5FF]">Phân tích Cảm xúc AI</h3>
-              <p className="text-[11px] text-[#A6A0BF]">Nhận diện sắc thái cảm xúc và tín hiệu áp lực qua văn bản</p>
+              <h3 className="text-sm font-bold text-[#232925]">Phân tích Cảm xúc AI</h3>
+              <p className="text-[11px] text-[#646D67]">Nhận diện sắc thái cảm xúc và tín hiệu áp lực qua văn bản</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -78,7 +78,7 @@ export function AIAnalysisCard() {
 
         {/* Input box */}
         <div className="space-y-2 mb-4">
-          <label className="text-xs text-[#A6A0BF] font-medium block">
+          <label className="text-xs text-[#646D67] font-medium block">
             Nhập suy nghĩ hoặc tâm sự của bạn (Tiếng Việt):
           </label>
           <div className="relative">
@@ -111,17 +111,17 @@ export function AIAnalysisCard() {
 
         {/* Output Visualization */}
         {result && (
-          <div className="bg-[#090813] border border-[#302848] rounded-xl p-4 space-y-3 animate-in fade-in duration-300">
+          <div className="bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 space-y-3 animate-in fade-in duration-300">
             {/* Top row: Sentiment & Mock indicator */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-[#716A8E]">Sắc thái chủ đạo:</span>
+                <span className="text-xs text-[#646D67]">Sắc thái chủ đạo:</span>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#FF4D8D]/20 text-[#FF4D8D] border border-[#FF4D8D]/40 uppercase">
                   {result.sentiment === "negative" ? "Trầm / Tiêu cực" : result.sentiment}
                 </span>
               </div>
               {result.is_mock && (
-                <span className="text-[10px] text-[#C98A6B] bg-[#C98A6B]/10 border border-[#C98A6B]/30 px-2 py-0.5 rounded">
+                <span className="text-[10px] text-[#9A5D3F] bg-[#C98A6B]/10 border border-[#C98A6B]/30 px-2 py-0.5 rounded">
                   Chế độ demo / mẫu
                 </span>
               )}
@@ -129,15 +129,15 @@ export function AIAnalysisCard() {
 
             {/* Emotions breakdown with confidence bars */}
             <div>
-              <p className="text-[11px] text-[#A6A0BF] font-semibold mb-1.5">Phổ cảm xúc phát hiện:</p>
+              <p className="text-[11px] text-[#646D67] font-semibold mb-1.5">Phổ cảm xúc phát hiện:</p>
               <div className="space-y-1.5">
                 {result.emotions.map((emo, idx) => (
                   <div key={idx} className="space-y-1">
                     <div className="flex justify-between text-[10px]">
-                      <span className="text-[#F7F5FF]">{emo.name}</span>
-                      <span className="text-[#6B8CAE] font-medium">{Math.round(emo.confidence * 100)}%</span>
+                      <span className="text-[#232925]">{emo.name}</span>
+                      <span className="text-[#4A6B5D] font-medium">{Math.round(emo.confidence * 100)}%</span>
                     </div>
-                    <div className="w-full bg-[#171329] h-1.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-[#FFFFFF] h-1.5 rounded-full overflow-hidden">
                       <div
                         className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
                         style={{ width: `${emo.confidence * 100}%` }}
@@ -151,7 +151,7 @@ export function AIAnalysisCard() {
             {/* Topics & Stress signals */}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {result.topics.map((t, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#211B38] text-[#A6A0BF] border border-[#302848]">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]">
                   #{t}
                 </span>
               ))}
@@ -163,15 +163,15 @@ export function AIAnalysisCard() {
             </div>
 
             {/* Supportive feedback */}
-            <div className="p-2.5 rounded-lg bg-[#211B38]/60 border border-[#4A6B5D]/30">
-              <p className="text-[11px] text-[#F7F5FF] leading-relaxed">
-                💡 <span className="text-[#A6A0BF]">{result.supportive_response}</span>
+            <div className="p-2.5 rounded-lg bg-[#F3EFE9] border border-[#4A6B5D]/30">
+              <p className="text-[11px] text-[#232925] leading-relaxed">
+                💡 <span className="text-[#646D67]">{result.supportive_response}</span>
               </p>
             </div>
 
             {/* Required Disclaimer */}
-            <p className="text-[9px] text-[#716A8E] italic flex items-center gap-1 border-t border-[#302848] pt-2">
-              <AlertCircle className="w-3 h-3 text-[#C98A6B] flex-shrink-0" />
+            <p className="text-[9px] text-[#646D67] italic flex items-center gap-1 border-t border-[#E6E1D8] pt-2">
+              <AlertCircle className="w-3 h-3 text-[#9A5D3F] flex-shrink-0" />
               <span>{result.disclaimer}</span>
             </p>
           </div>
@@ -179,8 +179,8 @@ export function AIAnalysisCard() {
       </div>
 
       {!result && (
-        <div className="p-3 rounded-xl bg-[#211B38]/40 border border-[#302848] flex items-center gap-2.5 text-xs text-[#A6A0BF]">
-          <CheckCircle2 className="w-4 h-4 text-[#6B8CAE] flex-shrink-0" />
+        <div className="p-3 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center gap-2.5 text-xs text-[#646D67]">
+          <CheckCircle2 className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
           <span>Nhấn nút "Phân tích" để trải nghiệm trích xuất cảm xúc có cấu trúc với AI.</span>
         </div>
       )}

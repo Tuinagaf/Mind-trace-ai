@@ -11,14 +11,14 @@ export function SelfExplorationCard() {
   return (
     <div className="astra-card p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#C98A6B]">
+            <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#9A5D3F]">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#F7F5FF]">Tự Khám Phá & Chiêm Nghiệm</h3>
-              <p className="text-[11px] text-[#A6A0BF]">Tarot & Thần số học dẫn lối suy ngẫm</p>
+              <h3 className="text-sm font-bold text-[#232925]">Tự Khám Phá & Chiêm Nghiệm</h3>
+              <p className="text-[11px] text-[#646D67]">Tarot & Thần số học dẫn lối suy ngẫm</p>
             </div>
           </div>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
@@ -32,11 +32,11 @@ export function SelfExplorationCard() {
             <img src={dailyCard.imageUrl} alt={dailyCard.nameVi} className="w-full h-full object-cover" />
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] text-[#C98A6B] font-semibold uppercase tracking-wider block">
+            <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase tracking-wider block">
               Lá bài hôm nay
             </span>
-            <h4 className="text-xs font-bold text-[#F7F5FF] truncate">{dailyCard.nameVi}</h4>
-            <p className="text-[10px] text-[#A6A0BF] line-clamp-2 mt-1 leading-relaxed">
+            <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard.nameVi}</h4>
+            <p className="text-[10px] text-[#646D67] line-clamp-2 mt-1 leading-relaxed">
               "{dailyCard.reflectionPrompt}"
             </p>
           </div>
@@ -46,20 +46,20 @@ export function SelfExplorationCard() {
         <div className="grid grid-cols-2 gap-2 mb-4">
           <Link
             href="/tarot"
-            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#4A6B5D] transition-colors flex flex-col items-center text-center group"
+            className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex flex-col items-center text-center group"
           >
             <Layers className="w-5 h-5 text-[#4A6B5D] mb-1 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-[#F7F5FF]">Trải bài Tarot</span>
-            <span className="text-[9px] text-[#716A8E]">1 lá / 3 lá</span>
+            <span className="text-xs font-semibold text-[#232925]">Trải bài Tarot</span>
+            <span className="text-[9px] text-[#646D67]">1 lá / 3 lá</span>
           </Link>
 
           <Link
             href="/numerology"
-            className="p-3 rounded-xl bg-[#090813] border border-[#302848] hover:border-[#C98A6B] transition-colors flex flex-col items-center text-center group"
+            className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] hover:border-[#C98A6B] transition-colors flex flex-col items-center text-center group"
           >
-            <Compass className="w-5 h-5 text-[#C98A6B] mb-1 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-[#F7F5FF]">Thần số học</span>
-            <span className="text-[9px] text-[#716A8E]">Con số đường đời</span>
+            <Compass className="w-5 h-5 text-[#9A5D3F] mb-1 group-hover:scale-110 transition-transform" />
+            <span className="text-xs font-semibold text-[#232925]">Thần số học</span>
+            <span className="text-[9px] text-[#646D67]">Con số đường đời</span>
           </Link>
         </div>
       </div>
@@ -73,7 +73,7 @@ export function SelfExplorationCard() {
           <span>Bắt đầu phiên rút bài chiêm nghiệm</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
-        <p className="text-[9px] text-[#716A8E] text-center italic">
+        <p className="text-[9px] text-[#646D67] text-center italic">
           Nội dung mang tính giải trí & gợi mở phản chiếu nội tâm, không phải chẩn đoán tâm lý.
         </p>
       </div>

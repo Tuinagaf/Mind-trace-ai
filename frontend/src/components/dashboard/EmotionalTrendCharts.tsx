@@ -54,14 +54,14 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
       {/* 2-column Area Chart: Emotional & Stress Trend */}
       <div className="astra-card p-6 lg:col-span-2 flex flex-col justify-between">
         <div>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#302848] mb-4 gap-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4 gap-2">
             <div className="flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D]">
                 <TrendingUp className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#F7F5FF]">Xu hướng Cảm xúc & Căng thẳng</h3>
-                <p className="text-[11px] text-[#A6A0BF]">So sánh mức độ tích cực và áp lực tự báo cáo trong tuần</p>
+                <h3 className="text-sm font-bold text-[#232925]">Xu hướng Cảm xúc & Căng thẳng</h3>
+                <p className="text-[11px] text-[#646D67]">So sánh mức độ tích cực và áp lực tự báo cáo trong tuần</p>
               </div>
             </div>
 
@@ -88,30 +88,30 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
 
           {/* Metric Highlights */}
           <div className="grid grid-cols-3 gap-3 mb-6">
-            <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
-              <span className="text-[10px] text-[#716A8E]">Tâm trạng TB</span>
-              <p className="text-lg font-bold text-[#C98A6B] mt-0.5">
+            <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+              <span className="text-[10px] text-[#646D67]">Tâm trạng TB</span>
+              <p className="text-lg font-bold text-[#9A5D3F] mt-0.5">
                 {weeklyMoodAvg !== null && weeklyMoodAvg !== undefined ? `${weeklyMoodAvg.toFixed(1)} / 5.0` : "—"}
               </p>
-              <span className="text-[9px] text-[#A6A0BF]">7 ngày gần nhất</span>
+              <span className="text-[9px] text-[#646D67]">7 ngày gần nhất</span>
             </div>
-            <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
-              <span className="text-[10px] text-[#716A8E]">Mức độ stress (tự báo cáo)</span>
+            <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+              <span className="text-[10px] text-[#646D67]">Mức độ stress (tự báo cáo)</span>
               {hasStressData && avgStress !== null ? (
                 <>
-                  <p className="text-lg font-bold text-[#6B8CAE] mt-0.5">{avgStress} / 5.0</p>
-                  <span className="text-[9px] text-[#A6A0BF]">Trung bình 7 ngày</span>
+                  <p className="text-lg font-bold text-[#4A6B5D] mt-0.5">{avgStress} / 5.0</p>
+                  <span className="text-[9px] text-[#646D67]">Trung bình 7 ngày</span>
                 </>
               ) : (
-                <p className="text-xs font-medium text-[#A6A0BF] mt-1.5">
+                <p className="text-xs font-medium text-[#646D67] mt-1.5">
                   {COPY_VI.dashboard.noStressData}
                 </p>
               )}
             </div>
-            <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
-              <span className="text-[10px] text-[#716A8E]">Số lượt check-in</span>
+            <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+              <span className="text-[10px] text-[#646D67]">Số lượt check-in</span>
               <p className="text-lg font-bold text-[#4A6B5D] mt-0.5">{checkinsCount}</p>
-              <span className="text-[9px] text-[#A6A0BF]">Trong 7 ngày</span>
+              <span className="text-[9px] text-[#646D67]">Trong 7 ngày</span>
             </div>
           </div>
 
@@ -168,12 +168,12 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           </div>
         </div>
 
-        <p className="text-[10px] text-[#716A8E] flex items-center gap-1.5 pt-3 border-t border-[#302848] mt-3">
-          <Info className="w-3.5 h-3.5 text-[#6B8CAE] flex-shrink-0" />
+        <p className="text-[10px] text-[#646D67] flex items-center gap-1.5 pt-3 border-t border-[#E6E1D8] mt-3">
+          <Info className="w-3.5 h-3.5 text-[#4A6B5D] flex-shrink-0" />
           <span>Biểu đồ dựa trên điểm danh chủ quan của người dùng, không phải kết luận y khoa.</span>
         </p>
         {overview?.timezone_data_incomplete && (
-          <p className="text-[10px] text-[#A6A0BF] mt-1.5">
+          <p className="text-[10px] text-[#646D67] mt-1.5">
             {COPY_VI.dashboard.timezoneDataIncomplete}
           </p>
         )}
@@ -182,20 +182,20 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
       {/* 1-column Donut Chart: Emotion Breakdown */}
       <div className="astra-card p-6 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#C98A6B]">
+              <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#9A5D3F]">
                 <PieIcon className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#F7F5FF]">Phân bổ Cảm xúc</h3>
-                <p className="text-[11px] text-[#A6A0BF]">Tỷ lệ chủ đề & trạng thái</p>
+                <h3 className="text-sm font-bold text-[#232925]">Phân bổ Cảm xúc</h3>
+                <p className="text-[11px] text-[#646D67]">Tỷ lệ chủ đề & trạng thái</p>
               </div>
             </div>
           </div>
 
           {pieData.length === 0 ? (
-            <div className="h-56 w-full flex items-center justify-center text-xs text-[#A6A0BF]">
+            <div className="h-56 w-full flex items-center justify-center text-xs text-[#646D67]">
               Chưa có dữ liệu cảm xúc trong 7 ngày gần nhất.
             </div>
           ) : (
@@ -235,9 +235,9 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   <div key={idx} className="flex items-center justify-between text-[11px]">
                     <div className="flex items-center gap-2">
                       <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                      <span className="text-[#A6A0BF]">{item.name}</span>
+                      <span className="text-[#646D67]">{item.name}</span>
                     </div>
-                    <span className="font-semibold text-[#F7F5FF]">{item.value}%</span>
+                    <span className="font-semibold text-[#232925]">{item.value}%</span>
                   </div>
                 ))}
               </div>
@@ -245,8 +245,8 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           )}
         </div>
 
-        <div className="pt-3 border-t border-[#302848] mt-3">
-          <span className="text-[10px] text-[#716A8E]">Được tổng hợp từ điểm danh 7 ngày gần nhất.</span>
+        <div className="pt-3 border-t border-[#E6E1D8] mt-3">
+          <span className="text-[10px] text-[#646D67]">Được tổng hợp từ điểm danh 7 ngày gần nhất.</span>
         </div>
       </div>
     </div>
