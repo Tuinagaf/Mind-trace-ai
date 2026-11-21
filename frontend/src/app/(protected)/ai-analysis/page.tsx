@@ -121,8 +121,8 @@ export default function AIAnalysisPage() {
       {/* Header */}
       <div className="border-b border-[#302848] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[#6457E8] text-xs font-semibold mb-1">
-            <Sparkles className="w-4 h-4 text-[#FFCB24]" />
+          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
+            <Sparkles className="w-4 h-4 text-[#C98A6B]" />
             <span>PHÂN TÍCH CẢM XÚC & SẮC THÁI NGÔN NGỮ AI</span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Phân tích Cảm xúc Văn bản</h1>
@@ -136,7 +136,7 @@ export default function AIAnalysisPage() {
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30"
-                : "bg-[#FFCB24]/10 text-[#FFCB24] border-[#FFCB24]/30"
+                : "bg-[#C98A6B]/10 text-[#C98A6B] border-[#C98A6B]/30"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -159,7 +159,7 @@ export default function AIAnalysisPage() {
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Chia sẻ những gì bạn đang trải qua hoặc cảm thấy hôm nay..."
-            className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8] resize-none"
+            className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
           />
         </div>
 
@@ -183,7 +183,7 @@ export default function AIAnalysisPage() {
                   setInputText(sample);
                   setErrorMsg(null);
                 }}
-                className="text-[10px] px-2.5 py-1 rounded-lg bg-[#211B38] text-[#A6A0BF] border border-[#302848] hover:border-[#6457E8] hover:text-[#F7F5FF] transition-colors truncate max-w-md text-left"
+                className="text-[10px] px-2.5 py-1 rounded-lg bg-[#211B38] text-[#A6A0BF] border border-[#302848] hover:border-[#4A6B5D] hover:text-[#F7F5FF] transition-colors truncate max-w-md text-left"
               >
                 "{sample}"
               </button>
@@ -231,7 +231,7 @@ export default function AIAnalysisPage() {
               </span>
             </div>
             {analysisResult.is_mock && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#FFCB24]/10 text-[#FFCB24] border border-[#FFCB24]/30">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C98A6B]/10 text-[#C98A6B] border border-[#C98A6B]/30">
                 Dữ liệu minh họa
               </span>
             )}
@@ -240,7 +240,7 @@ export default function AIAnalysisPage() {
           {/* Emotions Spectrum */}
           <div>
             <h4 className="text-xs font-bold text-[#F7F5FF] mb-3 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#49C8DC]" />
+              <Activity className="w-4 h-4 text-[#6B8CAE]" />
               <span>Phổ cảm xúc phát hiện & Độ tin cậy (Confidence):</span>
             </h4>
             <div className="space-y-3">
@@ -248,11 +248,11 @@ export default function AIAnalysisPage() {
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="text-[#F7F5FF]">{emo.name}</span>
-                    <span className="text-[#49C8DC] font-semibold">{Math.round(emo.confidence * 100)}%</span>
+                    <span className="text-[#6B8CAE] font-semibold">{Math.round(emo.confidence * 100)}%</span>
                   </div>
                   <div className="w-full bg-[#090813] h-2 rounded-full overflow-hidden border border-[#302848]">
                     <div
-                      className="bg-gradient-to-r from-[#6457E8] to-[#49C8DC] h-full rounded-full transition-all duration-500"
+                      className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
                       style={{ width: `${emo.confidence * 100}%` }}
                     />
                   </div>
@@ -263,8 +263,8 @@ export default function AIAnalysisPage() {
 
           {/* Summary Box */}
           <div className="p-4 rounded-xl bg-[#090813] border border-[#302848] space-y-2">
-            <h4 className="text-xs font-bold text-[#49C8DC] flex items-center gap-2 uppercase tracking-wider">
-              <FileText className="w-4 h-4 text-[#49C8DC]" />
+            <h4 className="text-xs font-bold text-[#6B8CAE] flex items-center gap-2 uppercase tracking-wider">
+              <FileText className="w-4 h-4 text-[#6B8CAE]" />
               <span>Tóm tắt nội dung phân tích:</span>
             </h4>
             <p className="text-xs text-[#F7F5FF] leading-relaxed">
@@ -276,7 +276,7 @@ export default function AIAnalysisPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-[#090813] border border-[#302848]">
               <span className="text-xs font-semibold text-[#A6A0BF] flex items-center gap-1.5 mb-2">
-                <Tag className="w-3.5 h-3.5 text-[#6457E8]" />
+                <Tag className="w-3.5 h-3.5 text-[#4A6B5D]" />
                 Chủ đề liên quan:
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -310,9 +310,9 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Supportive response */}
-          <div className="p-4 rounded-xl bg-[#211B38] border border-[#6457E8]/40 space-y-2">
+          <div className="p-4 rounded-xl bg-[#211B38] border border-[#4A6B5D]/40 space-y-2">
             <h4 className="text-xs font-bold text-[#F7F5FF] flex items-center gap-2">
-              <ThumbsUp className="w-4 h-4 text-[#FFCB24]" />
+              <ThumbsUp className="w-4 h-4 text-[#C98A6B]" />
               Phản hồi gợi ý thấu cảm từ AI:
             </h4>
             <p className="text-xs text-[#A6A0BF] leading-relaxed">
@@ -324,7 +324,7 @@ export default function AIAnalysisPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <Link
               href="/history"
-              className="text-xs text-[#6457E8] hover:text-[#49C8DC] flex items-center gap-1.5 transition-colors"
+              className="text-xs text-[#4A6B5D] hover:text-[#6B8CAE] flex items-center gap-1.5 transition-colors"
             >
               <History className="w-3.5 h-3.5" />
               <span>Xem lịch sử phân tích</span>
@@ -345,7 +345,7 @@ export default function AIAnalysisPage() {
 
           {/* Mandatory Safety Disclaimer */}
           <div className="p-3 rounded-xl bg-[#090813] border border-[#302848] text-[10px] text-[#716A8E] flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#FFCB24] flex-shrink-0" />
+            <AlertCircle className="w-4 h-4 text-[#C98A6B] flex-shrink-0" />
             <span>{analysisResult.disclaimer}</span>
           </div>
         </div>
