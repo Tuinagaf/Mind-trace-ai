@@ -179,3 +179,15 @@
 - **Single-flight refresh (`apiClient.ts`):** Khi có phiên (`inMemoryAccessToken` hoặc `session_hint=1`) và gặp `401 AUTH_UNAUTHORIZED`, `apiClient` gộp các request đồng thời vào một `refreshInFlight` promise duy nhất gọi `POST /api/v1/auth/refresh` (`credentials: "include"` + `X-CSRF-Token`), rồi retry mỗi request gốc tối đa 1 lần.
 - **Xử lý lỗi refresh:** Nếu `/auth/refresh` trả `401 AUTH_TOKEN_REUSED` hoặc `AUTH_UNAUTHORIZED`, xóa access token trong bộ nhớ và dispatch sự kiện `mindtrace:auth-logout` để `AuthContext` chuyển về `/login`. Nếu lỗi mạng hoặc `5xx`, giữ nguyên phiên và ném lỗi gốc để UI hiển thị.
 - **Hành vi F5 mới (`AuthContext.tsx`):** Không lưu token trong `localStorage`/`sessionStorage`; access token chỉ giữ trong bộ nhớ. Khi mount (hoặc F5), `AuthContext` gọi `POST /auth/refresh` trước để lấy access token mới từ cookie `HttpOnly`, sau đó gọi `GET /auth/me` khôi phục phiên mà không cần đăng nhập lại (thay thế giới hạn F5 tạm của `D-19`).
+
+## D-31: Phạm vi CSRF trên toàn bộ endpoint ghi (`1C-a`)
+
+- **Trạng thái:** Chờ duyệt
+- **Phạm vi bảo vệ:** Áp dụng cho mọi HTTP method ghi (`POST`, `PUT`, `PATCH`, `DELETE`) trên tất cả các router API v1 (`journals`, `community`, `professionals`, `questionnaires`, `dashboard`, `ai`, `consents`, `tarot`, `numerology`, `auth`).
+- **Quy tắc nhận diện client Web có phiên:** Header `X-Client-Platform` (chuẩn hóa `strip().lower()`) khác `ios`/`android` VÀ request có bất kỳ cookie phiên nào (`csrf_token`, `session_hint`, `refresh_token`).
+- **Ngoại lệ:**
+  - Client Mobile (`ios`/`android`): dùng Bearer token, không dùng cookie phiên, không kiểm tra CSRF.
+  - Client Web chưa có phiên: bỏ qua kiểm tra CSRF (ví dụ các route tính toán public không yêu cầu auth khi truy cập ẩn danh).
+  - Không kiểm tra CSRF cho `POST /api/v1/auth/login` và `POST /api/v1/auth/register` (chưa thiết lập phiên).
+- **Thứ tự xác thực:** Xác thực JWT (`get_current_user` -> `401 AUTH_UNAUTHORIZED`) chạy TRƯỚC, kiểm tra CSRF (`verify_web_csrf` -> `403 AUTH_FORBIDDEN`) chạy SAU.
+- **Cơ chế so sánh & lỗi:** Dùng `constant_time_equals` chống timing attack. Khi vi phạm trả `403 AUTH_FORBIDDEN` với message tiếng Việt tiêu chuẩn, không rò rỉ token hay danh tính user.
