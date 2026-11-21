@@ -84,3 +84,41 @@ def test_analytics_summary_view_suppresses_under_10_subjects(tmp_path):
         assert "Đà Nẵng" not in provinces
         assert provinces["Hà Nội"] == 10
     engine.dispose()
+
+
+def test_subject_id_hex64_boundary_cases(tmp_path):
+    db_file = tmp_path / "analytics_ck_bounds.db"
+    _upgrade_analytics_db(str(db_file))
+    engine = create_engine(f"sqlite:///{db_file}")
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    with engine.begin() as conn:
+        # 63 ký tự hex -> từ chối
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(
+                    text("INSERT INTO analytics_subjects (subject_id, updated_at) VALUES (:sid, :ts)"),
+                    {"sid": "a" * 63, "ts": now_iso},
+                )
+        # 65 ký tự hex -> từ chối
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(
+                    text("INSERT INTO analytics_subjects (subject_id, updated_at) VALUES (:sid, :ts)"),
+                    {"sid": "a" * 65, "ts": now_iso},
+                )
+        # 64 ký tự có 'g' (không phải hex) -> từ chối
+        with pytest.raises(IntegrityError):
+            with conn.begin_nested():
+                conn.execute(
+                    text("INSERT INTO analytics_subjects (subject_id, updated_at) VALUES (:sid, :ts)"),
+                    {"sid": ("a" * 63) + "g", "ts": now_iso},
+                )
+        # 64 ký tự hex hợp lệ -> chấp nhận
+        conn.execute(
+            text("INSERT INTO analytics_subjects (subject_id, updated_at) VALUES (:sid, :ts)"),
+            {"sid": "0123456789abcdef" * 4, "ts": now_iso},
+        )
+        cnt = conn.execute(text("SELECT COUNT(*) FROM analytics_subjects")).scalar_one()
+        assert cnt == 1
+    engine.dispose()

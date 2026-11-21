@@ -32,7 +32,7 @@ def upgrade() -> None:
             sa.Column("policy_version", sa.String(32), nullable=True),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.CheckConstraint(
-                "length(subject_id) = 64 AND subject_id GLOB '[0-9a-f]*'",
+                "length(subject_id) = 64 AND subject_id NOT GLOB '*[^0-9a-f]*'",
                 name="ck_analytics_subjects_subject_id_hex64",
             ),
         )
