@@ -32,7 +32,7 @@ export default function SettingsPage() {
       {/* Privacy & Consent Section */}
       <div className="astra-card p-6 space-y-5">
         <h3 className="text-sm font-bold text-[#F7F5FF] flex items-center gap-2">
-          <Shield className="w-4 h-4 text-[#49C8DC]" />
+          <Shield className="w-4 h-4 text-[#6B8CAE]" />
           Quản lý Đồng thuận & Xử lý Dữ liệu Nhạy cảm
         </h3>
 
@@ -46,7 +46,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={dataConsent}
               onChange={(e) => setDataConsent(e.target.checked)}
-              className="accent-[#6457E8] w-4 h-4"
+              className="accent-[#4A6B5D] w-4 h-4"
             />
           </div>
 
@@ -59,7 +59,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={anonymizeCommunity}
               onChange={(e) => setAnonymizeCommunity(e.target.checked)}
-              className="accent-[#6457E8] w-4 h-4"
+              className="accent-[#4A6B5D] w-4 h-4"
             />
           </div>
 
@@ -72,7 +72,7 @@ export default function SettingsPage() {
               type="checkbox"
               checked={analyticsConsent}
               onChange={(e) => setAnalyticsConsent(e.target.checked)}
-              className="accent-[#6457E8] w-4 h-4"
+              className="accent-[#4A6B5D] w-4 h-4"
             />
           </div>
         </div>
@@ -81,7 +81,7 @@ export default function SettingsPage() {
       {/* Data Export & Deletion Controls */}
       <div className="astra-card p-6 space-y-4">
         <h3 className="text-sm font-bold text-[#F7F5FF] flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#FFCB24]" />
+          <Lock className="w-4 h-4 text-[#C98A6B]" />
           Kiểm soát Dữ liệu Cá nhân
         </h3>
 
@@ -92,7 +92,7 @@ export default function SettingsPage() {
           </div>
           <button
             onClick={handleExportData}
-            className="px-4 py-2 rounded-xl bg-[#211B38] text-xs font-semibold text-[#49C8DC] border border-[#49C8DC]/40 hover:bg-[#49C8DC]/10 flex items-center gap-2 flex-shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#211B38] text-xs font-semibold text-[#6B8CAE] border border-[#6B8CAE]/40 hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Xuất dữ liệu</span>
