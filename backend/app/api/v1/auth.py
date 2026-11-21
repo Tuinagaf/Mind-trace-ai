@@ -3,10 +3,10 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.core.config import settings
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.exceptions import AppException, ErrorCode
 from app.core.security import (
-    constant_time_equals,
     generate_csrf_token,
     get_password_hash,
     verify_password,
@@ -73,17 +73,6 @@ def _clear_web_auth_cookies(response: Response) -> None:
     response.delete_cookie(key="refresh_token", path="/api/v1/auth", samesite="lax", secure=is_prod)
     response.delete_cookie(key="session_hint", path="/", samesite="lax", secure=is_prod)
     response.delete_cookie(key="csrf_token", path="/", samesite="lax", secure=is_prod)
-
-
-def _verify_web_csrf(request: Request) -> None:
-    cookie_csrf = request.cookies.get("csrf_token") or ""
-    header_csrf = request.headers.get("X-CSRF-Token") or ""
-    if not cookie_csrf or not header_csrf or not constant_time_equals(cookie_csrf, header_csrf):
-        raise AppException(
-            status_code=403,
-            code=ErrorCode.AUTH_FORBIDDEN,
-            message="CSRF token không hợp lệ hoặc bị thiếu.",
-        )
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -172,7 +161,7 @@ def refresh_token(
 ):
     platform = _get_platform(request)
     if platform == "web":
-        _verify_web_csrf(request)
+        verify_web_csrf(request)
         raw_refresh = request.cookies.get("refresh_token")
         if not raw_refresh:
             raise AppException(
@@ -218,7 +207,7 @@ def logout(
 ):
     platform = _get_platform(request)
     if platform == "web":
-        _verify_web_csrf(request)
+        verify_web_csrf(request)
         raw_refresh = request.cookies.get("refresh_token")
         AuthService.logout_session(db, raw_refresh_token=raw_refresh)
         _clear_web_auth_cookies(response)
