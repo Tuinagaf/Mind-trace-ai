@@ -44,12 +44,12 @@ export default function LoginPage() {
     <div className="min-h-[80vh] flex items-center justify-center p-4">
       <div className="w-full max-w-md astra-card p-8 relative overflow-hidden">
         {/* Glow accent */}
-        <div className="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#6457E8]/30 blur-2xl pointer-events-none" />
+        <div className="absolute -top-12 -right-12 w-36 h-36 rounded-full bg-[#4A6B5D]/30 blur-2xl pointer-events-none" />
 
         <div className="text-center mb-6">
-          <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#6457E8] to-[#FFCB24] p-[1px] mb-3">
+          <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#C98A6B] p-[1px] mb-3">
             <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center">
-              <Sparkles className="w-6 h-6 text-[#FFCB24]" />
+              <Sparkles className="w-6 h-6 text-[#C98A6B]" />
             </div>
           </div>
           <h2 className="text-xl font-extrabold text-[#F7F5FF]">Đăng nhập Mind Trace AI</h2>
@@ -64,7 +64,7 @@ export default function LoginPage() {
 
         {/* Demo Fast Login Pill - chỉ hiển thị ở môi trường không phải production */}
         {process.env.NODE_ENV !== "production" && (
-          <div className="mb-5 p-3 rounded-xl bg-[#211B38]/80 border border-[#6457E8]/40 flex items-center justify-between">
+          <div className="mb-5 p-3 rounded-xl bg-[#211B38]/80 border border-[#4A6B5D]/40 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
               <div>
@@ -75,7 +75,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={handleQuickDemo}
-              className="px-2.5 py-1 rounded-lg bg-[#6457E8] text-white text-[11px] font-medium hover:bg-[#786DF0] transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-[#4A6B5D] text-white text-[11px] font-medium hover:bg-[#786DF0] transition-colors"
             >
               Trải nghiệm nhanh (Demo)
             </button>
@@ -93,7 +93,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="name@example.com"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -101,7 +101,7 @@ export default function LoginPage() {
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="text-xs text-[#A6A0BF] font-medium">Mật khẩu</label>
-              <a href="#" className="text-[11px] text-[#49C8DC] hover:underline">
+              <a href="#" className="text-[11px] text-[#6B8CAE] hover:underline">
                 Quên mật khẩu?
               </a>
             </div>
@@ -113,7 +113,7 @@ export default function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -130,7 +130,7 @@ export default function LoginPage() {
 
         <div className="mt-6 pt-4 border-t border-[#302848] text-center text-xs text-[#A6A0BF]">
           Chưa có tài khoản?{" "}
-          <Link href="/register" className="text-[#FFCB24] font-semibold hover:underline">
+          <Link href="/register" className="text-[#C98A6B] font-semibold hover:underline">
             Đăng ký miễn phí
           </Link>
         </div>
