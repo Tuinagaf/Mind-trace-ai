@@ -119,4 +119,45 @@ describe("Phase 4 Foundation: Warm Daylight Tokens & Vietnamese Copy", () => {
     const bad = btnBlocks.filter((b) => /linear-gradient/i.test(b));
     expect(bad).toEqual([]);
   });
+
+  it("test_no_neon_gradient_in_src", () => {
+    const allowedColors = new Set([
+      "#FAF8F5",
+      "#FFFFFF",
+      "#F3EFE9",
+      "#4A6B5D",
+      "#C98A6B",
+      "#6B8CAE",
+      "#232925",
+      "#646D67",
+      "#E6E1D8",
+    ]);
+    const files = walkFiles(FRONTEND_SRC, [".tsx", ".ts", ".css"]).filter(
+      (f) => !f.includes("__tests__")
+    );
+    const hits: string[] = [];
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf-8");
+      const matches = content.match(/(?:linear|radial)-gradient\([^;]+\)/gi) || [];
+      for (const m of matches) {
+        if (/rgba\(/i.test(m)) {
+          hits.push(`${path.relative(REPO_ROOT, file)}: ${m.slice(0, 60)}`);
+          continue;
+        }
+        const hexes = m.match(/#[0-9A-Fa-f]{6}/g) || [];
+        if (hexes.some((h) => !allowedColors.has(h.toUpperCase()))) {
+          hits.push(`${path.relative(REPO_ROOT, file)}: ${m.slice(0, 60)}`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it("test_warm_daylight_bg_is_solid", () => {
+    const globalsPath = path.join(FRONTEND_SRC, "app", "globals.css");
+    const content = fs.readFileSync(globalsPath, "utf-8");
+    const bgMatch = content.match(/\.warm-daylight-bg[^{]*\{[^}]+\}/g) || [];
+    const hasGrad = bgMatch.some((b) => /(?:linear|radial)-gradient/i.test(b));
+    expect(hasGrad).toBe(false);
+  });
 });
