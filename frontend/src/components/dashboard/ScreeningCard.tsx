@@ -13,7 +13,7 @@ export function ScreeningCard() {
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#49C8DC]/20 text-[#49C8DC]">
+            <div className="p-1.5 rounded-lg bg-[#6B8CAE]/20 text-[#6B8CAE]">
               <ClipboardCheck className="w-4 h-4" />
             </div>
             <div>
@@ -21,7 +21,7 @@ export function ScreeningCard() {
               <p className="text-[11px] text-[#A6A0BF]">Thang đo PHQ-9 & GAD-7 quốc tế</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#49C8DC]/20 text-[#49C8DC] border border-[#49C8DC]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#6B8CAE]/20 text-[#6B8CAE] border border-[#6B8CAE]/40">
             Validated
           </span>
         </div>
@@ -31,12 +31,12 @@ export function ScreeningCard() {
           <div className="p-3.5 rounded-xl bg-[#090813] border border-[#302848] mb-4 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#F7F5FF]">{lastScreening.questionnaireTitle}</span>
-              <span className="text-xs font-bold text-[#FFCB24]">
+              <span className="text-xs font-bold text-[#C98A6B]">
                 {lastScreening.score} / {lastScreening.maxScore}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] px-2 py-0.5 rounded bg-[#FFCB24]/15 text-[#FFCB24] font-medium border border-[#FFCB24]/30">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-[#C98A6B]/15 text-[#C98A6B] font-medium border border-[#C98A6B]/30">
                 {lastScreening.severityLabelVi}
               </span>
               <span className="text-[10px] text-[#716A8E]">Đã làm 2 ngày trước</span>
@@ -54,7 +54,7 @@ export function ScreeningCard() {
               <p className="text-xs font-medium text-[#F7F5FF]">PHQ-9 • Thang Sàng lọc Trầm cảm</p>
               <p className="text-[10px] text-[#716A8E]">9 câu hỏi • ~3 phút hoàn thành</p>
             </div>
-            <span className="text-[10px] text-[#49C8DC] font-medium">Khuyên dùng 2 tuần/lần</span>
+            <span className="text-[10px] text-[#6B8CAE] font-medium">Khuyên dùng 2 tuần/lần</span>
           </div>
 
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#211B38]/60 border border-[#302848]">
