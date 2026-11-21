@@ -39,7 +39,7 @@ def analytics_dbs(tmp_path):
         connect_args={"check_same_thread": False},
     )
     Base.metadata.create_all(bind=app_engine)
-    Base.metadata.create_all(bind=analytics_engine)
+    AnalyticsUserSnapshot.__table__.create(bind=analytics_engine)
 
     AppSession = sessionmaker(autocommit=False, autoflush=False, bind=app_engine)
     AnalyticsSession = sessionmaker(autocommit=False, autoflush=False, bind=analytics_engine)

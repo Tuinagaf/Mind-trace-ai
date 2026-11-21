@@ -45,4 +45,5 @@ class AnalyticsUserSnapshot(Base):
     checkins_count = Column(Integer, default=0, nullable=False)
     screening_severity_band = Column(String(30), nullable=True)  # minimal, mild, moderate, ...
     journal_count = Column(Integer, default=0, nullable=False)
+    policy_version = Column(String(32), nullable=True)
     synced_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
