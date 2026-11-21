@@ -149,7 +149,7 @@ export default function CommunityPage() {
 
       {/* Post Creator Modal */}
       {isPosting && (
-        <div className="astra-card p-6 md:p-8 space-y-4 border-[#6457E8]/60 shadow-glow">
+        <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/60 shadow-glow">
           <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
             <h3 className="text-sm font-bold text-[#F7F5FF]">Tạo bài chia sẻ cộng đồng</h3>
             <button onClick={() => setIsPosting(false)} className="text-[#A6A0BF] hover:text-[#F7F5FF]">
@@ -166,7 +166,7 @@ export default function CommunityPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 placeholder="Ví dụ: Làm sao để cân bằng giữa công việc và gia đình?..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -178,7 +178,7 @@ export default function CommunityPage() {
                 onChange={(e) => setContent(e.target.value)}
                 required
                 placeholder="Chia sẻ trải nghiệm hoặc câu hỏi của bạn với thái độ tôn trọng và xây dựng..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8] resize-none"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
@@ -190,7 +190,7 @@ export default function CommunityPage() {
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   placeholder="Ví dụ: Lo âu, Giấc ngủ, Động lực"
-                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
                 />
               </div>
 
@@ -200,7 +200,7 @@ export default function CommunityPage() {
                   id="anonCheck"
                   checked={isAnonymous}
                   onChange={(e) => setIsAnonymous(e.target.checked)}
-                  className="accent-[#6457E8] rounded cursor-pointer"
+                  className="accent-[#4A6B5D] rounded cursor-pointer"
                 />
                 <label htmlFor="anonCheck" className="text-xs text-[#F7F5FF] font-medium cursor-pointer">
                   Đăng dưới dạng Ẩn danh (Bảo vệ danh tính)
@@ -233,7 +233,7 @@ export default function CommunityPage() {
           <div key={post.id} className="astra-card p-6 space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#211B38] border border-[#6457E8]/40 flex items-center justify-center text-xs font-bold text-[#FFCB24]">
+                <div className="w-8 h-8 rounded-full bg-[#211B38] border border-[#4A6B5D]/40 flex items-center justify-center text-xs font-bold text-[#C98A6B]">
                   {post.authorName.charAt(0)}
                 </div>
                 <div>
@@ -264,7 +264,7 @@ export default function CommunityPage() {
             {/* Tags */}
             <div className="flex flex-wrap gap-1.5">
               {post.tags.map((tag, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#090813] text-[#49C8DC] border border-[#302848]">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#090813] text-[#6B8CAE] border border-[#302848]">
                   #{tag}
                 </span>
               ))}
@@ -286,7 +286,7 @@ export default function CommunityPage() {
                 onClick={() =>
                   setActiveCommentPostId(activeCommentPostId === post.id ? null : post.id)
                 }
-                className="flex items-center gap-1.5 text-[#A6A0BF] hover:text-[#49C8DC] transition-colors"
+                className="flex items-center gap-1.5 text-[#A6A0BF] hover:text-[#6B8CAE] transition-colors"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>{post.commentsCount} bình luận</span>
@@ -302,7 +302,7 @@ export default function CommunityPage() {
                     {post.comments.map((c) => (
                       <div key={c.id} className="p-2.5 rounded-lg bg-[#171329] border border-[#302848] text-xs">
                         <div className="flex justify-between items-center mb-1">
-                          <span className="font-semibold text-[#FFCB24]">{c.authorName}</span>
+                          <span className="font-semibold text-[#C98A6B]">{c.authorName}</span>
                           <span className="text-[10px] text-[#716A8E]">{formatDateVi(c.createdAt)}</span>
                         </div>
                         <p className="text-[#A6A0BF] leading-relaxed">{c.content}</p>
@@ -320,7 +320,7 @@ export default function CommunityPage() {
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="Viết lời nhắn gửi ấm áp..."
-                    className="flex-1 bg-[#171329] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                    className="flex-1 bg-[#171329] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
                   />
                   <button
                     onClick={() => handleAddComment(post.id)}
@@ -373,14 +373,14 @@ export default function CommunityPage() {
                   ].map((reason, idx) => (
                     <label
                       key={idx}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-[#090813] border border-[#302848] text-xs text-[#F7F5FF] cursor-pointer hover:border-[#6457E8]"
+                      className="flex items-center gap-2 p-2.5 rounded-xl bg-[#090813] border border-[#302848] text-xs text-[#F7F5FF] cursor-pointer hover:border-[#4A6B5D]"
                     >
                       <input
                         type="radio"
                         name="report"
                         value={reason}
                         onChange={(e) => setReportReason(e.target.value)}
-                        className="accent-[#6457E8]"
+                        className="accent-[#4A6B5D]"
                       />
                       <span>{reason}</span>
                     </label>
