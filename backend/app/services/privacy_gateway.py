@@ -148,8 +148,14 @@ class PrivacyGateway:
         )
         sent_fields = ["message"]
 
-        # (4) Ẩn định danh
+        # (4) Ẩn định danh (quét gốc trước để ghi nhận detected_types, không dùng để chặn)
         known_names = _get_known_names(db, user_id)
+        original_detected: List[str] = list(scan(message, known_names=known_names))
+        for ctx_item in selected_context:
+            for item_type in scan(ctx_item, known_names=known_names):
+                if item_type not in original_detected:
+                    original_detected.append(item_type)
+
         redacted_message = redact(message, known_names=known_names)
         redacted_context = [redact(item, known_names=known_names) for item in selected_context]
 
@@ -210,6 +216,7 @@ class PrivacyGateway:
                 task_type="chat",
                 provider=provider_name,
                 status=audit_status,
+                detected_types=original_detected or None,
                 sent_fields=sent_fields,
             )
             return GatewayChatResult(
@@ -230,6 +237,7 @@ class PrivacyGateway:
             task_type="chat",
             provider=active_provider.name,
             status="ok",
+            detected_types=original_detected or None,
             sent_fields=sent_fields,
         )
         return GatewayChatResult(

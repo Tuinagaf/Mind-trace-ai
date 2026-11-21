@@ -377,3 +377,76 @@ def test_gemini_stub_refuses_without_explicit_enable():
     stub = GeminiStubProvider(gemini_enabled=True)
     with pytest.raises(NotImplementedError):
         stub.generate(task_type="chat", prompt="Xin chào", context=[])
+
+
+def test_audit_records_detected_types_from_original_input(gateway_db):
+    from app.models.models import AIGatewayAudit
+    from app.services.privacy_gateway import PrivacyGateway
+
+    db, user = gateway_db
+    provider = _CountingMockProvider()
+    res = PrivacyGateway.process_chat(
+        db=db,
+        user_id=user.id,
+        message="Liên hệ mình qua SĐT 0912345678 hoặc email synth.audit@example.com nhé.",
+        request_id="req-audit-detected-types",
+        provider=provider,
+    )
+    assert res.status == "ok"
+    assert provider.calls == 1
+    audit = (
+        db.query(AIGatewayAudit)
+        .filter(AIGatewayAudit.request_id == "req-audit-detected-types")
+        .first()
+    )
+    assert audit is not None
+    assert "phone" in (audit.detected_types or "")
+    assert "email" in (audit.detected_types or "")
+
+
+def test_audit_records_name_only_when_in_known_names(gateway_db):
+    from app.models.models import AIGatewayAudit
+    from app.services.privacy_gateway import PrivacyGateway
+
+    db, user = gateway_db
+    provider = _CountingMockProvider()
+    res = PrivacyGateway.process_chat(
+        db=db,
+        user_id=user.id,
+        message="Hôm nay Nguyễn Văn An thấy hơi mệt.",
+        request_id="req-audit-name-only",
+        provider=provider,
+    )
+    assert res.status == "ok"
+    assert provider.calls == 1
+    audit = (
+        db.query(AIGatewayAudit)
+        .filter(AIGatewayAudit.request_id == "req-audit-name-only")
+        .first()
+    )
+    assert audit is not None
+    assert "name" in (audit.detected_types or "")
+
+
+def test_audit_clean_message_has_empty_detected_types(gateway_db):
+    from app.models.models import AIGatewayAudit
+    from app.services.privacy_gateway import PrivacyGateway
+
+    db, user = gateway_db
+    provider = _CountingMockProvider()
+    res = PrivacyGateway.process_chat(
+        db=db,
+        user_id=user.id,
+        message="Hôm nay thời tiết rất dễ chịu.",
+        request_id="req-audit-clean",
+        provider=provider,
+    )
+    assert res.status == "ok"
+    assert provider.calls == 1
+    audit = (
+        db.query(AIGatewayAudit)
+        .filter(AIGatewayAudit.request_id == "req-audit-clean")
+        .first()
+    )
+    assert audit is not None
+    assert audit.detected_types is None
