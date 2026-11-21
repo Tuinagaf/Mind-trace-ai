@@ -98,9 +98,7 @@
 }
 
 .gradient-text-gold {
-  background: linear-gradient(135deg, #C98A6B 0%, #FFD700 50%, #FFA500 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #9A5D3F;
 }
 
 .gradient-text-purple {
