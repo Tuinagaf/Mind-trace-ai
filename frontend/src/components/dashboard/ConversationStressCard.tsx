@@ -25,7 +25,7 @@ export function ConversationStressCard({ data }: ConversationStressCardProps) {
     <div className="astra-card p-6">
       <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-[#49C8DC]/20 text-[#49C8DC]">
+          <div className="p-1.5 rounded-lg bg-[#6B8CAE]/20 text-[#6B8CAE]">
             <MessageSquareHeart className="w-4 h-4" />
           </div>
           <div>
