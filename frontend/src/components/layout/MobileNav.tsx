@@ -55,7 +55,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
       <div className="relative w-72 bg-[#090813] border-r border-[#302848] h-full flex flex-col z-10 p-4">
         <div className="flex items-center justify-between pb-4 border-b border-[#302848]">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#FFCB24]" />
+            <Sparkles className="w-5 h-5 text-[#C98A6B]" />
             <span className="font-bold text-sm tracking-wider text-[#F7F5FF]">MIND TRACE AI</span>
           </div>
           <button onClick={onClose} className="p-1.5 text-[#A6A0BF] hover:text-[#F7F5FF]">
@@ -75,11 +75,11 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40"
+                    ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40"
                     : "text-[#A6A0BF] hover:bg-[#171329] hover:text-[#F7F5FF]"
                 )}
               >
-                <Icon className={cn("w-4 h-4", isActive ? "text-[#6457E8]" : "text-[#716A8E]")} />
+                <Icon className={cn("w-4 h-4", isActive ? "text-[#4A6B5D]" : "text-[#716A8E]")} />
                 <span>{link.name}</span>
               </Link>
             );
