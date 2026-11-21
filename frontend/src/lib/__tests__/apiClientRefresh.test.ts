@@ -153,7 +153,7 @@ describe("apiClient refresh single-flight, CSRF & logout dispatch", () => {
   });
 
   it("attaches X-CSRF-Token from csrf_token cookie on POST, PATCH, and DELETE requests", async () => {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
       status: 200,
       json: async () => ({ success: true, data: { ok: true } }),
     }));
