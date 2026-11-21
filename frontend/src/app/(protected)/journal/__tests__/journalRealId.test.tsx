@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -36,6 +36,7 @@ const SERVER_UUID = "11111111-2222-4333-8444-555555555555";
 
 describe("JournalPage server ID usage", () => {
   beforeEach(() => {
+    cleanup();
     vi.clearAllMocks();
     mockGet.mockResolvedValue({ items: [], next_cursor: null });
     mockPost.mockResolvedValue({
@@ -65,7 +66,7 @@ describe("JournalPage server ID usage", () => {
     await waitFor(() => expect(screen.getByText("Tiêu đề test")).toBeTruthy());
 
     // Bấm xóa để kiểm tra ID đang giữ trong state
-    fireEvent.click(screen.getByTitle("Xóa bài"));
+    fireEvent.click(screen.getAllByTitle("Xóa bài")[0]);
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(`/journals/${SERVER_UUID}`));
   });
 
@@ -77,7 +78,7 @@ describe("JournalPage server ID usage", () => {
     fireEvent.click(screen.getByText("Xuất bản bài viết"));
 
     await waitFor(() => expect(screen.getByText("Tiêu đề test")).toBeTruthy());
-    fireEvent.click(screen.getByTitle("Xóa bài"));
+    fireEvent.click(screen.getAllByTitle("Xóa bài")[0]);
 
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(`/journals/${SERVER_UUID}`));
   });
@@ -90,9 +91,9 @@ describe("JournalPage server ID usage", () => {
     fireEvent.click(screen.getByText("Xuất bản bài viết"));
 
     await waitFor(() => expect(screen.getByText("Tiêu đề test")).toBeTruthy());
-    fireEvent.click(screen.getByTitle("Chỉnh sửa"));
+    fireEvent.click(screen.getAllByTitle("Chỉnh sửa")[0]);
     fireEvent.change(container.querySelector("form input[type='text']")!, { target: { value: "Tiêu đề đã sửa" } });
-    fireEvent.click(screen.getByText("Cập nhật bài viết"));
+    fireEvent.click(container.querySelector("form button[type='submit']")!);
 
     await waitFor(() => expect(mockPatch).toHaveBeenCalledWith(`/journals/${SERVER_UUID}`, expect.any(Object)));
   });

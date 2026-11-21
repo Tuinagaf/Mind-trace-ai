@@ -192,12 +192,13 @@ export default function JournalPage() {
 
     let savedRemote = false;
 
+    let createdEntry: any = null;
     try {
       if (editingId) {
         await apiClient.patch(`/journals/${editingId}`, payload);
         savedRemote = true;
       } else {
-        await apiClient.post("/journals", payload);
+        createdEntry = await apiClient.post<any>("/journals", payload);
         savedRemote = true;
       }
     } catch (err) {
@@ -229,17 +230,18 @@ export default function JournalPage() {
         )
       );
       setFeedbackMsg("Cập nhật bài nhật ký thành công.");
-    } else {
+    } else if (savedRemote && createdEntry?.id) {
+      // Dùng đúng UUID từ server; không tự sinh ID tạm phía client cho thực thể lưu server
       const newEntry: JournalEntry = {
-        id: "j_" + Date.now(),
-        title,
-        content,
-        moodTag,
-        moodScore,
-        tags: tagsArray.length > 0 ? tagsArray : ["Nhật ký"],
-        isPrivate,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        id: createdEntry.id,
+        title: createdEntry.title ?? title,
+        content: createdEntry.content ?? content,
+        moodTag: createdEntry.mood_tag ?? moodTag,
+        moodScore: createdEntry.mood_score ?? moodScore,
+        tags: createdEntry.tags ?? (tagsArray.length > 0 ? tagsArray : ["Nhật ký"]),
+        isPrivate: createdEntry.is_private ?? isPrivate,
+        createdAt: createdEntry.created_at ?? new Date().toISOString(),
+        updatedAt: createdEntry.updated_at ?? new Date().toISOString(),
       };
       setEntries([newEntry, ...entries]);
       setFeedbackMsg("Đã lưu bài viết nhật ký mới.");
