@@ -21,6 +21,7 @@ def validate_production_startup(
     audit_hash_key: str = "",
     ai_provider: str = "mock",
     gemini_enabled: bool = False,
+    gemini_d04_approved: bool = False,
     today: str | None = None,
 ) -> None:
     """Kiểm tra điều kiện bắt buộc khi khởi động."""
@@ -29,9 +30,14 @@ def validate_production_startup(
 
     normalized_env = (env or "").strip().lower()
     if normalized_env != "production":
+        if gemini_enabled and not gemini_d04_approved:
+            logger.warning("GEMINI_ENABLED=true nhưng GEMINI_D04_APPROVED=false (chỉ cảnh báo ở dev).")
         if not (audit_hash_key or "").strip():
             logger.warning("AUDIT_HASH_KEY chưa được cấu hình (chỉ dùng cho môi trường dev).")
         return
+
+    if gemini_enabled and not gemini_d04_approved:
+        raise RuntimeError("ENV=production từ chối khởi động khi GEMINI_ENABLED=true mà GEMINI_D04_APPROVED=false.")
 
     if not (audit_hash_key or "").strip():
         raise RuntimeError("ENV=production bắt buộc phải cấu hình AUDIT_HASH_KEY cho ai_gateway_audit.")
@@ -78,4 +84,5 @@ def validate_startup(settings_obj: Any) -> None:
         audit_hash_key=getattr(settings_obj, "AUDIT_HASH_KEY", ""),
         ai_provider=getattr(settings_obj, "AI_PROVIDER", "mock"),
         gemini_enabled=bool(getattr(settings_obj, "GEMINI_ENABLED", False)),
+        gemini_d04_approved=bool(getattr(settings_obj, "GEMINI_D04_APPROVED", False)),
     )

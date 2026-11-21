@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     AI_MODEL_NAME: str = "gemini-1.5-flash"
     AI_STRESS_SCORING_ENABLED: bool = False
     GEMINI_ENABLED: bool = False
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-1.5-flash"
+    GEMINI_D04_APPROVED: bool = False
+    GEMINI_CONNECT_TIMEOUT: float = 5.0
+    GEMINI_READ_TIMEOUT: float = 20.0
+    GEMINI_MAX_OUTPUT_TOKENS: int = 512
     AI_GATEWAY_MAX_CONTEXT_RECORDS: int = 5
     AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
