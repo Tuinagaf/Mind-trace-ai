@@ -623,7 +623,15 @@
 > - **Thiếu consent `ai_sharing`:** không gọi provider, trả phản hồi an toàn không dùng AI (nội dung cố định tiếng Việt).
 > - **Phát hiện khủng hoảng:** trả nội dung an toàn cố định và hotlines từ `GET /api/v1/app/config`, không gọi provider.
 > - **Quét phát hiện định danh còn sót sau ẩn định danh:** không gọi provider, không trả `422`; trả phản hồi an toàn cố định với HTTP `200`, đồng thời ghi sự kiện vào `ai_gateway_audit` kèm loại phát hiện (không lưu giá trị).
-> - **Provider mặc định:** provider giả (`mock`) là mặc định (`AI_PROVIDER=mock`); provider Gemini chưa được triển khai (`NotImplementedError`, từ chối khởi động nếu `AI_PROVIDER=gemini` khi `GEMINI_ENABLED=false`). Contract không lộ tên nhà cung cấp cho client.
+> - **Provider mặc định:** provider giả (`mock`) là mặc định (`AI_PROVIDER=mock`).
+> - **Provider Gemini (qua REST `httpx`, chỉ gọi từ `privacy_gateway`):**
+>   - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent` (`GEMINI_MODEL` lấy từ config, mặc định `gemini-1.5-flash`).
+>   - Xác thực: `GEMINI_API_KEY` đi trong header `x-goog-api-key` (không đưa khóa vào URL, body hay log).
+>   - Timeout & giới hạn: `connect = 5s`, `read = 20s`; `maxOutputTokens = 512` (cấu hình được).
+>   - **Retry: TẮT** — lỗi mạng, timeout, 4xx/5xx đều **không** retry.
+>   - Payload gửi đi chỉ chứa chuỗi đã qua bước 4–5 của `privacy_gateway`; không gửi `user_id`, email, tên, SĐT hay trường ngoài nội dung đã ẩn danh. Phản hồi từ Gemini đi qua bước 7 (hậu xử lý) trước khi trả về.
+>   - Lỗi HTTP 4xx/5xx và lỗi mạng/timeout: trả phản hồi an toàn cố định tiếng Việt, `ai_gateway_audit.status = provider_error`, không lộ thông báo lỗi của Google. Riêng HTTP `429` (hết hạn mức): trả phản hồi an toàn riêng cố định, `ai_gateway_audit.status = provider_quota`.
+>   - Điều kiện bật: `GEMINI_ENABLED=true` **và** `D-04` đã có kết luận `"được phép gửi dữ liệu tổng hợp"` (tài liệu quy định; config không tự kiểm `D-04`). Contract không lộ tên nhà cung cấp cho client.
 
 ### 8.1. Phân tích cảm xúc từ văn bản `[Đang có]`
 
@@ -805,3 +813,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-21 | `v1.1-draft-18` | Backend Team  | **Siết chặt CSRF cho Web (D-31):** mọi request ghi có `X-Client-Platform` không phải `ios`/`android` (thiếu/lạ coi là `web`, fail-closed) bắt buộc phải có cookie phiên và `X-CSRF-Token` khớp `csrf_token`; thiếu cookie phiên → `403 AUTH_FORBIDDEN`. |
 | 2026-11-21 | `v1.1-draft-19` | Backend Team  | **Hạ tầng Phase 1C-b:** chốt rate limit `/api/v1/auth/*` (10 req/phút/IP, chỉ tin `X-Forwarded-For` khi IP socket thuộc `TRUSTED_PROXY_IPS`, không khóa tài khoản theo số lần sai) và `/api/v1/ai/*` (20 req/phút/user) với `429 RATE_LIMIT_EXCEEDED` + `Retry-After` (Redis ở prod, memory ở dev); `GET /api/v1/app/config` (`hotlines_verified=false` chặn khởi động production trừ khi `ALLOW_UNVERIFIED_HOTLINES=true`); `POST /api/v1/devices/register` (`201`, idempotent theo `push_token`) & `DELETE /api/v1/devices/{device_id}` (`204`, `404` nếu không phải chủ sở hữu). |
 | 2026-11-21 | `v1.1-draft-20` | Backend Team  | **Privacy Gateway (`Phase 2`, Tầng B — chờ duyệt):** mọi lời gọi AI đi qua pipeline 8 bước của `privacy_gateway` (kiểm consent `ai_sharing`, kiểm khủng hoảng cục bộ trước provider, ngữ cảnh tối thiểu mặc định tối đa `5` bản ghi gần nhất trong cửa sổ `14` ngày, ẩn định danh, quét lại định danh còn sót, gọi provider, hậu xử lý loại định danh lặp lại, audit không chứa nội dung); nếu quét còn sót định danh thì trả phản hồi an toàn cố định HTTP `200` (không trả `422`, không gọi provider) và ghi loại phát hiện vào `ai_gateway_audit` (không giá trị); `mock` là provider mặc định, Gemini chưa triển khai. |
+| 2026-11-21 | `v1.1-draft-21` | Backend Team  | **Gemini REST Provider (`Phase 2b`, Tầng B — chờ duyệt):** gọi REST trực tiếp bằng `httpx` tới `POST .../models/{GEMINI_MODEL}:generateContent` (mặc định `gemini-1.5-flash`) qua `privacy_gateway`; khóa trong header `x-goog-api-key`; timeout `connect 5s / read 20s`, `maxOutputTokens = 512`, tắt retry; lỗi mạng/4xx/5xx trả phản hồi an toàn cố định (`provider_error`), riêng `429` trả phản hồi an toàn riêng (`provider_quota`); chỉ bật khi `GEMINI_ENABLED=true` và `D-04` cho phép gửi dữ liệu tổng hợp. |
