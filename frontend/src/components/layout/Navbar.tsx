@@ -128,7 +128,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* Crisis Hotline Button */}
           <button
             onClick={() => setShowCrisisModal(true)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#C98A6B] text-[#9A5D3F] text-xs font-semibold hover:bg-[#E6E1D8] transition-all"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#9A5D3F] text-[#9A5D3F] text-xs font-semibold hover:bg-[#E6E1D8] transition-all"
           >
             <PhoneCall className="w-3.5 h-3.5 animate-pulse" />
             <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>

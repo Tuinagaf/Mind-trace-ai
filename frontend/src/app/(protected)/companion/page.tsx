@@ -197,14 +197,14 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
 
       {/* Persistent Crisis Help Banner if triggered */}
       {hasCrisisTrigger && (
-        <div className="p-3 rounded-xl bg-[#FF4D8D]/20 border border-[#FF4D8D] flex items-center justify-between text-xs text-[#232925]">
+        <div className="p-3 rounded-xl bg-[#F3EFE9] border-2 border-[#9A5D3F] flex items-center justify-between text-xs text-[#232925]">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#FF4D8D] animate-bounce" />
+            <ShieldAlert className="w-4 h-4 text-[#9A5D3F] animate-bounce" />
             <span>Bạn đang trong giai đoạn khó khăn? Đừng ngại liên hệ người giúp đỡ:</span>
           </div>
           <a
             href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-            className="px-3 py-1 rounded-lg bg-[#FF4D8D] text-white font-bold text-xs flex items-center gap-1"
+            className="px-3 py-1 rounded-lg bg-[#9A5D3F] text-white font-bold text-xs flex items-center gap-1"
           >
             <PhoneCall className="w-3.5 h-3.5" />
             <span>{CRISIS_HOTLINE_VI.phone}</span>
@@ -234,7 +234,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
               <div
                 className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
                   msg.isCrisisAlert
-                    ? "bg-[#FF4D8D]/15 border-2 border-[#FF4D8D] text-[#232925]"
+                    ? "bg-[#F3EFE9] border-2 border-[#9A5D3F] text-[#232925]"
                     : isUser
                     ? "bg-[#4A6B5D] text-white rounded-tr-none"
                     : "bg-[#FFFFFF] border border-[#E6E1D8] text-[#232925] rounded-tl-none"
