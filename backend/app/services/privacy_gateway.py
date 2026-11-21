@@ -178,11 +178,13 @@ class PrivacyGateway:
             )
 
         # (6) Gọi provider
-        active_provider = provider or create_ai_provider(
-            ai_provider=settings.AI_PROVIDER,
-            gemini_enabled=settings.GEMINI_ENABLED,
-        )
+        provider_name = provider.name if provider is not None else settings.AI_PROVIDER
         try:
+            active_provider = provider or create_ai_provider(
+                ai_provider=settings.AI_PROVIDER,
+                gemini_enabled=settings.GEMINI_ENABLED,
+            )
+            provider_name = active_provider.name
             raw_reply = active_provider.generate(
                 task_type="chat",
                 prompt=redacted_message,
@@ -197,7 +199,7 @@ class PrivacyGateway:
             logger.error(
                 "ai_gateway_provider_error request_id=%s provider=%s status=%s exc_type=%s",
                 request_id or "unknown",
-                active_provider.name,
+                provider_name,
                 audit_status,
                 type(exc).__name__,
             )
@@ -206,7 +208,7 @@ class PrivacyGateway:
                 request_id=request_id,
                 user_id=user_id,
                 task_type="chat",
-                provider=active_provider.name,
+                provider=provider_name,
                 status=audit_status,
                 sent_fields=sent_fields,
             )
@@ -214,7 +216,7 @@ class PrivacyGateway:
                 reply=safe_err_reply,
                 status=audit_status,
                 http_status=200,
-                provider_name=active_provider.name,
+                provider_name=provider_name,
             )
 
         # (7) Hậu xử lý: loại định danh bị lặp lại
