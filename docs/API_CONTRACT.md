@@ -610,7 +610,20 @@
 
 ## 8. Nhóm Trí Tuệ Nhân Tạo (`/api/v1/ai`)
 
-> Mọi lời gọi AI bên ngoài đi qua `privacy_gateway` ở Backend. Dữ liệu gửi đi đã được ẩn định danh. Contract không lộ tên nhà cung cấp cho client.
+> Mọi lời gọi AI đi qua `privacy_gateway` ở Backend. Thứ tự xử lý bắt buộc:
+> 1. Kiểm consent `ai_sharing`.
+> 2. Kiểm khủng hoảng cục bộ.
+> 3. Chọn ngữ cảnh tối thiểu (giới hạn số bản ghi, cửa sổ thời gian).
+> 4. Ẩn định danh.
+> 5. Kiểm lại bằng bộ quét.
+> 6. Gọi provider.
+> 7. Hậu xử lý (loại định danh bị lặp lại).
+> 8. Ghi audit không chứa nội dung (`ai_gateway_audit`).
+>
+> - **Thiếu consent `ai_sharing`:** không gọi provider, trả phản hồi an toàn không dùng AI (nội dung cố định tiếng Việt).
+> - **Phát hiện khủng hoảng:** trả nội dung an toàn cố định và hotlines từ `GET /api/v1/app/config`, không gọi provider.
+> - **Quét phát hiện định danh còn sót sau ẩn định danh:** chặn request, trả `422 VALIDATION_ERROR` hoặc phản hồi an toàn, không gửi tới provider.
+> - **Provider mặc định:** provider giả (`mock`) là mặc định (`AI_PROVIDER=mock`); provider Gemini chưa được triển khai (`NotImplementedError`, từ chối khởi động nếu `AI_PROVIDER=gemini` khi `GEMINI_ENABLED=false`). Contract không lộ tên nhà cung cấp cho client.
 
 ### 8.1. Phân tích cảm xúc từ văn bản `[Đang có]`
 
@@ -791,3 +804,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-21 | `v1.1-draft-17` | Backend Team  | **Phạm vi CSRF cho toàn bộ endpoint ghi:** áp dụng kiểm tra `X-CSRF-Token` (khớp cookie `csrf_token`, sai/thiếu trả `403 AUTH_FORBIDDEN`) cho mọi method ghi (`POST`, `PUT`, `PATCH`, `DELETE`) từ Web khi có phiên cookie (`refresh_token`, `csrf_token` hoặc `session_hint`); ngoại trừ `/auth/login`, `/auth/register`; không áp dụng cho Mobile (`ios`/`android`). |
 | 2026-11-21 | `v1.1-draft-18` | Backend Team  | **Siết chặt CSRF cho Web (D-31):** mọi request ghi có `X-Client-Platform` không phải `ios`/`android` (thiếu/lạ coi là `web`, fail-closed) bắt buộc phải có cookie phiên và `X-CSRF-Token` khớp `csrf_token`; thiếu cookie phiên → `403 AUTH_FORBIDDEN`. |
 | 2026-11-21 | `v1.1-draft-19` | Backend Team  | **Hạ tầng Phase 1C-b:** chốt rate limit `/api/v1/auth/*` (10 req/phút/IP, chỉ tin `X-Forwarded-For` khi IP socket thuộc `TRUSTED_PROXY_IPS`, không khóa tài khoản theo số lần sai) và `/api/v1/ai/*` (20 req/phút/user) với `429 RATE_LIMIT_EXCEEDED` + `Retry-After` (Redis ở prod, memory ở dev); `GET /api/v1/app/config` (`hotlines_verified=false` chặn khởi động production trừ khi `ALLOW_UNVERIFIED_HOTLINES=true`); `POST /api/v1/devices/register` (`201`, idempotent theo `push_token`) & `DELETE /api/v1/devices/{device_id}` (`204`, `404` nếu không phải chủ sở hữu). |
+| 2026-11-21 | `v1.1-draft-20` | Backend Team  | **Privacy Gateway (`Phase 2`, Tầng B — chờ duyệt):** mọi lời gọi AI đi qua pipeline 8 bước của `privacy_gateway` (kiểm consent `ai_sharing`, kiểm khủng hoảng cục bộ trước provider, ngữ cảnh tối thiểu, ẩn định danh, quét lại định danh còn sót, gọi provider, hậu xử lý loại định danh lặp lại, audit không chứa nội dung); `mock` là provider mặc định, Gemini chưa triển khai. |
