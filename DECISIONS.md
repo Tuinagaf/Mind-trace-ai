@@ -206,3 +206,8 @@
 ### D-05 (Bổ sung): Quy tắc xác minh đường dây nóng khẩn cấp (`hotlines_verified`)
 - `hotlines_verified=true` bắt buộc kèm `verified_source` (tên nguồn chính thức) và `verified_on` (`YYYY-MM-DD`); thiếu một trong hai → `ENV=production` từ chối khởi động.
 - `ALLOW_UNVERIFIED_HOTLINES=true` chỉ dành cho bản thử nội bộ, không bao giờ dùng trên bản phát hành cho người dùng thật, và bắt buộc kèm ngày hết hiệu lực `ALLOW_UNVERIFIED_HOTLINES_UNTIL=YYYY-MM-DD`. Sau ngày đó, `ENV=production` từ chối khởi động dù cờ được đặt.
+
+### D-32: Rate Limit, Redis & Startup Checks (Phase 1C-b — Chờ duyệt)
+- **Rate Limit:** `/api/v1/auth/*` giới hạn 10 req/phút theo IP (chỉ lấy `X-Forwarded-For` khi IP socket thuộc `TRUSTED_PROXY_IPS`, không khóa tài khoản theo số lần sai); `/api/v1/ai/*` giới hạn 20 req/phút theo `user_id` đã băm (`SHA-256`) sau `get_current_user`. Vượt ngưỡng trả `429 RATE_LIMIT_EXCEEDED` kèm header `Retry-After`.
+- **Redis (D-02):** Dùng `RedisRateLimiter` (INCR + EXPIRE nguyên tử) ở `production`; service `redis` trong `docker-compose.yml` dùng `requirepass` từ biến môi trường và không mở port ra host. `ENV=development` fallback sang `MemoryRateLimiter` kèm cảnh báo.
+- **Startup Check:** `ENV=production` từ chối khởi động (`RuntimeError`) nếu thiếu `REDIS_URL`, hoặc `hotlines_verified=false` (trừ khi có `ALLOW_UNVERIFIED_HOTLINES=true` chưa quá hạn `ALLOW_UNVERIFIED_HOTLINES_UNTIL`), hoặc `hotlines_verified=true` nhưng thiếu `verified_source`/`verified_on`. Trạng thái: **Chờ duyệt**.
