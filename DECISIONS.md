@@ -177,8 +177,10 @@
 
 - **Trạng thái:** Chờ duyệt
 - **Single-flight refresh (`apiClient.ts`):** Khi có phiên (`inMemoryAccessToken` hoặc `session_hint=1`) và gặp `401 AUTH_UNAUTHORIZED`, `apiClient` gộp các request đồng thời vào một `refreshInFlight` promise duy nhất gọi `POST /api/v1/auth/refresh` (`credentials: "include"` + `X-CSRF-Token`), rồi retry mỗi request gốc tối đa 1 lần.
-- **Xử lý lỗi refresh:** Nếu `/auth/refresh` trả `401 AUTH_TOKEN_REUSED` hoặc `AUTH_UNAUTHORIZED`, xóa access token trong bộ nhớ và dispatch sự kiện `mindtrace:auth-logout` để `AuthContext` chuyển về `/login`. Nếu lỗi mạng hoặc `5xx`, giữ nguyên phiên và ném lỗi gốc để UI hiển thị.
-- **Hành vi F5 mới (`AuthContext.tsx`):** Không lưu token trong `localStorage`/`sessionStorage`; access token chỉ giữ trong bộ nhớ. Khi mount (hoặc F5), `AuthContext` gọi `POST /auth/refresh` trước để lấy access token mới từ cookie `HttpOnly`, sau đó gọi `GET /auth/me` khôi phục phiên mà không cần đăng nhập lại (thay thế giới hạn F5 tạm của `D-19`).
+- **Đồng bộ Refresh xuyên tab (Cross-tab Web Locks & BroadcastChannel):** Logic refresh được bọc qua Web Locks API `navigator.locks.request('mindtrace-refresh', { mode: 'exclusive' })`. Khi tab nhận được lock, nếu access token trong bộ nhớ đã được làm mới (so với trước khi chờ lock), tab tái sử dụng ngay token này mà không gọi lại backend. Sau khi refresh thành công, tab phát thông điệp qua `BroadcastChannel('mindtrace-auth')` để tất cả các tab khác cập nhật access token in-memory.
+- **Xử lý lỗi refresh & đồng bộ đăng xuất:** Nếu `/auth/refresh` trả `401 AUTH_TOKEN_REUSED` hoặc `AUTH_UNAUTHORIZED`, xóa access token trong bộ nhớ, phát sự kiện logout qua `BroadcastChannel` và dispatch `mindtrace:auth-logout` để toàn bộ các tab đồng thời chuyển về `/login`. Nếu lỗi mạng hoặc `5xx`, giữ nguyên phiên và ném lỗi gốc để UI hiển thị.
+- **Cơ chế Fallback:** Khi trình duyệt không hỗ trợ `navigator.locks`, hệ thống tự động fallback sử dụng phối hợp `BroadcastChannel` kết hợp cơ chế single-flight in-tab.
+- **Hành vi F5 mới (`AuthContext.tsx`):** Không lưu token trong `localStorage`/`sessionStorage`; access token chỉ giữ trong bộ nhớ. Khi mount (hoặc F5), `AuthContext` gọi `POST /auth/refresh` (được định tuyến qua cơ chế đồng bộ xuyên tab) để lấy access token mới từ cookie `HttpOnly`, sau đó gọi `GET /auth/me` khôi phục phiên mà không cần đăng nhập lại (thay thế giới hạn F5 tạm của `D-19`).
 
 ## D-31: Phạm vi CSRF trên toàn bộ endpoint ghi (`1C-a`)
 
