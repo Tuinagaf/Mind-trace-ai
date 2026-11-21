@@ -260,7 +260,7 @@ export default function ScreeningPage() {
       {/* Page Header */}
       <div className="border-b border-[#302848] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[#49C8DC] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-[#6B8CAE] text-xs font-semibold mb-1">
             <ClipboardList className="w-4 h-4" />
             <span>BỘ CÔNG CỤ SÀNG LỌC TÂM LÝ CHUẨN HÓA</span>
           </div>
@@ -275,7 +275,7 @@ export default function ScreeningPage() {
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30"
-                : "bg-[#FFCB24]/10 text-[#FFCB24] border-[#FFCB24]/30"
+                : "bg-[#C98A6B]/10 text-[#C98A6B] border-[#C98A6B]/30"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -285,8 +285,8 @@ export default function ScreeningPage() {
       </div>
 
       {/* Clinical Disclaimer Banner */}
-      <div className="p-4 rounded-2xl bg-[#211B38]/80 border border-[#FFCB24]/40 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#FFCB24] flex-shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-[#211B38]/80 border border-[#C98A6B]/40 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#A6A0BF] leading-relaxed">
           <p className="font-semibold text-[#F7F5FF] mb-0.5">NGUYÊN TẮC BẢO MẬT & GIỚI HẠN Y KHOA:</p>
           Các thang đo PHQ-9 và GAD-7 phục vụ mục đích sàng lọc hỗ trợ theo dõi cảm xúc cá nhân, <strong>tuyệt đối không thay thế cho chẩn đoán y khoa chính thức</strong> bởi bác sĩ chuyên khoa tâm thần. AI trên nền tảng không bao giờ can thiệp làm thay đổi thang điểm chuẩn tắc.
@@ -300,7 +300,7 @@ export default function ScreeningPage() {
             <h2 className="text-sm font-bold text-[#F7F5FF]">Danh sách bài trắc nghiệm sàng lọc sẵn có:</h2>
             <Link
               href="/history"
-              className="text-xs text-[#6457E8] hover:text-[#49C8DC] flex items-center gap-1 transition-colors"
+              className="text-xs text-[#4A6B5D] hover:text-[#6B8CAE] flex items-center gap-1 transition-colors"
             >
               <History className="w-3.5 h-3.5" />
               <span>Xem lịch sử bài test đã làm</span>
@@ -312,7 +312,7 @@ export default function ScreeningPage() {
             <div className="astra-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#6457E8]/20 text-[#6457E8] border border-[#6457E8]/40">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
                     Thang PHQ-9
                   </span>
                   <span className="text-xs text-[#716A8E]">9 câu hỏi • ~3 phút</span>
@@ -321,7 +321,7 @@ export default function ScreeningPage() {
                 <p className="text-xs text-[#A6A0BF] leading-relaxed mb-4">
                   {PHQ9_QUESTIONNAIRE.description}
                 </p>
-                <div className="text-[11px] text-[#49C8DC] bg-[#49C8DC]/10 p-2.5 rounded-lg border border-[#49C8DC]/20 mb-4">
+                <div className="text-[11px] text-[#6B8CAE] bg-[#6B8CAE]/10 p-2.5 rounded-lg border border-[#6B8CAE]/20 mb-4">
                   Khuyến nghị chu kỳ: Làm định kỳ 2 tuần một lần để theo dõi biến động cảm xúc.
                 </div>
               </div>
@@ -338,7 +338,7 @@ export default function ScreeningPage() {
             <div className="astra-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#49C8DC]/20 text-[#49C8DC] border border-[#49C8DC]/40">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#6B8CAE]/20 text-[#6B8CAE] border border-[#6B8CAE]/40">
                     Thang GAD-7
                   </span>
                   <span className="text-xs text-[#716A8E]">7 câu hỏi • ~2 phút</span>
@@ -369,7 +369,7 @@ export default function ScreeningPage() {
           {/* Progress Header */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#6457E8]">{selectedQuestionnaire.code}</span>
+              <span className="font-semibold text-[#4A6B5D]">{selectedQuestionnaire.code}</span>
               <span className="text-[#A6A0BF]">
                 Câu hỏi {currentQuestionIndex + 1} / {selectedQuestionnaire.questions.length}
               </span>
@@ -377,7 +377,7 @@ export default function ScreeningPage() {
             {/* Progress Bar */}
             <div className="w-full bg-[#090813] h-2 rounded-full overflow-hidden border border-[#302848]">
               <div
-                className="bg-gradient-to-r from-[#6457E8] to-[#49C8DC] h-full transition-all duration-300"
+                className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full transition-all duration-300"
                 style={{
                   width: `${((currentQuestionIndex + 1) / selectedQuestionnaire.questions.length) * 100}%`,
                 }}
@@ -407,14 +407,14 @@ export default function ScreeningPage() {
                   onClick={() => handleSelectOption(currentQ.id, opt.value)}
                   className={`w-full p-4 rounded-xl text-left text-xs font-medium border transition-all flex items-center justify-between ${
                     isSelected
-                      ? "bg-[#211B38] border-[#6457E8] text-[#F7F5FF] shadow-[0_0_15px_rgba(100,87,232,0.25)]"
+                      ? "bg-[#211B38] border-[#4A6B5D] text-[#F7F5FF] shadow-[0_0_15px_rgba(100,87,232,0.25)]"
                       : "bg-[#090813] border-[#302848] text-[#A6A0BF] hover:bg-[#171329] hover:text-[#F7F5FF]"
                   }`}
                 >
                   <span>{opt.label}</span>
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                      isSelected ? "border-[#6457E8] bg-[#6457E8]" : "border-[#302848]"
+                      isSelected ? "border-[#4A6B5D] bg-[#4A6B5D]" : "border-[#302848]"
                     }`}
                   >
                     {isSelected && <span className="w-2 h-2 rounded-full bg-white" />}
@@ -488,11 +488,11 @@ export default function ScreeningPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#302848] gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-[#49C8DC] uppercase tracking-wider">
+                  <span className="text-[11px] font-semibold text-[#6B8CAE] uppercase tracking-wider">
                     Kết quả sàng lọc • {result.questionnaireCode}
                   </span>
                   {(result as any).is_mock && (
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#FFCB24]/10 text-[#FFCB24] border border-[#FFCB24]/30">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#C98A6B]/10 text-[#C98A6B] border border-[#C98A6B]/30">
                       Dữ liệu minh họa
                     </span>
                   )}
@@ -501,7 +501,7 @@ export default function ScreeningPage() {
               </div>
               <div className="text-right">
                 <span className="text-xs text-[#716A8E]">Tổng điểm:</span>
-                <p className="text-3xl font-extrabold text-[#FFCB24]">
+                <p className="text-3xl font-extrabold text-[#C98A6B]">
                   {result.score} <span className="text-sm font-normal text-[#716A8E]">/ {result.maxScore}</span>
                 </p>
               </div>
@@ -513,7 +513,7 @@ export default function ScreeningPage() {
                 <span className="text-xs text-[#716A8E]">Phân loại mức độ:</span>
                 <p className="text-sm font-bold text-[#F7F5FF] mt-0.5">{result.severityLabelVi}</p>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#6457E8]/20 text-[#6457E8] border border-[#6457E8]/40">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
                 Rule-Based Clinical Standard
               </span>
             </div>
@@ -540,9 +540,9 @@ export default function ScreeningPage() {
             </div>
 
             {/* AI Supportive Insight (Clear Separation) */}
-            <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-[#6457E8]/40 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#49C8DC]">
-                <Sparkles className="w-4 h-4 text-[#FFCB24]" />
+            <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-[#4A6B5D]/40 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#6B8CAE]">
+                <Sparkles className="w-4 h-4 text-[#C98A6B]" />
                 <span>Góc nhìn Trợ lý AI Mind Trace:</span>
               </div>
               <p className="text-xs text-[#A6A0BF] leading-relaxed">
