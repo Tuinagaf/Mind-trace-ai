@@ -12,7 +12,7 @@ from app.core.encryption import decrypt_field
 from app.core.redaction import redact, scan
 from app.models.models import IdentityVault, UserConsent
 from app.repositories.ai_audit_repository import AIAuditRepository
-from app.services.ai_providers import AIProvider, create_ai_provider
+from app.services.ai_providers import AIProvider, GeminiProviderError, create_ai_provider
 from app.services.crisis_detector import CrisisDetector
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,9 @@ RESIDUAL_PII_SAFE_REPLY_VI = (
 )
 PROVIDER_ERROR_SAFE_REPLY_VI = (
     "Hiện hệ thống trợ lý AI đang tạm bận. Bạn vui lòng thử lại sau ít phút nhé."
+)
+PROVIDER_QUOTA_SAFE_REPLY_VI = (
+    "Hệ thống trợ lý AI hiện đang tạm hết hạn mức xử lý. Bạn vui lòng thử lại sau nhé."
 )
 
 
@@ -186,10 +189,16 @@ class PrivacyGateway:
                 context=redacted_context,
             )
         except Exception as exc:
+            is_quota = isinstance(exc, GeminiProviderError) and exc.is_quota
+            audit_status = "provider_quota" if is_quota else "provider_error"
+            safe_err_reply = (
+                PROVIDER_QUOTA_SAFE_REPLY_VI if is_quota else PROVIDER_ERROR_SAFE_REPLY_VI
+            )
             logger.error(
-                "ai_gateway_provider_error request_id=%s provider=%s exc_type=%s",
+                "ai_gateway_provider_error request_id=%s provider=%s status=%s exc_type=%s",
                 request_id or "unknown",
                 active_provider.name,
+                audit_status,
                 type(exc).__name__,
             )
             AIAuditRepository.record_audit(
@@ -198,12 +207,12 @@ class PrivacyGateway:
                 user_id=user_id,
                 task_type="chat",
                 provider=active_provider.name,
-                status="provider_error",
+                status=audit_status,
                 sent_fields=sent_fields,
             )
             return GatewayChatResult(
-                reply=PROVIDER_ERROR_SAFE_REPLY_VI,
-                status="provider_error",
+                reply=safe_err_reply,
+                status=audit_status,
                 http_status=200,
                 provider_name=active_provider.name,
             )
