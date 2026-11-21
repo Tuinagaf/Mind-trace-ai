@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import { Nunito } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+
+const nunito = Nunito({
+  subsets: ["vietnamese", "latin"],
+  weight: ["400", "600", "700"],
+  display: "swap",
+  variable: "--font-sans",
+});
 
 export const metadata: Metadata = {
   title: "MIND TRACE AI - Nền tảng Chăm sóc Sức khỏe Tâm trí Thông minh",
@@ -14,16 +22,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="vi">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white">
+    <html lang="vi" className={nunito.variable}>
+      <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white font-sans">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>
@@ -31,4 +31,3 @@ export default function RootLayout({
     </html>
   );
 }
-

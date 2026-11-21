@@ -43,7 +43,9 @@
   body {
     background-color: var(--canvas);
     color: var(--sage-800);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: var(--font-sans), 'Nunito', system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
     overflow-x: hidden;
     min-height: 100vh;
   }
@@ -151,11 +153,12 @@
 
 .text-secondary-soft {
   font-size: max(14px, 0.875rem);
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
 .font-ai-reply {
-  font-family: 'Lora', Georgia, serif;
+  font-family: var(--font-sans), 'Nunito', system-ui, -apple-system, sans-serif;
 }
 
 @media (prefers-reduced-motion: no-preference) {
