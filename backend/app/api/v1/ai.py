@@ -11,6 +11,7 @@ from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
+from app.core.rate_limit import get_rate_limiter, hash_identifier, raise_rate_limit_exceeded
 from app.core.idempotency import (
     build_idempotency_record,
     compute_request_hash,
@@ -28,7 +29,14 @@ from app.schemas.schemas import (
 from app.services.ai_service import AIService
 from app.services.conversation_stress_service import ConversationStressService
 
-router = APIRouter(prefix="/ai", tags=["AI Intelligence"])
+def rate_limit_ai_user(current_user: User = Depends(get_current_user)) -> None:
+    key = f"rl:ai:{hash_identifier(str(current_user.id))}"
+    allowed, retry_after = get_rate_limiter().check(key, limit=20, window_seconds=60)
+    if not allowed:
+        raise_rate_limit_exceeded(retry_after)
+
+
+router = APIRouter(prefix="/ai", tags=["AI Intelligence"], dependencies=[Depends(rate_limit_ai_user)])
 logger = logging.getLogger(__name__)
 
 
