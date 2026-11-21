@@ -375,6 +375,7 @@
 - Response: object `UserOut` như mục 3.1.
 
 ### 3.5. Đăng xuất `[Đang có — thêm thu hồi refresh ở v1.1]`
+- Mọi request ghi (`POST`, `PUT`, `PATCH`, `DELETE`) có `X-Client-Platform` không phải `ios`/`android` (thiếu hoặc giá trị lạ đều coi là `web`, fail-closed) **bắt buộc** phải có cookie phiên (`refresh_token`, `csrf_token` hoặc `session_hint`) và header `X-CSRF-Token` khớp cookie `csrf_token` (thiếu/sai → `403 AUTH_FORBIDDEN`). Mobile (`ios`/`android`) không đổi.
 
 - `POST /api/v1/auth/logout`, cần xác thực.
 - Web (`X-Client-Platform: web`): bắt buộc header `X-CSRF-Token` khớp cookie `csrf_token` (thiếu/sai trả **`403 AUTH_FORBIDDEN`**). Thu hồi refresh token của thiết bị hiện tại (từ cookie `refresh_token`) và xóa 3 cookie `refresh_token` (`Path=/api/v1/auth`), `session_hint` (`Path=/`), `csrf_token` (`Path=/`).
@@ -783,3 +784,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-20 | `v1.1-draft-16` | Backend Team  | **Chốt cửa sổ ân hạn `1C-a`:** mỗi refresh token cũ chỉ được ân hạn **đúng một lần** trong 10 giây và trả lại **cùng cặp token của lần rotation đầu tiên** (idempotent); lần ân hạn thứ hai với cùng token cũ trả `401 AUTH_TOKEN_REUSED` và thu hồi family. |
 
 | 2026-11-21 | `v1.1-draft-17` | Backend Team  | **Phạm vi CSRF cho toàn bộ endpoint ghi:** áp dụng kiểm tra `X-CSRF-Token` (khớp cookie `csrf_token`, sai/thiếu trả `403 AUTH_FORBIDDEN`) cho mọi method ghi (`POST`, `PUT`, `PATCH`, `DELETE`) từ Web khi có phiên cookie (`refresh_token`, `csrf_token` hoặc `session_hint`); ngoại trừ `/auth/login`, `/auth/register`; không áp dụng cho Mobile (`ios`/`android`). |
+| 2026-11-21 | `v1.1-draft-18` | Backend Team  | **Siết chặt CSRF cho Web (D-31):** mọi request ghi có `X-Client-Platform` không phải `ios`/`android` (thiếu/lạ coi là `web`, fail-closed) bắt buộc phải có cookie phiên và `X-CSRF-Token` khớp `csrf_token`; thiếu cookie phiên → `403 AUTH_FORBIDDEN`. |
