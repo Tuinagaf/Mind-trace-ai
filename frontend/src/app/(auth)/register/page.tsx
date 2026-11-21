@@ -53,12 +53,12 @@ export default function RegisterPage() {
     <div className="min-h-[85vh] flex items-center justify-center p-4">
       <div className="w-full max-w-md astra-card p-8 relative overflow-hidden">
         {/* Glow accent */}
-        <div className="absolute -top-12 -left-12 w-36 h-36 rounded-full bg-[#49C8DC]/20 blur-2xl pointer-events-none" />
+        <div className="absolute -top-12 -left-12 w-36 h-36 rounded-full bg-[#6B8CAE]/20 blur-2xl pointer-events-none" />
 
         <div className="text-center mb-6">
-          <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#6457E8] to-[#49C8DC] p-[1px] mb-3">
+          <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] mb-3">
             <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center">
-              <Sparkles className="w-6 h-6 text-[#49C8DC]" />
+              <Sparkles className="w-6 h-6 text-[#6B8CAE]" />
             </div>
           </div>
           <h2 className="text-xl font-extrabold text-[#F7F5FF]">Tạo tài khoản Mind Trace AI</h2>
@@ -82,7 +82,7 @@ export default function RegisterPage() {
                 onChange={(e) => setFullName(e.target.value)}
                 required
                 placeholder="Nguyễn Văn A"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -97,7 +97,7 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="name@example.com"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export default function RegisterPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function RegisterPage() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -139,10 +139,10 @@ export default function RegisterPage() {
               id="terms"
               checked={acceptedTerms}
               onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-0.5 accent-[#6457E8] rounded cursor-pointer"
+              className="mt-0.5 accent-[#4A6B5D] rounded cursor-pointer"
             />
             <label htmlFor="terms" className="text-[11px] text-[#A6A0BF] leading-snug cursor-pointer">
-              Tôi đồng ý với <span className="text-[#49C8DC]">Điều khoản dịch vụ</span> và cam kết bảo vệ dữ liệu sức khỏe cá nhân theo tiêu chuẩn y tế.
+              Tôi đồng ý với <span className="text-[#6B8CAE]">Điều khoản dịch vụ</span> và cam kết bảo vệ dữ liệu sức khỏe cá nhân theo tiêu chuẩn y tế.
             </label>
           </div>
 
@@ -158,14 +158,14 @@ export default function RegisterPage() {
 
         <div className="mt-5 pt-3 border-t border-[#302848] text-center text-xs text-[#A6A0BF]">
           Đã có tài khoản?{" "}
-          <Link href="/login" className="text-[#FFCB24] font-semibold hover:underline">
+          <Link href="/login" className="text-[#C98A6B] font-semibold hover:underline">
             Đăng nhập
           </Link>
         </div>
 
         {/* Professional onboarding notice */}
         <div className="mt-4 p-2.5 rounded-xl bg-[#211B38]/60 border border-[#302848] flex items-start gap-2 text-[10px] text-[#716A8E]">
-          <AlertCircle className="w-3.5 h-3.5 text-[#FFCB24] flex-shrink-0 mt-0.5" />
+          <AlertCircle className="w-3.5 h-3.5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
           <span>
             Bạn là Chuyên gia Tâm lý? Tài khoản Chuyên gia cần được Ban quản trị thẩm định chứng chỉ trước khi được cấp quyền tư vấn.
           </span>
