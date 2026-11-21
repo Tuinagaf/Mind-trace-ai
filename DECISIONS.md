@@ -243,5 +243,7 @@
 - **Ẩn danh & Ràng buộc:** `subject_id = HMAC-SHA256(user_id, ANALYTICS_SECRET)` (hex lowercase 64 ký tự, kiểm bằng `CHECK` trong Migration `0009_analytics_subjects`). `age_band` (nhóm 5 năm) được tính bằng cách giải mã `date_of_birth_encrypted` **trong bộ nhớ** rồi bỏ giá trị ngay, không lưu/log ngày sinh. Mỗi bản ghi lưu `policy_version` khớp consent.
 - **Rút consent & Retention:** Rút consent → dừng sync mới ngay, loại khỏi báo cáo tổng hợp ngay lập tức, và xóa bản ghi PS trong vòng `30` ngày (`cleanup_withdrawn_rows`).
 - **Small-cell & Analyst:** View `analytics_summary_by_band` áp ngưỡng `< 10` subject; hàm báo cáo Python áp dụng complementary suppression đa chiều. Vai trò `analyst` kết nối riêng tới `ANALYTICS_DB_PATH`, không có đường dẫn tới `identity_vault` hay bảng app.
-- **Vị trí lưu cấu hình:** `ANALYTICS_SECRET` và `ANALYTICS_DB_PATH` lưu tại biến môi trường / secret manager (chỉ khai báo tên biến trong `backend/.env.example`, không lưu giá trị trong repo, không lưu `ANALYTICS_SECRET` trong `analytics.db`). Trạng thái: **Chờ duyệt**.
+- **Vị trí lưu cấu hình:** `ANALYTICS_SECRET` và `ANALYTICS_DB_PATH` lưu tại biến môi trường / secret manager (chỉ khai báo tên biến trong `backend/.env.example`, không lưu giá trị trong repo, không lưu `ANALYTICS_SECRET` trong `analytics.db`).
+- **Ghi chú:** (a) Ngày sinh chỉ là biến cục bộ tạm thời trong bộ nhớ, giới hạn Python được chấp nhận, không ghi xuống đĩa hay log; (b) Kiểm soát `analyst` hiện ở tầng file (`analytics.db` tách biệt), cần quyết định riêng trước khi cấp quyền đọc bảng thô cho analyst thật.
+- **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag `phase-3-approved`).
 - Trạng thái: Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag phase-3-approved; ghi duyệt ở commit này)
