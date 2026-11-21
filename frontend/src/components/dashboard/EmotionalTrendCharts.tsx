@@ -71,7 +71,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <button
                 onClick={() => setRange("7d")}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                  range === "7d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40" : "text-[#646D67] hover:text-[#232925]"
+                  range === "7d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >
                 7 ngày
@@ -79,7 +79,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <button
                 onClick={() => setRange("30d")}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                  range === "30d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40" : "text-[#646D67] hover:text-[#232925]"
+                  range === "30d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >
                 30 ngày

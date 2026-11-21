@@ -118,7 +118,7 @@ export function Sidebar() {
                     className={cn(
                       "flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all group",
                       isActive
-                        ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40"
+                        ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]"
                         : "text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
                     )}
                   >

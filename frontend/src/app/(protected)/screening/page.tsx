@@ -513,7 +513,7 @@ export default function ScreeningPage() {
                 <span className="text-xs text-[#646D67]">Phân loại mức độ:</span>
                 <p className="text-sm font-bold text-[#232925] mt-0.5">{result.severityLabelVi}</p>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE9] text-[#4A6B5D] border border-[#4A6B5D]">
                 Rule-Based Clinical Standard
               </span>
             </div>

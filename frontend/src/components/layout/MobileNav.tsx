@@ -75,7 +75,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40"
+                    ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]"
                     : "text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
                 )}
               >

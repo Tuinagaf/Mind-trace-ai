@@ -165,7 +165,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("all")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "all" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40" : "text-[#646D67]"
+              filter === "all" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
             }`}
           >
             Tất cả
@@ -174,7 +174,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("screening")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "screening" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40" : "text-[#646D67]"
+              filter === "screening" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
             }`}
           >
             Sàng lọc
@@ -183,7 +183,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("ai")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "ai" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]/40" : "text-[#646D67]"
+              filter === "ai" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
             }`}
           >
             Phân tích AI
