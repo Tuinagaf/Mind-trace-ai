@@ -81,7 +81,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Phiên tham vấn trực tuyến với ThS. Lê Thanh Hà vào Thứ 7 tuần này.",
       time: "2 giờ trước",
       icon: CalendarCheck,
-      color: "text-[#6B8CAE]",
+      color: "text-[#4A6B5D]",
     },
     {
       id: 3,
@@ -89,7 +89,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Hãy đối xử dịu dàng với chính mình, bạn đã làm rất tốt ngày hôm nay.",
       time: "Hôm qua",
       icon: Sparkles,
-      color: "text-[#C98A6B]",
+      color: "text-[#9A5D3F]",
     },
   ];
 
@@ -209,10 +209,10 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       {/* Emergency Helpline Modal */}
       {showCrisisModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#171329] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#FFFFFF] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setShowCrisisModal(false)}
-              className="absolute top-4 right-4 text-[#A6A0BF] hover:text-[#F7F5FF]"
+              className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
             >
               <X className="w-5 h-5" />
             </button>
@@ -220,14 +220,14 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               <ShieldAlert className="w-7 h-7" />
               <h3 className="text-lg font-bold">Hỗ trợ khẩn cấp 24/7</h3>
             </div>
-            <p className="text-xs text-[#A6A0BF] leading-relaxed mb-4">
+            <p className="text-xs text-[#646D67] leading-relaxed mb-4">
               Nếu bạn hoặc người thân đang ở trong trạng thái nguy hiểm, suy nghĩ tiêu cực nghiêm trọng hoặc có ý định tự hại, xin vui lòng KHÔNG chịu đựng một mình. Hãy liên hệ ngay:
             </p>
-            <div className="space-y-3 bg-[#090813] p-4 rounded-xl border border-[#302848] mb-5">
+            <div className="space-y-3 bg-[#FAF8F5] p-4 rounded-xl border border-[#E6E1D8] mb-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#716A8E]">Đường dây nóng hỗ trợ tâm lý</p>
-                  <p className="text-lg font-bold text-[#C98A6B]">{CRISIS_HOTLINE_VI.phone}</p>
+                  <p className="text-xs text-[#646D67]">Đường dây nóng hỗ trợ tâm lý</p>
+                  <p className="text-lg font-bold text-[#9A5D3F]">{CRISIS_HOTLINE_VI.phone}</p>
                 </div>
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.phone}`}
@@ -236,9 +236,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
                   Gọi ngay
                 </a>
               </div>
-              <div className="border-t border-[#302848] pt-2 flex items-center justify-between">
+              <div className="border-t border-[#E6E1D8] pt-2 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#716A8E]">Cấp cứu Y tế Quốc gia</p>
+                  <p className="text-xs text-[#646D67]">Cấp cứu Y tế Quốc gia</p>
                   <p className="text-lg font-bold text-[#FF4D8D]">{CRISIS_HOTLINE_VI.emergencyPhone}</p>
                 </div>
                 <a
@@ -249,7 +249,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
                 </a>
               </div>
             </div>
-            <p className="text-[11px] text-[#716A8E] text-center">
+            <p className="text-[11px] text-[#646D67] text-center">
               MIND TRACE AI là công cụ hỗ trợ sức khỏe tinh thần, không thay thế cho can thiệp y tế khẩn cấp.
             </p>
           </div>

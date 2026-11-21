@@ -45,22 +45,22 @@ export default function ExpertsPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#302848] pb-4">
-        <div className="flex items-center gap-2 text-[#C98A6B] text-xs font-semibold mb-1">
+      <div className="border-b border-[#E6E1D8] pb-4">
+        <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
           <UserCheck className="w-4 h-4" />
           <span>DANH BẠ CHUYÊN GIA TÂM LÝ & SỨC KHỎE TINH THẦN</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Tìm Chuyên gia Tham vấn</h1>
-        <p className="text-xs text-[#A6A0BF] mt-1">
+        <h1 className="text-2xl font-extrabold text-[#232925]">Tìm Chuyên gia Tham vấn</h1>
+        <p className="text-xs text-[#646D67] mt-1">
           Kết nối cùng đội ngũ thạc sĩ tâm lý, bác sĩ tâm thần và chuyên gia khai vấn đã qua thẩm định hồ sơ năng lực.
         </p>
       </div>
 
       {/* Demonstration Banner */}
       <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/40 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[#A6A0BF] leading-relaxed">
-          <p className="font-semibold text-[#C98A6B] mb-0.5">LƯU Ý DỮ LIỆU THỬ NGHIỆM (DEMONSTRATION):</p>
+        <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
+        <div className="text-xs text-[#646D67] leading-relaxed">
+          <p className="font-semibold text-[#9A5D3F] mb-0.5">LƯU Ý DỮ LIỆU THỬ NGHIỆM (DEMONSTRATION):</p>
           Các hồ sơ chuyên gia hiển thị dưới đây là dữ liệu minh họa kỹ thuật phục vụ giai đoạn phát triển nền tảng. Khi triển khai thực tế, mọi chuyên gia đều phải hoàn tất quy trình xác thực chứng chỉ hành nghề và phê duyệt từ ban quản trị y tế.
         </div>
       </div>
@@ -77,32 +77,32 @@ export default function ExpertsPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-bold text-[#F7F5FF]">{pro.fullName}</h3>
-                    <ShieldCheck className="w-4 h-4 text-[#10B981] flex-shrink-0" />
+                    <h3 className="text-sm font-bold text-[#232925]">{pro.fullName}</h3>
+                    <ShieldCheck className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
                   </div>
-                  <p className="text-[11px] text-[#A6A0BF] line-clamp-1">{pro.title}</p>
+                  <p className="text-[11px] text-[#646D67] line-clamp-1">{pro.title}</p>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="flex items-center text-xs text-[#C98A6B] font-bold">
+                    <span className="flex items-center text-xs text-[#9A5D3F] font-bold">
                       <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
                       {pro.rating}
                     </span>
-                    <span className="text-[10px] text-[#716A8E]">({pro.reviewsCount} đánh giá)</span>
-                    <span className="text-[10px] text-[#6B8CAE]">{pro.experienceYears} năm KN</span>
+                    <span className="text-[10px] text-[#646D67]">({pro.reviewsCount} đánh giá)</span>
+                    <span className="text-[10px] text-[#4A6B5D]">{pro.experienceYears} năm KN</span>
                   </div>
                 </div>
               </div>
 
               {/* Bio summary */}
-              <p className="text-xs text-[#A6A0BF] line-clamp-3 leading-relaxed mb-3">
+              <p className="text-xs text-[#646D67] line-clamp-3 leading-relaxed mb-3">
                 {pro.bio}
               </p>
 
               {/* Specializations */}
               <div className="space-y-1.5 mb-3">
-                <span className="text-[10px] text-[#716A8E] font-semibold block">Chuyên môn sâu:</span>
+                <span className="text-[10px] text-[#646D67] font-semibold block">Chuyên môn sâu:</span>
                 <div className="flex flex-wrap gap-1">
                   {pro.specializations.map((spec, idx) => (
-                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#211B38] text-[#F7F5FF] border border-[#302848]">
+                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8]">
                       {spec}
                     </span>
                   ))}
@@ -110,13 +110,13 @@ export default function ExpertsPage() {
               </div>
 
               {/* Credentials preview */}
-              <div className="p-2.5 rounded-xl bg-[#090813] border border-[#302848] text-[10px] text-[#716A8E] space-y-1 mb-2">
+              <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] text-[10px] text-[#646D67] space-y-1 mb-2">
                 {pro.credentials.slice(0, 2).map((c, idx) => (
                   <p key={idx} className="truncate">• {c}</p>
                 ))}
               </div>
 
-              <div className="text-xs font-semibold text-[#C98A6B]">
+              <div className="text-xs font-semibold text-[#9A5D3F]">
                 {pro.hourlyRate}
               </div>
             </div>
@@ -135,20 +135,20 @@ export default function ExpertsPage() {
       {/* Booking Modal */}
       {selectedPro && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#171329] border border-[#4A6B5D]/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#FFFFFF] border border-[#4A6B5D]/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedPro(null)}
-              className="absolute top-4 right-4 text-[#A6A0BF] hover:text-[#F7F5FF]"
+              className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
             >
               <X className="w-5 h-5" />
             </button>
 
             {bookingSuccess ? (
               <div className="text-center py-6 space-y-3">
-                <CheckCircle2 className="w-12 h-12 text-[#10B981] mx-auto animate-bounce" />
-                <h3 className="text-base font-bold text-[#F7F5FF]">Đặt lịch thành công!</h3>
-                <p className="text-xs text-[#A6A0BF]">
-                  Yêu cầu hẹn phiên tham vấn với <strong className="text-[#C98A6B]">{selectedPro.fullName}</strong> đã được gửi. Bạn có thể kiểm tra trạng thái tại mục "Lịch tư vấn".
+                <CheckCircle2 className="w-12 h-12 text-[#4A6B5D] mx-auto animate-bounce" />
+                <h3 className="text-base font-bold text-[#232925]">Đặt lịch thành công!</h3>
+                <p className="text-xs text-[#646D67]">
+                  Yêu cầu hẹn phiên tham vấn với <strong className="text-[#9A5D3F]">{selectedPro.fullName}</strong> đã được gửi. Bạn có thể kiểm tra trạng thái tại mục "Lịch tư vấn".
                 </p>
                 <div className="pt-2">
                   <Link
@@ -161,21 +161,21 @@ export default function ExpertsPage() {
               </div>
             ) : (
               <form onSubmit={handleConfirmBooking} className="space-y-4">
-                <div className="pb-3 border-b border-[#302848]">
-                  <span className="text-[10px] text-[#C98A6B] font-semibold uppercase">ĐẶT LỊCH THAM VẤN (DEMO)</span>
-                  <h3 className="text-sm font-bold text-[#F7F5FF] mt-0.5">{selectedPro.fullName}</h3>
-                  <p className="text-xs text-[#A6A0BF]">{selectedPro.title}</p>
+                <div className="pb-3 border-b border-[#E6E1D8]">
+                  <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase">ĐẶT LỊCH THAM VẤN (DEMO)</span>
+                  <h3 className="text-sm font-bold text-[#232925] mt-0.5">{selectedPro.fullName}</h3>
+                  <p className="text-xs text-[#646D67]">{selectedPro.title}</p>
                 </div>
 
                 {/* Slot Selection */}
                 <div>
-                  <label className="text-xs text-[#A6A0BF] font-semibold block mb-1.5">
+                  <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
                     Chọn khung giờ còn trống:
                   </label>
                   <select
                     value={bookingTime}
                     onChange={(e) => setBookingTime(e.target.value)}
-                    className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] outline-none"
+                    className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] outline-none"
                   >
                     {selectedPro.availableSlots.map((slot, idx) => (
                       <option key={idx} value={slot}>
@@ -187,7 +187,7 @@ export default function ExpertsPage() {
 
                 {/* Format Selection */}
                 <div>
-                  <label className="text-xs text-[#A6A0BF] font-semibold block mb-1.5">
+                  <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
                     Hình thức tham vấn:
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -205,8 +205,8 @@ export default function ExpertsPage() {
                           onClick={() => setBookingFormat(fmt.id as any)}
                           className={`p-2 rounded-xl border text-center flex flex-col items-center gap-1 text-[11px] font-medium transition-all ${
                             isSelected
-                              ? "bg-[#211B38] border-[#4A6B5D] text-[#F7F5FF]"
-                              : "bg-[#090813] border-[#302848] text-[#716A8E]"
+                              ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
+                              : "bg-[#FAF8F5] border-[#E6E1D8] text-[#646D67]"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -219,7 +219,7 @@ export default function ExpertsPage() {
 
                 {/* Notes */}
                 <div>
-                  <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">
+                  <label className="text-xs text-[#646D67] font-semibold block mb-1">
                     Ghi chú mong muốn (Tùy chọn):
                   </label>
                   <textarea
@@ -227,15 +227,15 @@ export default function ExpertsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Tóm tắt ngắn gọn vấn đề bạn muốn trao đổi cùng chuyên gia..."
-                    className="w-full bg-[#090813] border border-[#302848] rounded-xl p-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                    className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-[#302848]">
+                <div className="flex justify-end gap-2 pt-2 border-t border-[#E6E1D8]">
                   <button
                     type="button"
                     onClick={() => setSelectedPro(null)}
-                    className="px-4 py-2 rounded-xl text-xs text-[#A6A0BF]"
+                    className="px-4 py-2 rounded-xl text-xs text-[#646D67]"
                   >
                     Hủy
                   </button>

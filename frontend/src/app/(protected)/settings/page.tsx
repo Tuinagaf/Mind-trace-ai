@@ -22,25 +22,25 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-12">
-      <div className="border-b border-[#302848] pb-4">
-        <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Cài Đặt & Quyền Riêng Tư</h1>
-        <p className="text-xs text-[#A6A0BF] mt-1">
+      <div className="border-b border-[#E6E1D8] pb-4">
+        <h1 className="text-2xl font-extrabold text-[#232925]">Cài Đặt & Quyền Riêng Tư</h1>
+        <p className="text-xs text-[#646D67] mt-1">
           Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân tại Việt Nam
         </p>
       </div>
 
       {/* Privacy & Consent Section */}
       <div className="astra-card p-6 space-y-5">
-        <h3 className="text-sm font-bold text-[#F7F5FF] flex items-center gap-2">
-          <Shield className="w-4 h-4 text-[#6B8CAE]" />
+        <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
+          <Shield className="w-4 h-4 text-[#4A6B5D]" />
           Quản lý Đồng thuận & Xử lý Dữ liệu Nhạy cảm
         </h3>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#090813] border border-[#302848]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
             <div>
-              <p className="text-xs font-semibold text-[#F7F5FF]">Bảo mật Nhật ký & Trắc nghiệm</p>
-              <p className="text-[11px] text-[#A6A0BF]">Mã hóa đầu cuối và không bao giờ đưa vào tập huấn luyện công khai</p>
+              <p className="text-xs font-semibold text-[#232925]">Bảo mật Nhật ký & Trắc nghiệm</p>
+              <p className="text-[11px] text-[#646D67]">Mã hóa đầu cuối và không bao giờ đưa vào tập huấn luyện công khai</p>
             </div>
             <input
               type="checkbox"
@@ -50,10 +50,10 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#090813] border border-[#302848]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
             <div>
-              <p className="text-xs font-semibold text-[#F7F5FF]">Ẩn danh hóa tự động trên Cộng đồng</p>
-              <p className="text-[11px] text-[#A6A0BF]">Mặc định chọn chế độ ẩn danh khi đăng bài chia sẻ</p>
+              <p className="text-xs font-semibold text-[#232925]">Ẩn danh hóa tự động trên Cộng đồng</p>
+              <p className="text-[11px] text-[#646D67]">Mặc định chọn chế độ ẩn danh khi đăng bài chia sẻ</p>
             </div>
             <input
               type="checkbox"
@@ -63,10 +63,10 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#090813] border border-[#302848]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
             <div>
-              <p className="text-xs font-semibold text-[#F7F5FF]">Thống kê cảm xúc tổng hợp</p>
-              <p className="text-[11px] text-[#A6A0BF]">Hiển thị biểu đồ xu hướng cảm xúc hàng tuần</p>
+              <p className="text-xs font-semibold text-[#232925]">Thống kê cảm xúc tổng hợp</p>
+              <p className="text-[11px] text-[#646D67]">Hiển thị biểu đồ xu hướng cảm xúc hàng tuần</p>
             </div>
             <input
               type="checkbox"
@@ -80,19 +80,19 @@ export default function SettingsPage() {
 
       {/* Data Export & Deletion Controls */}
       <div className="astra-card p-6 space-y-4">
-        <h3 className="text-sm font-bold text-[#F7F5FF] flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#C98A6B]" />
+        <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#9A5D3F]" />
           Kiểm soát Dữ liệu Cá nhân
         </h3>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#090813] border border-[#302848]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
           <div>
-            <p className="text-xs font-semibold text-[#F7F5FF]">Xuất toàn bộ dữ liệu (Data Export)</p>
-            <p className="text-[11px] text-[#A6A0BF]">Tải về bản sao JSON chứa toàn bộ nhật ký và kết quả trắc nghiệm</p>
+            <p className="text-xs font-semibold text-[#232925]">Xuất toàn bộ dữ liệu (Data Export)</p>
+            <p className="text-[11px] text-[#646D67]">Tải về bản sao JSON chứa toàn bộ nhật ký và kết quả trắc nghiệm</p>
           </div>
           <button
             onClick={handleExportData}
-            className="px-4 py-2 rounded-xl bg-[#211B38] text-xs font-semibold text-[#6B8CAE] border border-[#6B8CAE]/40 hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
+            className="px-4 py-2 rounded-xl bg-[#F3EFE9] text-xs font-semibold text-[#4A6B5D] border border-[#6B8CAE]/40 hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Xuất dữ liệu</span>
@@ -100,7 +100,7 @@ export default function SettingsPage() {
         </div>
 
         {exportNotice && (
-          <div className="p-3 rounded-xl bg-[#10B981]/20 border border-[#10B981]/40 text-xs text-[#10B981] flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-[#10B981]/20 border border-[#10B981]/40 text-xs text-[#4A6B5D] flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4" />
             <span>Dữ liệu cá nhân của bạn đã được đóng gói và sẵn sàng tải về.</span>
           </div>
@@ -110,7 +110,7 @@ export default function SettingsPage() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FF4D8D]/10 border border-[#FF4D8D]/30">
           <div>
             <p className="text-xs font-semibold text-[#FF4D8D]">Yêu cầu xóa toàn bộ dữ liệu & tài khoản</p>
-            <p className="text-[11px] text-[#A6A0BF]">Hủy vĩnh viễn tài khoản và xóa mọi hồ sơ y tế theo yêu cầu</p>
+            <p className="text-[11px] text-[#646D67]">Hủy vĩnh viễn tài khoản và xóa mọi hồ sơ y tế theo yêu cầu</p>
           </div>
           <button
             onClick={handleDeleteAccount}

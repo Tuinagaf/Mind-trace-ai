@@ -172,24 +172,24 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-12 flex flex-col h-[calc(100vh-8rem)]">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
+      <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow flex items-center justify-center">
-            <div className="w-full h-full bg-[#090813] rounded-xl flex items-center justify-center">
-              <BotMessageSquare className="w-4 h-4 text-[#C98A6B]" />
+            <div className="w-full h-full bg-[#FAF8F5] rounded-xl flex items-center justify-center">
+              <BotMessageSquare className="w-4 h-4 text-[#9A5D3F]" />
             </div>
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-bold text-[#F7F5FF]">Trợ Lý AI Đồng Hành</h2>
+              <h2 className="text-sm font-bold text-[#232925]">Trợ Lý AI Đồng Hành</h2>
               <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
             </div>
-            <p className="text-[10px] text-[#A6A0BF]">Hỗ trợ lắng nghe & điều hòa cảm xúc 24/7</p>
+            <p className="text-[10px] text-[#646D67]">Hỗ trợ lắng nghe & điều hòa cảm xúc 24/7</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-[#716A8E] hidden sm:inline">
+          <span className="text-[10px] text-[#646D67] hidden sm:inline">
             Không thay thế nhà trị liệu tâm lý
           </span>
         </div>
@@ -197,7 +197,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
 
       {/* Persistent Crisis Help Banner if triggered */}
       {hasCrisisTrigger && (
-        <div className="p-3 rounded-xl bg-[#FF4D8D]/20 border border-[#FF4D8D] flex items-center justify-between text-xs text-[#F7F5FF]">
+        <div className="p-3 rounded-xl bg-[#FF4D8D]/20 border border-[#FF4D8D] flex items-center justify-between text-xs text-[#232925]">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-[#FF4D8D] animate-bounce" />
             <span>Bạn đang trong giai đoạn khó khăn? Đừng ngại liên hệ người giúp đỡ:</span>
@@ -225,7 +225,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
                 className={`w-7 h-7 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${
                   isUser
                     ? "bg-[#4A6B5D] text-white"
-                    : "bg-[#211B38] border border-[#4A6B5D]/50 text-[#C98A6B]"
+                    : "bg-[#F3EFE9] border border-[#4A6B5D]/50 text-[#9A5D3F]"
                 }`}
               >
                 {isUser ? <User className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
@@ -234,10 +234,10 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
               <div
                 className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
                   msg.isCrisisAlert
-                    ? "bg-[#FF4D8D]/15 border-2 border-[#FF4D8D] text-[#F7F5FF]"
+                    ? "bg-[#FF4D8D]/15 border-2 border-[#FF4D8D] text-[#232925]"
                     : isUser
                     ? "bg-[#4A6B5D] text-white rounded-tr-none"
-                    : "bg-[#171329] border border-[#302848] text-[#F7F5FF] rounded-tl-none"
+                    : "bg-[#FFFFFF] border border-[#E6E1D8] text-[#232925] rounded-tl-none"
                 }`}
               >
                 <p className="whitespace-pre-line">{msg.text}</p>
@@ -248,7 +248,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         })}
 
         {isTyping && (
-          <div className="flex items-center gap-2 text-xs text-[#716A8E] pl-2">
+          <div className="flex items-center gap-2 text-xs text-[#646D67] pl-2">
             <Sparkles className="w-3.5 h-3.5 animate-spin text-[#4A6B5D]" />
             <span>Mind Trace AI đang lắng nghe và suy ngẫm...</span>
           </div>
@@ -263,7 +263,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Tâm sự cùng Mind Trace AI (Tiếng Việt)..."
-          className="w-full bg-[#171329] border border-[#302848] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+          className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
         />
         <button
           type="submit"
@@ -274,7 +274,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         </button>
       </form>
 
-      <p className="text-[9px] text-[#716A8E] text-center">
+      <p className="text-[9px] text-[#646D67] text-center">
         AI không kê đơn thuốc, không đưa ra chẩn đoán tâm thần chính thức. Mọi thông tin tuân thủ quy chuẩn bảo mật y tế.
       </p>
       {errorMsg && <p className="text-xs text-red-400 text-center">{errorMsg}</p>}

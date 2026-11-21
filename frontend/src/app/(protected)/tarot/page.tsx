@@ -41,22 +41,22 @@ export default function TarotPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#302848] pb-4">
-        <div className="flex items-center gap-2 text-[#C98A6B] text-xs font-semibold mb-1">
-          <Sparkles className="w-4 h-4 text-[#C98A6B]" />
+      <div className="border-b border-[#E6E1D8] pb-4">
+        <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
+          <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
           <span>CHIÊM NGHIỆM TÂM TRÍ VÀ TRỰC GIÁC NỘI TÂM</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Tarot Tự Khám Phá</h1>
-        <p className="text-xs text-[#A6A0BF] mt-1">
+        <h1 className="text-2xl font-extrabold text-[#232925]">Tarot Tự Khám Phá</h1>
+        <p className="text-xs text-[#646D67] mt-1">
           Sử dụng hình tượng biểu trưng của các lá bài Tarot như một chiếc gương phản chiếu để thấu hiểu suy nghĩ và cảm xúc bên trong bạn.
         </p>
       </div>
 
       {/* Mandatory Framing Disclaimer */}
       <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/30 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[#A6A0BF] leading-relaxed">
-          <p className="font-semibold text-[#C98A6B] mb-0.5">QUY ƯỚC & GIỚI HẠN CHIÊM NGHIỆM:</p>
+        <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
+        <div className="text-xs text-[#646D67] leading-relaxed">
+          <p className="font-semibold text-[#9A5D3F] mb-0.5">QUY ƯỚC & GIỚI HẠN CHIÊM NGHIỆM:</p>
           Tarot trên Mind Trace AI là trải nghiệm mang tính giải trí và tự vấn tâm lý (Self-Reflection), <strong>tuyệt đối không phải công cụ tiên tri mê tín, không chẩn đoán bệnh lý</strong> và không làm thay đổi các chỉ số sàng lọc y khoa của bạn.
         </div>
       </div>
@@ -79,12 +79,12 @@ export default function TarotPage() {
                 }}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-[#211B38] border-[#C98A6B] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
-                    : "bg-[#090813] border-[#302848] text-[#A6A0BF] hover:bg-[#171329]"
+                    ? "bg-[#F3EFE9] border-[#C98A6B] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
+                    : "bg-[#FAF8F5] border-[#E6E1D8] text-[#646D67] hover:bg-[#FFFFFF]"
                 }`}
               >
-                <p className="text-xs font-bold text-[#F7F5FF] mb-0.5">{m.label}</p>
-                <p className="text-[10px] text-[#716A8E]">{m.desc}</p>
+                <p className="text-xs font-bold text-[#232925] mb-0.5">{m.label}</p>
+                <p className="text-[10px] text-[#646D67]">{m.desc}</p>
               </button>
             );
           })}
@@ -92,7 +92,7 @@ export default function TarotPage() {
 
         {mode !== "daily" && (
           <div>
-            <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">
+            <label className="text-xs text-[#646D67] font-semibold block mb-1">
               Câu hỏi hoặc chủ đề bạn đang muốn suy ngẫm (Tùy chọn):
             </label>
             <input
@@ -100,7 +100,7 @@ export default function TarotPage() {
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder="Ví dụ: Tôi nên tiếp cận áp lực công việc hiện tại với tâm thế nào?..."
-              className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#C98A6B]"
+              className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#C98A6B]"
             />
           </div>
         )}
@@ -136,7 +136,7 @@ export default function TarotPage() {
           >
             {drawnCards.map((item, idx) => (
               <div key={idx} className="astra-card p-5 flex flex-col items-center text-center space-y-4">
-                <span className="text-[11px] font-bold text-[#C98A6B] uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-[#9A5D3F] uppercase tracking-wider">
                   {item.position}
                 </span>
 
@@ -148,30 +148,30 @@ export default function TarotPage() {
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-[#F7F5FF]">{item.card.nameEn}</span>
+                    <span className="text-xs font-bold text-[#232925]">{item.card.nameEn}</span>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-[#F7F5FF]">{item.card.nameVi}</h3>
-                  <p className="text-[10px] text-[#6B8CAE] mt-0.5">Nguyên tố: {item.card.element}</p>
+                  <h3 className="text-sm font-bold text-[#232925]">{item.card.nameVi}</h3>
+                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">Nguyên tố: {item.card.element}</p>
                 </div>
 
                 {/* Keywords */}
                 <div className="flex flex-wrap justify-center gap-1">
                   {item.card.keywords.map((kw, i) => (
-                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#211B38] text-[#A6A0BF] border border-[#302848]">
+                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]">
                       {kw}
                     </span>
                   ))}
                 </div>
 
                 {/* Interpretation */}
-                <div className="text-left w-full space-y-2 bg-[#090813] p-3.5 rounded-xl border border-[#302848]">
-                  <p className="text-[11px] text-[#F7F5FF] leading-relaxed">
+                <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[#E6E1D8]">
+                  <p className="text-[11px] text-[#232925] leading-relaxed">
                     <strong>Thông điệp:</strong> {item.card.meaningUpright}
                   </p>
-                  <div className="pt-2 border-t border-[#302848] text-[11px] text-[#C98A6B] leading-relaxed">
+                  <div className="pt-2 border-t border-[#E6E1D8] text-[11px] text-[#9A5D3F] leading-relaxed">
                     💡 <strong>Câu hỏi gợi mở:</strong> "{item.card.reflectionPrompt}"
                   </div>
                 </div>
@@ -180,7 +180,7 @@ export default function TarotPage() {
           </div>
 
           {/* Reflection summary */}
-          <div className="p-4 rounded-xl bg-[#211B38]/60 border border-[#4A6B5D]/40 text-xs text-[#A6A0BF] leading-relaxed text-center">
+          <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 text-xs text-[#646D67] leading-relaxed text-center">
             Bạn có thể dùng thông điệp của lá bài như một lời gợi mở để suy nghĩ về cảm xúc và lựa chọn của mình.
           </div>
         </div>

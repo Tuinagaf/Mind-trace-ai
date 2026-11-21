@@ -20,7 +20,7 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
       aria-label="Hỗ trợ khủng hoảng khẩn cấp"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="max-w-md w-full rounded-2xl border border-red-500/60 bg-[#1B1224] p-6 text-[#F7F5FF] shadow-2xl space-y-4">
+      <div className="max-w-md w-full rounded-2xl border border-red-500/60 bg-[#1B1224] p-6 text-[#232925] shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 text-red-400">
             <ShieldAlert className="w-6 h-6 shrink-0" />
@@ -30,7 +30,7 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="text-[#A6A0BF] hover:text-white"
+            className="text-[#646D67] hover:text-white"
           >
             <X className="w-5 h-5" />
           </button>

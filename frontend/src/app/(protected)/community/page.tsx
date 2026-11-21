@@ -118,14 +118,14 @@ export default function CommunityPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#302848] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
         <div>
           <div className="flex items-center gap-2 text-[#9D4EDD] text-xs font-semibold mb-1">
             <Users className="w-4 h-4" />
             <span>KHÔNG GIAN CỘNG ĐỒNG ĐỒNG CẢM & NÂNG ĐỠ</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Cộng đồng Mind Trace</h1>
-          <p className="text-xs text-[#A6A0BF] mt-1">
+          <h1 className="text-2xl font-extrabold text-[#232925]">Cộng đồng Mind Trace</h1>
+          <p className="text-xs text-[#646D67] mt-1">
             Chia sẻ trải nghiệm, nhận lời khuyên chân thành và cùng nhau vượt qua thử thách cảm xúc.
           </p>
         </div>
@@ -140,8 +140,8 @@ export default function CommunityPage() {
       </div>
 
       {/* Strict Privacy & Safety Notice */}
-      <div className="p-3.5 rounded-xl bg-[#211B38]/60 border border-[#302848] flex items-center gap-3 text-xs text-[#A6A0BF]">
-        <ShieldCheck className="w-5 h-5 text-[#10B981] flex-shrink-0" />
+      <div className="p-3.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center gap-3 text-xs text-[#646D67]">
+        <ShieldCheck className="w-5 h-5 text-[#4A6B5D] flex-shrink-0" />
         <span>
           <strong>Cam kết bảo mật:</strong> Nhật ký riêng tư và kết quả trắc nghiệm y tế của bạn KHÔNG BAO GIỜ bị chia sẻ tại đây. Bạn có toàn quyền chọn đăng bài dưới tên ẩn danh.
         </span>
@@ -150,47 +150,47 @@ export default function CommunityPage() {
       {/* Post Creator Modal */}
       {isPosting && (
         <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/60 shadow-glow">
-          <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
-            <h3 className="text-sm font-bold text-[#F7F5FF]">Tạo bài chia sẻ cộng đồng</h3>
-            <button onClick={() => setIsPosting(false)} className="text-[#A6A0BF] hover:text-[#F7F5FF]">
+          <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
+            <h3 className="text-sm font-bold text-[#232925]">Tạo bài chia sẻ cộng đồng</h3>
+            <button onClick={() => setIsPosting(false)} className="text-[#646D67] hover:text-[#232925]">
               <X className="w-5 h-5" />
             </button>
           </div>
 
           <form onSubmit={handleCreatePost} className="space-y-4">
             <div>
-              <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">Tiêu đề bài viết:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">Tiêu đề bài viết:</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 placeholder="Ví dụ: Làm sao để cân bằng giữa công việc và gia đình?..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
             <div>
-              <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">Nội dung chia sẻ:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">Nội dung chia sẻ:</label>
               <textarea
                 rows={5}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 required
                 placeholder="Chia sẻ trải nghiệm hoặc câu hỏi của bạn với thái độ tôn trọng và xây dựng..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">Thẻ chủ đề:</label>
+                <label className="text-xs text-[#646D67] font-semibold block mb-1">Thẻ chủ đề:</label>
                 <input
                   type="text"
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   placeholder="Ví dụ: Lo âu, Giấc ngủ, Động lực"
-                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                  className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                 />
               </div>
 
@@ -202,7 +202,7 @@ export default function CommunityPage() {
                   onChange={(e) => setIsAnonymous(e.target.checked)}
                   className="accent-[#4A6B5D] rounded cursor-pointer"
                 />
-                <label htmlFor="anonCheck" className="text-xs text-[#F7F5FF] font-medium cursor-pointer">
+                <label htmlFor="anonCheck" className="text-xs text-[#232925] font-medium cursor-pointer">
                   Đăng dưới dạng Ẩn danh (Bảo vệ danh tính)
                 </label>
               </div>
@@ -212,7 +212,7 @@ export default function CommunityPage() {
               <button
                 type="button"
                 onClick={() => setIsPosting(false)}
-                className="px-4 py-2 rounded-xl text-xs font-medium border border-[#302848] text-[#A6A0BF] hover:text-[#F7F5FF]"
+                className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925]"
               >
                 Hủy
               </button>
@@ -233,49 +233,49 @@ export default function CommunityPage() {
           <div key={post.id} className="astra-card p-6 space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-full bg-[#211B38] border border-[#4A6B5D]/40 flex items-center justify-center text-xs font-bold text-[#C98A6B]">
+                <div className="w-8 h-8 rounded-full bg-[#F3EFE9] border border-[#4A6B5D]/40 flex items-center justify-center text-xs font-bold text-[#9A5D3F]">
                   {post.authorName.charAt(0)}
                 </div>
                 <div>
-                  <span className="text-xs font-bold text-[#F7F5FF] flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-[#232925] flex items-center gap-1.5">
                     {post.authorName}
                     {post.isAnonymous && (
-                      <span className="text-[10px] font-normal text-[#716A8E]">(Thành viên ẩn danh)</span>
+                      <span className="text-[10px] font-normal text-[#646D67]">(Thành viên ẩn danh)</span>
                     )}
                   </span>
-                  <span className="text-[10px] text-[#716A8E]">{formatDateVi(post.createdAt)}</span>
+                  <span className="text-[10px] text-[#646D67]">{formatDateVi(post.createdAt)}</span>
                 </div>
               </div>
 
               <button
                 onClick={() => setReportingPostId(post.id)}
-                className="text-[#716A8E] hover:text-[#FF4D8D] p-1.5 rounded-lg transition-colors"
+                className="text-[#646D67] hover:text-[#FF4D8D] p-1.5 rounded-lg transition-colors"
                 title="Báo cáo vi phạm"
               >
                 <Flag className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <h3 className="text-sm font-bold text-[#F7F5FF]">{post.title}</h3>
-            <p className="text-xs text-[#A6A0BF] leading-relaxed whitespace-pre-line">
+            <h3 className="text-sm font-bold text-[#232925]">{post.title}</h3>
+            <p className="text-xs text-[#646D67] leading-relaxed whitespace-pre-line">
               {post.content}
             </p>
 
             {/* Tags */}
             <div className="flex flex-wrap gap-1.5">
               {post.tags.map((tag, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#090813] text-[#6B8CAE] border border-[#302848]">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#FAF8F5] text-[#4A6B5D] border border-[#E6E1D8]">
                   #{tag}
                 </span>
               ))}
             </div>
 
             {/* Action Bar */}
-            <div className="flex items-center gap-6 pt-3 border-t border-[#302848] text-xs">
+            <div className="flex items-center gap-6 pt-3 border-t border-[#E6E1D8] text-xs">
               <button
                 onClick={() => handleToggleLike(post.id)}
                 className={`flex items-center gap-1.5 transition-colors ${
-                  post.isLikedByUser ? "text-[#FF4D8D] font-bold" : "text-[#A6A0BF] hover:text-[#FF4D8D]"
+                  post.isLikedByUser ? "text-[#FF4D8D] font-bold" : "text-[#646D67] hover:text-[#FF4D8D]"
                 }`}
               >
                 <Heart className={`w-4 h-4 ${post.isLikedByUser ? "fill-[#FF4D8D]" : ""}`} />
@@ -286,7 +286,7 @@ export default function CommunityPage() {
                 onClick={() =>
                   setActiveCommentPostId(activeCommentPostId === post.id ? null : post.id)
                 }
-                className="flex items-center gap-1.5 text-[#A6A0BF] hover:text-[#6B8CAE] transition-colors"
+                className="flex items-center gap-1.5 text-[#646D67] hover:text-[#4A6B5D] transition-colors"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>{post.commentsCount} bình luận</span>
@@ -295,22 +295,22 @@ export default function CommunityPage() {
 
             {/* Comments Thread */}
             {activeCommentPostId === post.id && (
-              <div className="mt-4 pt-4 border-t border-[#302848] space-y-3 bg-[#090813] p-4 rounded-xl">
+              <div className="mt-4 pt-4 border-t border-[#E6E1D8] space-y-3 bg-[#FAF8F5] p-4 rounded-xl">
                 {/* Existing comments */}
                 {post.comments && post.comments.length > 0 ? (
                   <div className="space-y-2.5">
                     {post.comments.map((c) => (
-                      <div key={c.id} className="p-2.5 rounded-lg bg-[#171329] border border-[#302848] text-xs">
+                      <div key={c.id} className="p-2.5 rounded-lg bg-[#FFFFFF] border border-[#E6E1D8] text-xs">
                         <div className="flex justify-between items-center mb-1">
-                          <span className="font-semibold text-[#C98A6B]">{c.authorName}</span>
-                          <span className="text-[10px] text-[#716A8E]">{formatDateVi(c.createdAt)}</span>
+                          <span className="font-semibold text-[#9A5D3F]">{c.authorName}</span>
+                          <span className="text-[10px] text-[#646D67]">{formatDateVi(c.createdAt)}</span>
                         </div>
-                        <p className="text-[#A6A0BF] leading-relaxed">{c.content}</p>
+                        <p className="text-[#646D67] leading-relaxed">{c.content}</p>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#716A8E] italic">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ!</p>
+                  <p className="text-xs text-[#646D67] italic">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ!</p>
                 )}
 
                 {/* Add comment box */}
@@ -320,7 +320,7 @@ export default function CommunityPage() {
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="Viết lời nhắn gửi ấm áp..."
-                    className="flex-1 bg-[#171329] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                    className="flex-1 bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                   />
                   <button
                     onClick={() => handleAddComment(post.id)}
@@ -339,19 +339,19 @@ export default function CommunityPage() {
       {/* Report Modal */}
       {reportingPostId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#171329] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#FFFFFF] border border-[#FF4D8D]/40 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setReportingPostId(null)}
-              className="absolute top-4 right-4 text-[#A6A0BF] hover:text-[#F7F5FF]"
+              className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
             >
               <X className="w-5 h-5" />
             </button>
 
             {reportSuccess ? (
               <div className="text-center py-6 space-y-2">
-                <CheckCircle2 className="w-12 h-12 text-[#10B981] mx-auto" />
-                <h3 className="text-sm font-bold text-[#F7F5FF]">Đã gửi báo cáo thành công</h3>
-                <p className="text-xs text-[#A6A0BF]">
+                <CheckCircle2 className="w-12 h-12 text-[#4A6B5D] mx-auto" />
+                <h3 className="text-sm font-bold text-[#232925]">Đã gửi báo cáo thành công</h3>
+                <p className="text-xs text-[#646D67]">
                   Đội ngũ kiểm duyệt (Moderators) sẽ xem xét và xử lý bài viết trong thời gian sớm nhất.
                 </p>
               </div>
@@ -361,7 +361,7 @@ export default function CommunityPage() {
                   <AlertTriangle className="w-5 h-5" />
                   <h3 className="text-sm font-bold">Báo cáo nội dung không phù hợp</h3>
                 </div>
-                <p className="text-xs text-[#A6A0BF]">
+                <p className="text-xs text-[#646D67]">
                   Vui lòng chọn lý do để giúp chúng tôi giữ gìn một cộng đồng an toàn và văn minh:
                 </p>
                 <div className="space-y-2">
@@ -373,7 +373,7 @@ export default function CommunityPage() {
                   ].map((reason, idx) => (
                     <label
                       key={idx}
-                      className="flex items-center gap-2 p-2.5 rounded-xl bg-[#090813] border border-[#302848] text-xs text-[#F7F5FF] cursor-pointer hover:border-[#4A6B5D]"
+                      className="flex items-center gap-2 p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] text-xs text-[#232925] cursor-pointer hover:border-[#4A6B5D]"
                     >
                       <input
                         type="radio"
@@ -389,7 +389,7 @@ export default function CommunityPage() {
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     onClick={() => setReportingPostId(null)}
-                    className="px-4 py-2 rounded-xl text-xs text-[#A6A0BF]"
+                    className="px-4 py-2 rounded-xl text-xs text-[#646D67]"
                   >
                     Hủy
                   </button>

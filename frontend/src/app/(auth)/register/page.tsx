@@ -57,12 +57,12 @@ export default function RegisterPage() {
 
         <div className="text-center mb-6">
           <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] mb-3">
-            <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center">
-              <Sparkles className="w-6 h-6 text-[#6B8CAE]" />
+            <div className="w-full h-full bg-[#FAF8F5] rounded-2xl flex items-center justify-center">
+              <Sparkles className="w-6 h-6 text-[#4A6B5D]" />
             </div>
           </div>
-          <h2 className="text-xl font-extrabold text-[#F7F5FF]">Tạo tài khoản Mind Trace AI</h2>
-          <p className="text-xs text-[#A6A0BF] mt-1">Bắt đầu hành trình theo dõi và thấu hiểu sức khỏe tâm trí</p>
+          <h2 className="text-xl font-extrabold text-[#232925]">Tạo tài khoản Mind Trace AI</h2>
+          <p className="text-xs text-[#646D67] mt-1">Bắt đầu hành trình theo dõi và thấu hiểu sức khỏe tâm trí</p>
         </div>
 
         {error && (
@@ -73,61 +73,61 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="text-xs text-[#A6A0BF] font-medium block mb-1">Họ và tên</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">Họ và tên</label>
             <div className="relative">
-              <User className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <User className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
                 placeholder="Nguyễn Văn A"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs text-[#A6A0BF] font-medium block mb-1">Địa chỉ Email</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">Địa chỉ Email</label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 placeholder="name@example.com"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs text-[#A6A0BF] font-medium block mb-1">Mật khẩu (Tối thiểu 8 ký tự)</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">Mật khẩu (Tối thiểu 8 ký tự)</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs text-[#A6A0BF] font-medium block mb-1">Xác nhận mật khẩu</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">Xác nhận mật khẩu</label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-[#716A8E] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Lock className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 placeholder="••••••••"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -141,8 +141,8 @@ export default function RegisterPage() {
               onChange={(e) => setAcceptedTerms(e.target.checked)}
               className="mt-0.5 accent-[#4A6B5D] rounded cursor-pointer"
             />
-            <label htmlFor="terms" className="text-[11px] text-[#A6A0BF] leading-snug cursor-pointer">
-              Tôi đồng ý với <span className="text-[#6B8CAE]">Điều khoản dịch vụ</span> và cam kết bảo vệ dữ liệu sức khỏe cá nhân theo tiêu chuẩn y tế.
+            <label htmlFor="terms" className="text-[11px] text-[#646D67] leading-snug cursor-pointer">
+              Tôi đồng ý với <span className="text-[#4A6B5D]">Điều khoản dịch vụ</span> và cam kết bảo vệ dữ liệu sức khỏe cá nhân theo tiêu chuẩn y tế.
             </label>
           </div>
 
@@ -156,16 +156,16 @@ export default function RegisterPage() {
           </button>
         </form>
 
-        <div className="mt-5 pt-3 border-t border-[#302848] text-center text-xs text-[#A6A0BF]">
+        <div className="mt-5 pt-3 border-t border-[#E6E1D8] text-center text-xs text-[#646D67]">
           Đã có tài khoản?{" "}
-          <Link href="/login" className="text-[#C98A6B] font-semibold hover:underline">
+          <Link href="/login" className="text-[#9A5D3F] font-semibold hover:underline">
             Đăng nhập
           </Link>
         </div>
 
         {/* Professional onboarding notice */}
-        <div className="mt-4 p-2.5 rounded-xl bg-[#211B38]/60 border border-[#302848] flex items-start gap-2 text-[10px] text-[#716A8E]">
-          <AlertCircle className="w-3.5 h-3.5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
+        <div className="mt-4 p-2.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-start gap-2 text-[10px] text-[#646D67]">
+          <AlertCircle className="w-3.5 h-3.5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
           <span>
             Bạn là Chuyên gia Tâm lý? Tài khoản Chuyên gia cần được Ban quản trị thẩm định chứng chỉ trước khi được cấp quyền tư vấn.
           </span>
