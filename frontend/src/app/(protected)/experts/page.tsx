@@ -46,7 +46,7 @@ export default function ExpertsPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
       <div className="border-b border-[#302848] pb-4">
-        <div className="flex items-center gap-2 text-[#FFCB24] text-xs font-semibold mb-1">
+        <div className="flex items-center gap-2 text-[#C98A6B] text-xs font-semibold mb-1">
           <UserCheck className="w-4 h-4" />
           <span>DANH BẠ CHUYÊN GIA TÂM LÝ & SỨC KHỎE TINH THẦN</span>
         </div>
@@ -57,10 +57,10 @@ export default function ExpertsPage() {
       </div>
 
       {/* Demonstration Banner */}
-      <div className="p-4 rounded-2xl bg-[#FFCB24]/10 border border-[#FFCB24]/40 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#FFCB24] flex-shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/40 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-[#C98A6B] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#A6A0BF] leading-relaxed">
-          <p className="font-semibold text-[#FFCB24] mb-0.5">LƯU Ý DỮ LIỆU THỬ NGHIỆM (DEMONSTRATION):</p>
+          <p className="font-semibold text-[#C98A6B] mb-0.5">LƯU Ý DỮ LIỆU THỬ NGHIỆM (DEMONSTRATION):</p>
           Các hồ sơ chuyên gia hiển thị dưới đây là dữ liệu minh họa kỹ thuật phục vụ giai đoạn phát triển nền tảng. Khi triển khai thực tế, mọi chuyên gia đều phải hoàn tất quy trình xác thực chứng chỉ hành nghề và phê duyệt từ ban quản trị y tế.
         </div>
       </div>
@@ -72,7 +72,7 @@ export default function ExpertsPage() {
             <div>
               {/* Header with Avatar & Rating */}
               <div className="flex items-start gap-3 mb-3">
-                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#6457E8]/50 flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#4A6B5D]/50 flex-shrink-0">
                   <img src={pro.avatarUrl} alt={pro.fullName} className="w-full h-full object-cover" />
                 </div>
                 <div>
@@ -82,12 +82,12 @@ export default function ExpertsPage() {
                   </div>
                   <p className="text-[11px] text-[#A6A0BF] line-clamp-1">{pro.title}</p>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="flex items-center text-xs text-[#FFCB24] font-bold">
-                      <Star className="w-3.5 h-3.5 fill-[#FFCB24] mr-0.5" />
+                    <span className="flex items-center text-xs text-[#C98A6B] font-bold">
+                      <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
                       {pro.rating}
                     </span>
                     <span className="text-[10px] text-[#716A8E]">({pro.reviewsCount} đánh giá)</span>
-                    <span className="text-[10px] text-[#49C8DC]">{pro.experienceYears} năm KN</span>
+                    <span className="text-[10px] text-[#6B8CAE]">{pro.experienceYears} năm KN</span>
                   </div>
                 </div>
               </div>
@@ -116,7 +116,7 @@ export default function ExpertsPage() {
                 ))}
               </div>
 
-              <div className="text-xs font-semibold text-[#FFCB24]">
+              <div className="text-xs font-semibold text-[#C98A6B]">
                 {pro.hourlyRate}
               </div>
             </div>
@@ -135,7 +135,7 @@ export default function ExpertsPage() {
       {/* Booking Modal */}
       {selectedPro && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#171329] border border-[#6457E8]/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-[#171329] border border-[#4A6B5D]/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedPro(null)}
               className="absolute top-4 right-4 text-[#A6A0BF] hover:text-[#F7F5FF]"
@@ -148,7 +148,7 @@ export default function ExpertsPage() {
                 <CheckCircle2 className="w-12 h-12 text-[#10B981] mx-auto animate-bounce" />
                 <h3 className="text-base font-bold text-[#F7F5FF]">Đặt lịch thành công!</h3>
                 <p className="text-xs text-[#A6A0BF]">
-                  Yêu cầu hẹn phiên tham vấn với <strong className="text-[#FFCB24]">{selectedPro.fullName}</strong> đã được gửi. Bạn có thể kiểm tra trạng thái tại mục "Lịch tư vấn".
+                  Yêu cầu hẹn phiên tham vấn với <strong className="text-[#C98A6B]">{selectedPro.fullName}</strong> đã được gửi. Bạn có thể kiểm tra trạng thái tại mục "Lịch tư vấn".
                 </p>
                 <div className="pt-2">
                   <Link
@@ -162,7 +162,7 @@ export default function ExpertsPage() {
             ) : (
               <form onSubmit={handleConfirmBooking} className="space-y-4">
                 <div className="pb-3 border-b border-[#302848]">
-                  <span className="text-[10px] text-[#FFCB24] font-semibold uppercase">ĐẶT LỊCH THAM VẤN (DEMO)</span>
+                  <span className="text-[10px] text-[#C98A6B] font-semibold uppercase">ĐẶT LỊCH THAM VẤN (DEMO)</span>
                   <h3 className="text-sm font-bold text-[#F7F5FF] mt-0.5">{selectedPro.fullName}</h3>
                   <p className="text-xs text-[#A6A0BF]">{selectedPro.title}</p>
                 </div>
@@ -205,7 +205,7 @@ export default function ExpertsPage() {
                           onClick={() => setBookingFormat(fmt.id as any)}
                           className={`p-2 rounded-xl border text-center flex flex-col items-center gap-1 text-[11px] font-medium transition-all ${
                             isSelected
-                              ? "bg-[#211B38] border-[#6457E8] text-[#F7F5FF]"
+                              ? "bg-[#211B38] border-[#4A6B5D] text-[#F7F5FF]"
                               : "bg-[#090813] border-[#302848] text-[#716A8E]"
                           }`}
                         >
@@ -227,7 +227,7 @@ export default function ExpertsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Tóm tắt ngắn gọn vấn đề bạn muốn trao đổi cùng chuyên gia..."
-                    className="w-full bg-[#090813] border border-[#302848] rounded-xl p-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8] resize-none"
+                    className="w-full bg-[#090813] border border-[#302848] rounded-xl p-3 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
                   />
                 </div>
 
