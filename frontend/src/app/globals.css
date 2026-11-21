@@ -85,16 +85,15 @@
 }
 
 .gradient-btn-gold {
-  background: linear-gradient(135deg, #C98A6B 0%, #FFA500 100%);
-  color: #090813;
+  background: #FFFFFF;
+  color: #232925;
+  border: 1px solid #E6E1D8;
   font-weight: 600;
   transition: all 0.25s ease;
-  box-shadow: 0 4px 14px 0 rgba(255, 203, 36, 0.35);
 }
 
 .gradient-btn-gold:hover {
-  background: linear-gradient(135deg, #FFD54F 0%, #FFB300 100%);
-  box-shadow: 0 6px 20px 0 rgba(255, 203, 36, 0.5);
+  background: #F3EFE9;
   transform: translateY(-1px);
 }
 
