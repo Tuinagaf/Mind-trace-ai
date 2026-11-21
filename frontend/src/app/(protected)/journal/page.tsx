@@ -263,14 +263,14 @@ export default function JournalPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#302848] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="border-b border-[#E6E1D8] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <BookOpen className="w-4 h-4" />
             <span>KHÔNG GIAN LƯU TRỮ TÂM TƯ RIÊNG TƯ</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Nhật ký Cảm xúc & Suy ngẫm</h1>
-          <p className="text-xs text-[#A6A0BF] mt-1">
+          <h1 className="text-2xl font-extrabold text-[#232925]">Nhật ký Cảm xúc & Suy ngẫm</h1>
+          <p className="text-xs text-[#646D67] mt-1">
             Ghi chép chân thực từng chuyển động nội tâm. Mọi dòng viết đều được bảo vệ với mã hóa quyền riêng tư.
           </p>
         </div>
@@ -279,8 +279,8 @@ export default function JournalPage() {
           <span
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#C98A6B] border-[#C98A6B]/30"
+                ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
+                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#C98A6B]/30"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -300,11 +300,11 @@ export default function JournalPage() {
 
       {/* Auth verification notice for private data */}
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-[#211B38]/90 border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-[#C98A6B] flex-shrink-0" />
-            <div className="text-xs text-[#A6A0BF]">
-              <span className="font-bold text-[#F7F5FF]">Quyền riêng tư nhật ký: </span>
+            <Lock className="w-5 h-5 text-[#9A5D3F] flex-shrink-0" />
+            <div className="text-xs text-[#646D67]">
+              <span className="font-bold text-[#232925]">Quyền riêng tư nhật ký: </span>
               Bạn đang ở chế độ xem khách. Đăng nhập để đồng bộ và lưu trữ bảo mật lên máy chủ cá nhân.
             </div>
           </div>
@@ -319,7 +319,7 @@ export default function JournalPage() {
 
       {/* Feedback Message */}
       {feedbackMsg && (
-        <div className="p-3 rounded-xl bg-[#10B981]/15 border border-[#10B981]/30 text-xs text-[#10B981] flex items-center gap-2 animate-in fade-in">
+        <div className="p-3 rounded-xl bg-[#10B981]/15 border border-[#10B981]/30 text-xs text-[#4A6B5D] flex items-center gap-2 animate-in fade-in">
           <CheckCircle className="w-4 h-4" />
           <span>{feedbackMsg}</span>
         </div>
@@ -328,15 +328,15 @@ export default function JournalPage() {
       {/* Writing Form Modal/Drawer */}
       {isWriting && (
         <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/50 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
-            <h3 className="text-base font-bold text-[#F7F5FF] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#C98A6B]" />
+          <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
+            <h3 className="text-base font-bold text-[#232925] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
               <span>{editingId ? "Chỉnh sửa bài nhật ký" : "Viết bài nhật ký mới"}</span>
             </h3>
             <button
               type="button"
               onClick={() => setIsWriting(false)}
-              className="p-1 text-[#A6A0BF] hover:text-[#F7F5FF]"
+              className="p-1 text-[#646D67] hover:text-[#232925]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -344,7 +344,7 @@ export default function JournalPage() {
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">Tiêu đề bài viết:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">Tiêu đề bài viết:</label>
               <input
                 type="text"
                 required
@@ -357,7 +357,7 @@ export default function JournalPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">
+                <label className="text-xs text-[#646D67] font-semibold block mb-1">
                   Nhãn cảm xúc chủ đạo:
                 </label>
                 <select
@@ -374,7 +374,7 @@ export default function JournalPage() {
               </div>
 
               <div>
-                <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">
+                <label className="text-xs text-[#646D67] font-semibold block mb-1">
                   Chỉ số năng lượng (1 = Kiệt sức, 5 = Tràn đầy):
                 </label>
                 <div className="flex items-center gap-2 pt-1">
@@ -397,7 +397,7 @@ export default function JournalPage() {
             </div>
 
             <div>
-              <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">Nội dung suy nghĩ:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">Nội dung suy nghĩ:</label>
               <textarea
                 rows={6}
                 required
@@ -466,7 +466,7 @@ export default function JournalPage() {
             className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
-        <span className="text-xs text-[#716A8E] whitespace-nowrap">
+        <span className="text-xs text-[#646D67] whitespace-nowrap">
           {filteredEntries.length} bài viết
         </span>
       </div>
@@ -478,8 +478,8 @@ export default function JournalPage() {
             <BookOpen className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-[#F7F5FF]">Chưa có bài nhật ký nào</h3>
-            <p className="text-xs text-[#A6A0BF] max-w-sm mx-auto">
+            <h3 className="text-base font-bold text-[#232925]">Chưa có bài nhật ký nào</h3>
+            <p className="text-xs text-[#646D67] max-w-sm mx-auto">
               {searchTerm
                 ? "Không tìm thấy bài viết nào khớp với từ khóa tìm kiếm của bạn."
                 : "Không gian nhật ký đang trống. Hãy bắt đầu ghi lại những suy nghĩ, cảm xúc và quan sát tâm trí đầu tiên của bạn hôm nay."}
@@ -504,38 +504,38 @@ export default function JournalPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-2">
-                    <span className="text-[#C98A6B] font-semibold">{entry.moodScore}★</span>
+                    <span className="text-[#9A5D3F] font-semibold">{entry.moodScore}★</span>
                     <span className="px-2 py-0.5 rounded-md bg-[#4A6B5D]/20 text-[#4A6B5D] font-medium border border-[#4A6B5D]/30">
                       {entry.moodTag}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#716A8E]">
+                  <div className="flex items-center gap-1.5 text-[#646D67]">
                     <Calendar className="w-3 h-3" />
                     <span>{formatDateVi(entry.createdAt)}</span>
                   </div>
                 </div>
 
-                <h3 className="text-sm font-bold text-[#F7F5FF] leading-snug line-clamp-1">
+                <h3 className="text-sm font-bold text-[#232925] leading-snug line-clamp-1">
                   {entry.title}
                 </h3>
-                <p className="text-xs text-[#A6A0BF] line-clamp-3 leading-relaxed">
+                <p className="text-xs text-[#646D67] line-clamp-3 leading-relaxed">
                   {entry.content}
                 </p>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-[#302848]/60">
+              <div className="space-y-3 pt-2 border-t border-[#E6E1D8]">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {entry.tags.map((t, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] px-2 py-0.5 rounded bg-[#211B38] text-[#716A8E] border border-[#302848]"
+                      className="text-[10px] px-2 py-0.5 rounded bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]"
                     >
                       #{t}
                     </span>
                   ))}
                   {entry.isPrivate && (
-                    <span className="text-[10px] text-[#716A8E] flex items-center gap-1 ml-auto">
-                      <Lock className="w-3 h-3 text-[#C98A6B]" /> Riêng tư
+                    <span className="text-[10px] text-[#646D67] flex items-center gap-1 ml-auto">
+                      <Lock className="w-3 h-3 text-[#9A5D3F]" /> Riêng tư
                     </span>
                   )}
                 </div>
@@ -544,7 +544,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleEdit(entry)}
-                    className="p-1.5 rounded-lg text-[#A6A0BF] hover:text-[#F7F5FF] hover:bg-[#211B38] transition-colors"
+                    className="p-1.5 rounded-lg text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] transition-colors"
                     title="Chỉnh sửa"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -569,7 +569,7 @@ export default function JournalPage() {
             type="button"
             onClick={handleLoadMore}
             disabled={isLoadingMore}
-            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] border border-[#302848] text-[#F7F5FF] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] border border-[#E6E1D8] text-[#232925] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
           >
             {isLoadingMore ? "Đang tải thêm..." : "Tải thêm"}
           </button>
