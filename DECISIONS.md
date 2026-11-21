@@ -232,13 +232,16 @@
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag `phase-2-approved` trên `0351c4e`; ghi duyệt ở commit này).
 
 ### D-34: Gemini REST Provider (`httpx`) & Cờ `GEMINI_D04_APPROVED` (Phase 2b — Chờ duyệt)
+
 - **Triển khai:** `GeminiRestProvider` (`backend/app/services/ai_providers/gemini_stub.py`) gọi trực tiếp `POST https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent` bằng `httpx` (không cài thêm SDK `google-genai`), khóa `GEMINI_API_KEY` đặt trong header `x-goog-api-key`, timeout `connect=5s / read=20s`, `maxOutputTokens=512`, `follow_redirects=False`, tắt hoàn toàn retry.
 - **An toàn & Cờ bật:** Chỉ được gọi từ `PrivacyGateway` sau bước 4–5; lỗi mạng/4xx/5xx trả `PROVIDER_ERROR_SAFE_REPLY_VI` (`provider_error`), riêng `429` trả `PROVIDER_QUOTA_SAFE_REPLY_VI` (`provider_quota`). Cờ `GEMINI_D04_APPROVED` mặc định `false` (cờ thủ công xác nhận D-04); thiếu `GEMINI_ENABLED=true` hoặc `GEMINI_D04_APPROVED=true` sẽ từ chối gọi.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag `phase-2-approved` trên `0351c4e`; ghi duyệt ở commit này).
 
 ### D-35: Analytics Sync Nội Bộ & Tách Biệt `analytics.db` (Phase 3 — Chờ duyệt)
+
 - **Kiến trúc & Đồng bộ:** `AnalyticsSyncService` (`backend/app/services/analytics_sync_service.py`) chạy ngoài request path (không gọi từ router), đọc DB app theo consent `analytics=true` hiện hành và ghi sang file `analytics.db` tách biệt (`ANALYTICS_DB_PATH` khác `DATABASE_URL`).
 - **Ẩn danh & Ràng buộc:** `subject_id = HMAC-SHA256(user_id, ANALYTICS_SECRET)` (hex lowercase 64 ký tự, kiểm bằng `CHECK` trong Migration `0009_analytics_subjects`). `age_band` (nhóm 5 năm) được tính bằng cách giải mã `date_of_birth_encrypted` **trong bộ nhớ** rồi bỏ giá trị ngay, không lưu/log ngày sinh. Mỗi bản ghi lưu `policy_version` khớp consent.
 - **Rút consent & Retention:** Rút consent → dừng sync mới ngay, loại khỏi báo cáo tổng hợp ngay lập tức, và xóa bản ghi PS trong vòng `30` ngày (`cleanup_withdrawn_rows`).
 - **Small-cell & Analyst:** View `analytics_summary_by_band` áp ngưỡng `< 10` subject; hàm báo cáo Python áp dụng complementary suppression đa chiều. Vai trò `analyst` kết nối riêng tới `ANALYTICS_DB_PATH`, không có đường dẫn tới `identity_vault` hay bảng app.
 - **Vị trí lưu cấu hình:** `ANALYTICS_SECRET` và `ANALYTICS_DB_PATH` lưu tại biến môi trường / secret manager (chỉ khai báo tên biến trong `backend/.env.example`, không lưu giá trị trong repo, không lưu `ANALYTICS_SECRET` trong `analytics.db`). Trạng thái: **Chờ duyệt**.
+- Trạng thái: Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag phase-3-approved; ghi duyệt ở commit này)
