@@ -73,16 +73,14 @@
 }
 
 .gradient-btn-primary {
-  background: linear-gradient(135deg, #4A6B5D 0%, #7B68EE 100%);
-  color: #F7F5FF;
+  background: #4A6B5D;
+  color: #FFFFFF;
   font-weight: 500;
   transition: all 0.25s ease;
-  box-shadow: 0 4px 14px 0 rgba(100, 87, 232, 0.39);
 }
 
 .gradient-btn-primary:hover {
-  background: linear-gradient(135deg, #786DF0 0%, #8A78F5 100%);
-  box-shadow: 0 6px 20px 0 rgba(100, 87, 232, 0.55);
+  background: #3E5B4F;
   transform: translateY(-1px);
 }
 
