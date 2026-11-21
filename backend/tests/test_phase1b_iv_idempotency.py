@@ -59,6 +59,8 @@ def idemp_client():
 
     token = create_access_token(user.id)
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     yield client, token, db, user
 
     db.close()
@@ -273,6 +275,8 @@ def test_concurrent_same_idempotency_key_creates_single_row_no_500(tmp_path, mon
 
         def send_request():
             with TestClient(app) as c:
+                c.cookies.set("csrf_token", "test-csrf")
+                c.headers.update({"X-CSRF-Token": "test-csrf"})
                 return c.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
 
         with ThreadPoolExecutor(max_workers=2) as pool:

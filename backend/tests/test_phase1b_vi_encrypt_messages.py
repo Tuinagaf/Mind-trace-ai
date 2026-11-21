@@ -58,6 +58,8 @@ def msg_enc_client():
 
     token = create_access_token(user.id)
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     yield client, token, db, user
 
     db.close()

@@ -60,6 +60,8 @@ def chat_client():
     db.commit()
 
     client = TestClient(app, raise_server_exceptions=False)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     tok_a = create_access_token("chat-user-a")
     tok_b = create_access_token("chat-user-b")
     yield client, db, tok_a, tok_b

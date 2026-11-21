@@ -54,6 +54,8 @@ def env_client():
 
     app.dependency_overrides[get_db] = _override_get_db
     client = TestClient(app, raise_server_exceptions=False)
+    client.cookies.set("csrf_token", "test-csrf", domain="testserver.local")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     token = create_access_token(subject=user.id, role=user.role)
     try:
         yield client, token, db, user

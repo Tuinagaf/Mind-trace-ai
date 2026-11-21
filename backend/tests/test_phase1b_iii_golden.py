@@ -127,6 +127,8 @@ def golden_client(monkeypatch, tz_name):
 
     db.commit()
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     tokens = {
         "empty": create_access_token("golden-empty"),
         "normal": create_access_token("golden-normal"),
@@ -192,6 +194,8 @@ def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatc
     db.commit()
     token = create_access_token(u.id)
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
 
     def _make_frozen_dt(target_dt):
         class _Frozen(datetime):
@@ -288,6 +292,8 @@ def test_backfilled_only_golden_json(monkeypatch):
     db.commit()
 
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     token = create_access_token(u.id)
     res = client.get(
         "/api/v1/dashboard/overview",

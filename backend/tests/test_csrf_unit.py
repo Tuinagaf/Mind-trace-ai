@@ -25,9 +25,12 @@ def test_csrf_mobile_skips_check():
         verify_web_csrf(req)
 
 
-def test_csrf_web_without_session_cookies_skips_check():
+def test_csrf_web_without_session_cookies_fails():
     req = _build_request(headers={"X-Client-Platform": "web"}, cookies={})
-    verify_web_csrf(req)
+    with pytest.raises(AppException) as exc_info:
+        verify_web_csrf(req)
+    assert exc_info.value.status_code == 403
+    assert exc_info.value.code == ErrorCode.AUTH_FORBIDDEN
 
 
 def test_csrf_web_with_csrf_token_cookie_missing_header_fails():

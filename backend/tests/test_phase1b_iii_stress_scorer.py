@@ -94,6 +94,8 @@ def test_flag_disabled_does_not_write_or_call_scorer(stress_db):
     db.commit()
 
     client = TestClient(app)
+    client.cookies.set("csrf_token", "test-csrf")
+    client.headers.update({"X-CSRF-Token": "test-csrf"})
     conv_id = None
     for idx in range(3):
         payload = {"message": f"Tin nhắn số {idx}"}
