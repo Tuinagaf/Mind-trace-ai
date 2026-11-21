@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
@@ -36,6 +37,7 @@ def analyze_emotion(
     req: EmotionAnalysisRequest,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     result = AIService.analyze_emotion(req.text)
 
@@ -124,6 +126,7 @@ def chat_companion(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     validated_key = validate_idempotency_key(idempotency_key)
     now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
