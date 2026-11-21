@@ -23,7 +23,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-[#0B0916] text-[#F7F5FF] antialiased selection:bg-[#6457E8] selection:text-white">
+      <body className="bg-[#FAF8F5] text-[#F7F5FF] antialiased selection:bg-[#4A6B5D] selection:text-white">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>
