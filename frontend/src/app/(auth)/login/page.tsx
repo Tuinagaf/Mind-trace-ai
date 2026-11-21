@@ -63,7 +63,7 @@ export default function LoginPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-[#F3EFE9] border border-[#C98A6B] text-[#9A5D3F] text-xs">
+          <div className="mb-4 p-3 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F] text-[#9A5D3F] text-xs">
             {error}
           </div>
         )}
