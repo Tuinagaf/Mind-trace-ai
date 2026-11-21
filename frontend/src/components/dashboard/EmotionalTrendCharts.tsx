@@ -16,7 +16,7 @@ import { TrendingUp, PieChart as PieIcon, Info } from "lucide-react";
 import { DashboardOverviewApi } from "@/types";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
-const EMOTION_COLORS = ["#6457E8", "#FFCB24", "#49C8DC", "#9D4EDD", "#FF4D8D", "#10B981"];
+const EMOTION_COLORS = ["#4A6B5D", "#C98A6B", "#6B8CAE", "#9D4EDD", "#FF4D8D", "#10B981"];
 
 interface EmotionalTrendChartsProps {
   overview: DashboardOverviewApi | null;
@@ -56,7 +56,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#302848] mb-4 gap-2">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-[#6457E8]/20 text-[#6457E8]">
+              <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D]">
                 <TrendingUp className="w-4 h-4" />
               </div>
               <div>
@@ -70,7 +70,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <button
                 onClick={() => setRange("7d")}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                  range === "7d" ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40" : "text-[#716A8E]"
+                  range === "7d" ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40" : "text-[#716A8E]"
                 }`}
               >
                 7 ngày
@@ -78,7 +78,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <button
                 onClick={() => setRange("30d")}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
-                  range === "30d" ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40" : "text-[#716A8E]"
+                  range === "30d" ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40" : "text-[#716A8E]"
                 }`}
               >
                 30 ngày
@@ -90,7 +90,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
               <span className="text-[10px] text-[#716A8E]">Tâm trạng TB</span>
-              <p className="text-lg font-bold text-[#FFCB24] mt-0.5">
+              <p className="text-lg font-bold text-[#C98A6B] mt-0.5">
                 {weeklyMoodAvg !== null && weeklyMoodAvg !== undefined ? `${weeklyMoodAvg.toFixed(1)} / 5.0` : "—"}
               </p>
               <span className="text-[9px] text-[#A6A0BF]">7 ngày gần nhất</span>
@@ -99,7 +99,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <span className="text-[10px] text-[#716A8E]">Mức độ stress (tự báo cáo)</span>
               {hasStressData && avgStress !== null ? (
                 <>
-                  <p className="text-lg font-bold text-[#49C8DC] mt-0.5">{avgStress} / 5.0</p>
+                  <p className="text-lg font-bold text-[#6B8CAE] mt-0.5">{avgStress} / 5.0</p>
                   <span className="text-[9px] text-[#A6A0BF]">Trung bình 7 ngày</span>
                 </>
               ) : (
@@ -110,7 +110,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
             </div>
             <div className="p-3 rounded-xl bg-[#090813] border border-[#302848]">
               <span className="text-[10px] text-[#716A8E]">Số lượt check-in</span>
-              <p className="text-lg font-bold text-[#6457E8] mt-0.5">{checkinsCount}</p>
+              <p className="text-lg font-bold text-[#4A6B5D] mt-0.5">{checkinsCount}</p>
               <span className="text-[9px] text-[#A6A0BF]">Trong 7 ngày</span>
             </div>
           </div>
@@ -121,8 +121,8 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               <AreaChart data={trendsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorMood" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6457E8" stopOpacity={0.6} />
-                    <stop offset="95%" stopColor="#6457E8" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#4A6B5D" stopOpacity={0.6} />
+                    <stop offset="95%" stopColor="#4A6B5D" stopOpacity={0.0} />
                   </linearGradient>
                   <linearGradient id="colorStress" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#FF4D8D" stopOpacity={0.4} />
@@ -144,7 +144,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   type="monotone"
                   dataKey="mood"
                   name="Tâm trạng (1-5)"
-                  stroke="#6457E8"
+                  stroke="#4A6B5D"
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#colorMood)"
@@ -169,7 +169,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
         </div>
 
         <p className="text-[10px] text-[#716A8E] flex items-center gap-1.5 pt-3 border-t border-[#302848] mt-3">
-          <Info className="w-3.5 h-3.5 text-[#49C8DC] flex-shrink-0" />
+          <Info className="w-3.5 h-3.5 text-[#6B8CAE] flex-shrink-0" />
           <span>Biểu đồ dựa trên điểm danh chủ quan của người dùng, không phải kết luận y khoa.</span>
         </p>
         {overview?.timezone_data_incomplete && (
@@ -184,7 +184,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-[#302848] mb-4">
             <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-lg bg-[#FFCB24]/20 text-[#FFCB24]">
+              <div className="p-1.5 rounded-lg bg-[#C98A6B]/20 text-[#C98A6B]">
                 <PieIcon className="w-4 h-4" />
               </div>
               <div>
