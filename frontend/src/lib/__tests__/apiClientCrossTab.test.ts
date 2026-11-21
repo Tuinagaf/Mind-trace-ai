@@ -21,11 +21,11 @@ class MockBroadcastChannel {
   postMessage(message: any) {
     const listeners = MockBroadcastChannel.channels.get(this.name);
     if (!listeners) return;
-    for (const ch of listeners) {
+    listeners.forEach((ch) => {
       if (ch !== this && ch.onmessage) {
         ch.onmessage(new MessageEvent("message", { data: message }));
       }
-    }
+    });
   }
 
   close() {
