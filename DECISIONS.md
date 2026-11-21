@@ -246,4 +246,8 @@
 - **Vị trí lưu cấu hình:** `ANALYTICS_SECRET` và `ANALYTICS_DB_PATH` lưu tại biến môi trường / secret manager (chỉ khai báo tên biến trong `backend/.env.example`, không lưu giá trị trong repo, không lưu `ANALYTICS_SECRET` trong `analytics.db`).
 - **Ghi chú:** (a) Ngày sinh chỉ là biến cục bộ tạm thời trong bộ nhớ, giới hạn Python được chấp nhận, không ghi xuống đĩa hay log; (b) Kiểm soát `analyst` hiện ở tầng file (`analytics.db` tách biệt), cần quyết định riêng trước khi cấp quyền đọc bảng thô cho analyst thật.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag `phase-3-approved`).
+
+### D-36: Warm Daylight Tokens & `shared/copy/vi.ts` (Phase 4 Foundation — Chờ duyệt)
+- **Tokens (`shared/tokens/colors.ts`):** Chuẩn hóa bảng màu Warm Daylight (`bg.canvas: #FAF8F5`, `bg.surface: #FFFFFF`, `bg.surfaceAlt: #F3EFE9`, `primary: #4A6B5D`, `accent.warm: #C98A6B`, `accent.cool: #6B8CAE`, `text.primary: #232925`, `text.secondary: #646D67`, `border: #E6E1D8`) làm nguồn duy nhất; đã loại bỏ toàn bộ màu neon bị cấm (`#0B0916`, `#6457E8`, `#FFCB24`, `#49C8DC`, `cosmic-bg-glow`, `backdrop-filter`) trên `30` file trong `frontend/src`.
+- **Copy (`shared/copy/vi.ts`):** Là nguồn duy nhất cho chuỗi tiếng Việt hiển thị. **Nợ có điều kiện:** hiện còn `587` dòng tiếng Việt hardcode trong `frontend/src` (đo tự động bởi `foundation.test.ts`), sẽ chuyển dần sang `shared/copy/vi.ts` theo từng nhóm màn hình ở các PR tiếp theo. Trạng thái: **Chờ duyệt**.
 - Trạng thái: Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag phase-3-approved; ghi duyệt ở commit này)
