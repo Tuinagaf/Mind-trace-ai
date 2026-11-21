@@ -13,6 +13,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,11 +23,16 @@ export default function LoginPage() {
       return;
     }
 
-    const res = await login(email, password);
-    if (res.ok) {
-      router.replace("/");
-    } else {
-      setError(res.message || COPY_VI.auth.loginFailed);
+    setIsSubmitting(true);
+    try {
+      const res = await login(email, password);
+      if (res.ok) {
+        router.replace("/");
+      } else {
+        setError(res.message || COPY_VI.auth.loginFailed);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -120,10 +126,10 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isSubmitting}
             className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-2"
           >
-            <span>{isLoading ? "Đang xử lý..." : "Đăng nhập tài khoản"}</span>
+            <span>{isSubmitting ? "Đang xử lý..." : "Đăng nhập tài khoản"}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
