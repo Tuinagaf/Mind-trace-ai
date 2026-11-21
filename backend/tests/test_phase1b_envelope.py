@@ -362,6 +362,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{post_id}", "post-test-id")
         )
         req_headers = dict(headers) if need_auth else {}
+        if client.cookies.get("csrf_token"):
+            req_headers["X-CSRF-Token"] = client.cookies.get("csrf_token")
         if method == "POST" and raw_path == "/api/v1/dashboard/checkin":
             req_headers["Idempotency-Key"] = "envelope-checkin-key-1"
         elif method == "POST" and raw_path == "/api/v1/ai/chat":
