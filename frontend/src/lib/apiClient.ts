@@ -208,9 +208,12 @@ async function rawRequest<T>(path: string, options: ApiRequestOptions = {}): Pro
   }
 
   if (parsed && parsed.success === false && parsed.error) {
+    const hasActiveSession =
+      Boolean(inMemoryAccessToken) || Boolean(options.accessToken) || getCookie("session_hint") === "1";
     const isAuthRefreshable =
       response.status === 401 &&
       parsed.error.code === "AUTH_UNAUTHORIZED" &&
+      hasActiveSession &&
       !options._isRetry &&
       !path.startsWith("/auth/refresh") &&
       !path.startsWith("/auth/login") &&

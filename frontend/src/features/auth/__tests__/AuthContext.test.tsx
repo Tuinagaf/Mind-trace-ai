@@ -172,7 +172,7 @@ describe("AuthContext 1C-a cookie refresh & in-memory token", () => {
       expect(screen.getByTestId("status").textContent).toBe("authenticated");
     });
 
-    expect(window.localStorage.length).toBe(0);
-    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length ?? Object.keys(window.localStorage).length).toBe(0);
+    expect(window.sessionStorage.length ?? Object.keys(window.sessionStorage).length).toBe(0);
   });
 });
