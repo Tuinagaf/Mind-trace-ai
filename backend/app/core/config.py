@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: str = "postgres"
     POSTGRES_DB: str = "mind_trace_ai"
 
+    # Redis & Rate Limiting
+    REDIS_URL: str = ""
+    TRUSTED_PROXY_IPS: Annotated[List[str], NoDecode] = []
+
     # CORS (comma-separated in env, e.g. "http://localhost:3000,https://app.example.com")
     BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = [
         "http://localhost:3000",
