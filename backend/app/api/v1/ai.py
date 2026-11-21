@@ -44,11 +44,18 @@ logger = logging.getLogger(__name__)
 @router.post("/analyze-emotion", response_model=EmotionAnalysisResponse)
 def analyze_emotion(
     req: EmotionAnalysisRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    result = AIService.analyze_emotion(req.text)
+    req_id = getattr(request.state, "request_id", None) or request.headers.get("X-Request-ID") or "unknown"
+    result = PrivacyGateway.process_emotion_analysis(
+        db=db,
+        user_id=current_user.id if current_user else None,
+        text=req.text,
+        request_id=req_id,
+    )
 
     # Persist record in ai_analyses
     try:

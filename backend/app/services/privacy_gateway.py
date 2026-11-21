@@ -227,3 +227,95 @@ class PrivacyGateway:
             http_status=200,
             provider_name=active_provider.name,
         )
+
+    @staticmethod
+    def process_emotion_analysis(
+        *,
+        db: Session,
+        user_id: Optional[str],
+        text: str,
+        request_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        from app.services.ai_service import AIService
+
+        if not user_id or not _has_ai_sharing_consent(db, user_id):
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="analyze_emotion",
+                provider="none",
+                status="blocked_no_consent",
+            )
+            return {
+                "sentiment": "neutral",
+                "emotions": [],
+                "topics": [],
+                "stress_signals": [],
+                "summary": NO_CONSENT_FIXED_REPLY_VI,
+                "supportive_response": NO_CONSENT_FIXED_REPLY_VI,
+                "disclaimer": "Đây là phản hồi an toàn mặc định, không phải chẩn đoán y khoa.",
+                "is_mock": True,
+            }
+
+        crisis = CrisisDetector.detect(text)
+        if crisis.is_crisis:
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="analyze_emotion",
+                provider="none",
+                status="crisis_local",
+            )
+            return {
+                "sentiment": "negative",
+                "emotions": [],
+                "topics": [],
+                "stress_signals": ["crisis_signal"],
+                "summary": CRISIS_FIXED_REPLY_VI,
+                "supportive_response": CRISIS_FIXED_REPLY_VI,
+                "disclaimer": "Đây là phản hồi an toàn khẩn cấp, không phải chẩn đoán y khoa.",
+                "is_mock": True,
+            }
+
+        known_names = _get_known_names(db, user_id)
+        redacted_text = redact(text, known_names=known_names)
+        findings = scan(redacted_text, known_names=known_names)
+        if findings:
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="analyze_emotion",
+                provider="none",
+                status="blocked_residual_pii",
+                detected_types=findings,
+                sent_fields=["text"],
+            )
+            return {
+                "sentiment": "neutral",
+                "emotions": [],
+                "topics": [],
+                "stress_signals": [],
+                "summary": RESIDUAL_PII_SAFE_REPLY_VI,
+                "supportive_response": RESIDUAL_PII_SAFE_REPLY_VI,
+                "disclaimer": "Đây là phản hồi an toàn mặc định, không phải chẩn đoán y khoa.",
+                "is_mock": True,
+            }
+
+        result = AIService.analyze_emotion(redacted_text)
+        result["summary"] = redact(result.get("summary", ""), known_names=known_names)
+        result["supportive_response"] = redact(
+            result.get("supportive_response", ""), known_names=known_names
+        )
+        AIAuditRepository.record_audit(
+            db,
+            request_id=request_id,
+            user_id=user_id,
+            task_type="analyze_emotion",
+            provider=settings.AI_PROVIDER,
+            status="ok",
+            sent_fields=["text"],
+        )
+        return result
