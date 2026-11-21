@@ -263,7 +263,7 @@ export default function JournalPage() {
       {/* Header */}
       <div className="border-b border-[#302848] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#6457E8] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <BookOpen className="w-4 h-4" />
             <span>KHÔNG GIAN LƯU TRỮ TÂM TƯ RIÊNG TƯ</span>
           </div>
@@ -278,7 +278,7 @@ export default function JournalPage() {
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30"
-                : "bg-[#FFCB24]/10 text-[#FFCB24] border-[#FFCB24]/30"
+                : "bg-[#C98A6B]/10 text-[#C98A6B] border-[#C98A6B]/30"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -298,9 +298,9 @@ export default function JournalPage() {
 
       {/* Auth verification notice for private data */}
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-[#211B38]/90 border border-[#6457E8]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-[#211B38]/90 border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-[#FFCB24] flex-shrink-0" />
+            <Lock className="w-5 h-5 text-[#C98A6B] flex-shrink-0" />
             <div className="text-xs text-[#A6A0BF]">
               <span className="font-bold text-[#F7F5FF]">Quyền riêng tư nhật ký: </span>
               Bạn đang ở chế độ xem khách. Đăng nhập để đồng bộ và lưu trữ bảo mật lên máy chủ cá nhân.
@@ -308,7 +308,7 @@ export default function JournalPage() {
           </div>
           <a
             href="/login"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#6457E8] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4A6B5D] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
           >
             Đăng nhập
           </a>
@@ -325,10 +325,10 @@ export default function JournalPage() {
 
       {/* Writing Form Modal/Drawer */}
       {isWriting && (
-        <div className="astra-card p-6 md:p-8 space-y-4 border-[#6457E8]/50 animate-in fade-in duration-200">
+        <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/50 animate-in fade-in duration-200">
           <div className="flex items-center justify-between pb-3 border-b border-[#302848]">
             <h3 className="text-base font-bold text-[#F7F5FF] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FFCB24]" />
+              <Sparkles className="w-4 h-4 text-[#C98A6B]" />
               <span>{editingId ? "Chỉnh sửa bài nhật ký" : "Viết bài nhật ký mới"}</span>
             </h3>
             <button
@@ -349,7 +349,7 @@ export default function JournalPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ví dụ: Một chiều tĩnh lặng bên tách trà..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -361,7 +361,7 @@ export default function JournalPage() {
                 <select
                   value={moodTag}
                   onChange={(e) => setMoodTag(e.target.value)}
-                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] focus:outline-none focus:border-[#6457E8]"
+                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] focus:outline-none focus:border-[#4A6B5D]"
                 >
                   <option value="Thư thái">Thư thái & Bình an</option>
                   <option value="Tích cực">Hân hoan & Tự tin</option>
@@ -383,8 +383,8 @@ export default function JournalPage() {
                       onClick={() => setMoodScore(score)}
                       className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                         moodScore === score
-                          ? "bg-[#6457E8] text-white border-[#6457E8]"
-                          : "bg-[#090813] text-[#A6A0BF] border-[#302848] hover:border-[#6457E8]"
+                          ? "bg-[#4A6B5D] text-white border-[#4A6B5D]"
+                          : "bg-[#090813] text-[#A6A0BF] border-[#302848] hover:border-[#4A6B5D]"
                       }`}
                     >
                       {score}★
@@ -402,7 +402,7 @@ export default function JournalPage() {
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Hãy viết ra mọi điều mà không cần phán xét đúng sai..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8] resize-none"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
@@ -415,7 +415,7 @@ export default function JournalPage() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder="Ví dụ: Công việc, Gia đình, Thư giãn"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -425,10 +425,10 @@ export default function JournalPage() {
                   type="checkbox"
                   checked={isPrivate}
                   onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="rounded border-[#302848] bg-[#090813] text-[#6457E8] focus:ring-0"
+                  className="rounded border-[#302848] bg-[#090813] text-[#4A6B5D] focus:ring-0"
                 />
                 <span className="flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[#FFCB24]" /> Chế độ riêng tư (Chỉ mình tôi xem)
+                  <Lock className="w-3.5 h-3.5 text-[#C98A6B]" /> Chế độ riêng tư (Chỉ mình tôi xem)
                 </span>
               </label>
 
@@ -461,7 +461,7 @@ export default function JournalPage() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Tìm kiếm bài nhật ký theo tiêu đề, nội dung hoặc tag..."
-            className="w-full bg-[#171329] border border-[#302848] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6457E8]"
+            className="w-full bg-[#171329] border border-[#302848] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
         <span className="text-xs text-[#716A8E] whitespace-nowrap">
@@ -472,7 +472,7 @@ export default function JournalPage() {
       {/* Journal Entries List or Empty State */}
       {filteredEntries.length === 0 ? (
         <div className="astra-card p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#6457E8]/15 border border-[#6457E8]/30 flex items-center justify-center mx-auto text-[#6457E8]">
+          <div className="w-16 h-16 rounded-2xl bg-[#4A6B5D]/15 border border-[#4A6B5D]/30 flex items-center justify-center mx-auto text-[#4A6B5D]">
             <BookOpen className="w-8 h-8" />
           </div>
           <div className="space-y-1">
@@ -497,13 +497,13 @@ export default function JournalPage() {
           {filteredEntries.map((entry) => (
             <div
               key={entry.id}
-              className="astra-card p-5 space-y-3 flex flex-col justify-between hover:border-[#6457E8]/50 transition-colors"
+              className="astra-card p-5 space-y-3 flex flex-col justify-between hover:border-[#4A6B5D]/50 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-2">
-                    <span className="text-[#FFCB24] font-semibold">{entry.moodScore}★</span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#6457E8]/20 text-[#6457E8] font-medium border border-[#6457E8]/30">
+                    <span className="text-[#C98A6B] font-semibold">{entry.moodScore}★</span>
+                    <span className="px-2 py-0.5 rounded-md bg-[#4A6B5D]/20 text-[#4A6B5D] font-medium border border-[#4A6B5D]/30">
                       {entry.moodTag}
                     </span>
                   </div>
@@ -533,7 +533,7 @@ export default function JournalPage() {
                   ))}
                   {entry.isPrivate && (
                     <span className="text-[10px] text-[#716A8E] flex items-center gap-1 ml-auto">
-                      <Lock className="w-3 h-3 text-[#FFCB24]" /> Riêng tư
+                      <Lock className="w-3 h-3 text-[#C98A6B]" /> Riêng tư
                     </span>
                   )}
                 </div>
@@ -567,7 +567,7 @@ export default function JournalPage() {
             type="button"
             onClick={handleLoadMore}
             disabled={isLoadingMore}
-            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] border border-[#302848] text-[#F7F5FF] hover:border-[#6457E8] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#211B38] border border-[#302848] text-[#F7F5FF] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
           >
             {isLoadingMore ? "Đang tải thêm..." : "Tải thêm"}
           </button>
