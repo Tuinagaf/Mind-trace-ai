@@ -46,13 +46,13 @@ export function Sidebar() {
       title: "TỔNG QUAN",
       items: [
         { name: "Tổng quan", href: "/", icon: LayoutDashboard },
-        { name: "Trợ lý AI Tâm sự", href: "/companion", icon: BotMessageSquare, badge: "AI", badgeColor: "bg-[#6457E8]" },
+        { name: "Trợ lý AI Tâm sự", href: "/companion", icon: BotMessageSquare, badge: "AI", badgeColor: "bg-[#4A6B5D]" },
       ],
     },
     {
       title: "SỨC KHỎE TÂM TRÍ",
       items: [
-        { name: "Kiểm tra tâm lý", href: "/screening", icon: ClipboardList, badge: "PHQ-9", badgeColor: "bg-[#49C8DC]" },
+        { name: "Kiểm tra tâm lý", href: "/screening", icon: ClipboardList, badge: "PHQ-9", badgeColor: "bg-[#6B8CAE]" },
         { name: "Phân tích cảm xúc AI", href: "/ai-analysis", icon: Sparkles },
         { name: "Nhật ký cảm xúc", href: "/journal", icon: BookOpen },
         { name: "Lịch sử phân tích", href: "/history", icon: History },
@@ -62,7 +62,7 @@ export function Sidebar() {
       title: "KẾT NỐI & HỖ TRỢ",
       items: [
         { name: "Cộng đồng chia sẻ", href: "/community", icon: Users },
-        { name: "Tìm chuyên gia", href: "/experts", icon: UserCheck, badge: "Uy tín", badgeColor: "bg-[#FFCB24] text-black" },
+        { name: "Tìm chuyên gia", href: "/experts", icon: UserCheck, badge: "Uy tín", badgeColor: "bg-[#C98A6B] text-black" },
         { name: "Lịch tư vấn", href: "/appointments", icon: Calendar },
       ],
     },
@@ -86,15 +86,15 @@ export function Sidebar() {
     <aside className="w-64 h-screen bg-[#090813] border-r border-[#302848] flex flex-col fixed left-0 top-0 z-40 select-none">
       {/* Brand Header */}
       <div className="p-5 border-b border-[#302848] flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#6457E8] via-[#8B5CF6] to-[#FFCB24] p-[1px] shadow-glow flex items-center justify-center">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#4A6B5D] via-[#8B5CF6] to-[#C98A6B] p-[1px] shadow-glow flex items-center justify-center">
           <div className="w-full h-full bg-[#090813] rounded-xl flex items-center justify-center">
-            <Sparkles className="w-5 h-5 text-[#FFCB24] animate-pulse" />
+            <Sparkles className="w-5 h-5 text-[#C98A6B] animate-pulse" />
           </div>
         </div>
         <div>
           <div className="flex items-center gap-1.5">
             <span className="font-bold text-base tracking-wider text-[#F7F5FF]">MIND TRACE</span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#6457E8]/20 text-[#6457E8] border border-[#6457E8]/40">AI</span>
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">AI</span>
           </div>
           <p className="text-[11px] text-[#A6A0BF]">Tâm Trí & Sức Khỏe Tinh Thần</p>
         </div>
@@ -118,7 +118,7 @@ export function Sidebar() {
                     className={cn(
                       "flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all group",
                       isActive
-                        ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40 shadow-[0_0_15px_rgba(100,87,232,0.18)]"
+                        ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40 shadow-[0_0_15px_rgba(100,87,232,0.18)]"
                         : "text-[#A6A0BF] hover:bg-[#171329] hover:text-[#F7F5FF]"
                     )}
                   >
@@ -126,7 +126,7 @@ export function Sidebar() {
                       <Icon
                         className={cn(
                           "w-4 h-4 transition-colors",
-                          isActive ? "text-[#6457E8]" : "text-[#716A8E] group-hover:text-[#F7F5FF]"
+                          isActive ? "text-[#4A6B5D]" : "text-[#716A8E] group-hover:text-[#F7F5FF]"
                         )}
                       />
                       <span>{item.name}</span>
@@ -135,7 +135,7 @@ export function Sidebar() {
                       <span
                         className={cn(
                           "text-[9px] px-1.5 py-0.5 rounded font-bold uppercase",
-                          item.badgeColor || "bg-[#6457E8] text-white"
+                          item.badgeColor || "bg-[#4A6B5D] text-white"
                         )}
                       >
                         {item.badge}
@@ -154,12 +154,12 @@ export function Sidebar() {
         {/* Role perspective selector for demo */}
         <div className="flex items-center justify-between px-2 py-1 bg-[#171329] rounded border border-[#302848] text-[10px]">
           <span className="text-[#716A8E] flex items-center gap-1">
-            <ShieldCheck className="w-3 h-3 text-[#6457E8]" /> Vai trò:
+            <ShieldCheck className="w-3 h-3 text-[#4A6B5D]" /> Vai trò:
           </span>
           <select
             value={user?.role || "USER"}
             onChange={(e) => setRole(e.target.value as any)}
-            className="bg-transparent text-[#FFCB24] font-medium outline-none cursor-pointer"
+            className="bg-transparent text-[#C98A6B] font-medium outline-none cursor-pointer"
           >
             <option value="USER" className="bg-[#171329] text-[#F7F5FF]">Người dùng (USER)</option>
             <option value="PROFESSIONAL" className="bg-[#171329] text-[#F7F5FF]">Chuyên gia (PRO)</option>
@@ -171,11 +171,11 @@ export function Sidebar() {
         {/* User preview */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#211B38] border border-[#6457E8]/50 flex-shrink-0">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#211B38] border border-[#4A6B5D]/50 flex-shrink-0">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#6457E8]">
+                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#4A6B5D]">
                   {user?.fullName.charAt(0) || "U"}
                 </div>
               )}
