@@ -13,7 +13,7 @@ export function CommunityHighlightCard() {
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#9D4EDD]/20 text-[#9D4EDD]">
+            <div className="p-1.5 rounded-lg bg-[#F3EFE9] text-[#4A6B5D]">
               <Users className="w-4 h-4" />
             </div>
             <div>
@@ -21,7 +21,7 @@ export function CommunityHighlightCard() {
               <p className="text-[11px] text-[#646D67]">Không gian đồng cảm, an toàn & ẩn danh</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#9D4EDD]/20 text-[#9D4EDD] border border-[#9D4EDD]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
             Supportive
           </span>
         </div>
@@ -46,8 +46,8 @@ export function CommunityHighlightCard() {
 
             <div className="flex items-center justify-between pt-2 border-t border-[#E6E1D8] text-[11px] text-[#646D67]">
               <div className="flex items-center gap-3">
-                <span className="flex items-center gap-1 text-[#FF4D8D]">
-                  <Heart className="w-3.5 h-3.5 fill-[#FF4D8D]/30" />
+                <span className="flex items-center gap-1 text-[#9A5D3F]">
+                  <Heart className="w-3.5 h-3.5 fill-[#C98A6B]/30" />
                   {topPost.likesCount}
                 </span>
                 <span className="flex items-center gap-1 text-[#4A6B5D]">

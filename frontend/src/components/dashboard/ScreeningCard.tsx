@@ -36,7 +36,7 @@ export function ScreeningCard() {
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] px-2 py-0.5 rounded bg-[#C98A6B]/15 text-[#9A5D3F] font-medium border border-[#C98A6B]/30">
+              <span className="text-[10px] px-2 py-0.5 rounded bg-[#FFFFFF] text-[#9A5D3F] font-medium border border-[#C98A6B]/40">
                 {lastScreening.severityLabelVi}
               </span>
               <span className="text-[10px] text-[#646D67]">Đã làm 2 ngày trước</span>

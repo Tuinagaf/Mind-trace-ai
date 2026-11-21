@@ -21,7 +21,7 @@ export function ExpertConsultationCard() {
               <p className="text-[11px] text-[#646D67]">Kết nối chuyên gia xác thực chứng chỉ</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#C98A6B]/20 text-[#9A5D3F] border border-[#C98A6B]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFFFFF] text-[#9A5D3F] border border-[#C98A6B]/40">
             Dữ liệu Demo
           </span>
         </div>

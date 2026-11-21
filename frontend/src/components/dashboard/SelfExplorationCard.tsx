@@ -21,7 +21,7 @@ export function SelfExplorationCard() {
               <p className="text-[11px] text-[#646D67]">Tarot & Thần số học dẫn lối suy ngẫm</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
             Chiêm nghiệm
           </span>
         </div>

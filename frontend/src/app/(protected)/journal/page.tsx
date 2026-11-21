@@ -505,7 +505,7 @@ export default function JournalPage() {
                 <div className="flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-2">
                     <span className="text-[#9A5D3F] font-semibold">{entry.moodScore}★</span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#4A6B5D]/20 text-[#4A6B5D] font-medium border border-[#4A6B5D]/30">
+                    <span className="px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#4A6B5D] font-medium border border-[#E6E1D8]">
                       {entry.moodTag}
                     </span>
                   </div>
