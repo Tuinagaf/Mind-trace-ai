@@ -4,6 +4,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.models.models import TarotReading, User
 from app.schemas.schemas import TarotReadingRequest, TarotReadingResponse
@@ -51,6 +52,7 @@ def draw_reading(
     req: TarotReadingRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     cards_sample = random.sample(TAROT_CARDS, 1 if req.reading_type in ["daily", "single"] else 3)
 
