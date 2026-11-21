@@ -198,3 +198,7 @@
 - **Vấn đề:** `BroadcastChannel.postMessage` truyền tin bất đồng bộ; khi tab A nhả khóa `navigator.locks` sau `REFRESH_SUCCESS`, tab B có thể nhận khóa trước khi `onmessage` kịp chạy, dẫn tới gọi refresh lần 2.
 - **Giải pháp:** Lưu bộ đếm số nguyên `mindtrace.refreshEpoch` trong `localStorage` (tăng +1 đồng bộ khi refresh thành công). Tab vào khóa sau thấy `epoch` đã thay đổi sẽ chờ token qua `BroadcastChannel` tối đa 1000ms trước khi fallback gọi refresh.
 - **Quy định storage:** Nới quy định `localStorage` chỉ cho phép lưu **duy nhất số nguyên đếm epoch** (`mindtrace.refreshEpoch`), tuyệt đối không lưu access token, refresh token hay dữ liệu nhạy cảm. Trạng thái: **Chờ duyệt**.
+
+### D-31: Siết chặt CSRF cho mọi request ghi từ Web (Phương án A — Chờ duyệt)
+- **Quyết định:** Mọi request ghi (`POST`, `PUT`, `PATCH`, `DELETE`) có `X-Client-Platform` không phải `ios`/`android` (chuẩn hóa `strip().lower()`; nếu thiếu hoặc giá trị lạ đều coi là `web`, fail-closed) **bắt buộc** phải có ít nhất một cookie phiên (`refresh_token`, `csrf_token`, hoặc `session_hint`) và `X-CSRF-Token` khớp `csrf_token` qua `constant_time_equals`. Thiếu cookie phiên → `403 AUTH_FORBIDDEN`. Mobile (`ios`/`android`) không đổi.
+- **Lý do:** Access token lưu trong bộ nhớ trình duyệt vẫn có thể bị đánh cắp qua XSS; việc yêu cầu cookie phiên + double-submit CSRF token ngăn chặn kẻ tấn công dùng Bearer token thuần túy từ context không có phiên web hợp lệ. Trạng thái: **Chờ duyệt**.
