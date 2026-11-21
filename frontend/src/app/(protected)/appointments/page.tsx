@@ -36,7 +36,7 @@ export default function AppointmentsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#302848] gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#FFCB24] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-[#C98A6B] text-xs font-semibold mb-1">
             <Calendar className="w-4 h-4" />
             <span>LỊCH TRÌNH THAM VẤN CỦA TÔI</span>
           </div>
@@ -70,7 +70,7 @@ export default function AppointmentsPage() {
                   apt.status === "confirmed"
                     ? "bg-[#10B981]/20 text-[#10B981] border-[#10B981]/40"
                     : apt.status === "pending"
-                    ? "bg-[#FFCB24]/20 text-[#FFCB24] border-[#FFCB24]/40"
+                    ? "bg-[#C98A6B]/20 text-[#C98A6B] border-[#C98A6B]/40"
                     : "bg-[#716A8E]/20 text-[#A6A0BF] border-[#716A8E]/40"
                 }`}
               >
@@ -84,12 +84,12 @@ export default function AppointmentsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="flex items-center gap-2 text-[#F7F5FF] bg-[#090813] p-3 rounded-xl border border-[#302848]">
-                <Clock className="w-4 h-4 text-[#FFCB24] flex-shrink-0" />
+                <Clock className="w-4 h-4 text-[#C98A6B] flex-shrink-0" />
                 <span>{apt.scheduledTime}</span>
               </div>
 
               <div className="flex items-center gap-2 text-[#F7F5FF] bg-[#090813] p-3 rounded-xl border border-[#302848]">
-                <Video className="w-4 h-4 text-[#49C8DC] flex-shrink-0" />
+                <Video className="w-4 h-4 text-[#6B8CAE] flex-shrink-0" />
                 <span>
                   Hình thức: {apt.format === "online_video" ? "Phòng họp Video trực tuyến" : "Gọi thoại"}
                 </span>
@@ -106,9 +106,9 @@ export default function AppointmentsPage() {
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   disabled
-                  className="px-4 py-2 rounded-xl bg-[#6457E8]/30 border border-[#6457E8]/50 text-xs text-[#F7F5FF] flex items-center gap-2 opacity-80"
+                  className="px-4 py-2 rounded-xl bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[#F7F5FF] flex items-center gap-2 opacity-80"
                 >
-                  <Video className="w-3.5 h-3.5 text-[#49C8DC]" />
+                  <Video className="w-3.5 h-3.5 text-[#6B8CAE]" />
                   <span>Phòng họp sẽ mở trước giờ hẹn 10 phút</span>
                 </button>
               </div>
