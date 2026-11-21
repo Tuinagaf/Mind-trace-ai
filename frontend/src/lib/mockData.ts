@@ -7,6 +7,7 @@ import {
   TarotCard, 
   DashboardOverview
 } from "@/types";
+import { WARM_DAYLIGHT_COLORS } from "../../../shared/tokens/colors";
 
 export const PHQ9_QUESTIONNAIRE: Questionnaire = {
   id: "q_phq9",
@@ -136,12 +137,13 @@ export const INITIAL_DASHBOARD_DATA: DashboardOverview = {
     { day: "T7", mood: 4.5, stress: 2.0 },
     { day: "CN", mood: 4.4, stress: 1.9 },
   ],
+  // Dữ liệu mẫu phân bổ cảm xúc (dùng token Warm Daylight)
   emotionDistribution: [
-    { name: "Bình yên / Thư thái", value: 35, color: "#4A6B5D" },
-    { name: "Căng thẳng công việc", value: 25, color: "#C98A6B" },
-    { name: "Hy vọng / Hào hứng", value: 20, color: "#6B8CAE" },
-    { name: "Lo âu mơ hồ", value: 12, color: "#9D4EDD" },
-    { name: "Mệt mỏi kiệt sức", value: 8, color: "#FF4D8D" },
+    { name: "Bình yên / Thư thái", value: 35, color: WARM_DAYLIGHT_COLORS.chart[0] },
+    { name: "Căng thẳng công việc", value: 25, color: WARM_DAYLIGHT_COLORS.chart[1] },
+    { name: "Hy vọng / Hào hứng", value: 20, color: WARM_DAYLIGHT_COLORS.chart[2] },
+    { name: "Lo âu mơ hồ", value: 12, color: WARM_DAYLIGHT_COLORS.chart[3] },
+    { name: "Mệt mỏi kiệt sức", value: 8, color: WARM_DAYLIGHT_COLORS.chart[4] },
   ],
 };
 
