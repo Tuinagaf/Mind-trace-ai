@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.schemas.consents import ConsentsEnvelopeOut, ConsentsUpdateIn
 from app.services.consent_service import ConsentService
@@ -24,6 +25,7 @@ def update_my_consents(
     payload: ConsentsUpdateIn,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     data = ConsentService.update_consents(db, user_id=current_user.id, payload=payload)
     return ConsentsEnvelopeOut(success=True, data=data)
