@@ -79,8 +79,8 @@ export default function NumerologyPage() {
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
       <div className="border-b border-[#302848] pb-4">
-        <div className="flex items-center gap-2 text-[#49C8DC] text-xs font-semibold mb-1">
-          <Compass className="w-4 h-4 text-[#49C8DC]" />
+        <div className="flex items-center gap-2 text-[#6B8CAE] text-xs font-semibold mb-1">
+          <Compass className="w-4 h-4 text-[#6B8CAE]" />
           <span>TỰ KHÁM PHÁ QUA CÁC CON SỐ BIỂU TRƯNG</span>
         </div>
         <h1 className="text-2xl font-extrabold text-[#F7F5FF]">Thần Số Học & Con Số Đường Đời</h1>
@@ -90,10 +90,10 @@ export default function NumerologyPage() {
       </div>
 
       {/* Mandatory Disclaimer */}
-      <div className="p-4 rounded-2xl bg-[#49C8DC]/10 border border-[#49C8DC]/30 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#49C8DC] flex-shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-[#6B8CAE]/10 border border-[#6B8CAE]/30 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-[#6B8CAE] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#A6A0BF] leading-relaxed">
-          <p className="font-semibold text-[#49C8DC] mb-0.5">LƯU Ý ĐỊNH HƯỚNG TỰ KHÁM PHÁ:</p>
+          <p className="font-semibold text-[#6B8CAE] mb-0.5">LƯU Ý ĐỊNH HƯỚNG TỰ KHÁM PHÁ:</p>
           Thần số học trên hệ thống được định vị nghiêm túc là hoạt động tự khám phá mang tính biểu trưng và giải trí, <strong>hoàn toàn tách biệt khỏi hệ thống sàng lọc y tế</strong> và logic an toàn lâm sàng của nền tảng.
         </div>
       </div>
@@ -112,7 +112,7 @@ export default function NumerologyPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nhập họ tên..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#49C8DC]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6B8CAE]"
               />
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function NumerologyPage() {
                 type="date"
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#49C8DC]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#6B8CAE]"
               />
             </div>
           </div>
@@ -138,7 +138,7 @@ export default function NumerologyPage() {
             onClick={() => calculateLifePath(birthDate)}
             className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
           >
-            <Sparkles className="w-4 h-4 text-[#FFCB24]" />
+            <Sparkles className="w-4 h-4 text-[#C98A6B]" />
             <span>Tính toán Con số Đường đời (Life Path Number)</span>
           </button>
         </div>
@@ -149,13 +149,13 @@ export default function NumerologyPage() {
         <div className="astra-card p-6 md:p-8 space-y-6 animate-in fade-in duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#302848] gap-4">
             <div>
-              <span className="text-[10px] text-[#49C8DC] font-semibold uppercase tracking-wider">
+              <span className="text-[10px] text-[#6B8CAE] font-semibold uppercase tracking-wider">
                 HỒ SƠ TỰ KHÁM PHÁ • {result.fullName}
               </span>
               <h2 className="text-lg font-bold text-[#F7F5FF] mt-0.5">Con Số Đường Đời Của Bạn</h2>
             </div>
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#6457E8] to-[#49C8DC] p-[1px] shadow-glow">
-              <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center text-3xl font-black text-[#FFCB24]">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow">
+              <div className="w-full h-full bg-[#090813] rounded-2xl flex items-center justify-center text-3xl font-black text-[#C98A6B]">
                 {result.lifePathNumber}
               </div>
             </div>
@@ -181,7 +181,7 @@ export default function NumerologyPage() {
             </div>
 
             <div className="p-4 rounded-xl bg-[#090813] border border-[#302848] space-y-2">
-              <h5 className="text-xs font-bold text-[#FFCB24]">Bài học phát triển:</h5>
+              <h5 className="text-xs font-bold text-[#C98A6B]">Bài học phát triển:</h5>
               <ul className="space-y-1 text-xs text-[#A6A0BF]">
                 {result.growthAreasVi.map((g, idx) => (
                   <li key={idx}>• {g}</li>
@@ -191,8 +191,8 @@ export default function NumerologyPage() {
           </div>
 
           {/* Reflection Prompts */}
-          <div className="p-4 rounded-xl bg-[#211B38] border border-[#6457E8]/40 space-y-2">
-            <h5 className="text-xs font-bold text-[#49C8DC]">Câu hỏi gợi mở suy ngẫm:</h5>
+          <div className="p-4 rounded-xl bg-[#211B38] border border-[#4A6B5D]/40 space-y-2">
+            <h5 className="text-xs font-bold text-[#6B8CAE]">Câu hỏi gợi mở suy ngẫm:</h5>
             <p className="text-xs text-[#F7F5FF] italic">
               "{result.reflectionQuestionsVi[0]}"
             </p>
