@@ -1,11 +1,15 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from app.core.csrf import verify_web_csrf
 from app.schemas.schemas import NumerologyCalculateRequest, NumerologyCalculateResponse
 
 router = APIRouter(prefix="/numerology", tags=["Numerology Self-Exploration"])
 
 
 @router.post("/calculate", response_model=NumerologyCalculateResponse)
-def calculate_numerology(req: NumerologyCalculateRequest):
+def calculate_numerology(
+    req: NumerologyCalculateRequest,
+    _csrf: None = Depends(verify_web_csrf),
+):
     digits = [int(c) for c in req.birth_date if c.isdigit()]
     total = sum(digits)
 
