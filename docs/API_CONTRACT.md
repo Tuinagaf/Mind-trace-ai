@@ -115,10 +115,9 @@
 
 ### 1.6. Giới hạn tốc độ
 
-- `/auth/*`: 10 request mỗi phút cho mỗi IP.
-- `/ai/*`: 20 request mỗi phút cho mỗi người dùng.
-- `/sync/batch`: 30 request mỗi phút cho mỗi người dùng.
-- Vượt giới hạn: `429`, kèm header `Retry-After`. Bộ đếm lưu trong Redis.
+- `/api/v1/auth/*`: **10 request/phút** cho mỗi IP (kiểm tra trước xác thực).
+- `/api/v1/ai/*`: **20 request/phút** cho mỗi người dùng (`user_id` đã xác thực, kiểm tra sau xác thực).
+- Vượt giới hạn: trả HTTP `429`, mã lỗi `RATE_LIMIT_EXCEEDED`, kèm header `Retry-After` (số giây cần chờ). Bộ đếm lưu trong Redis ở `production` (bắt buộc `REDIS_URL`; từ chối khởi động nếu thiếu) và cho phép fallback bộ nhớ ở `development`.
 
 ---
 
@@ -161,12 +160,12 @@
 }
 ```
 
-- Số điện thoại trong response này phải được Project Lead xác nhận theo D-05 trước khi phát hành.
+- Số điện thoại trong response này là **giá trị tạm, chưa xác minh (D-05)**; bắt buộc có ghi chú/cờ `hotlines_verified: false` (hoặc tương đương) cho tới khi được Project Lead xác nhận trước khi phát hành.
 - Client dùng `config_version` để nhận biết thay đổi.
 
 ### 2.3. Đăng ký thiết bị nhận thông báo `[v1.1]`
 
-- `POST /api/v1/devices/register`, cần xác thực. Cần `Idempotency-Key`.
+- `POST /api/v1/devices/register`, cần xác thực (và CSRF đối với Web theo D-31). Idempotent theo `push_token` của user.
 - Request:
 
 ```json
@@ -178,11 +177,12 @@
 ```
 
 - Response `201`: `{ "success": true, "data": { "device_id": "uuid" } }`.
-- Nội dung thông báo không chứa dữ liệu cá nhân.
+- Nội dung thông báo và bảng thiết bị không chứa dữ liệu định danh cá nhân.
 
 ### 2.4. Hủy thiết bị `[v1.1]`
 
-- `DELETE /api/v1/devices/{device_id}`, cần xác thực. Trả `204 No Content`.
+- `DELETE /api/v1/devices/{device_id}`, cần xác thực (và CSRF đối với Web theo D-31). Trả `204 No Content`.
+- Chỉ chủ sở hữu mới được xóa; trả `404` nếu `device_id` không tồn tại hoặc thuộc user khác.
 
 ### 2.5. Đồng bộ dữ liệu offline `[v1.1 — D-03]`
 
@@ -785,3 +785,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 
 | 2026-11-21 | `v1.1-draft-17` | Backend Team  | **Phạm vi CSRF cho toàn bộ endpoint ghi:** áp dụng kiểm tra `X-CSRF-Token` (khớp cookie `csrf_token`, sai/thiếu trả `403 AUTH_FORBIDDEN`) cho mọi method ghi (`POST`, `PUT`, `PATCH`, `DELETE`) từ Web khi có phiên cookie (`refresh_token`, `csrf_token` hoặc `session_hint`); ngoại trừ `/auth/login`, `/auth/register`; không áp dụng cho Mobile (`ios`/`android`). |
 | 2026-11-21 | `v1.1-draft-18` | Backend Team  | **Siết chặt CSRF cho Web (D-31):** mọi request ghi có `X-Client-Platform` không phải `ios`/`android` (thiếu/lạ coi là `web`, fail-closed) bắt buộc phải có cookie phiên và `X-CSRF-Token` khớp `csrf_token`; thiếu cookie phiên → `403 AUTH_FORBIDDEN`. |
+| 2026-11-21 | `v1.1-draft-19` | Backend Team  | **Hạ tầng Phase 1C-b:** chốt rate limit `/api/v1/auth/*` (10 req/phút/IP) và `/api/v1/ai/*` (20 req/phút/user) với `429 RATE_LIMIT_EXCEEDED` + `Retry-After` (Redis ở prod, memory ở dev); `GET /api/v1/app/config` (ghi chú đường dây nóng tạm chưa xác minh theo D-05); `POST /api/v1/devices/register` (`201`, idempotent theo `push_token`) & `DELETE /api/v1/devices/{device_id}` (`204`, `404` nếu không phải chủ sở hữu). |
