@@ -16,7 +16,7 @@ from app.models.idempotency import IdempotencyKey
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import Appointment, Professional, ProfessionalVerification
 from app.models.reflection import NumerologyProfile, TarotReading
-from app.models.system import AuditLog, Notification
+from app.models.system import AIGatewayAudit, AuditLog, Notification
 from app.models.user import (
     DeviceToken,
     IdentityVault,
@@ -60,4 +60,5 @@ __all__ = [
     "NumerologyProfile",
     "Notification",
     "AuditLog",
+    "AIGatewayAudit",
 ]
