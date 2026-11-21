@@ -168,7 +168,7 @@
 
 ## D-29: Chiến lược Refresh Token Cookie, Rotation, Ân Hạn 10s & CSRF (`1C-a`)
 
-- **Trạng thái:** Chờ duyệt
+- **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-21
 - **Khóa refresh đồng thời:** Dùng unique constraint `uq_idempotency_user_route_key` (`route="auth.refresh"`, `key=old_token.id` trên bảng `idempotency_keys`) kết hợp cập nhật nguyên tử `grace_available -> grace_used`, bắt `IntegrityError` và đọc lại theo mẫu idempotency (không dùng `BEGIN IMMEDIATE`).
 - **Chính sách ân hạn:** Mỗi refresh token cũ chỉ được ân hạn **đúng một lần** trong cửa sổ `10 giây` kể từ lần rotation đầu tiên và trả lại **cùng cặp token đã tạo từ lần rotation đầu tiên** (không tạo token mới). Lần ân hạn thứ hai với cùng token cũ (hoặc ngoài cửa sổ `10 giây`) → `401 AUTH_TOKEN_REUSED` và thu hồi toàn bộ `family_id`.
 - **Cookie & CSRF (Web):** `refresh_token` (`HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` khi `production`), `session_hint=1` (`Path=/`), `csrf_token` (`Path=/`, không `HttpOnly`, `Max-Age=2592000`). Web thiếu/sai `X-CSRF-Token` → `403 AUTH_FORBIDDEN`. Mobile (`ios`/`android`) nhận và gửi `refresh_token` trong body.
