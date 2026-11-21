@@ -351,7 +351,7 @@ export default function JournalPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ví dụ: Một chiều tĩnh lặng bên tách trà..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -363,7 +363,7 @@ export default function JournalPage() {
                 <select
                   value={moodTag}
                   onChange={(e) => setMoodTag(e.target.value)}
-                  className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] focus:outline-none focus:border-[#4A6B5D]"
+                  className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
                 >
                   <option value="Thư thái">Thư thái & Bình an</option>
                   <option value="Tích cực">Hân hoan & Tự tin</option>
@@ -386,7 +386,7 @@ export default function JournalPage() {
                       className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                         moodScore === score
                           ? "bg-[#4A6B5D] text-white border-[#4A6B5D]"
-                          : "bg-[#090813] text-[#A6A0BF] border-[#302848] hover:border-[#4A6B5D]"
+                          : "bg-[#FFFFFF] text-[#646D67] border-[#E6E1D8] hover:border-[#4A6B5D] hover:text-[#232925]"
                       }`}
                     >
                       {score}★
@@ -404,12 +404,12 @@ export default function JournalPage() {
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder="Hãy viết ra mọi điều mà không cần phán xét đúng sai..."
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl p-4 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
             <div>
-              <label className="text-xs text-[#A6A0BF] font-semibold block mb-1">
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">
                 Gắn thẻ phân loại (cách nhau bởi dấu phẩy):
               </label>
               <input
@@ -417,20 +417,20 @@ export default function JournalPage() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder="Ví dụ: Công việc, Gia đình, Thư giãn"
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl px-4 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#302848]">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-[#A6A0BF]">
+            <div className="flex items-center justify-between pt-2 border-t border-[#E6E1D8]">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-[#646D67]">
                 <input
                   type="checkbox"
                   checked={isPrivate}
                   onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="rounded border-[#302848] bg-[#090813] text-[#4A6B5D] focus:ring-0"
+                  className="rounded border-[#E6E1D8] bg-[#FFFFFF] text-[#4A6B5D] focus:ring-0"
                 />
                 <span className="flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[#C98A6B]" /> Chế độ riêng tư (Chỉ mình tôi xem)
+                  <Lock className="w-3.5 h-3.5 text-[#9A5D3F]" /> Chế độ riêng tư (Chỉ mình tôi xem)
                 </span>
               </label>
 
@@ -438,7 +438,7 @@ export default function JournalPage() {
                 <button
                   type="button"
                   onClick={() => setIsWriting(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[#302848] text-[#A6A0BF] hover:text-[#F7F5FF]"
+                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9]"
                 >
                   Hủy bỏ
                 </button>
@@ -457,13 +457,13 @@ export default function JournalPage() {
       {/* Search Bar */}
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#716A8E] absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-[#646D67] absolute left-3.5 top-3" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Tìm kiếm bài nhật ký theo tiêu đề, nội dung hoặc tag..."
-            className="w-full bg-[#171329] border border-[#302848] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
         <span className="text-xs text-[#716A8E] whitespace-nowrap">

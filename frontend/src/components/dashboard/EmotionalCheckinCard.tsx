@@ -130,8 +130,8 @@ export function EmotionalCheckinCard() {
                 className={cn(
                   "flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all text-center",
                   isSelected
-                    ? "bg-[#211B38] border-[#4A6B5D] shadow-[0_0_15px_rgba(100,87,232,0.3)] scale-105"
-                    : "bg-[#171329] border-[#302848] text-[#A6A0BF] hover:bg-[#211B38]"
+                    ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925] scale-105"
+                    : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
                 )}
               >
                 <span className="text-2xl mb-1">{m.emoji}</span>
@@ -158,7 +158,7 @@ export function EmotionalCheckinCard() {
             max="5"
             value={energyLevel}
             onChange={(e) => handleEnergyChange(Number(e.target.value))}
-            className="w-full accent-[#4A6B5D] bg-[#090813] h-1.5 rounded-lg cursor-pointer"
+            className="w-full accent-[#4A6B5D] bg-[#F3EFE9] h-1.5 rounded-lg cursor-pointer"
           />
           <div className="flex justify-between text-[9px] text-[#716A8E] mt-1">
             <span>Kiệt sức (1)</span>
@@ -188,8 +188,8 @@ export function EmotionalCheckinCard() {
                 className={cn(
                   "py-1.5 rounded-lg text-xs font-medium border transition-colors",
                   stressLevel === lvl
-                    ? "bg-[#211B38] border-[#4A6B5D] text-[#F7F5FF]"
-                    : "bg-[#171329] border-[#302848] text-[#A6A0BF]"
+                    ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
+                    : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9]"
                 )}
               >
                 {lvl}
@@ -201,8 +201,8 @@ export function EmotionalCheckinCard() {
               className={cn(
                 "py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
                 stressLevel === null
-                  ? "bg-[#211B38] border-[#4A6B5D] text-[#F7F5FF]"
-                  : "bg-[#171329] border-[#302848] text-[#716A8E]"
+                  ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
+                  : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9]"
               )}
             >
               Không
@@ -217,7 +217,7 @@ export function EmotionalCheckinCard() {
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
             placeholder="Ghi chú nhanh: Điều gì đang diễn ra với bạn? (Tùy chọn)"
-            className="w-full bg-[#090813] border border-[#302848] rounded-xl px-3 py-2 text-xs text-[#F7F5FF] placeholder-[#716A8E] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
       </div>
