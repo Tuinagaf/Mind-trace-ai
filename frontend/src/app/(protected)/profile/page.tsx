@@ -25,7 +25,7 @@ export default function ProfilePage() {
 
       <div className="astra-card p-6 md:p-8 space-y-6">
         <div className="flex items-center gap-4 pb-6 border-b border-[#302848]">
-          <div className="w-16 h-16 rounded-full overflow-hidden bg-[#211B38] border-2 border-[#6457E8] flex items-center justify-center text-xl font-bold text-[#6457E8]">
+          <div className="w-16 h-16 rounded-full overflow-hidden bg-[#211B38] border-2 border-[#4A6B5D] flex items-center justify-center text-xl font-bold text-[#4A6B5D]">
             {user?.avatarUrl ? (
               <img src={user.avatarUrl} alt={fullName} className="w-full h-full object-cover" />
             ) : (
@@ -35,7 +35,7 @@ export default function ProfilePage() {
           <div>
             <h2 className="text-base font-bold text-[#F7F5FF]">{fullName}</h2>
             <div className="flex items-center gap-2 mt-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#6457E8]/20 text-[#6457E8] border border-[#6457E8]/40">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#4A6B5D]/20 text-[#4A6B5D] border border-[#4A6B5D]/40">
                 Vai trò: {user?.role || "USER"}
               </span>
               <span className="text-[11px] text-[#10B981] flex items-center gap-1">
@@ -54,7 +54,7 @@ export default function ProfilePage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] focus:outline-none focus:border-[#6457E8]"
+                className="w-full bg-[#090813] border border-[#302848] rounded-xl pl-9 pr-3 py-2 text-xs text-[#F7F5FF] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
