@@ -15,7 +15,7 @@ export const PALETTE = {
 
   // Đường viền
   border: "#E4DDD1",
-  "border-strong": "#B9B0A1",
+  "border-strong": "#8E8679",
 
   // Chữ phụ & chữ trên nền nhấn
   "text-muted": "#5A665F",
