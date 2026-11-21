@@ -253,6 +253,7 @@ def test_production_allows_start_with_explicit_override_before_expiry():
         allow_unverified_hotlines=True,
         allow_unverified_until="2099-12-31",
         audit_hash_key="test-audit-hash-key",
+        analytics_db_path="/tmp/test_analytics.db",
         today="2026-11-21",
     )
 
@@ -294,6 +295,7 @@ def test_production_allows_verified_true_with_source_and_date():
         verified_source="Bộ Y tế",
         verified_on="2026-11-21",
         audit_hash_key="test-audit-hash-key",
+        analytics_db_path="/tmp/test_analytics.db",
     )
 
 

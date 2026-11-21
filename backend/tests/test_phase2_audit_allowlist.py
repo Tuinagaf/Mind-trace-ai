@@ -88,6 +88,7 @@ def test_production_startup_requires_audit_hash_key():
             verified_source="MOH",
             verified_on="2026-11-21",
             audit_hash_key="",
+            analytics_db_path="/tmp/test_analytics.db",
         )
 
 

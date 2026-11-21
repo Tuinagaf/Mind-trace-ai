@@ -213,6 +213,7 @@ def test_no_test_routes_in_production_app(monkeypatch):
     monkeypatch.setattr(config_mod.settings, "AUDIT_HASH_KEY", "test-audit-hash-key")
     monkeypatch.setattr(config_mod.settings, "AI_PROVIDER", "mock")
     monkeypatch.setattr(config_mod.settings, "GEMINI_ENABLED", False)
+    monkeypatch.setattr(config_mod.settings, "ANALYTICS_DB_PATH", "/tmp/test_analytics.db")
     reloaded_main = importlib.reload(main_mod)
     try:
         paths = [getattr(r, "path", "") for r in reloaded_main.app.routes]
