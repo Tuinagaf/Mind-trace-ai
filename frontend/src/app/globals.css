@@ -102,9 +102,7 @@
 }
 
 .gradient-text-purple {
-  background: linear-gradient(135deg, #9D4EDD 0%, #4A6B5D 50%, #6B8CAE 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #4A6B5D;
 }
 
 /* Cosmic background glow */
