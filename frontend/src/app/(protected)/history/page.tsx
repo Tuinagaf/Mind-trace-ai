@@ -53,7 +53,7 @@ export default function HistoryPage() {
       title: "Sàng lọc Trầm cảm PHQ-9",
       score: "6 / 27",
       result: "Mức độ nhẹ (Mild)",
-      color: "text-[#FFCB24]",
+      color: "text-[#C98A6B]",
       date: "2026-11-10T14:30:00Z",
       desc: "Triệu chứng mệt mỏi nhẹ, chưa cần can thiệp y tế chuyên sâu. Khuyến nghị duy trì vận động và giấc ngủ.",
       isMock: true,
@@ -103,7 +103,7 @@ export default function HistoryPage() {
             title: `Sàng lọc ${d.questionnaire_code}`,
             score: `${d.score} / ${d.max_score}`,
             result: d.severity_label_vi || d.severity_level,
-            color: d.score >= 15 ? "text-[#FF4D8D]" : d.score >= 10 ? "text-[#FFCB24]" : "text-[#10B981]",
+            color: d.score >= 15 ? "text-[#FF4D8D]" : d.score >= 10 ? "text-[#C98A6B]" : "text-[#10B981]",
             date: d.created_at,
             desc: d.interpretation_vi || "Đã hoàn thành bài đánh giá lâm sàng.",
             isMock: false,
@@ -149,7 +149,7 @@ export default function HistoryPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#302848] gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#6457E8] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <History className="w-4 h-4" />
             <span>NHẬT KÝ ĐÁNH GIÁ & TIẾN TRÌNH TÂM TRÍ</span>
           </div>
@@ -165,7 +165,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("all")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "all" ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40" : "text-[#716A8E]"
+              filter === "all" ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40" : "text-[#716A8E]"
             }`}
           >
             Tất cả
@@ -174,7 +174,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("screening")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "screening" ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40" : "text-[#716A8E]"
+              filter === "screening" ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40" : "text-[#716A8E]"
             }`}
           >
             Sàng lọc
@@ -183,7 +183,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("ai")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "ai" ? "bg-[#211B38] text-[#F7F5FF] border border-[#6457E8]/40" : "text-[#716A8E]"
+              filter === "ai" ? "bg-[#211B38] text-[#F7F5FF] border border-[#4A6B5D]/40" : "text-[#716A8E]"
             }`}
           >
             Phân tích AI
@@ -193,9 +193,9 @@ export default function HistoryPage() {
 
       {/* Private Data Banner if not logged in */}
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-[#211B38]/90 border border-[#6457E8]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-[#211B38]/90 border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-[#FFCB24] flex-shrink-0" />
+            <Lock className="w-5 h-5 text-[#C98A6B] flex-shrink-0" />
             <div className="text-xs text-[#A6A0BF]">
               <span className="font-bold text-[#F7F5FF]">Dữ liệu cá nhân được mã hóa: </span>
               Đăng nhập để xem toàn bộ lịch sử được đồng bộ an toàn từ máy chủ.
@@ -203,7 +203,7 @@ export default function HistoryPage() {
           </div>
           <a
             href="/login"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#6457E8] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4A6B5D] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
           >
             Đăng nhập
           </a>
@@ -218,7 +218,7 @@ export default function HistoryPage() {
             className={`text-[10px] px-2 py-0.5 rounded border flex items-center gap-1 ${
               isUsingApi
                 ? "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30"
-                : "bg-[#FFCB24]/10 text-[#FFCB24] border-[#FFCB24]/30"
+                : "bg-[#C98A6B]/10 text-[#C98A6B] border-[#C98A6B]/30"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -230,7 +230,7 @@ export default function HistoryPage() {
       {/* History Items List */}
       {filtered.length === 0 ? (
         <div className="astra-card p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#6457E8]/15 border border-[#6457E8]/30 flex items-center justify-center mx-auto text-[#6457E8]">
+          <div className="w-16 h-16 rounded-2xl bg-[#4A6B5D]/15 border border-[#4A6B5D]/30 flex items-center justify-center mx-auto text-[#4A6B5D]">
             <History className="w-8 h-8" />
           </div>
           <div className="space-y-1">
@@ -253,16 +253,16 @@ export default function HistoryPage() {
           {filtered.map((item) => (
             <div
               key={item.id}
-              className="astra-card p-5 space-y-3 hover:border-[#6457E8]/50 transition-colors"
+              className="astra-card p-5 space-y-3 hover:border-[#4A6B5D]/50 transition-colors"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   {item.type === "screening" ? (
-                    <span className="p-2 rounded-xl bg-[#49C8DC]/20 text-[#49C8DC]">
+                    <span className="p-2 rounded-xl bg-[#6B8CAE]/20 text-[#6B8CAE]">
                       <ClipboardCheck className="w-4 h-4" />
                     </span>
                   ) : (
-                    <span className="p-2 rounded-xl bg-[#6457E8]/20 text-[#FFCB24]">
+                    <span className="p-2 rounded-xl bg-[#4A6B5D]/20 text-[#C98A6B]">
                       <Sparkles className="w-4 h-4" />
                     </span>
                   )}
@@ -270,7 +270,7 @@ export default function HistoryPage() {
                     <div className="flex items-center gap-2">
                       <h3 className="text-sm font-bold text-[#F7F5FF]">{item.title}</h3>
                       {item.isMock ? (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FFCB24]/10 text-[#FFCB24] border border-[#FFCB24]/30">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#C98A6B]/10 text-[#C98A6B] border border-[#C98A6B]/30">
                           Dữ liệu minh họa
                         </span>
                       ) : (
@@ -323,7 +323,7 @@ export default function HistoryPage() {
           </Link>
           <Link
             href="/ai-analysis"
-            className="px-4 py-2 rounded-xl text-xs font-medium bg-[#090813] text-[#F7F5FF] border border-[#302848] hover:border-[#6457E8] transition-colors"
+            className="px-4 py-2 rounded-xl text-xs font-medium bg-[#090813] text-[#F7F5FF] border border-[#302848] hover:border-[#4A6B5D] transition-colors"
           >
             Phân tích ngay
           </Link>
