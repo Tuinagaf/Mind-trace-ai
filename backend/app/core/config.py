@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     AI_API_KEY: str = ""
     AI_MODEL_NAME: str = "gemini-1.5-flash"
     AI_STRESS_SCORING_ENABLED: bool = False
+    GEMINI_ENABLED: bool = False
+    AI_GATEWAY_MAX_CONTEXT_RECORDS: int = 5
+    AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
     # Emergency Hotline Settings (D-05: provisional, pending official verification)
     CRISIS_HOTLINE_PHONE: str = "1900 599 930"
