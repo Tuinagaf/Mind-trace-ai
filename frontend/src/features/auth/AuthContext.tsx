@@ -2,7 +2,12 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import { User, UserRole } from "@/types";
-import { apiClient, ApiError } from "@/lib/apiClient";
+import {
+  apiClient,
+  ApiError,
+  AUTH_LOGOUT_EVENT,
+  setInMemoryAccessToken,
+} from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -45,15 +50,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    const handleForcedLogout = () => {
+      setInMemoryAccessToken(null);
+      setUser(null);
+      setAccessToken(null);
+      setStatus("unauthenticated");
+    };
+    window.addEventListener(AUTH_LOGOUT_EVENT, handleForcedLogout);
+    return () => {
+      window.removeEventListener(AUTH_LOGOUT_EVENT, handleForcedLogout);
+    };
+  }, []);
+
+  useEffect(() => {
     let isMounted = true;
-    async function checkSession() {
+    async function restoreSession() {
       try {
-        const me = await apiClient.get<any>("/auth/me");
+        const refreshed = await apiClient.post<{ access_token: string }>("/auth/refresh");
+        setInMemoryAccessToken(refreshed.access_token);
+        const me = await apiClient.get<any>("/auth/me", {
+          accessToken: refreshed.access_token,
+        });
         if (isMounted) {
+          setAccessToken(refreshed.access_token);
           setUser(mapApiUser(me));
           setStatus("authenticated");
         }
       } catch {
+        setInMemoryAccessToken(null);
         if (isMounted) {
           setUser(null);
           setAccessToken(null);
@@ -61,7 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     }
-    checkSession();
+    restoreSession();
     return () => {
       isMounted = false;
     };
@@ -74,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password,
       });
+      setInMemoryAccessToken(res.access_token);
       setAccessToken(res.access_token);
       setUser(mapApiUser(res.user));
       setStatus("authenticated");
@@ -114,8 +139,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiClient.post("/auth/logout", undefined, { accessToken });
     } catch {
-      // Bỏ qua lỗi mạng/token hết hạn khi đăng xuất
+      // Bỏ qua lỗi mạng/token hết hạn khi đăng xuất, vẫn xóa state phía client
     } finally {
+      setInMemoryAccessToken(null);
       setUser(null);
       setAccessToken(null);
       setStatus("unauthenticated");
