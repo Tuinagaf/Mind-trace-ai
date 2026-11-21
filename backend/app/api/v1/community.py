@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.repositories.identity_vault_repository import IdentityVaultRepository
@@ -27,6 +28,7 @@ def create_post(
     post_in: CommunityPostCreate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     identity = IdentityVaultRepository.get_decrypted_identity(db, current_user.id) or {}
     full_name = identity.get("full_name") or "Thành viên"
@@ -39,6 +41,7 @@ def create_comment(
     comment_in: CommentCreate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return CommunityService.create_comment(db, post_id=post_id, user_id=current_user.id, payload=comment_in)
 
@@ -49,5 +52,6 @@ def report_post(
     report_in: ReportCreate,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return CommunityService.report_post(db, post_id=post_id, user_id=current_user.id, payload=report_in)
