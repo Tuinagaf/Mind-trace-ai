@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import { WARM_DAYLIGHT_COLORS } from "../shared/tokens/colors";
+import { PALETTE } from "../shared/tokens/palette";
 
 const config: Config = {
   darkMode: ["class"],
@@ -52,6 +53,18 @@ const config: Config = {
           subtle: WARM_DAYLIGHT_COLORS.border,
           active: WARM_DAYLIGHT_COLORS.primary,
         },
+        "sage-600": PALETTE["sage-600"],
+        "sage-800": PALETTE["sage-800"],
+        "terra-600": PALETTE["terra-600"],
+        canvas: PALETTE.canvas,
+        "surface-raised": PALETTE["surface-raised"],
+        "surface-muted": PALETTE["surface-muted"],
+        "border-strong": PALETTE["border-strong"],
+        "text-on-accent": PALETTE["text-on-accent"],
+        "sage-soft": PALETTE["sage-soft"],
+        "terra-soft": PALETTE["terra-soft"],
+        "sand-deep": PALETTE["sand-deep"],
+        "slate-info": PALETTE["slate-info"],
       },
       fontFamily: {
         sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto", "sans-serif"],
