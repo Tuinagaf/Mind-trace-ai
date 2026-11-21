@@ -19,9 +19,14 @@ def validate_production_startup(
     allow_unverified_hotlines: bool = False,
     allow_unverified_until: str = "",
     audit_hash_key: str = "",
+    ai_provider: str = "mock",
+    gemini_enabled: bool = False,
     today: str | None = None,
 ) -> None:
-    """Kiểm tra điều kiện bắt buộc khi khởi động ở ENV=production."""
+    """Kiểm tra điều kiện bắt buộc khi khởi động."""
+    if (ai_provider or "mock").strip().lower() == "gemini" and not gemini_enabled:
+        raise RuntimeError("AI_PROVIDER=gemini bị từ chối khi GEMINI_ENABLED=false.")
+
     normalized_env = (env or "").strip().lower()
     if normalized_env != "production":
         if not (audit_hash_key or "").strip():
@@ -71,4 +76,6 @@ def validate_startup(settings_obj: Any) -> None:
         allow_unverified_hotlines=bool(getattr(settings_obj, "ALLOW_UNVERIFIED_HOTLINES", False)),
         allow_unverified_until=getattr(settings_obj, "ALLOW_UNVERIFIED_HOTLINES_UNTIL", ""),
         audit_hash_key=getattr(settings_obj, "AUDIT_HASH_KEY", ""),
+        ai_provider=getattr(settings_obj, "AI_PROVIDER", "mock"),
+        gemini_enabled=bool(getattr(settings_obj, "GEMINI_ENABLED", False)),
     )

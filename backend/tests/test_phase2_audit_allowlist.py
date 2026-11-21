@@ -89,3 +89,14 @@ def test_production_startup_requires_audit_hash_key():
             verified_on="2026-11-21",
             audit_hash_key="",
         )
+
+
+def test_startup_refuses_gemini_when_not_enabled():
+    with pytest.raises(RuntimeError, match="GEMINI_ENABLED=false"):
+        validate_production_startup(
+            env="development",
+            redis_url="",
+            hotlines_verified=False,
+            ai_provider="gemini",
+            gemini_enabled=False,
+        )
