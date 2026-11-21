@@ -783,6 +783,17 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 
 ---
 
+## 12A. Analytics sync (nội bộ, không public) `[Phase 3 — Tầng B, chờ duyệt]`
+
+- **Mục tiêu:** Đồng bộ dữ liệu ẩn định danh (pseudonymized) sang schema/bảng `analytics` để phục vụ thống kê tổng hợp nội bộ; **không** expose endpoint public.
+- **Schema `analytics`:** Chỉ chứa `subject_id` (`HMAC-SHA256` của `user_id` bằng `ANALYTICS_SECRET`), `age_band` (khoảng `5` năm), `province` (cấp tỉnh), `weekly_mood_avg`, `checkin_count`, `screening_severity_band` (không có điểm thô), `journal_count` (không có nội dung). Tuyệt đối **không** có cột DI, không có `user_id` thô, không có nội dung nhật ký/tin nhắn.
+- **Điều kiện đồng bộ & rút consent:** Chỉ đồng bộ người dùng có consent `analytics = true` (trạng thái hiện hành). Khi người dùng rút consent (`analytics = false`) → **dừng đồng bộ mới ngay**, và **xóa bản ghi PS của user trong vòng `30` ngày** (theo `RULE.md` mục 12).
+- **Vận hành:** Job đồng bộ chạy **ngoài request path** (script hoặc scheduler độc lập), tuyệt đối **không** gọi từ endpoint người dùng.
+- **Small-cell suppression:** Mọi báo cáo tổng hợp **ẩn nhóm có ít hơn `10` subject**.
+- **Phân quyền:** Vai trò `analyst` chỉ được đọc view của schema `analytics`, **không** được đọc `identity_vault` hoặc các bảng app.
+
+---
+
 ## 13. Nhật Ký Cập Nhật Contract
 
 > **Quy định:** Mỗi thay đổi endpoint hoặc schema phải có một dòng ở đây trong cùng PR.
@@ -814,3 +825,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-21 | `v1.1-draft-19` | Backend Team  | **Hạ tầng Phase 1C-b:** chốt rate limit `/api/v1/auth/*` (10 req/phút/IP, chỉ tin `X-Forwarded-For` khi IP socket thuộc `TRUSTED_PROXY_IPS`, không khóa tài khoản theo số lần sai) và `/api/v1/ai/*` (20 req/phút/user) với `429 RATE_LIMIT_EXCEEDED` + `Retry-After` (Redis ở prod, memory ở dev); `GET /api/v1/app/config` (`hotlines_verified=false` chặn khởi động production trừ khi `ALLOW_UNVERIFIED_HOTLINES=true`); `POST /api/v1/devices/register` (`201`, idempotent theo `push_token`) & `DELETE /api/v1/devices/{device_id}` (`204`, `404` nếu không phải chủ sở hữu). |
 | 2026-11-21 | `v1.1-draft-20` | Backend Team  | **Privacy Gateway (`Phase 2`, Tầng B — chờ duyệt):** mọi lời gọi AI đi qua pipeline 8 bước của `privacy_gateway` (kiểm consent `ai_sharing`, kiểm khủng hoảng cục bộ trước provider, ngữ cảnh tối thiểu mặc định tối đa `5` bản ghi gần nhất trong cửa sổ `14` ngày, ẩn định danh, quét lại định danh còn sót, gọi provider, hậu xử lý loại định danh lặp lại, audit không chứa nội dung); nếu quét còn sót định danh thì trả phản hồi an toàn cố định HTTP `200` (không trả `422`, không gọi provider) và ghi loại phát hiện vào `ai_gateway_audit` (không giá trị); `mock` là provider mặc định, Gemini chưa triển khai. |
 | 2026-11-21 | `v1.1-draft-21` | Backend Team  | **Gemini REST Provider (`Phase 2b`, Tầng B — chờ duyệt):** gọi REST trực tiếp bằng `httpx` tới `POST .../models/{GEMINI_MODEL}:generateContent` (mặc định `gemini-1.5-flash`) qua `privacy_gateway`; khóa trong header `x-goog-api-key`; timeout `connect 5s / read 20s`, `maxOutputTokens = 512`, tắt retry; lỗi mạng/4xx/5xx trả phản hồi an toàn cố định (`provider_error`), riêng `429` trả phản hồi an toàn riêng (`provider_quota`); chỉ bật khi `GEMINI_ENABLED=true` và `D-04` cho phép gửi dữ liệu tổng hợp. |
+| 2026-11-21 | `v1.1-draft-22` | Backend Team  | **Analytics sync (`Phase 3`, nội bộ — Tầng B, chờ duyệt):** đồng bộ dữ liệu PS (`subject_id` HMAC-SHA256 bằng `ANALYTICS_SECRET`, `age_band` 5 năm, `province`, `weekly_mood_avg`, `checkin_count`, `screening_severity_band`, `journal_count`) ngoài request path cho user có `analytics=true`; rút consent dừng sync ngay và xóa PS trong `30` ngày; báo cáo áp dụng small-cell suppression `< 10` subject; vai trò `analyst` chỉ đọc view `analytics`, không đọc `identity_vault`/bảng app. |
