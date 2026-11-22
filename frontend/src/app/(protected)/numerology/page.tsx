@@ -95,7 +95,7 @@ export default function NumerologyPage() {
       {/* Mandatory Disclaimer */}
       <div className="p-4 rounded-2xl bg-[var(--sage-soft)] border border-[#6B8CAE]/30 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[#646D67] leading-relaxed">
+        <div className="text-xs text-[var(--sage-800)] leading-relaxed">
           <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.numerology.s41}</p>
           
           {COPY_VI.numerology.s42} <strong>{COPY_VI.numerology.s43}</strong>  {COPY_VI.numerology.s44}
