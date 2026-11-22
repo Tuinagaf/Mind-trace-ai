@@ -269,3 +269,9 @@
   3. Độ sáng thẻ (`#F7F4EE`) so với canvas: điều chỉnh nếu thẻ bị chìm hoặc quá nổi. Điều kiện đóng: phản hồi cụ thể.
   4. Bộ icon cảm xúc: điều chỉnh nếu một icon bị hiểu nhầm. Điều kiện đóng: phản hồi cụ thể.
   5. Gradient canvas: bỏ nếu gây cảm giác xỉn trên màn hình thật. Điều kiện đóng: phản hồi cụ thể.
+
+### D-38: Tập Component Chuẩn Tầng 1, Copy Đầy Đủ & DELETE 204 Contract (Đợt 2 — Đã duyệt)
+- **Component chuẩn (`frontend/src/components/ui/`):** Hoàn thiện `Button`, `Card`, `Input`, `Textarea`, `Chip`, `Alert`, `EmptyState`, `LoadingSkeleton` dùng 100% token từ `shared/tokens/palette.ts` (`globals.css`), kèm kiểm định tương phản theo trạng thái tại `docs/TIER1_CONTRAST.md`. Điều kiện dùng `disabled`: miễn ngưỡng tương phản theo WCAG 1.4.3 nhưng bắt buộc gắn `disabled` hoặc `aria-disabled`, `cursor: not-allowed`, và tooltip/nhãn giải thích khi phù hợp.
+- **Copy (`shared/copy/vi.ts`):** Hoàn thiện 12 nhóm copy còn lại (`dashboard`, `community`, `experts`, `settings`, `history`, `tarot`, `numerology`, `aiAnalysis`, `profile`, `appointments`, `navbar`, `sidebar`), kiểm tự động bởi `copyTier1.test.ts`.
+- **DELETE Contract:** `DELETE /api/v1/journals/{journal_id}` và `DELETE /api/v1/devices/{device_id}` đều trả `204 No Content` khớp `API_CONTRACT.md`.
+- **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
