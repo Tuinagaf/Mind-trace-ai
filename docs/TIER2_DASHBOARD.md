@@ -12,3 +12,7 @@
 | `components/dashboard/SelfExplorationCard.tsx` | `10` | Thẻ -> `Card`, nút -> `Button` |
 | `components/dashboard/ConversationStressCard.tsx` | `4` | Thẻ -> `Card`, trạng thái trống -> `EmptyState` |
 | `app/(protected)/page.tsx` | `0` | Bố cục lưới tổng hợp dashboard |
+
+## Phát sinh
+- `ConversationStressCard.tsx` được đưa vào đợt 3 do cùng mẫu dashboard (`Card` + `COPY_VI.dashboard`), không có trong danh sách 8 component ban đầu.
+- Kiểm `git show 4337d56 --stat`: chỉ sửa thứ tự chỉ thị `"use client";` lên đầu 4 file (`CommunityHighlightCard.tsx`, `ExpertConsultationCard.tsx`, `ScreeningCard.tsx`, `SelfExplorationCard.tsx`), không đổi logic.
