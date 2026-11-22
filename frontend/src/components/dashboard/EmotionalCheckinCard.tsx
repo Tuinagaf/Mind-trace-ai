@@ -220,7 +220,7 @@ export function EmotionalCheckinCard() {
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
             placeholder={COPY_VI.dashboard.checkinNotePlaceholder}
-            className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
       </div>

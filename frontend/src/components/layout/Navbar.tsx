@@ -118,7 +118,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-[#FFFFFF] border border-[#E6E1D8] text-[#232925] placeholder-[#646D67] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
+              className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] text-[#232925] placeholder-[#646D67] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
             />
           </div>
         </div>

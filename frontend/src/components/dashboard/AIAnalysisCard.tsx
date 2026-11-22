@@ -89,7 +89,7 @@ export function AIAnalysisCard() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={COPY_VI.dashboard.aiInputPlaceholder}
-              className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+              className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
             />
             <button
               onClick={handleAnalyze}
