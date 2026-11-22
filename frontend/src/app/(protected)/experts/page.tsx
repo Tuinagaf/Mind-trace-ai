@@ -62,7 +62,7 @@ export default function ExpertsPage() {
       {/* Demonstration Banner */}
       <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[#C98A6B]/40 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[#646D67] leading-relaxed">
+        <div className="text-xs text-[var(--sage-800)] leading-relaxed">
           <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.experts.s4}</p>
           
           {COPY_VI.experts.s5}
