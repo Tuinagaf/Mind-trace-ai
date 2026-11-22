@@ -1,5 +1,7 @@
 "use client";
 
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import {
   Users,
@@ -28,7 +30,7 @@ export default function CommunityPage() {
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
-  const [tagInput, setTagInput] = useState("Chia sẻ");
+  const [tagInput, setTagInput] = useState<string>(COPY_VI.community.s1);
 
   // Report modal state
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function CommunityPage() {
     const newPost: CommunityPost = {
       id: "post_" + Date.now(),
       authorId: "usr_me",
-      authorName: isAnonymous ? "Thành viên Ẩn danh" : "Nguyễn Minh Khang",
+      authorName: isAnonymous ? COPY_VI.community.s2 : COPY_VI.community.s3,
       isAnonymous,
       title,
       content,
@@ -86,7 +88,7 @@ export default function CommunityPage() {
             ...(p.comments || []),
             {
               id: "c_" + Date.now(),
-              authorName: "Tôi",
+              authorName: COPY_VI.community.s4,
               isAuthorAnonymous: false,
               content: commentText,
               createdAt: new Date().toISOString(),
@@ -122,11 +124,12 @@ export default function CommunityPage() {
         <div>
           <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <Users className="w-4 h-4" />
-            <span>KHÔNG GIAN CỘNG ĐỒNG ĐỒNG CẢM & NÂNG ĐỠ</span>
+            <span>{COPY_VI.community.s5}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">Cộng đồng Mind Trace</h1>
+          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.community.s6}</h1>
           <p className="text-xs text-[#646D67] mt-1">
-            Chia sẻ trải nghiệm, nhận lời khuyên chân thành và cùng nhau vượt qua thử thách cảm xúc.
+            
+            {COPY_VI.community.s7}
           </p>
         </div>
 
@@ -135,7 +138,7 @@ export default function CommunityPage() {
           className="gradient-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          <span>Tạo bài viết mới</span>
+          <span>{COPY_VI.community.s8}</span>
         </button>
       </div>
 
@@ -143,7 +146,7 @@ export default function CommunityPage() {
       <div className="p-3.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center gap-3 text-xs text-[#646D67]">
         <ShieldCheck className="w-5 h-5 text-[#4A6B5D] flex-shrink-0" />
         <span>
-          <strong>Cam kết bảo mật:</strong> Nhật ký riêng tư và kết quả trắc nghiệm y tế của bạn KHÔNG BAO GIỜ bị chia sẻ tại đây. Bạn có toàn quyền chọn đăng bài dưới tên ẩn danh.
+          <strong>{COPY_VI.community.s9}</strong>  {COPY_VI.community.s10}
         </span>
       </div>
 
@@ -151,7 +154,7 @@ export default function CommunityPage() {
       {isPosting && (
         <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/60 shadow-glow">
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
-            <h3 className="text-sm font-bold text-[#232925]">Tạo bài chia sẻ cộng đồng</h3>
+            <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.community.s11}</h3>
             <button onClick={() => setIsPosting(false)} className="text-[#646D67] hover:text-[#232925]">
               <X className="w-5 h-5" />
             </button>
@@ -159,37 +162,37 @@ export default function CommunityPage() {
 
           <form onSubmit={handleCreatePost} className="space-y-4">
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">Tiêu đề bài viết:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.community.s12}</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
-                placeholder="Ví dụ: Làm sao để cân bằng giữa công việc và gia đình?..."
+                placeholder={COPY_VI.community.s13}
                 className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">Nội dung chia sẻ:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.community.s14}</label>
               <textarea
                 rows={5}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 required
-                placeholder="Chia sẻ trải nghiệm hoặc câu hỏi của bạn với thái độ tôn trọng và xây dựng..."
+                placeholder={COPY_VI.community.s15}
                 className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-[#646D67] font-semibold block mb-1">Thẻ chủ đề:</label>
+                <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.community.s16}</label>
                 <input
                   type="text"
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
-                  placeholder="Ví dụ: Lo âu, Giấc ngủ, Động lực"
+                  placeholder={COPY_VI.community.s17}
                   className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                 />
               </div>
@@ -203,7 +206,8 @@ export default function CommunityPage() {
                   className="accent-[#4A6B5D] rounded cursor-pointer"
                 />
                 <label htmlFor="anonCheck" className="text-xs text-[#232925] font-medium cursor-pointer">
-                  Đăng dưới dạng Ẩn danh (Bảo vệ danh tính)
+                  
+                  {COPY_VI.community.s18}
                 </label>
               </div>
             </div>
@@ -214,13 +218,15 @@ export default function CommunityPage() {
                 onClick={() => setIsPosting(false)}
                 className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925]"
               >
-                Hủy
+                
+                {COPY_VI.community.s19}
               </button>
               <button
                 type="submit"
                 className="gradient-btn-primary px-6 py-2 rounded-xl text-xs font-semibold"
               >
-                Đăng bài lên cộng đồng
+                
+                {COPY_VI.community.s20}
               </button>
             </div>
           </form>
@@ -240,7 +246,7 @@ export default function CommunityPage() {
                   <span className="text-xs font-bold text-[#232925] flex items-center gap-1.5">
                     {post.authorName}
                     {post.isAnonymous && (
-                      <span className="text-[10px] font-normal text-[#646D67]">(Thành viên ẩn danh)</span>
+                      <span className="text-[10px] font-normal text-[#646D67]">{COPY_VI.community.s21}</span>
                     )}
                   </span>
                   <span className="text-[10px] text-[#646D67]">{formatDateVi(post.createdAt)}</span>
@@ -250,7 +256,7 @@ export default function CommunityPage() {
               <button
                 onClick={() => setReportingPostId(post.id)}
                 className="text-[#646D67] hover:text-[#9A5D3F] p-1.5 rounded-lg transition-colors"
-                title="Báo cáo vi phạm"
+                title={COPY_VI.community.s22}
               >
                 <Flag className="w-3.5 h-3.5" />
               </button>
@@ -279,7 +285,7 @@ export default function CommunityPage() {
                 }`}
               >
                 <Heart className={`w-4 h-4 ${post.isLikedByUser ? "fill-[#9A5D3F]" : ""}`} />
-                <span>{post.likesCount} đồng cảm</span>
+                <span>{post.likesCount}  {COPY_VI.community.s23}</span>
               </button>
 
               <button
@@ -289,7 +295,7 @@ export default function CommunityPage() {
                 className="flex items-center gap-1.5 text-[#646D67] hover:text-[#4A6B5D] transition-colors"
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>{post.commentsCount} bình luận</span>
+                <span>{post.commentsCount}  {COPY_VI.community.s24}</span>
               </button>
             </div>
 
@@ -310,7 +316,7 @@ export default function CommunityPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#646D67] italic">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ!</p>
+                  <p className="text-xs text-[#646D67] italic">{COPY_VI.community.s25}</p>
                 )}
 
                 {/* Add comment box */}
@@ -319,7 +325,7 @@ export default function CommunityPage() {
                     type="text"
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
-                    placeholder="Viết lời nhắn gửi ấm áp..."
+                    placeholder={COPY_VI.community.s26}
                     className="flex-1 bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                   />
                   <button
@@ -327,7 +333,7 @@ export default function CommunityPage() {
                     className="px-4 py-2 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-1"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>Gửi</span>
+                    <span>{COPY_VI.community.s27}</span>
                   </button>
                 </div>
               </div>
@@ -350,26 +356,28 @@ export default function CommunityPage() {
             {reportSuccess ? (
               <div className="text-center py-6 space-y-2">
                 <CheckCircle2 className="w-12 h-12 text-[#4A6B5D] mx-auto" />
-                <h3 className="text-sm font-bold text-[#232925]">Đã gửi báo cáo thành công</h3>
+                <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.community.s28}</h3>
                 <p className="text-xs text-[#646D67]">
-                  Đội ngũ kiểm duyệt (Moderators) sẽ xem xét và xử lý bài viết trong thời gian sớm nhất.
+                  
+                  {COPY_VI.community.s29}
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-[#9A5D3F]">
                   <AlertTriangle className="w-5 h-5" />
-                  <h3 className="text-sm font-bold">Báo cáo nội dung không phù hợp</h3>
+                  <h3 className="text-sm font-bold">{COPY_VI.community.s30}</h3>
                 </div>
                 <p className="text-xs text-[#646D67]">
-                  Vui lòng chọn lý do để giúp chúng tôi giữ gìn một cộng đồng an toàn và văn minh:
+                  
+                  {COPY_VI.community.s31}
                 </p>
                 <div className="space-y-2">
                   {[
-                    "Nội dung công kích, quấy rối hoặc bạo lực ngôn từ",
-                    "Chia sẻ thông tin y khoa sai lệch hoặc nguy hiểm",
-                    "Tín hiệu khủng hoảng hoặc tự làm hại bản thân cần hỗ trợ",
-                    "Nội dung spam hoặc quảng cáo thương mại trái phép",
+                    COPY_VI.community.s32,
+                    COPY_VI.community.s33,
+                    COPY_VI.community.s34,
+                    COPY_VI.community.s35,
                   ].map((reason, idx) => (
                     <label
                       key={idx}
@@ -391,14 +399,16 @@ export default function CommunityPage() {
                     onClick={() => setReportingPostId(null)}
                     className="px-4 py-2 rounded-xl text-xs text-[#646D67]"
                   >
-                    Hủy
+                    
+                    {COPY_VI.community.s36}
                   </button>
                   <button
                     onClick={submitReport}
                     disabled={!reportReason}
                     className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-white text-xs font-semibold disabled:opacity-40"
                   >
-                    Gửi báo cáo
+                    
+                    {COPY_VI.community.s37}
                   </button>
                 </div>
               </div>
