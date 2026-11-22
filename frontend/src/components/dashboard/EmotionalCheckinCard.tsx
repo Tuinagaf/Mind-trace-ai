@@ -4,22 +4,23 @@ import React, { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Smile, CheckCircle, Flame, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/Card";
 import { apiClient } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import { MoodIcon, type MoodScore } from "@/components/icons/MoodIcons";
 
 interface MoodOption {
   score: MoodScore;
-  label: "rất tệ" | "buồn" | "bình thường" | "tốt" | "tuyệt vời";
+  label: string;
   color: string;
 }
 
 const MOODS: MoodOption[] = [
-  { score: 1, label: "rất tệ", color: "hover:border-[#9A5D3F]" },
-  { score: 2, label: "buồn", color: "hover:border-[#4A6B5D]" },
-  { score: 3, label: "bình thường", color: "hover:border-[#4A6B5D]" },
-  { score: 4, label: "tốt", color: "hover:border-[#9A5D3F]" },
-  { score: 5, label: "tuyệt vời", color: "hover:border-[#4A6B5D]" },
+  { score: 1, label: COPY_VI.dashboard.checkinMood1, color: "hover:border-[#9A5D3F]" },
+  { score: 2, label: COPY_VI.dashboard.checkinMood2, color: "hover:border-[#4A6B5D]" },
+  { score: 3, label: COPY_VI.dashboard.checkinMood3, color: "hover:border-[#4A6B5D]" },
+  { score: 4, label: COPY_VI.dashboard.checkinMood4, color: "hover:border-[#9A5D3F]" },
+  { score: 5, label: COPY_VI.dashboard.checkinMood5, color: "hover:border-[#4A6B5D]" },
 ];
 
 export function EmotionalCheckinCard() {
@@ -52,7 +53,7 @@ export function EmotionalCheckinCard() {
         "/dashboard/checkin",
         {
           mood_score: selectedMood,
-          mood_label: moodOption?.label ?? "bình thường",
+          mood_label: moodOption?.label ?? COPY_VI.dashboard.checkinMood3,
           energy_level: energyLevel,
           stress_level: stressLevel,
           note: note.trim() ? note.trim() : null,
@@ -100,7 +101,7 @@ export function EmotionalCheckinCard() {
   };
 
   return (
-    <div className="astra-card p-6 flex flex-col justify-between">
+    <Card className="p-6 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
@@ -108,17 +109,17 @@ export function EmotionalCheckinCard() {
               <Smile className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">Điểm danh Cảm xúc hôm nay</h3>
-              <p className="text-[11px] text-[#646D67]">Ghi lại tâm trạng để theo dõi biểu đồ cảm xúc</p>
+              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.checkinTitle}</h3>
+              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.checkinSubtitle}</p>
             </div>
           </div>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#4A6B5D] border border-[#10B981]/40">
-            Hằng ngày
+            {COPY_VI.dashboard.checkinDailyBadge}
           </span>
         </div>
 
         {/* 5 Mood Emojis */}
-        <p className="text-xs text-[#646D67] mb-2 font-medium">1. Tâm trạng hiện tại của bạn:</p>
+        <p className="text-xs text-[#646D67] mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
         <div className="grid grid-cols-5 gap-2 mb-4">
           {MOODS.map((m) => {
             const isSelected = selectedMood === m.score;
@@ -150,7 +151,7 @@ export function EmotionalCheckinCard() {
           <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
               <Flame className="w-3.5 h-3.5 text-[#9A5D3F]" />
-              2. Mức năng lượng cơ thể:
+              {COPY_VI.dashboard.checkinStep2}
             </span>
             <span className="text-[#9A5D3F] font-bold">{energyLevel} / 5</span>
           </div>
@@ -163,9 +164,9 @@ export function EmotionalCheckinCard() {
             className="w-full accent-[#4A6B5D] bg-[#F3EFE9] h-1.5 rounded-lg cursor-pointer"
           />
           <div className="flex justify-between text-[9px] text-[#646D67] mt-1">
-            <span>Kiệt sức (1)</span>
-            <span>Ổn định (3)</span>
-            <span>Tràn đầy năng lượng (5)</span>
+            <span>{COPY_VI.dashboard.checkinEnergyLow}</span>
+            <span>{COPY_VI.dashboard.checkinEnergyMid}</span>
+            <span>{COPY_VI.dashboard.checkinEnergyHigh}</span>
           </div>
         </div>
 
@@ -174,10 +175,10 @@ export function EmotionalCheckinCard() {
           <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-[#9A5D3F]" />
-              3. Mức độ căng thẳng (tùy chọn):
+              {COPY_VI.dashboard.checkinStep3}
             </span>
             <span className="text-[#4A6B5D] font-bold">
-              {stressLevel !== null ? `${stressLevel} / 5` : "Bỏ qua"}
+              {stressLevel !== null ? `${stressLevel} / 5` : COPY_VI.dashboard.checkinSkip}
             </span>
           </div>
           <div className="grid grid-cols-6 gap-1.5">
@@ -185,7 +186,7 @@ export function EmotionalCheckinCard() {
               <button
                 type="button"
                 key={lvl}
-                aria-label={`Căng thẳng mức ${lvl}`}
+                aria-label={`${COPY_VI.dashboard.checkinStressAriaPrefix} ${lvl}`}
                 onClick={() => handleStressChange(lvl)}
                 className={cn(
                   "py-1.5 rounded-lg text-xs font-medium border transition-colors",
@@ -207,7 +208,7 @@ export function EmotionalCheckinCard() {
                   : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9]"
               )}
             >
-              Không
+              {COPY_VI.dashboard.checkinNone}
             </button>
           </div>
         </div>
@@ -218,7 +219,7 @@ export function EmotionalCheckinCard() {
             type="text"
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
-            placeholder="Ghi chú nhanh: Điều gì đang diễn ra với bạn? (Tùy chọn)"
+            placeholder={COPY_VI.dashboard.checkinNotePlaceholder}
             className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
@@ -245,10 +246,10 @@ export function EmotionalCheckinCard() {
               <span>{COPY_VI.dashboard.checkinSuccess}</span>
             </>
           ) : (
-            <span>{isSaving ? "Đang lưu..." : "Lưu điểm danh cảm xúc"}</span>
+            <span>{isSaving ? COPY_VI.dashboard.checkinSaving : COPY_VI.dashboard.checkinSaveBtn}</span>
           )}
         </button>
       </div>
-    </div>
+    </Card>
   );
 }
