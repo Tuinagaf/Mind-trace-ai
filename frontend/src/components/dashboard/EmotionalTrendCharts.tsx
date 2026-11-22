@@ -14,6 +14,8 @@ import {
 } from "recharts";
 import { TrendingUp, PieChart as PieIcon, Info } from "lucide-react";
 import { DashboardOverviewApi } from "@/types";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import { WARM_DAYLIGHT_COLORS } from "../../../../shared/tokens/colors";
 
@@ -53,7 +55,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* 2-column Area Chart: Emotional & Stress Trend */}
-      <div className="astra-card p-6 lg:col-span-2 flex flex-col justify-between">
+      <Card className="p-6 lg:col-span-2 flex flex-col justify-between">
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4 gap-2">
             <div className="flex items-center gap-2">
@@ -61,8 +63,8 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                 <TrendingUp className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#232925]">Xu hướng Cảm xúc & Căng thẳng</h3>
-                <p className="text-[11px] text-[#646D67]">So sánh mức độ tích cực và áp lực tự báo cáo trong tuần</p>
+                <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.trendTitle}</h3>
+                <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.trendSubtitle}</p>
               </div>
             </div>
 
@@ -74,7 +76,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   range === "7d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >
-                7 ngày
+                {COPY_VI.dashboard.trend7Days}
               </button>
               <button
                 onClick={() => setRange("30d")}
@@ -82,7 +84,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   range === "30d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >
-                30 ngày
+                {COPY_VI.dashboard.trend30Days}
               </button>
             </div>
           </div>
@@ -90,18 +92,18 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           {/* Metric Highlights */}
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-              <span className="text-[10px] text-[#646D67]">Tâm trạng TB</span>
+              <span className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.trendAvgMood}</span>
               <p className="text-lg font-bold text-[#9A5D3F] mt-0.5">
                 {weeklyMoodAvg !== null && weeklyMoodAvg !== undefined ? `${weeklyMoodAvg.toFixed(1)} / 5.0` : "—"}
               </p>
-              <span className="text-[9px] text-[#646D67]">7 ngày gần nhất</span>
+              <span className="text-[9px] text-[#646D67]">{COPY_VI.dashboard.trendLast7Days}</span>
             </div>
             <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-              <span className="text-[10px] text-[#646D67]">Mức độ stress (tự báo cáo)</span>
+              <span className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.trendAvgStress}</span>
               {hasStressData && avgStress !== null ? (
                 <>
                   <p className="text-lg font-bold text-[#4A6B5D] mt-0.5">{avgStress} / 5.0</p>
-                  <span className="text-[9px] text-[#646D67]">Trung bình 7 ngày</span>
+                  <span className="text-[9px] text-[#646D67]">{COPY_VI.dashboard.trendAvg7Days}</span>
                 </>
               ) : (
                 <p className="text-xs font-medium text-[#646D67] mt-1.5">
@@ -110,9 +112,9 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               )}
             </div>
             <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-              <span className="text-[10px] text-[#646D67]">Số lượt check-in</span>
+              <span className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.trendCheckinCount}</span>
               <p className="text-lg font-bold text-[#4A6B5D] mt-0.5">{checkinsCount}</p>
-              <span className="text-[9px] text-[#646D67]">Trong 7 ngày</span>
+              <span className="text-[9px] text-[#646D67]">{COPY_VI.dashboard.trendIn7Days}</span>
             </div>
           </div>
 
@@ -144,7 +146,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                 <Area
                   type="monotone"
                   dataKey="mood"
-                  name="Tâm trạng (1-5)"
+                  name={COPY_VI.dashboard.trendMoodSeries}
                   stroke={WARM_DAYLIGHT_COLORS.chart[0]}
                   strokeWidth={2.5}
                   dot={{ r: 3, fill: WARM_DAYLIGHT_COLORS.chart[0] }}
@@ -156,7 +158,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                   <Area
                     type="monotone"
                     dataKey="stress"
-                    name="Căng thẳng (1-5)"
+                    name={COPY_VI.dashboard.trendStressSeries}
                     stroke={WARM_DAYLIGHT_COLORS.chart[1]}
                     strokeWidth={2}
                     strokeDasharray="5 4"
@@ -172,12 +174,12 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           <div className="flex flex-wrap items-center gap-4 mt-2 text-[11px] text-[#646D67]">
             <span className="inline-flex items-center gap-1.5 font-medium text-[#232925]">
               <span className="inline-block w-5 h-0.5 bg-[#4A6B5D]" />
-              Tâm trạng (1-5) — nét liền
+              {COPY_VI.dashboard.trendMoodLegend}
             </span>
             {hasStressData && (
               <span className="inline-flex items-center gap-1.5 font-medium text-[#232925]">
                 <span className="inline-block w-5 border-t-2 border-dashed border-[#9A5D3F]" />
-                Căng thẳng (1-5) — nét đứt
+                {COPY_VI.dashboard.trendStressLegend}
               </span>
             )}
           </div>
@@ -185,17 +187,17 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
 
         <p className="text-[10px] text-[#646D67] flex items-center gap-1.5 pt-3 border-t border-[#E6E1D8] mt-3">
           <Info className="w-3.5 h-3.5 text-[#4A6B5D] flex-shrink-0" />
-          <span>Biểu đồ dựa trên điểm danh chủ quan của người dùng, không phải kết luận y khoa.</span>
+          <span>{COPY_VI.dashboard.trendDisclaimer}</span>
         </p>
         {overview?.timezone_data_incomplete && (
           <p className="text-[10px] text-[#646D67] mt-1.5">
             {COPY_VI.dashboard.timezoneDataIncomplete}
           </p>
         )}
-      </div>
+      </Card>
 
       {/* 1-column Donut Chart: Emotion Breakdown */}
-      <div className="astra-card p-6 flex flex-col justify-between">
+      <Card className="p-6 flex flex-col justify-between">
         <div>
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
             <div className="flex items-center gap-2">
@@ -203,16 +205,14 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                 <PieIcon className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#232925]">Phân bổ Cảm xúc</h3>
-                <p className="text-[11px] text-[#646D67]">Tỷ lệ chủ đề & trạng thái</p>
+                <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.pieTitle}</h3>
+                <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.pieSubtitle}</p>
               </div>
             </div>
           </div>
 
           {pieData.length === 0 ? (
-            <div className="h-56 w-full flex items-center justify-center text-xs text-[#646D67]">
-              Chưa có dữ liệu cảm xúc trong 7 ngày gần nhất.
-            </div>
+            <EmptyState title={COPY_VI.dashboard.pieEmpty} className="my-4" />
           ) : (
             <>
               <div className="h-56 w-full flex items-center justify-center">
@@ -232,7 +232,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(val: any) => [`${val}%`, "Tỷ lệ"]}
+                      formatter={(val: any) => [`${val}%`, COPY_VI.dashboard.pieTooltipLabel]}
                       contentStyle={{
                         backgroundColor: WARM_DAYLIGHT_COLORS.bg.surface,
                         borderColor: WARM_DAYLIGHT_COLORS.border,
@@ -261,9 +261,9 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
         </div>
 
         <div className="pt-3 border-t border-[#E6E1D8] mt-3">
-          <span className="text-[10px] text-[#646D67]">Được tổng hợp từ điểm danh 7 ngày gần nhất.</span>
+          <span className="text-[10px] text-[#646D67]">Được tổng hợp từ điểm danh {COPY_VI.dashboard.trendLast7Days}.</span>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }
