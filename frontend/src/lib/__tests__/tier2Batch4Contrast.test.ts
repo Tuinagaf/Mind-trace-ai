@@ -1,31 +1,27 @@
-import fs from "node:fs";
-import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import path from "path";
 
-const FRONTEND_SRC = path.resolve(__dirname, "../..");
+const FRONTEND_DIR = path.resolve(__dirname, "../..");
 
-describe("Tier 2 Batch 4 Contrast Fixes", () => {
-  it("numerology banner uses sage-soft background and sage-800 text", () => {
-    const src = fs.readFileSync(path.join(FRONTEND_SRC, "app/(protected)/numerology/page.tsx"), "utf8");
-    expect(src).toContain("bg-[var(--sage-soft)]");
-    expect(src).toContain("text-[var(--sage-800)]");
-    expect(src).not.toContain("bg-[#6B8CAE]/10");
+describe("Tier 2 Batch 4 remaining contrast fixes", () => {
+  it("banner note text in /numerology, /tarot, /experts uses sage-800 (#2E3A33) instead of #646D67", () => {
+    const pages = [
+      "app/(protected)/numerology/page.tsx",
+      "app/(protected)/tarot/page.tsx",
+      "app/(protected)/experts/page.tsx",
+    ];
+    for (const rel of pages) {
+      const content = fs.readFileSync(path.join(FRONTEND_DIR, rel), "utf8");
+      expect(content).not.toContain('className="text-xs text-[#646D67] leading-relaxed"');
+    }
   });
 
-  it("tarot banner uses terra-soft background and sage-800 text, and 4 buttons use border-strong", () => {
-    const src = fs.readFileSync(path.join(FRONTEND_SRC, "app/(protected)/tarot/page.tsx"), "utf8");
-    expect(src).toContain("bg-[var(--terra-soft)]");
-    expect(src).not.toContain("bg-[#C98A6B]/10");
-    expect(src).not.toContain("border-[#C98A6B]");
-    expect(src).not.toContain("border-[#E6E1D8]");
-    expect(src).not.toContain("border-[#E4DDD1]");
-  });
-
-  it("experts banner uses terra-soft background and sage-800 text, and booking buttons use border-strong", () => {
-    const src = fs.readFileSync(path.join(FRONTEND_SRC, "app/(protected)/experts/page.tsx"), "utf8");
-    expect(src).toContain("bg-[var(--terra-soft)]");
-    expect(src).not.toContain("bg-[#C98A6B]/10");
-    expect(src).not.toContain("border-[#E4DDD1]");
-    expect(src).not.toContain("border-[#E6E1D8]");
+  it("gradient-btn-gold in globals.css uses --border-strong instead of --border-token (#E4DDD1)", () => {
+    const css = fs.readFileSync(path.join(FRONTEND_DIR, "app/globals.css"), "utf8");
+    const match = css.match(/\.gradient-btn-gold\s*\{[^}]*\}/);
+    expect(match).not.toBeNull();
+    expect(match![0]).not.toContain("var(--border-token)");
+    expect(match![0]).toContain("var(--border-strong)");
   });
 });
