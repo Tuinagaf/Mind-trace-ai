@@ -81,8 +81,8 @@ export default function NumerologyPage() {
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
       <div className="border-b border-[#E6E1D8] pb-4">
-        <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
-          <Compass className="w-4 h-4 text-[#4A6B5D]" />
+        <div className="flex items-center gap-2 text-[var(--sage-800)] text-xs font-semibold mb-1">
+          <Compass className="w-4 h-4 text-[var(--sage-800)]" />
           <span>{COPY_VI.numerology.s38}</span>
         </div>
         <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.numerology.s39}</h1>
@@ -93,10 +93,10 @@ export default function NumerologyPage() {
       </div>
 
       {/* Mandatory Disclaimer */}
-      <div className="p-4 rounded-2xl bg-[#6B8CAE]/10 border border-[#6B8CAE]/30 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#4A6B5D] flex-shrink-0 mt-0.5" />
+      <div className="p-4 rounded-2xl bg-[var(--sage-soft)] border border-[#6B8CAE]/30 flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#4A6B5D] mb-0.5">{COPY_VI.numerology.s41}</p>
+          <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.numerology.s41}</p>
           
           {COPY_VI.numerology.s42} <strong>{COPY_VI.numerology.s43}</strong>  {COPY_VI.numerology.s44}
         </div>
@@ -155,7 +155,7 @@ export default function NumerologyPage() {
         <div className="astra-card p-6 md:p-8 space-y-6 animate-in fade-in duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
             <div>
-              <span className="text-[10px] text-[#4A6B5D] font-semibold uppercase tracking-wider">
+              <span className="text-[10px] text-[var(--sage-800)] font-semibold uppercase tracking-wider">
                 
                 {COPY_VI.numerology.s49} {result.fullName}
               </span>
@@ -179,7 +179,7 @@ export default function NumerologyPage() {
           {/* Strengths & Growth Areas */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] space-y-2">
-              <h5 className="text-xs font-bold text-[#4A6B5D]">{COPY_VI.numerology.s52}</h5>
+              <h5 className="text-xs font-bold text-[var(--sage-800)]">{COPY_VI.numerology.s52}</h5>
               <ul className="space-y-1 text-xs text-[#646D67]">
                 {result.strengthsVi.map((s, idx) => (
                   <li key={idx}>• {s}</li>
@@ -199,7 +199,7 @@ export default function NumerologyPage() {
 
           {/* Reflection Prompts */}
           <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 space-y-2">
-            <h5 className="text-xs font-bold text-[#4A6B5D]">{COPY_VI.numerology.s54}</h5>
+            <h5 className="text-xs font-bold text-[var(--sage-800)]">{COPY_VI.numerology.s54}</h5>
             <p className="text-xs text-[#232925] italic">
               "{result.reflectionQuestionsVi[0]}"
             </p>
