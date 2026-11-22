@@ -45,7 +45,7 @@ export default function JournalPage() {
   // Form State
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
-  const [moodTag, setMoodTag] = useState("Thư thái");
+  const [moodTag, setMoodTag] = useState<string>(COPY_VI.journal.defaultMood);
   const [moodScore, setMoodScore] = useState(4);
   const [tagInput, setTagInput] = useState("");
   const [isPrivate, setIsPrivate] = useState(true);
@@ -132,7 +132,7 @@ export default function JournalPage() {
   const handleOpenNew = () => {
     setTitle("");
     setContent("");
-    setMoodTag("Thư thái");
+    setMoodTag(COPY_VI.journal.defaultMood);
     setMoodScore(4);
     setTagInput("");
     setIsPrivate(true);
@@ -152,7 +152,7 @@ export default function JournalPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa bài nhật ký này?")) return;
+    if (!confirm(COPY_VI.journal.confirmDelete)) return;
 
     try {
       await apiClient.delete(`/journals/${id}`);
@@ -168,7 +168,7 @@ export default function JournalPage() {
     }
 
     setEntries((prev) => prev.filter((e) => e.id !== id));
-    setFeedbackMsg("Đã xóa bài nhật ký.");
+    setFeedbackMsg(COPY_VI.journal.deletedSuccess);
     setTimeout(() => setFeedbackMsg(null), 3000);
   };
 
@@ -186,7 +186,7 @@ export default function JournalPage() {
       content,
       mood_score: moodScore,
       mood_tag: moodTag,
-      tags: tagsArray.length > 0 ? tagsArray : ["Tự sự"],
+      tags: tagsArray.length > 0 ? tagsArray : [COPY_VI.journal.defaultTag],
       is_private: isPrivate,
     };
 
@@ -222,14 +222,14 @@ export default function JournalPage() {
                 content,
                 moodTag,
                 moodScore,
-                tags: tagsArray.length > 0 ? tagsArray : ["Tự sự"],
+                tags: tagsArray.length > 0 ? tagsArray : [COPY_VI.journal.defaultTag],
                 isPrivate,
                 updatedAt: new Date().toISOString(),
               }
             : item
         )
       );
-      setFeedbackMsg("Cập nhật bài nhật ký thành công.");
+      setFeedbackMsg(COPY_VI.journal.updatedSuccess);
     } else if (savedRemote && createdEntry?.id) {
       // Dùng đúng UUID từ server; không tự sinh ID tạm phía client cho thực thể lưu server
       const newEntry: JournalEntry = {
@@ -238,13 +238,13 @@ export default function JournalPage() {
         content: createdEntry.content ?? content,
         moodTag: createdEntry.mood_tag ?? moodTag,
         moodScore: createdEntry.mood_score ?? moodScore,
-        tags: createdEntry.tags ?? (tagsArray.length > 0 ? tagsArray : ["Nhật ký"]),
+        tags: createdEntry.tags ?? (tagsArray.length > 0 ? tagsArray : [COPY_VI.journal.fallbackTag]),
         isPrivate: createdEntry.is_private ?? isPrivate,
         createdAt: createdEntry.created_at ?? new Date().toISOString(),
         updatedAt: createdEntry.updated_at ?? new Date().toISOString(),
       };
       setEntries([newEntry, ...entries]);
-      setFeedbackMsg("Đã lưu bài viết nhật ký mới.");
+      setFeedbackMsg(COPY_VI.journal.createdSuccess);
     }
 
     setTimeout(() => setFeedbackMsg(null), 3000);
@@ -267,11 +267,11 @@ export default function JournalPage() {
         <div>
           <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <BookOpen className="w-4 h-4" />
-            <span>KHÔNG GIAN LƯU TRỮ TÂM TƯ RIÊNG TƯ</span>
+            <span>{COPY_VI.journal.eyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">Nhật ký Cảm xúc & Suy ngẫm</h1>
+          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.journal.pageTitle}</h1>
           <p className="text-xs text-[#646D67] mt-1">
-            Ghi chép chân thực từng chuyển động nội tâm. Mọi dòng viết đều được bảo vệ với mã hóa quyền riêng tư.
+            {COPY_VI.journal.pageSubtitle}
           </p>
         </div>
 
@@ -284,7 +284,7 @@ export default function JournalPage() {
             }`}
           >
             <Server className="w-3 h-3" />
-            <span>{isUsingApi ? "Đã kết nối máy chủ" : "Dữ liệu minh họa (Lưu cục bộ)"}</span>
+            <span>{isUsingApi ? COPY_VI.journal.statusApi : COPY_VI.journal.statusLocal}</span>
           </span>
 
           <button
@@ -293,7 +293,7 @@ export default function JournalPage() {
             className="gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md"
           >
             <Plus className="w-4 h-4" />
-            <span>Viết nhật ký mới</span>
+            <span>{COPY_VI.journal.newEntryBtn}</span>
           </button>
         </div>
       </div>
@@ -304,15 +304,15 @@ export default function JournalPage() {
           <div className="flex items-center gap-3">
             <Lock className="w-5 h-5 text-[#9A5D3F] flex-shrink-0" />
             <div className="text-xs text-[#646D67]">
-              <span className="font-bold text-[#232925]">Quyền riêng tư nhật ký: </span>
-              Bạn đang ở chế độ xem khách. Đăng nhập để đồng bộ và lưu trữ bảo mật lên máy chủ cá nhân.
+              <span className="font-bold text-[#232925]">{COPY_VI.journal.guestBannerTitle}</span>
+              {COPY_VI.journal.guestBannerBody}
             </div>
           </div>
           <a
             href="/login"
             className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4A6B5D] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
           >
-            Đăng nhập
+            {COPY_VI.journal.loginAction}
           </a>
         </div>
       )}
@@ -331,7 +331,7 @@ export default function JournalPage() {
           <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
             <h3 className="text-base font-bold text-[#232925] flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
-              <span>{editingId ? "Chỉnh sửa bài nhật ký" : "Viết bài nhật ký mới"}</span>
+              <span>{editingId ? COPY_VI.journal.formTitleEdit : COPY_VI.journal.formTitleNew}</span>
             </h3>
             <button
               type="button"
@@ -344,13 +344,13 @@ export default function JournalPage() {
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">Tiêu đề bài viết:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.journal.titleLabel}</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ví dụ: Một chiều tĩnh lặng bên tách trà..."
+                placeholder={COPY_VI.journal.titlePlaceholder}
                 className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
@@ -358,24 +358,24 @@ export default function JournalPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-xs text-[#646D67] font-semibold block mb-1">
-                  Nhãn cảm xúc chủ đạo:
+                  {COPY_VI.journal.moodLabel}
                 </label>
                 <select
                   value={moodTag}
                   onChange={(e) => setMoodTag(e.target.value)}
                   className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
                 >
-                  <option value="Thư thái">Thư thái & Bình an</option>
-                  <option value="Tích cực">Hân hoan & Tự tin</option>
-                  <option value="Bình thường">Cân bằng / Bình thường</option>
-                  <option value="Căng thẳng">Căng thẳng / Áp lực</option>
-                  <option value="Mệt mỏi">Mệt mỏi & Buồn bã</option>
+                  <option value={COPY_VI.journal.moodOptions.calm}>{COPY_VI.journal.moodOptions.calmLabel}</option>
+                  <option value={COPY_VI.journal.moodOptions.positive}>{COPY_VI.journal.moodOptions.positiveLabel}</option>
+                  <option value={COPY_VI.journal.moodOptions.neutral}>{COPY_VI.journal.moodOptions.neutralLabel}</option>
+                  <option value={COPY_VI.journal.moodOptions.stressed}>{COPY_VI.journal.moodOptions.stressedLabel}</option>
+                  <option value={COPY_VI.journal.moodOptions.tired}>{COPY_VI.journal.moodOptions.tiredLabel}</option>
                 </select>
               </div>
 
               <div>
                 <label className="text-xs text-[#646D67] font-semibold block mb-1">
-                  Chỉ số năng lượng (1 = Kiệt sức, 5 = Tràn đầy):
+                  {COPY_VI.journal.energyLabel}
                 </label>
                 <div className="flex items-center gap-2 pt-1">
                   {[1, 2, 3, 4, 5].map((score) => (
@@ -397,26 +397,26 @@ export default function JournalPage() {
             </div>
 
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">Nội dung suy nghĩ:</label>
+              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.journal.contentLabel}</label>
               <textarea
                 rows={6}
                 required
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                placeholder="Hãy viết ra mọi điều mà không cần phán xét đúng sai..."
+                placeholder={COPY_VI.journal.contentPlaceholder}
                 className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
             <div>
               <label className="text-xs text-[#646D67] font-semibold block mb-1">
-                Gắn thẻ phân loại (cách nhau bởi dấu phẩy):
+                {COPY_VI.journal.tagsLabel}
               </label>
               <input
                 type="text"
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
-                placeholder="Ví dụ: Công việc, Gia đình, Thư giãn"
+                placeholder={COPY_VI.journal.tagsPlaceholder}
                 className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
@@ -430,7 +430,7 @@ export default function JournalPage() {
                   className="rounded border-[#E6E1D8] bg-[#FFFFFF] text-[#4A6B5D] focus:ring-0"
                 />
                 <span className="flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[#9A5D3F]" /> Chế độ riêng tư (Chỉ mình tôi xem)
+                  <Lock className="w-3.5 h-3.5 text-[#9A5D3F]" /> {COPY_VI.journal.privateLabel}
                 </span>
               </label>
 
@@ -440,13 +440,13 @@ export default function JournalPage() {
                   onClick={() => setIsWriting(false)}
                   className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9]"
                 >
-                  Hủy bỏ
+                  {COPY_VI.journal.cancelBtn}
                 </button>
                 <button
                   type="submit"
                   className="gradient-btn-primary px-5 py-2 rounded-xl text-xs font-semibold shadow-md"
                 >
-                  {editingId ? "Lưu thay đổi" : "Xuất bản bài viết"}
+                  {editingId ? COPY_VI.journal.saveEditBtn : COPY_VI.journal.publishBtn}
                 </button>
               </div>
             </div>
@@ -462,12 +462,12 @@ export default function JournalPage() {
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm kiếm bài nhật ký theo tiêu đề, nội dung hoặc tag..."
+            placeholder={COPY_VI.journal.searchPlaceholder}
             className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
         <span className="text-xs text-[#646D67] whitespace-nowrap">
-          {filteredEntries.length} bài viết
+          {filteredEntries.length} {COPY_VI.journal.entryCountSuffix}
         </span>
       </div>
 
@@ -478,11 +478,11 @@ export default function JournalPage() {
             <BookOpen className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-[#232925]">Chưa có bài nhật ký nào</h3>
+            <h3 className="text-base font-bold text-[#232925]">{COPY_VI.journal.emptyTitle}</h3>
             <p className="text-xs text-[#646D67] max-w-sm mx-auto">
               {searchTerm
-                ? "Không tìm thấy bài viết nào khớp với từ khóa tìm kiếm của bạn."
-                : "Không gian nhật ký đang trống. Hãy bắt đầu ghi lại những suy nghĩ, cảm xúc và quan sát tâm trí đầu tiên của bạn hôm nay."}
+                ? COPY_VI.journal.emptySearch
+                : COPY_VI.journal.emptyDefault}
             </p>
           </div>
           <button
@@ -491,7 +491,7 @@ export default function JournalPage() {
             className="gradient-btn-primary px-4 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shadow-md"
           >
             <Plus className="w-4 h-4" />
-            <span>Bắt đầu viết bài đầu tiên</span>
+            <span>{COPY_VI.journal.writeFirstBtn}</span>
           </button>
         </div>
       ) : (
@@ -535,7 +535,7 @@ export default function JournalPage() {
                   ))}
                   {entry.isPrivate && (
                     <span className="text-[10px] text-[#646D67] flex items-center gap-1 ml-auto">
-                      <Lock className="w-3 h-3 text-[#9A5D3F]" /> Riêng tư
+                      <Lock className="w-3 h-3 text-[#9A5D3F]" /> {COPY_VI.journal.privateBadge}
                     </span>
                   )}
                 </div>
@@ -545,7 +545,7 @@ export default function JournalPage() {
                     type="button"
                     onClick={() => handleEdit(entry)}
                     className="p-1.5 rounded-lg text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] transition-colors"
-                    title="Chỉnh sửa"
+                    title={COPY_VI.journal.editTitle}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
@@ -553,7 +553,7 @@ export default function JournalPage() {
                     type="button"
                     onClick={() => handleDelete(entry.id)}
                     className="p-1.5 rounded-lg text-[#9A5D3F] hover:text-[#9A5D3F] hover:bg-[#F3EFE9] transition-colors"
-                    title="Xóa bài"
+                    title={COPY_VI.journal.deleteTitle}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -571,7 +571,7 @@ export default function JournalPage() {
             disabled={isLoadingMore}
             className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] border border-[#E6E1D8] text-[#232925] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
           >
-            {isLoadingMore ? "Đang tải thêm..." : "Tải thêm"}
+            {isLoadingMore ? COPY_VI.journal.loadingMore : COPY_VI.journal.loadMore}
           </button>
         </div>
       )}
