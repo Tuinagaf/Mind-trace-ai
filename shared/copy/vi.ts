@@ -184,4 +184,64 @@ export const COPY_VI = {
     retryAnotherBtn: "Thực hiện bài kiểm tra khác",
     viewHistoryBtn: "Xem lịch sử trắc nghiệm",
   },
+  community: {
+    pageTitle: "Cộng đồng Chia sẻ & Đồng hành",
+    pageSubtitle: "Không gian an toàn để lắng nghe, chia sẻ và kết nối.",
+    newPostBtn: "Tạo bài viết mới",
+    emptyTitle: "Chưa có bài viết nào",
+  },
+  experts: {
+    pageTitle: "Đội ngũ Chuyên gia Tâm lý",
+    pageSubtitle: "Kết nối với các chuyên gia có chứng chỉ hành nghề.",
+    bookBtn: "Đặt lịch tham vấn",
+  },
+  settings: {
+    pageTitle: "Cài đặt Tài khoản & Quyền riêng tư",
+    pageSubtitle: "Quản lý tùy chọn cá nhân, thông báo và bảo mật.",
+    saveBtn: "Lưu thay đổi",
+  },
+  history: {
+    pageTitle: "Lịch sử Đánh giá & Trắc nghiệm",
+    pageSubtitle: "Theo dõi diễn biến điểm số PHQ-9 và GAD-7 theo thời gian.",
+    emptyTitle: "Chưa có lịch sử bài kiểm tra",
+  },
+  tarot: {
+    pageTitle: "Chiêm nghiệm Tarot",
+    pageSubtitle: "Gợi mở góc nhìn nội tâm qua từng lá bài.",
+    drawBtn: "Rút lá bài hôm nay",
+  },
+  numerology: {
+    pageTitle: "Thần số học & Bản đồ Nội tâm",
+    pageSubtitle: "Khám phá xu hướng tính cách qua các con số.",
+    calculateBtn: "Xem phân tích",
+  },
+  aiAnalysis: {
+    pageTitle: "Phân tích Sức khỏe Tâm trí AI",
+    pageSubtitle: "Tổng hợp xu hướng cảm xúc và gợi ý chăm sóc.",
+  },
+  profile: {
+    pageTitle: "Hồ sơ Cá nhân",
+    pageSubtitle: "Thông tin tài khoản và mục tiêu chăm sóc tinh thần.",
+  },
+  appointments: {
+    pageTitle: "Lịch hẹn Tham vấn",
+    pageSubtitle: "Quản lý các buổi gặp với chuyên gia tâm lý.",
+    emptyTitle: "Chưa có lịch hẹn nào",
+  },
+  navbar: {
+    brand: "MIND TRACE AI",
+    logout: "Đăng xuất",
+    login: "Đăng nhập",
+  },
+  sidebar: {
+    dashboard: "Tổng quan",
+    journal: "Nhật ký",
+    screening: "Sàng lọc",
+    companion: "Đồng hành AI",
+    history: "Lịch sử",
+    community: "Cộng đồng",
+    experts: "Chuyên gia",
+    appointments: "Lịch hẹn",
+    settings: "Cài đặt",
+  },
 } as const;
