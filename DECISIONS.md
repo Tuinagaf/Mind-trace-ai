@@ -250,7 +250,7 @@
 ### D-36: Warm Daylight Tokens & `shared/copy/vi.ts` (Phase 4 Foundation — Chờ duyệt)
 - **Tokens (`shared/tokens/colors.ts`):** Chuẩn hóa bảng màu Warm Daylight (`bg.canvas: #FAF8F5`, `bg.surface: #FFFFFF`, `bg.surfaceAlt: #F3EFE9`, `primary: #4A6B5D`, `accent.warm: #C98A6B`, `accent.cool: #6B8CAE`, `text.primary: #232925`, `text.secondary: #646D67`, `border: #E6E1D8`) làm nguồn duy nhất; đã loại bỏ toàn bộ màu neon bị cấm (`#0B0916`, `#6457E8`, `#FFCB24`, `#49C8DC`, `cosmic-bg-glow`, `backdrop-filter`) trên `30` file trong `frontend/src`.
 - **Copy (`shared/copy/vi.ts`):** Là nguồn duy nhất cho chuỗi tiếng Việt hiển thị. **Nợ có điều kiện:** hiện còn `587` dòng tiếng Việt hardcode trong `frontend/src` (đo tự động bởi `foundation.test.ts`), sẽ chuyển dần sang `shared/copy/vi.ts` theo từng nhóm màn hình ở các PR tiếp theo. Trạng thái: **Chờ duyệt**.
-- Trạng thái: Đã duyệt bởi Project Lead, ngày 2026-11-21 (tag phase-3-approved; ghi duyệt ở commit này)
+- Trạng thái: Đã duyệt bởi Project Lead, ngày 2026-11-22 (tag phase-4-approved). Nợ copy hardcode còn khoảng 587 dòng, chuyển dần trong Phase 5 theo nhóm màn hình; không chặn Phase 4 theo ngưỡng đã thống nhất.
 
 ### D-37: Warm Soft Palette & Soft UI Style (`design/warm-soft-palette` — Chờ duyệt)
 - **Bảng màu (`shared/tokens/palette.ts`):** Thống nhất `PALETTE` với trục chính `sage-600` (`#4A6B5D`), `sage-800` (`#2E3A33`), `terra-600` (`#9A5D3F`), nền ấm `canvas` (`#F5F1EA`), `surface` (`#FBF9F5`), `surface-raised` (`#FFFFFF`), `surface-muted` (`#EFE9DF`), `border` (`#E4DDD1`), `border-strong` (`#8E8679`, chỉnh từ `#B9B0A1` để đạt tương phản `>= 3:1` trên `surface`), `text-muted` (`#5A665F`), `text-on-accent` (`#FFFFFF`), màu phụ ngữ nghĩa và `chart` 5 màu CVD-safe.
