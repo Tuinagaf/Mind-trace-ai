@@ -1,3 +1,5 @@
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../shared/copy/vi";
 "use client";
 
 import React from "react";
@@ -9,7 +11,7 @@ export function ScreeningCard() {
   const lastScreening = INITIAL_DASHBOARD_DATA.lastScreening;
 
   return (
-    <div className="astra-card p-6 flex flex-col justify-between">
+    <Card className="p-6 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
@@ -17,8 +19,8 @@ export function ScreeningCard() {
               <ClipboardCheck className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">Sàng lọc Tâm lý Chuẩn hóa</h3>
-              <p className="text-[11px] text-[#646D67]">Thang đo PHQ-9 & GAD-7 quốc tế</p>
+              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.screeningTitle}</h3>
+              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.screeningSubtitle}</p>
             </div>
           </div>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#6B8CAE]/20 text-[#4A6B5D] border border-[#6B8CAE]/40">
@@ -39,7 +41,7 @@ export function ScreeningCard() {
               <span className="text-[10px] px-2 py-0.5 rounded bg-[#FFFFFF] text-[#9A5D3F] font-medium border border-[#C98A6B]/40">
                 {lastScreening.severityLabelVi}
               </span>
-              <span className="text-[10px] text-[#646D67]">Đã làm 2 ngày trước</span>
+              <span className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.screeningLastDone}</span>
             </div>
             <p className="text-[11px] text-[#646D67] line-clamp-2 leading-relaxed">
               {lastScreening.interpretationVi}
@@ -51,18 +53,18 @@ export function ScreeningCard() {
         <div className="space-y-2 mb-4">
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8]">
             <div>
-              <p className="text-xs font-medium text-[#232925]">PHQ-9 • Thang Sàng lọc Trầm cảm</p>
-              <p className="text-[10px] text-[#646D67]">9 câu hỏi • ~3 phút hoàn thành</p>
+              <p className="text-xs font-medium text-[#232925]">{COPY_VI.dashboard.screeningPhqTitle}</p>
+              <p className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.screeningPhqMeta}</p>
             </div>
-            <span className="text-[10px] text-[#4A6B5D] font-medium">Khuyên dùng 2 tuần/lần</span>
+            <span className="text-[10px] text-[#4A6B5D] font-medium">{COPY_VI.dashboard.screeningPhqRec}</span>
           </div>
 
           <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8]">
             <div>
-              <p className="text-xs font-medium text-[#232925]">GAD-7 • Thang Sàng lọc Lo âu</p>
-              <p className="text-[10px] text-[#646D67]">7 câu hỏi • ~2 phút hoàn thành</p>
+              <p className="text-xs font-medium text-[#232925]">{COPY_VI.dashboard.screeningGadTitle}</p>
+              <p className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.screeningGadMeta}</p>
             </div>
-            <span className="text-[10px] text-[#4A6B5D] font-medium">Sẵn sàng</span>
+            <span className="text-[10px] text-[#4A6B5D] font-medium">{COPY_VI.dashboard.screeningGadReady}</span>
           </div>
         </div>
       </div>
@@ -72,16 +74,15 @@ export function ScreeningCard() {
           href="/screening"
           className="w-full py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
         >
-          <span>Làm bài test</span>
+          <span>{COPY_VI.dashboard.screeningStartBtn}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
 
         <p className="text-[9px] text-[#646D67] text-center flex items-center justify-center gap-1">
           <ShieldCheck className="w-3 h-3 text-[#4A6B5D]" />
-          <span>Quy tắc chấm điểm cố định • AI không can thiệp điểm số</span>
+          <span>{COPY_VI.dashboard.screeningDisclaimer}</span>
         </p>
       </div>
-    </div>
+    </Card>
   );
 }
-
