@@ -261,4 +261,10 @@
   - **Nền mới:** `canvas` `#EAE5DB` (lum `0.7865`), `surface` `#F7F4EE`, `surface-muted` `#E1DACD`, `sidebar` `#DDE4DD`, `border-strong` `#7A7267` (`>= 3.0:1` trên `surface-muted` & `sidebar`), `text-muted` `#4E5A53` (`>= 4.5:1` trên `surface-muted`), kèm gradient nhẹ `linear-gradient(180deg, #ECE7DD 0%, #E7E1D6 100%)` trên `.warm-daylight-bg`.
   - **Font Quicksand:** Nạp qua `next/font/google` (`subsets: ['vietnamese', 'latin']`, `weight: ['500', '600', '700']`, `display: 'swap'`), gắn `--font-sans` và `--font-heading`, map sang `fontFamily.sans/heading` với fallback `system-ui, -apple-system, sans-serif`. Chọn Quicksand thay Nunito vì nét bo tròn hơn, tạo cảm giác an tâm; nội dung `16px` (`line-height: 1.6`, `500`), nhãn phụ `14px` (`line-height: 1.5`, `600`), tiêu đề `700`.
   - **Kiểm tra:** `fontQuicksand.test.ts` `3/3` PASS; `palette.test.ts` `10/10` PASS; `foundation` + frontend tests `11 files, 49 tests` PASS; `tsc --noEmit` và `next build` đạt; Playwright đo thực tế 5 trang × 2 kích thước đạt `overflowCount: 0`, `failText: 0`.
-- **Trạng thái:** Chờ duyệt thị giác.
+- **Trạng thái:** Đã duyệt thị giác (chấp nhận), ngày 2026-11-22. Ghi chú: sẽ điều chỉnh thẩm mỹ sau khi dùng thực tế, theo danh sách nợ thẩm mỹ bên dưới.
+- **Nợ thẩm mỹ (có điều kiện đóng):**
+  1. Trọng lượng nhãn phụ (`14px`, `600`): điều chỉnh nếu có phản hồi nhãn quá nhẹ hoặc quá đậm trên thực tế. Điều kiện đóng: một phản hồi cụ thể về vị trí.
+  2. Cỡ chữ mobile dưới `390px`: kiểm lại nếu có phản hồi đọc khó trên điện thoại thật. Điều kiện đóng: đo trên thiết bị hoặc phản hồi cụ thể.
+  3. Độ sáng thẻ (`#F7F4EE`) so với canvas: điều chỉnh nếu thẻ bị chìm hoặc quá nổi. Điều kiện đóng: phản hồi cụ thể.
+  4. Bộ icon cảm xúc: điều chỉnh nếu một icon bị hiểu nhầm. Điều kiện đóng: phản hồi cụ thể.
+  5. Gradient canvas: bỏ nếu gây cảm giác xỉn trên màn hình thật. Điều kiện đóng: phản hồi cụ thể.
