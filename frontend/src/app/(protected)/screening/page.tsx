@@ -20,6 +20,7 @@ import { PHQ9_QUESTIONNAIRE, GAD7_QUESTIONNAIRE } from "@/lib/mockData";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { Questionnaire, ScreeningResult } from "@/types";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 
 export default function ScreeningPage() {
@@ -34,7 +35,7 @@ export default function ScreeningPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<ScreeningResult | null>(null);
   const [isUsingApi, setIsUsingApi] = useState(false);
-  const [dataSourceLabel, setDataSourceLabel] = useState<string>("Dữ liệu chuẩn hóa (Local Rule-based)");
+  const [dataSourceLabel, setDataSourceLabel] = useState<string>(COPY_VI.screening.sourceDefault);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export default function ScreeningPage() {
         const data = await apiClient.get<any[]>("/questionnaires");
         if (Array.isArray(data) && data.length > 0 && isMounted) {
           setIsUsingApi(true);
-          setDataSourceLabel("API Backend đã kết nối");
+          setDataSourceLabel(COPY_VI.screening.sourceApi);
         }
       } catch (err) {
         if (err instanceof ApiError && isMounted) {
@@ -61,7 +62,7 @@ export default function ScreeningPage() {
         // Fallback to local standardized questionnaires
         if (isMounted) {
           setIsUsingApi(false);
-          setDataSourceLabel("Dữ liệu minh họa (Quy tắc lâm sàng cục bộ)");
+          setDataSourceLabel(COPY_VI.screening.sourceMock);
         }
       }
     }
@@ -157,80 +158,80 @@ export default function ScreeningPage() {
 
     // Local clinical rule-based calculation (Standard PHQ-9 & GAD-7)
     let severityLevel: ScreeningResult["severityLevel"] = "minimal";
-    let severityLabelVi = "Tối thiểu (Không có biểu hiện đáng kể)";
-    let interpretationVi =
-      "Điểm số của bạn nằm trong phạm vi bình thường. Hãy tiếp tục duy trì thói quen sinh hoạt lành mạnh và lắng nghe cảm xúc bản thân.";
-    let recommendationsVi = [
-      "Tiếp tục các thói quen vận động thể thao và ngủ đủ giấc.",
-      "Thực hiện điểm danh cảm xúc định kỳ để duy trì sự cân bằng.",
+    let severityLabelVi: string = COPY_VI.screening.minimalSeverity;
+    let interpretationVi: string =
+      COPY_VI.screening.minimalInterp;
+    let recommendationsVi: string[] = [
+      COPY_VI.screening.minimalRec1,
+      COPY_VI.screening.minimalRec2,
     ];
 
     if (selectedQuestionnaire.code === "PHQ-9") {
       if (totalScore >= 20) {
         severityLevel = "severe";
-        severityLabelVi = "Mức độ nặng (Severe)";
+        severityLabelVi = COPY_VI.screening.phqSevereSeverity;
         interpretationVi =
-          "Điểm số cho thấy bạn đang trải qua các triệu chứng trầm cảm nghiêm trọng, ảnh hưởng đáng kể đến cuộc sống hàng ngày.";
+          COPY_VI.screening.phqSevereInterp;
         recommendationsVi = [
-          "Khuyến nghị khẩn cấp: Gặp trực tiếp bác sĩ chuyên khoa tâm thần hoặc chuyên gia tâm lý lâm sàng.",
-          "Chia sẻ trung thực với một người thân đáng tin cậy về tình trạng hiện tại của mình.",
-          "Nếu có bất kỳ suy nghĩ làm hại bản thân, vui lòng gọi ngay đường dây khẩn cấp 1900 599 930.",
+          COPY_VI.screening.phqSevereRec1,
+          COPY_VI.screening.phqSevereRec2,
+          COPY_VI.screening.phqSevereRec3,
         ];
       } else if (totalScore >= 15) {
         severityLevel = "moderately_severe";
-        severityLabelVi = "Mức độ trung bình nặng (Moderately Severe)";
+        severityLabelVi = COPY_VI.screening.phqModSevereSeverity;
         interpretationVi =
-          "Triệu chứng trầm cảm xuất hiện ở mức tương đối rõ rệt, có thể làm giảm khả năng tập trung và năng lượng làm việc.";
+          COPY_VI.screening.phqModSevereInterp;
         recommendationsVi = [
-          "Nên đặt lịch tham vấn với chuyên gia tâm lý để có phác đồ hỗ trợ bài bản.",
-          "Giảm bớt khối lượng công việc và tránh đưa ra các quyết định lớn vào thời điểm này.",
-          "Duy trì thói quen ngủ và chế độ dinh dưỡng điều độ.",
+          COPY_VI.screening.phqModSevereRec1,
+          COPY_VI.screening.phqModSevereRec2,
+          COPY_VI.screening.phqModSevereRec3,
         ];
       } else if (totalScore >= 10) {
         severityLevel = "moderate";
-        severityLabelVi = "Mức độ trung bình (Moderate)";
+        severityLabelVi = COPY_VI.screening.phqModSeverity;
         interpretationVi =
-          "Bạn đang đối diện với một số áp lực tâm lý đáng chú ý trong 2 tuần qua.";
+          COPY_VI.screening.phqModInterp;
         recommendationsVi = [
-          "Cân nhắc một phiên tham vấn cùng chuyên gia tâm lý hoặc chuyên gia khai vấn (Coach).",
-          "Thực hành viết nhật ký cảm xúc mỗi ngày để giải tỏa tâm tư dồn nén.",
-          "Tăng cường hoạt động thể chất nhẹ nhàng như đi bộ 20 phút mỗi ngày.",
+          COPY_VI.screening.phqModRec1,
+          COPY_VI.screening.phqModRec2,
+          COPY_VI.screening.phqModRec3,
         ];
       } else if (totalScore >= 5) {
         severityLevel = "mild";
-        severityLabelVi = "Mức độ nhẹ (Mild)";
+        severityLabelVi = COPY_VI.screening.phqMildSeverity;
         interpretationVi =
-          "Có biểu hiện mệt mỏi hoặc căng thẳng nhẹ, thường xuất hiện sau những giai đoạn công việc dồn dập.";
+          COPY_VI.screening.phqMildInterp;
         recommendationsVi = [
-          "Ưu tiên nghỉ ngơi và tái tạo năng lượng vào cuối tuần.",
-          "Thực hành kỹ thuật hít thở sâu hoặc thiền 10 phút mỗi ngày.",
-          "Tiếp tục theo dõi cảm xúc và làm lại trắc nghiệm sau 2 tuần.",
+          COPY_VI.screening.phqMildRec1,
+          COPY_VI.screening.phqMildRec2,
+          COPY_VI.screening.phqMildRec3,
         ];
       }
     } else if (selectedQuestionnaire.code === "GAD-7") {
       if (totalScore >= 15) {
         severityLevel = "severe";
-        severityLabelVi = "Lo âu mức độ nặng";
-        interpretationVi = "Mức độ căng thẳng thần kinh và lo âu lan tỏa rất cao. Bạn thường xuyên ở trạng thái cảnh giác quá mức.";
+        severityLabelVi = COPY_VI.screening.gadSevereSeverity;
+        interpretationVi = COPY_VI.screening.gadSevereInterp;
         recommendationsVi = [
-          "Khuyến nghị thăm khám chuyên gia tâm lý hoặc bác sĩ chuyên khoa sức khỏe tâm thần.",
-          "Hạn chế các chất kích thích như caffeine và nước tăng lực.",
+          COPY_VI.screening.gadSevereRec1,
+          COPY_VI.screening.gadSevereRec2,
         ];
       } else if (totalScore >= 10) {
         severityLevel = "moderate";
-        severityLabelVi = "Lo âu mức độ trung bình";
-        interpretationVi = "Bạn thường xuyên gặp khó khăn trong việc kiểm soát các suy nghĩ lo lắng về nhiều sự việc trong cuộc sống.";
+        severityLabelVi = COPY_VI.screening.gadModSeverity;
+        interpretationVi = COPY_VI.screening.gadModInterp;
         recommendationsVi = [
-          "Áp dụng các kỹ thuật thư giãn cơ bắp hoặc thở cơ hoành (4-7-8).",
-          "Tham vấn chuyên gia tâm lý để nhận diện các suy nghĩ lo âu méo mó.",
+          COPY_VI.screening.gadModRec1,
+          COPY_VI.screening.gadModRec2,
         ];
       } else if (totalScore >= 5) {
         severityLevel = "mild";
-        severityLabelVi = "Lo âu mức độ nhẹ";
-        interpretationVi = "Các biểu hiện hồi hộp hoặc căng cơ ở mức độ nhẹ và có thể kiểm soát được.";
+        severityLabelVi = COPY_VI.screening.gadMildSeverity;
+        interpretationVi = COPY_VI.screening.gadMildInterp;
         recommendationsVi = [
-          "Sắp xếp công việc khoa học để giảm tải các áp lực tức thời.",
-          "Dành 15 phút tĩnh lặng trước khi đi ngủ.",
+          COPY_VI.screening.gadMildRec1,
+          COPY_VI.screening.gadMildRec2,
         ];
       }
     }
@@ -262,11 +263,11 @@ export default function ScreeningPage() {
         <div>
           <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
             <ClipboardList className="w-4 h-4" />
-            <span>BỘ CÔNG CỤ SÀNG LỌC TÂM LÝ CHUẨN HÓA</span>
+            <span>{COPY_VI.screening.eyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">Đánh giá & Sàng lọc Tâm lý</h1>
+          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.screening.pageTitle}</h1>
           <p className="text-xs text-[#646D67] mt-1">
-            Hệ thống trắc nghiệm tâm lý khoa học giúp bạn tự nhận diện sớm các dấu hiệu trầm cảm (PHQ-9) và lo âu (GAD-7).
+            {COPY_VI.screening.pageSubtitle}
           </p>
         </div>
 
@@ -279,7 +280,7 @@ export default function ScreeningPage() {
             }`}
           >
             <Server className="w-3 h-3" />
-            <span>{isUsingApi ? "API Backend Đang Hoạt Động" : "Dữ liệu minh họa (Quy tắc chuẩn)"}</span>
+            <span>{isUsingApi ? COPY_VI.screening.statusApi : COPY_VI.screening.statusLocal}</span>
           </span>
         </div>
       </div>
@@ -288,8 +289,8 @@ export default function ScreeningPage() {
       <div className="p-4 rounded-2xl bg-[#F3EFE9] border border-[#9A5D3F] flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#232925] mb-0.5">NGUYÊN TẮC BẢO MẬT & GIỚI HẠN Y KHOA:</p>
-          Các thang đo PHQ-9 và GAD-7 phục vụ mục đích sàng lọc hỗ trợ theo dõi cảm xúc cá nhân, <strong>tuyệt đối không thay thế cho chẩn đoán y khoa chính thức</strong> bởi bác sĩ chuyên khoa tâm thần. AI trên nền tảng không bao giờ can thiệp làm thay đổi thang điểm chuẩn tắc.
+          <p className="font-semibold text-[#232925] mb-0.5">{COPY_VI.screening.medicalBannerTitle}</p>
+          {COPY_VI.screening.medicalBannerPrefix} <strong>{COPY_VI.screening.medicalBannerStrong}</strong> {COPY_VI.screening.medicalBannerSuffix}
         </div>
       </div>
 
@@ -297,13 +298,13 @@ export default function ScreeningPage() {
       {!inProgress && !result && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#232925]">Danh sách bài trắc nghiệm sàng lọc sẵn có:</h2>
+            <h2 className="text-sm font-bold text-[#232925]">{COPY_VI.screening.listHeading}</h2>
             <Link
               href="/history"
               className="text-xs text-[#4A6B5D] hover:text-[#4A6B5D] flex items-center gap-1 transition-colors"
             >
               <History className="w-3.5 h-3.5" />
-              <span>Xem lịch sử bài test đã làm</span>
+              <span>{COPY_VI.screening.historyLink}</span>
             </Link>
           </div>
 
@@ -315,21 +316,21 @@ export default function ScreeningPage() {
                   <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
                     Thang PHQ-9
                   </span>
-                  <span className="text-xs text-[#646D67]">9 câu hỏi • ~3 phút</span>
+                  <span className="text-xs text-[#646D67]">{COPY_VI.screening.phqMeta}</span>
                 </div>
                 <h3 className="text-base font-bold text-[#232925] mb-2">{PHQ9_QUESTIONNAIRE.title}</h3>
                 <p className="text-xs text-[#646D67] leading-relaxed mb-4">
                   {PHQ9_QUESTIONNAIRE.description}
                 </p>
                 <div className="text-[11px] text-[#4A6B5D] bg-[#6B8CAE]/10 p-2.5 rounded-lg border border-[#4A6B5D] mb-4">
-                  Khuyến nghị chu kỳ: Làm định kỳ 2 tuần một lần để theo dõi biến động cảm xúc.
+                  {COPY_VI.screening.phqRec}
                 </div>
               </div>
               <button
                 onClick={() => startTest(PHQ9_QUESTIONNAIRE)}
                 className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
-                <span>Bắt đầu bài kiểm tra PHQ-9</span>
+                <span>{COPY_VI.screening.startPhq}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -341,21 +342,21 @@ export default function ScreeningPage() {
                   <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#6B8CAE]/20 text-[#4A6B5D] border border-[#4A6B5D]">
                     Thang GAD-7
                   </span>
-                  <span className="text-xs text-[#646D67]">7 câu hỏi • ~2 phút</span>
+                  <span className="text-xs text-[#646D67]">{COPY_VI.screening.gadMeta}</span>
                 </div>
                 <h3 className="text-base font-bold text-[#232925] mb-2">{GAD7_QUESTIONNAIRE.title}</h3>
                 <p className="text-xs text-[#646D67] leading-relaxed mb-4">
                   {GAD7_QUESTIONNAIRE.description}
                 </p>
                 <div className="text-[11px] text-[#4A6B5D] bg-[#10B981]/10 p-2.5 rounded-lg border border-[#10B981]/20 mb-4">
-                  Khuyến nghị: Phù hợp người thường xuyên căng thẳng, khó ngủ, bồn chồn lo âu.
+                  {COPY_VI.screening.gadRec}
                 </div>
               </div>
               <button
                 onClick={() => startTest(GAD7_QUESTIONNAIRE)}
                 className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
-                <span>Bắt đầu bài kiểm tra GAD-7</span>
+                <span>{COPY_VI.screening.startGad}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -371,7 +372,7 @@ export default function ScreeningPage() {
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-[#4A6B5D]">{selectedQuestionnaire.code}</span>
               <span className="text-[#646D67]">
-                Câu hỏi {currentQuestionIndex + 1} / {selectedQuestionnaire.questions.length}
+                {COPY_VI.screening.questionPrefix} {currentQuestionIndex + 1} / {selectedQuestionnaire.questions.length}
               </span>
             </div>
             {/* Progress Bar */}
@@ -387,7 +388,7 @@ export default function ScreeningPage() {
 
           {/* Question Text */}
           <div className="py-4 border-y border-[#E6E1D8] space-y-2">
-            <p className="text-xs text-[#646D67]">Trong 2 tuần qua, bạn có thường bị quấy rầy bởi:</p>
+            <p className="text-xs text-[#646D67]">{COPY_VI.screening.questionPrompt}</p>
             <h2 className="text-base md:text-lg font-bold text-[#232925] leading-snug">
               {currentQ.text}
             </h2>
@@ -433,7 +434,7 @@ export default function ScreeningPage() {
               className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] disabled:opacity-30 flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Câu trước</span>
+              <span>{COPY_VI.screening.prevQuestion}</span>
             </button>
 
             <button
@@ -445,11 +446,11 @@ export default function ScreeningPage() {
               {isSubmitting ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang tính toán kết quả...</span>
+                  <span>{COPY_VI.screening.calculating}</span>
                 </>
               ) : (
                 <>
-                  <span>{isLastQuestion ? "Hoàn tất & Xem kết quả" : "Câu tiếp theo"}</span>
+                  <span>{isLastQuestion ? COPY_VI.screening.finishAndView : COPY_VI.screening.nextQuestion}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </>
               )}
@@ -466,10 +467,10 @@ export default function ScreeningPage() {
             <div className="p-5 rounded-2xl bg-[#F3EFE9] border-2 border-[#9A5D3F] space-y-3 shadow-lg">
               <div className="flex items-center gap-2 text-[#9A5D3F] font-bold text-sm">
                 <ShieldAlert className="w-6 h-6 animate-pulse" />
-                <span>CẢNH BÁO TÍN HIỆU KHỦNG HOẢNG CẦN HỖ TRỢ NGAY</span>
+                <span>{COPY_VI.screening.crisisTitle}</span>
               </div>
               <p className="text-xs text-[#232925] leading-relaxed">
-                Bạn đã ghi nhận có những suy nghĩ tổn thương bản thân. Xin hãy nhớ rằng bạn không phải đối mặt với nỗi đau này một mình. Hãy kết nối ngay với chúng tôi:
+                {COPY_VI.screening.crisisBody}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
@@ -477,7 +478,7 @@ export default function ScreeningPage() {
                   className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-white font-bold text-xs flex items-center gap-2 shadow-md hover:opacity-90"
                 >
                   <PhoneCall className="w-4 h-4" />
-                  <span>Gọi Tổng đài Khẩn cấp: {CRISIS_HOTLINE_VI.phone} (24/7)</span>
+                  <span>{COPY_VI.screening.crisisCallPrefix} {CRISIS_HOTLINE_VI.phone} {COPY_VI.screening.crisisCallSuffix}</span>
                 </a>
               </div>
             </div>
@@ -489,18 +490,18 @@ export default function ScreeningPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-[#4A6B5D] uppercase tracking-wider">
-                    Kết quả sàng lọc • {result.questionnaireCode}
+                    {COPY_VI.screening.resultPrefix} {result.questionnaireCode}
                   </span>
                   {(result as any).is_mock && (
                     <span className="text-[10px] px-2 py-0.5 rounded bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
-                      Dữ liệu minh họa
+                      {COPY_VI.screening.mockBadge}
                     </span>
                   )}
                 </div>
                 <h2 className="text-xl font-bold text-[#232925] mt-1">{result.questionnaireTitle}</h2>
               </div>
               <div className="text-right">
-                <span className="text-xs text-[#646D67]">Tổng điểm:</span>
+                <span className="text-xs text-[#646D67]">{COPY_VI.screening.totalScoreLabel}</span>
                 <p className="text-3xl font-extrabold text-[#9A5D3F]">
                   {result.score} <span className="text-sm font-normal text-[#646D67]">/ {result.maxScore}</span>
                 </p>
@@ -510,7 +511,7 @@ export default function ScreeningPage() {
             {/* Severity Pill */}
             <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] flex items-center justify-between">
               <div>
-                <span className="text-xs text-[#646D67]">Phân loại mức độ:</span>
+                <span className="text-xs text-[#646D67]">{COPY_VI.screening.severityLabel}</span>
                 <p className="text-sm font-bold text-[#232925] mt-0.5">{result.severityLabelVi}</p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE9] text-[#4A6B5D] border border-[#4A6B5D]">
@@ -520,7 +521,7 @@ export default function ScreeningPage() {
 
             {/* Clinical Interpretation */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">Giải thích chi tiết:</h4>
+              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">{COPY_VI.screening.detailHeading}</h4>
               <p className="text-xs text-[#232925] leading-relaxed bg-[#F3EFE9] p-4 rounded-xl border border-[#E6E1D8]">
                 {result.interpretationVi}
               </p>
@@ -528,7 +529,7 @@ export default function ScreeningPage() {
 
             {/* Recommendations */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">Gợi ý hành động tiếp theo:</h4>
+              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">{COPY_VI.screening.actionsHeading}</h4>
               <div className="space-y-2">
                 {result.recommendationsVi.map((rec, idx) => (
                   <div key={idx} className="flex items-start gap-2.5 text-xs text-[#232925]">
@@ -543,10 +544,10 @@ export default function ScreeningPage() {
             <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-[#4A6B5D]/40 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-[#4A6B5D]">
                 <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
-                <span>Góc nhìn Trợ lý AI Mind Trace:</span>
+                <span>{COPY_VI.screening.aiPerspectiveTitle}</span>
               </div>
               <p className="text-xs text-[#646D67] leading-relaxed">
-                "Cảm ơn bạn đã dũng cảm đối diện và hoàn thành bài tự đánh giá này. Hãy nhớ rằng sức khỏe tâm trí luôn có những thăng trầm như thời tiết. Bạn xứng đáng được lắng nghe, chăm sóc và nghỉ ngơi trọn vẹn."
+                {COPY_VI.screening.aiPerspectiveQuote}
               </p>
             </div>
 
@@ -561,7 +562,7 @@ export default function ScreeningPage() {
                 className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Thực hiện bài kiểm tra khác</span>
+                <span>{COPY_VI.screening.retryAnotherBtn}</span>
               </button>
 
               <Link
@@ -569,7 +570,7 @@ export default function ScreeningPage() {
                 className="px-4 py-2 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center gap-1.5"
               >
                 <History className="w-3.5 h-3.5" />
-                <span>Xem lịch sử trắc nghiệm</span>
+                <span>{COPY_VI.screening.viewHistoryBtn}</span>
               </Link>
             </div>
           </div>
