@@ -1,6 +1,7 @@
+"use client";
+
 import { Card } from "@/components/ui/Card";
 import { COPY_VI } from "../../../../shared/copy/vi";
-"use client";
 
 import React from "react";
 import Link from "next/link";
