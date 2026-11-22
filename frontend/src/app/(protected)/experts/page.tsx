@@ -175,7 +175,7 @@ export default function ExpertsPage() {
                   <select
                     value={bookingTime}
                     onChange={(e) => setBookingTime(e.target.value)}
-                    className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] outline-none"
+                    className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] outline-none"
                   >
                     {selectedPro.availableSlots.map((slot, idx) => (
                       <option key={idx} value={slot}>
@@ -227,7 +227,7 @@ export default function ExpertsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Tóm tắt ngắn gọn vấn đề bạn muốn trao đổi cùng chuyên gia..."
-                    className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                    className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
                   />
                 </div>
 

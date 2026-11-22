@@ -54,7 +54,7 @@ export default function ProfilePage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
@@ -67,7 +67,7 @@ export default function ProfilePage() {
                 type="email"
                 value={email}
                 disabled
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#646D67] cursor-not-allowed"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-[#646D67] cursor-not-allowed"
               />
             </div>
           </div>

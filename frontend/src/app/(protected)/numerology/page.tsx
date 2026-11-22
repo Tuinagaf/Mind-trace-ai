@@ -112,7 +112,7 @@ export default function NumerologyPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Nhập họ tên..."
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#6B8CAE]"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#6B8CAE]"
               />
             </div>
           </div>
@@ -127,7 +127,7 @@ export default function NumerologyPage() {
                 type="date"
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#6B8CAE]"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#6B8CAE]"
               />
             </div>
           </div>

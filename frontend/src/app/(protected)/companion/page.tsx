@@ -263,7 +263,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Tâm sự cùng Mind Trace AI (Tiếng Việt)..."
-          className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+          className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
         />
         <button
           type="submit"

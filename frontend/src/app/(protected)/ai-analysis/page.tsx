@@ -336,7 +336,7 @@ export default function AIAnalysisPage() {
                 setInputText("");
                 setAnalysisResult(null);
               }}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Phân tích đoạn văn khác</span>

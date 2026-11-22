@@ -351,7 +351,7 @@ export default function JournalPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={COPY_VI.journal.titlePlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -363,7 +363,7 @@ export default function JournalPage() {
                 <select
                   value={moodTag}
                   onChange={(e) => setMoodTag(e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
+                  className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
                 >
                   <option value={COPY_VI.journal.moodOptions.calm}>{COPY_VI.journal.moodOptions.calmLabel}</option>
                   <option value={COPY_VI.journal.moodOptions.positive}>{COPY_VI.journal.moodOptions.positiveLabel}</option>
@@ -404,7 +404,7 @@ export default function JournalPage() {
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={COPY_VI.journal.contentPlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
@@ -417,7 +417,7 @@ export default function JournalPage() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder={COPY_VI.journal.tagsPlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-4 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-4 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -427,7 +427,7 @@ export default function JournalPage() {
                   type="checkbox"
                   checked={isPrivate}
                   onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="rounded border-[#E6E1D8] bg-[#FFFFFF] text-[#4A6B5D] focus:ring-0"
+                  className="rounded border-[var(--border-strong)] bg-[#FFFFFF] text-[#4A6B5D] focus:ring-0"
                 />
                 <span className="flex items-center gap-1">
                   <Lock className="w-3.5 h-3.5 text-[#9A5D3F]" /> {COPY_VI.journal.privateLabel}
@@ -438,7 +438,7 @@ export default function JournalPage() {
                 <button
                   type="button"
                   onClick={() => setIsWriting(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9]"
+                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9]"
                 >
                   {COPY_VI.journal.cancelBtn}
                 </button>
@@ -463,7 +463,7 @@ export default function JournalPage() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={COPY_VI.journal.searchPlaceholder}
-            className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
           />
         </div>
         <span className="text-xs text-[#646D67] whitespace-nowrap">
@@ -569,7 +569,7 @@ export default function JournalPage() {
             type="button"
             onClick={handleLoadMore}
             disabled={isLoadingMore}
-            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] border border-[#E6E1D8] text-[#232925] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] border border-[var(--border-strong)] text-[#232925] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
           >
             {isLoadingMore ? COPY_VI.journal.loadingMore : COPY_VI.journal.loadMore}
           </button>

@@ -100,7 +100,7 @@ export default function TarotPage() {
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder="Ví dụ: Tôi nên tiếp cận áp lực công việc hiện tại với tâm thế nào?..."
-              className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#C98A6B]"
+              className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#C98A6B]"
             />
           </div>
         )}

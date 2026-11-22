@@ -166,7 +166,7 @@ export default function CommunityPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 placeholder="Ví dụ: Làm sao để cân bằng giữa công việc và gia đình?..."
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
 
@@ -178,7 +178,7 @@ export default function CommunityPage() {
                 onChange={(e) => setContent(e.target.value)}
                 required
                 placeholder="Chia sẻ trải nghiệm hoặc câu hỏi của bạn với thái độ tôn trọng và xây dựng..."
-                className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
               />
             </div>
 
@@ -190,7 +190,7 @@ export default function CommunityPage() {
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   placeholder="Ví dụ: Lo âu, Giấc ngủ, Động lực"
-                  className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                  className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                 />
               </div>
 
@@ -212,7 +212,7 @@ export default function CommunityPage() {
               <button
                 type="button"
                 onClick={() => setIsPosting(false)}
-                className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925]"
+                className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925]"
               >
                 Hủy
               </button>
@@ -320,7 +320,7 @@ export default function CommunityPage() {
                     value={commentText}
                     onChange={(e) => setCommentText(e.target.value)}
                     placeholder="Viết lời nhắn gửi ấm áp..."
-                    className="flex-1 bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                    className="flex-1 bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
                   />
                   <button
                     onClick={() => handleAddComment(post.id)}

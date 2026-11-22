@@ -431,7 +431,7 @@ export default function ScreeningPage() {
               type="button"
               onClick={prevQuestion}
               disabled={currentQuestionIndex === 0}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] disabled:opacity-30 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] disabled:opacity-30 flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{COPY_VI.screening.prevQuestion}</span>
@@ -559,7 +559,7 @@ export default function ScreeningPage() {
                   setResult(null);
                   setInProgress(false);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-medium border border-[#E6E1D8] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>{COPY_VI.screening.retryAnotherBtn}</span>
