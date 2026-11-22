@@ -43,7 +43,7 @@ export default function TarotPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#E6E1D8] pb-4">
+      <div className="border-b border-[var(--border-strong)] pb-4">
         <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
           <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
           <span>{COPY_VI.tarot.s6}</span>
@@ -56,7 +56,7 @@ export default function TarotPage() {
       </div>
 
       {/* Mandatory Framing Disclaimer */}
-      <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/30 flex items-start gap-3">
+      <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[var(--border-strong)]/30 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
           <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.tarot.s9}</p>
@@ -83,8 +83,8 @@ export default function TarotPage() {
                 }}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-[#F3EFE9] border-[#C98A6B] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
-                    : "bg-[#FAF8F5] border-[#E6E1D8] text-[#646D67] hover:bg-[#FFFFFF]"
+                    ? "bg-[#F3EFE9] border-[var(--border-strong)] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
+                    : "bg-[#FAF8F5] border-[var(--border-strong)] text-[#646D67] hover:bg-[#FFFFFF]"
                 }`}
               >
                 <p className="text-xs font-bold text-[#232925] mb-0.5">{m.label}</p>
@@ -105,7 +105,7 @@ export default function TarotPage() {
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder={COPY_VI.tarot.s20}
-              className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#C98A6B]"
+              className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[var(--border-strong)]"
             />
           </div>
         )}
@@ -146,7 +146,7 @@ export default function TarotPage() {
                 </span>
 
                 {/* Card visual */}
-                <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[#C98A6B]/50 shadow-[0_0_25px_rgba(255,203,36,0.25)] relative group">
+                <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-[0_0_25px_rgba(255,203,36,0.25)] relative group">
                   <img
                     src={item.card.imageUrl}
                     alt={item.card.nameVi}
@@ -165,18 +165,18 @@ export default function TarotPage() {
                 {/* Keywords */}
                 <div className="flex flex-wrap justify-center gap-1">
                   {item.card.keywords.map((kw, i) => (
-                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]">
+                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[var(--border-strong)]">
                       {kw}
                     </span>
                   ))}
                 </div>
 
                 {/* Interpretation */}
-                <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[#E6E1D8]">
+                <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[var(--border-strong)]">
                   <p className="text-[11px] text-[#232925] leading-relaxed">
                     <strong>{COPY_VI.tarot.s24}</strong> {item.card.meaningUpright}
                   </p>
-                  <div className="pt-2 border-t border-[#E6E1D8] text-[11px] text-[#9A5D3F] leading-relaxed">
+                  <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[#9A5D3F] leading-relaxed">
                     💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card.reflectionPrompt}"
                   </div>
                 </div>
