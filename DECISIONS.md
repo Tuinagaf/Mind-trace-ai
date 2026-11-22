@@ -279,7 +279,7 @@
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
-- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng.
+- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng. Đo thực tế Playwright ngày `2026-11-22` trên 6 màn (`/numerology`, `/tarot`, `/appointments`, `/history`, `/experts`, `/community`) ở `1440×900` và `390×844`: `0` chữ `< 4.5:1`, `0` viền `< 3.0:1`, `0` chart `< 3.0:1`.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
 
 ### D-39: Chuẩn hóa Dashboard Tầng 2 Đợt 3 & Viền Tương tác `border-strong` (Đã duyệt)
@@ -291,5 +291,5 @@
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
-- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng.
+- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng. Đo thực tế Playwright ngày `2026-11-22` trên 6 màn (`/numerology`, `/tarot`, `/appointments`, `/history`, `/experts`, `/community`) ở `1440×900` và `390×844`: `0` chữ `< 4.5:1`, `0` viền `< 3.0:1`, `0` chart `< 3.0:1`.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
