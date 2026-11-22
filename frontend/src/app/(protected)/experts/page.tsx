@@ -47,7 +47,7 @@ export default function ExpertsPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#E6E1D8] pb-4">
+      <div className="border-b border-[var(--border-strong)] pb-4">
         <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
           <UserCheck className="w-4 h-4" />
           <span>{COPY_VI.experts.s1}</span>
@@ -60,7 +60,7 @@ export default function ExpertsPage() {
       </div>
 
       {/* Demonstration Banner */}
-      <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/40 flex items-start gap-3">
+      <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[#C98A6B]/40 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
           <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.experts.s4}</p>
@@ -106,7 +106,7 @@ export default function ExpertsPage() {
                 <span className="text-[10px] text-[#646D67] font-semibold block">{COPY_VI.experts.s8}</span>
                 <div className="flex flex-wrap gap-1">
                   {pro.specializations.map((spec, idx) => (
-                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8]">
+                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#232925] border border-[var(--border-strong)]">
                       {spec}
                     </span>
                   ))}
@@ -114,7 +114,7 @@ export default function ExpertsPage() {
               </div>
 
               {/* Credentials preview */}
-              <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] text-[10px] text-[#646D67] space-y-1 mb-2">
+              <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)] text-[10px] text-[#646D67] space-y-1 mb-2">
                 {pro.credentials.slice(0, 2).map((c, idx) => (
                   <p key={idx} className="truncate">• {c}</p>
                 ))}
@@ -167,7 +167,7 @@ export default function ExpertsPage() {
               </div>
             ) : (
               <form onSubmit={handleConfirmBooking} className="space-y-4">
-                <div className="pb-3 border-b border-[#E6E1D8]">
+                <div className="pb-3 border-b border-[var(--border-strong)]">
                   <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase">{COPY_VI.experts.s14}</span>
                   <h3 className="text-sm font-bold text-[#232925] mt-0.5">{selectedPro.fullName}</h3>
                   <p className="text-xs text-[#646D67]">{selectedPro.title}</p>
@@ -214,7 +214,7 @@ export default function ExpertsPage() {
                           className={`p-2 rounded-xl border text-center flex flex-col items-center gap-1 text-[11px] font-medium transition-all ${
                             isSelected
                               ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
-                              : "bg-[#FAF8F5] border-[#E6E1D8] text-[#646D67]"
+                              : "bg-[#FAF8F5] border-[var(--border-strong)] text-[#646D67]"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -240,7 +240,7 @@ export default function ExpertsPage() {
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-[#E6E1D8]">
+                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-strong)]">
                   <button
                     type="button"
                     onClick={() => setSelectedPro(null)}
