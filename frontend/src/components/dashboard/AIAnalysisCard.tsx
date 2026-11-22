@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../shared/copy/vi";
 import Link from "next/link";
 import { Sparkles, Send, AlertCircle, RefreshCw, CheckCircle2, ArrowRight } from "lucide-react";
 import { AIEmotionAnalysis } from "@/types";
@@ -8,8 +10,8 @@ import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 
 export function AIAnalysisCard() {
-  const [text, setText] = useState(
-    "Dạo gần đây tôi cảm thấy rất mệt mỏi, áp lực công việc nhiều và không còn muốn gặp gỡ bạn bè."
+  const [text, setText] = useState<string>(
+    COPY_VI.dashboard.aiDefaultInput
   );
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<AIEmotionAnalysis | null>(null);
@@ -38,14 +40,14 @@ export function AIAnalysisCard() {
       setResult({
         sentiment: "negative",
         emotions: [
-          { name: "Buồn bã (Sadness)", confidence: 0.82 },
-          { name: "Lo âu (Anxiety)", confidence: 0.71 },
+          { name: COPY_VI.dashboard.aiDemoSadness, confidence: 0.82 },
+          { name: COPY_VI.dashboard.aiDemoAnxiety, confidence: 0.71 },
         ],
-        topics: ["Áp lực công việc", "Thu mình xã hội"],
-        stress_signals: ["Cảm giác áp lực", "Mệt mỏi"],
-        summary: "Nội dung thể hiện cảm giác mệt mỏi và áp lực.",
-        supportive_response: "Bạn có thể cân nhắc nghỉ ngơi và chia sẻ với người đáng tin cậy.",
-        disclaimer: "Đây là phân tích ngôn ngữ, không phải chẩn đoán y khoa.",
+        topics: [COPY_VI.dashboard.aiDemoTopic1, COPY_VI.dashboard.aiDemoTopic2],
+        stress_signals: [COPY_VI.dashboard.aiDemoStress1, COPY_VI.dashboard.aiDemoStress2],
+        summary: COPY_VI.dashboard.aiDemoSummary,
+        supportive_response: COPY_VI.dashboard.aiDemoSupport,
+        disclaimer: COPY_VI.dashboard.aiDemoDisclaimer,
         is_mock: true,
       });
     } finally {
@@ -54,7 +56,7 @@ export function AIAnalysisCard() {
   };
 
   return (
-    <div className="astra-card p-6 flex flex-col justify-between">
+    <Card className="p-6 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
@@ -62,8 +64,8 @@ export function AIAnalysisCard() {
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">Phân tích Cảm xúc AI</h3>
-              <p className="text-[11px] text-[#646D67]">Nhận diện sắc thái cảm xúc và tín hiệu áp lực qua văn bản</p>
+              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.aiTitle}</h3>
+              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.aiSubtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -71,7 +73,7 @@ export function AIAnalysisCard() {
               href="/ai-analysis"
               className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8] hover:bg-[#4A6B5D] hover:text-white transition-colors"
             >
-              Mở trang đầy đủ
+              {COPY_VI.dashboard.aiOpenFull}
             </Link>
           </div>
         </div>
@@ -79,14 +81,14 @@ export function AIAnalysisCard() {
         {/* Input box */}
         <div className="space-y-2 mb-4">
           <label className="text-xs text-[#646D67] font-medium block">
-            Nhập suy nghĩ hoặc tâm sự của bạn (Tiếng Việt):
+            {COPY_VI.dashboard.aiInputLabel}
           </label>
           <div className="relative">
             <textarea
               rows={3}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Ví dụ: Hôm nay tôi cảm thấy..."
+              placeholder={COPY_VI.dashboard.aiInputPlaceholder}
               className="w-full bg-[#FFFFFF] border border-[#E6E1D8] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
             />
             <button
@@ -97,12 +99,12 @@ export function AIAnalysisCard() {
               {loading ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Đang phân tích...</span>
+                  <span>{COPY_VI.dashboard.aiAnalyzing}</span>
                 </>
               ) : (
                 <>
                   <Send className="w-3.5 h-3.5" />
-                  <span>Phân tích ngay</span>
+                  <span>{COPY_VI.dashboard.aiAnalyzeBtn}</span>
                 </>
               )}
             </button>
@@ -115,21 +117,21 @@ export function AIAnalysisCard() {
             {/* Top row: Sentiment & Mock indicator */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-[#646D67]">Sắc thái chủ đạo:</span>
+                <span className="text-xs text-[#646D67]">{COPY_VI.dashboard.aiDominantSentiment}</span>
                 <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F] uppercase">
-                  {result.sentiment === "negative" ? "Trầm / Tiêu cực" : result.sentiment}
+                  {result.sentiment === "negative" ? COPY_VI.dashboard.aiNegativeLabel : result.sentiment}
                 </span>
               </div>
               {result.is_mock && (
                 <span className="text-[10px] text-[#9A5D3F] bg-[#C98A6B]/10 border border-[#9A5D3F] px-2 py-0.5 rounded">
-                  Chế độ demo / mẫu
+                  {COPY_VI.dashboard.aiDemoBadge}
                 </span>
               )}
             </div>
 
             {/* Emotions breakdown with confidence bars */}
             <div>
-              <p className="text-[11px] text-[#646D67] font-semibold mb-1.5">Phổ cảm xúc phát hiện:</p>
+              <p className="text-[11px] text-[#646D67] font-semibold mb-1.5">{COPY_VI.dashboard.aiEmotionSpectrum}</p>
               <div className="space-y-1.5">
                 {result.emotions.map((emo, idx) => (
                   <div key={idx} className="space-y-1">
@@ -181,12 +183,11 @@ export function AIAnalysisCard() {
       {!result && (
         <div className="p-3 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center gap-2.5 text-xs text-[#646D67]">
           <CheckCircle2 className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
-          <span>Nhấn nút "Phân tích" để trải nghiệm trích xuất cảm xúc có cấu trúc với AI.</span>
+          <span>{COPY_VI.dashboard.aiEmptyHint}</span>
         </div>
       )}
       {errorMsg && <p className="text-xs text-red-400">{errorMsg}</p>}
       <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
-    </div>
+    </Card>
   );
 }
-
