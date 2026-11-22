@@ -44,8 +44,8 @@ export default function TarotPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
       <div className="border-b border-[var(--border-strong)] pb-4">
-        <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
-          <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
+        <div className="flex items-center gap-2 text-[var(--sage-800)] text-xs font-semibold mb-1">
+          <Sparkles className="w-4 h-4 text-[var(--sage-800)]" />
           <span>{COPY_VI.tarot.s6}</span>
         </div>
         <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.tarot.s7}</h1>
@@ -57,9 +57,9 @@ export default function TarotPage() {
 
       {/* Mandatory Framing Disclaimer */}
       <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[var(--border-strong)]/30 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
+        <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.tarot.s9}</p>
+          <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.tarot.s9}</p>
           
           {COPY_VI.tarot.s10} <strong>{COPY_VI.tarot.s11}</strong>  {COPY_VI.tarot.s12}
         </div>
@@ -114,7 +114,7 @@ export default function TarotPage() {
           <button
             onClick={drawCards}
             disabled={isDrawing}
-            className="px-8 py-3 rounded-xl gradient-btn-gold text-xs font-bold flex items-center gap-2 shadow-glow-gold"
+            className="px-8 py-3 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-bold flex items-center gap-2 shadow-glow-gold"
           >
             {isDrawing ? (
               <>
@@ -141,7 +141,7 @@ export default function TarotPage() {
           >
             {drawnCards.map((item, idx) => (
               <div key={idx} className="astra-card p-5 flex flex-col items-center text-center space-y-4">
-                <span className="text-[11px] font-bold text-[#9A5D3F] uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-[var(--sage-800)] uppercase tracking-wider">
                   {item.position}
                 </span>
 
@@ -176,7 +176,7 @@ export default function TarotPage() {
                   <p className="text-[11px] text-[#232925] leading-relaxed">
                     <strong>{COPY_VI.tarot.s24}</strong> {item.card.meaningUpright}
                   </p>
-                  <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[#9A5D3F] leading-relaxed">
+                  <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[var(--sage-800)] leading-relaxed">
                     💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card.reflectionPrompt}"
                   </div>
                 </div>
