@@ -44,11 +44,13 @@ def update_journal(
     return JournalService.update_journal(db, user_id=current_user.id, journal_id=journal_id, payload=journal_in)
 
 
-@router.delete("/{journal_id}", status_code=status.HTTP_200_OK)
+@router.delete("/{journal_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_journal(
     journal_id: str,
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    return JournalService.delete_journal(db, user_id=current_user.id, journal_id=journal_id)
+    from fastapi import Response
+    JournalService.delete_journal(db, user_id=current_user.id, journal_id=journal_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
