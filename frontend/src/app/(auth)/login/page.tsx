@@ -58,8 +58,8 @@ export default function LoginPage() {
               <Sparkles className="w-6 h-6 text-[#9A5D3F]" />
             </div>
           </div>
-          <h2 className="text-xl font-extrabold text-[#232925]">Đăng nhập Mind Trace AI</h2>
-          <p className="text-xs text-[#646D67] mt-1">Đồng hành cùng sức khỏe tâm trí và cảm xúc của bạn</p>
+          <h2 className="text-xl font-extrabold text-[#232925]">{COPY_VI.auth.loginTitle}</h2>
+          <p className="text-xs text-[#646D67] mt-1">{COPY_VI.auth.loginSubtitle}</p>
         </div>
 
         {error && (
@@ -74,8 +74,8 @@ export default function LoginPage() {
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#4A6B5D]" />
               <div>
-                <p className="text-[11px] font-semibold text-[#232925]">Trải nghiệm nhanh (Demo)</p>
-                <p className="text-[10px] text-[#646D67]">Chỉ dùng cho môi trường dev</p>
+                <p className="text-[11px] font-semibold text-[#232925]">{COPY_VI.auth.demoButton}</p>
+                <p className="text-[10px] text-[#646D67]">{COPY_VI.auth.demoDevOnly}</p>
               </div>
             </div>
             <button
@@ -83,14 +83,14 @@ export default function LoginPage() {
               onClick={handleQuickDemo}
               className="px-2.5 py-1 rounded-lg bg-[#4A6B5D] text-white text-[11px] font-medium hover:bg-[#3E5B4F] transition-colors"
             >
-              Trải nghiệm nhanh (Demo)
+              {COPY_VI.auth.demoButton}
             </button>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-xs text-[#646D67] font-medium block mb-1.5">Địa chỉ Email</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1.5">{COPY_VI.auth.emailLabel}</label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -106,9 +106,9 @@ export default function LoginPage() {
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="text-xs text-[#646D67] font-medium">Mật khẩu</label>
+              <label className="text-xs text-[#646D67] font-medium">{COPY_VI.auth.passwordLabel}</label>
               <a href="#" className="text-[11px] text-[#4A6B5D] hover:underline">
-                Quên mật khẩu?
+                {COPY_VI.auth.forgotPassword}
               </a>
             </div>
             <div className="relative">
@@ -129,21 +129,21 @@ export default function LoginPage() {
             disabled={isSubmitting}
             className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-2"
           >
-            <span>{isSubmitting ? "Đang xử lý..." : "Đăng nhập tài khoản"}</span>
+            <span>{isSubmitting ? COPY_VI.auth.submittingLogin : COPY_VI.auth.loginSubmit}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
 
         <div className="mt-6 pt-4 border-t border-[#E6E1D8] text-center text-xs text-[#646D67]">
-          Chưa có tài khoản?{" "}
+          {COPY_VI.auth.noAccount}{" "}
           <Link href="/register" className="text-[#9A5D3F] font-semibold hover:underline">
-            Đăng ký miễn phí
+            {COPY_VI.auth.registerFree}
           </Link>
         </div>
 
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[#646D67]">
           <ShieldCheck className="w-3.5 h-3.5 text-[#4A6B5D]" />
-          <span>Mã hóa bảo mật thông tin & cam kết quyền riêng tư</span>
+          <span>{COPY_VI.auth.privacyNotice}</span>
         </div>
       </div>
     </div>

@@ -22,22 +22,22 @@ export default function RegisterPage() {
     setError("");
 
     if (!fullName || !email || !password || !confirmPassword) {
-      setError("Vui lòng điền đầy đủ các trường thông tin.");
+      setError(COPY_VI.auth.missingFields);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Mật khẩu xác nhận không khớp.");
+      setError(COPY_VI.auth.passwordMismatch);
       return;
     }
 
     if (password.length < 8) {
-      setError("Mật khẩu phải có độ dài tối thiểu 8 ký tự.");
+      setError(COPY_VI.auth.passwordTooShort);
       return;
     }
 
     if (!acceptedTerms) {
-      setError("Bạn cần đồng ý với Điều khoản và Cam kết bảo mật dữ liệu.");
+      setError(COPY_VI.auth.mustAcceptTerms);
       return;
     }
 
@@ -61,8 +61,8 @@ export default function RegisterPage() {
               <Sparkles className="w-6 h-6 text-[#4A6B5D]" />
             </div>
           </div>
-          <h2 className="text-xl font-extrabold text-[#232925]">Tạo tài khoản Mind Trace AI</h2>
-          <p className="text-xs text-[#646D67] mt-1">Bắt đầu hành trình theo dõi và thấu hiểu sức khỏe tâm trí</p>
+          <h2 className="text-xl font-extrabold text-[#232925]">{COPY_VI.auth.registerTitle}</h2>
+          <p className="text-xs text-[#646D67] mt-1">{COPY_VI.auth.registerSubtitle}</p>
         </div>
 
         {error && (
@@ -73,7 +73,7 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="text-xs text-[#646D67] font-medium block mb-1">Họ và tên</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">{COPY_VI.auth.fullNameLabel}</label>
             <div className="relative">
               <User className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -81,14 +81,14 @@ export default function RegisterPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 required
-                placeholder="Nguyễn Văn A"
+                placeholder={COPY_VI.auth.fullNamePlaceholder}
                 className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl pl-9 pr-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
               />
             </div>
           </div>
 
           <div>
-            <label className="text-xs text-[#646D67] font-medium block mb-1">Địa chỉ Email</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">{COPY_VI.auth.emailLabel}</label>
             <div className="relative">
               <Mail className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -103,7 +103,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="text-xs text-[#646D67] font-medium block mb-1">Mật khẩu (Tối thiểu 8 ký tự)</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">{COPY_VI.auth.passwordMinLabel}</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -118,7 +118,7 @@ export default function RegisterPage() {
           </div>
 
           <div>
-            <label className="text-xs text-[#646D67] font-medium block mb-1">Xác nhận mật khẩu</label>
+            <label className="text-xs text-[#646D67] font-medium block mb-1">{COPY_VI.auth.confirmPasswordLabel}</label>
             <div className="relative">
               <Lock className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -142,7 +142,7 @@ export default function RegisterPage() {
               className="mt-0.5 accent-[#4A6B5D] rounded cursor-pointer"
             />
             <label htmlFor="terms" className="text-[11px] text-[#646D67] leading-snug cursor-pointer">
-              Tôi đồng ý với <span className="text-[#4A6B5D]">Điều khoản dịch vụ</span> và cam kết bảo vệ dữ liệu sức khỏe cá nhân theo tiêu chuẩn y tế.
+              {COPY_VI.auth.termsPrefix} <span className="text-[#4A6B5D]">{COPY_VI.auth.termsLink}</span> {COPY_VI.auth.termsSuffix}
             </label>
           </div>
 
@@ -151,15 +151,15 @@ export default function RegisterPage() {
             disabled={isLoading}
             className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-3"
           >
-            <span>{isLoading ? "Đang khởi tạo tài khoản..." : "Hoàn tất đăng ký"}</span>
+            <span>{isLoading ? COPY_VI.auth.submittingRegister : COPY_VI.auth.registerSubmit}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
 
         <div className="mt-5 pt-3 border-t border-[#E6E1D8] text-center text-xs text-[#646D67]">
-          Đã có tài khoản?{" "}
+          {COPY_VI.auth.hasAccount}{" "}
           <Link href="/login" className="text-[#9A5D3F] font-semibold hover:underline">
-            Đăng nhập
+            {COPY_VI.auth.loginLink}
           </Link>
         </div>
 
@@ -167,7 +167,7 @@ export default function RegisterPage() {
         <div className="mt-4 p-2.5 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-start gap-2 text-[10px] text-[#646D67]">
           <AlertCircle className="w-3.5 h-3.5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
           <span>
-            Bạn là Chuyên gia Tâm lý? Tài khoản Chuyên gia cần được Ban quản trị thẩm định chứng chỉ trước khi được cấp quyền tư vấn.
+            {COPY_VI.auth.expertNotice}
           </span>
         </div>
       </div>
