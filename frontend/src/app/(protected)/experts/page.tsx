@@ -48,7 +48,7 @@ export default function ExpertsPage() {
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
       <div className="border-b border-[var(--border-strong)] pb-4">
-        <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
+        <div className="flex items-center gap-2 text-[var(--sage-800)] text-xs font-semibold mb-1">
           <UserCheck className="w-4 h-4" />
           <span>{COPY_VI.experts.s1}</span>
         </div>
@@ -61,9 +61,9 @@ export default function ExpertsPage() {
 
       {/* Demonstration Banner */}
       <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[#C98A6B]/40 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
+        <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.experts.s4}</p>
+          <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.experts.s4}</p>
           
           {COPY_VI.experts.s5}
         </div>
@@ -86,7 +86,7 @@ export default function ExpertsPage() {
                   </div>
                   <p className="text-[11px] text-[#646D67] line-clamp-1">{pro.title}</p>
                   <div className="flex items-center gap-2 mt-1">
-                    <span className="flex items-center text-xs text-[#9A5D3F] font-bold">
+                    <span className="flex items-center text-xs text-[var(--sage-800)] font-bold">
                       <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
                       {pro.rating}
                     </span>
@@ -120,14 +120,14 @@ export default function ExpertsPage() {
                 ))}
               </div>
 
-              <div className="text-xs font-semibold text-[#9A5D3F]">
+              <div className="text-xs font-semibold text-[var(--sage-800)]">
                 {pro.hourlyRate}
               </div>
             </div>
 
             <button
               onClick={() => handleOpenBooking(pro)}
-              className="w-full py-2.5 rounded-xl gradient-btn-gold text-xs font-semibold flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-semibold flex items-center justify-center gap-2"
             >
               <Calendar className="w-3.5 h-3.5" />
               <span>{COPY_VI.experts.s9}</span>
@@ -153,7 +153,7 @@ export default function ExpertsPage() {
                 <h3 className="text-base font-bold text-[#232925]">{COPY_VI.experts.s10}</h3>
                 <p className="text-xs text-[#646D67]">
                   
-                  {COPY_VI.experts.s11} <strong className="text-[#9A5D3F]">{selectedPro.fullName}</strong>  {COPY_VI.experts.s12}
+                  {COPY_VI.experts.s11} <strong className="text-[var(--sage-800)]">{selectedPro.fullName}</strong>  {COPY_VI.experts.s12}
                 </p>
                 <div className="pt-2">
                   <Link
@@ -168,7 +168,7 @@ export default function ExpertsPage() {
             ) : (
               <form onSubmit={handleConfirmBooking} className="space-y-4">
                 <div className="pb-3 border-b border-[var(--border-strong)]">
-                  <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase">{COPY_VI.experts.s14}</span>
+                  <span className="text-[10px] text-[var(--sage-800)] font-semibold uppercase">{COPY_VI.experts.s14}</span>
                   <h3 className="text-sm font-bold text-[#232925] mt-0.5">{selectedPro.fullName}</h3>
                   <p className="text-xs text-[#646D67]">{selectedPro.title}</p>
                 </div>
@@ -251,7 +251,7 @@ export default function ExpertsPage() {
                   </button>
                   <button
                     type="submit"
-                    className="gradient-btn-gold px-5 py-2 rounded-xl text-xs font-semibold"
+                    className="gradient-btn-gold border-[var(--border-strong)] px-5 py-2 rounded-xl text-xs font-semibold"
                   >
                     
                     {COPY_VI.experts.s22}
