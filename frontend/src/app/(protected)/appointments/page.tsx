@@ -1,5 +1,7 @@
 "use client";
 
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import Link from "next/link";
 import { Calendar, Video, Clock, CheckCircle, AlertCircle, Phone, MessageSquare, ArrowRight } from "lucide-react";
@@ -10,23 +12,23 @@ export default function AppointmentsPage() {
     {
       id: "apt_01",
       professionalId: "pro_01",
-      professionalName: "ThS. Tâm lý học Lê Thanh Hà",
-      professionalTitle: "Chuyên gia Tâm lý Lâm sàng & CBT",
-      scheduledTime: "Thứ Bảy, 15/11/2026 • 09:30 - 10:20",
+      professionalName: COPY_VI.appointments.s1,
+      professionalTitle: COPY_VI.appointments.s2,
+      scheduledTime: COPY_VI.appointments.s3,
       format: "online_video",
       status: "confirmed",
-      notes: "Trao đổi về tình trạng mất ngủ và căng thẳng công việc gần đây.",
+      notes: COPY_VI.appointments.s4,
       createdAt: "2026-11-10T15:00:00Z",
     },
     {
       id: "apt_02",
       professionalId: "pro_03",
-      professionalName: "Chuyên gia Khai vấn Nguyễn Phương Uyên",
-      professionalTitle: "Chuyên gia Huấn luyện Cảm xúc & MBSR",
-      scheduledTime: "Thứ Hai, 24/10/2026 • 15:00 - 15:50",
+      professionalName: COPY_VI.appointments.s5,
+      professionalTitle: COPY_VI.appointments.s6,
+      scheduledTime: COPY_VI.appointments.s7,
       format: "voice_call",
       status: "completed",
-      notes: "Phiên khai vấn xác định mục tiêu cân bằng công việc.",
+      notes: COPY_VI.appointments.s8,
       createdAt: "2026-10-20T11:00:00Z",
     },
   ]);
@@ -38,11 +40,12 @@ export default function AppointmentsPage() {
         <div>
           <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
             <Calendar className="w-4 h-4" />
-            <span>LỊCH TRÌNH THAM VẤN CỦA TÔI</span>
+            <span>{COPY_VI.appointments.s9}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">Lịch Tư Vấn Cá Nhân</h1>
+          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.appointments.s10}</h1>
           <p className="text-xs text-[#646D67] mt-1">
-            Theo dõi các phiên gặp chuyên gia, liên kết phòng họp trực tuyến và lịch sử tham vấn.
+            
+            {COPY_VI.appointments.s11}
           </p>
         </div>
 
@@ -50,7 +53,7 @@ export default function AppointmentsPage() {
           href="/experts"
           className="gradient-btn-gold px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-auto"
         >
-          <span>Đặt lịch tư vấn mới</span>
+          <span>{COPY_VI.appointments.s12}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
@@ -75,10 +78,10 @@ export default function AppointmentsPage() {
                 }`}
               >
                 {apt.status === "confirmed"
-                  ? "✓ Đã xác nhận"
+                  ? COPY_VI.appointments.s13
                   : apt.status === "pending"
-                  ? "Chờ xác nhận"
-                  : "Đã hoàn thành"}
+                  ? COPY_VI.appointments.s14
+                  : COPY_VI.appointments.s15}
               </span>
             </div>
 
@@ -91,14 +94,15 @@ export default function AppointmentsPage() {
               <div className="flex items-center gap-2 text-[#232925] bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E1D8]">
                 <Video className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
                 <span>
-                  Hình thức: {apt.format === "online_video" ? "Phòng họp Video trực tuyến" : "Gọi thoại"}
+                  
+                  {COPY_VI.appointments.s16} {apt.format === "online_video" ? COPY_VI.appointments.s17 : COPY_VI.appointments.s18}
                 </span>
               </div>
             </div>
 
             {apt.notes && (
               <p className="text-xs text-[#646D67] bg-[#F3EFE9] p-3 rounded-xl border border-[#E6E1D8]">
-                <strong>Ghi chú:</strong> {apt.notes}
+                <strong>{COPY_VI.appointments.s19}</strong> {apt.notes}
               </p>
             )}
 
@@ -109,7 +113,7 @@ export default function AppointmentsPage() {
                   className="px-4 py-2 rounded-xl bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[#232925] flex items-center gap-2 opacity-80"
                 >
                   <Video className="w-3.5 h-3.5 text-[#4A6B5D]" />
-                  <span>Phòng họp sẽ mở trước giờ hẹn 10 phút</span>
+                  <span>{COPY_VI.appointments.s20}</span>
                 </button>
               </div>
             )}
