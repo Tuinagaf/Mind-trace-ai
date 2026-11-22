@@ -275,3 +275,9 @@
 - **Copy (`shared/copy/vi.ts`):** Hoàn thiện 12 nhóm copy còn lại (`dashboard`, `community`, `experts`, `settings`, `history`, `tarot`, `numerology`, `aiAnalysis`, `profile`, `appointments`, `navbar`, `sidebar`), kiểm tự động bởi `copyTier1.test.ts`.
 - **DELETE Contract:** `DELETE /api/v1/journals/{journal_id}` và `DELETE /api/v1/devices/{device_id}` đều trả `204 No Content` khớp `API_CONTRACT.md`.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
+
+### D-39: Chuẩn hóa Dashboard Tầng 2 Đợt 3 & Viền Tương tác `border-strong` (Đã duyệt)
+- **Dashboard (`tier2/dashboard`):** Chuyển toàn bộ 9 component dashboard (`WelcomeBanner`, `ScreeningCard`, `AIAnalysisCard`, `EmotionalCheckinCard`, `EmotionalTrendCharts`, `CommunityHighlightCard`, `ExpertConsultationCard`, `SelfExplorationCard`, `ConversationStressCard`) sang `Card`/`EmptyState` và `COPY_VI.dashboard.*`. Copy hardcode giảm `108` dòng (`595 → 487`). Snapshot `/` khớp `12/12`.
+- **Phát sinh & Fix:** `ConversationStressCard.tsx` được đưa vào đợt 3 do cùng mẫu dashboard; commit `4337d56` chỉ đưa chỉ thị `"use client";` lên đầu 4 file, không đổi logic.
+- **Viền tương tác (`border-strong` `#7A7267`):** Chuyển `33` vị trí tương tác (`input`, `textarea`, `select`, `button` có viền) từ `border-[#E6E1D8]` (`1.30:1`) sang `border-[var(--border-strong)]` (`4.77:1` trên `#FFFFFF`, `4.32:1` trên `#F7F4EE`, đạt `>= 3.0:1`). `134` viền trang trí giữ nguyên `#E6E1D8` để tránh nặng thị giác. Kiểm tự động bởi `borderInteractive.test.ts`.
+- **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
