@@ -1,3 +1,5 @@
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../shared/copy/vi";
 "use client";
 
 import React from "react";
@@ -9,7 +11,7 @@ export function SelfExplorationCard() {
   const dailyCard = TAROT_DECK[0]; // The Fool
 
   return (
-    <div className="astra-card p-6 flex flex-col justify-between">
+    <Card className="p-6 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
@@ -17,12 +19,12 @@ export function SelfExplorationCard() {
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">Tự Khám Phá & Chiêm Nghiệm</h3>
-              <p className="text-[11px] text-[#646D67]">Tarot & Thần số học dẫn lối suy ngẫm</p>
+              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.selfTitle}</h3>
+              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.selfSubtitle}</p>
             </div>
           </div>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
-            Chiêm nghiệm
+            {COPY_VI.dashboard.selfBadge}
           </span>
         </div>
 
@@ -33,7 +35,7 @@ export function SelfExplorationCard() {
           </div>
           <div className="min-w-0">
             <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase tracking-wider block">
-              Lá bài hôm nay
+              {COPY_VI.dashboard.selfTodayCard}
             </span>
             <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard.nameVi}</h4>
             <p className="text-[10px] text-[#646D67] line-clamp-2 mt-1 leading-relaxed">
@@ -49,8 +51,8 @@ export function SelfExplorationCard() {
             className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex flex-col items-center text-center group"
           >
             <Layers className="w-5 h-5 text-[#4A6B5D] mb-1 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-[#232925]">Trải bài Tarot</span>
-            <span className="text-[9px] text-[#646D67]">1 lá / 3 lá</span>
+            <span className="text-xs font-semibold text-[#232925]">{COPY_VI.dashboard.selfTarotTitle}</span>
+            <span className="text-[9px] text-[#646D67]">{COPY_VI.dashboard.selfTarotMeta}</span>
           </Link>
 
           <Link
@@ -58,8 +60,8 @@ export function SelfExplorationCard() {
             className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] hover:border-[#C98A6B] transition-colors flex flex-col items-center text-center group"
           >
             <Compass className="w-5 h-5 text-[#9A5D3F] mb-1 group-hover:scale-110 transition-transform" />
-            <span className="text-xs font-semibold text-[#232925]">Thần số học</span>
-            <span className="text-[9px] text-[#646D67]">Con số đường đời</span>
+            <span className="text-xs font-semibold text-[#232925]">{COPY_VI.dashboard.selfNumTitle}</span>
+            <span className="text-[9px] text-[#646D67]">{COPY_VI.dashboard.selfNumMeta}</span>
           </Link>
         </div>
       </div>
@@ -70,14 +72,13 @@ export function SelfExplorationCard() {
           className="w-full py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
         >
           <Eye className="w-3.5 h-3.5" />
-          <span>Bắt đầu phiên rút bài chiêm nghiệm</span>
+          <span>{COPY_VI.dashboard.selfStartBtn}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
         <p className="text-[9px] text-[#646D67] text-center italic">
-          Nội dung mang tính giải trí & gợi mở phản chiếu nội tâm, không phải chẩn đoán tâm lý.
+          {COPY_VI.dashboard.selfFooter}
         </p>
       </div>
-    </div>
+    </Card>
   );
 }
-
