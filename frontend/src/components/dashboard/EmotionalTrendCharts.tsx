@@ -261,7 +261,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
         </div>
 
         <div className="pt-3 border-t border-[#E6E1D8] mt-3">
-          <span className="text-[10px] text-[#646D67]">Được tổng hợp từ điểm danh {COPY_VI.dashboard.trendLast7Days}.</span>
+          <span className="text-[10px] text-[#646D67]">{COPY_VI.dashboard.pieFooter}</span>
         </div>
       </Card>
     </div>

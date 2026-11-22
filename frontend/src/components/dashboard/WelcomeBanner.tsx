@@ -38,7 +38,7 @@ export function WelcomeBanner() {
               className="gradient-btn-primary px-4 py-2 rounded-xl text-xs flex items-center gap-2"
             >
               <Brain className="w-4 h-4" />
-              <span>Làm bài test</span>
+              <span>{COPY_VI.dashboard.welcomeQuickScreening}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Link>
 
@@ -47,14 +47,14 @@ export function WelcomeBanner() {
               className="px-4 py-2 rounded-xl text-xs font-medium bg-[#FFFFFF] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
-              <span>Phân tích ngay</span>
+              <span>{COPY_VI.dashboard.welcomeQuickAi}</span>
             </Link>
 
             <Link
               href="/tarot"
               className="px-4 py-2 rounded-xl text-xs font-medium bg-[#F3EFE9] text-[#9A5D3F] border border-[#C98A6B]/40 hover:border-[#C98A6B] transition-colors flex items-center gap-2"
             >
-              <span>Lá bài Tarot hôm nay</span>
+              <span>{COPY_VI.dashboard.welcomeQuickTarot}</span>
             </Link>
           </div>
         </div>
@@ -64,9 +64,9 @@ export function WelcomeBanner() {
           <div className="w-12 h-12 rounded-full bg-[#F3EFE9] border border-[#4A6B5D]/40 flex items-center justify-center mb-2">
             <Heart className="w-6 h-6 text-[#9A5D3F]" />
           </div>
-          <p className="text-xs text-[#646D67]">Chỉ số thư thái tuần</p>
+          <p className="text-xs text-[#646D67]">{COPY_VI.dashboard.welcomeWeeklyIndex}</p>
           <p className="text-2xl font-bold text-[#4A6B5D] mt-0.5">78 / 100</p>
-          <span className="text-[10px] text-[#4A6B5D] mt-1">↑ +5% so với tuần trước</span>
+          <span className="text-[10px] text-[#4A6B5D] mt-1">{COPY_VI.dashboard.welcomeWeeklyDelta}</span>
         </div>
       </div>
     </Card>
