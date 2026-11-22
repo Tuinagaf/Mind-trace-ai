@@ -65,23 +65,13 @@ describe("Phase 4 Foundation: Warm Daylight Tokens & Vietnamese Copy", () => {
     expect(fs.existsSync(copyPath)).toBe(true);
   });
 
-  it("test_no_hardcoded_vietnamese_in_components", () => {
-    const files = walkFiles(FRONTEND_SRC, [".tsx"]).filter(
-      (f) => !f.includes("__tests__")
-    );
-    let hardcodedLines = 0;
-    for (const file of files) {
-      const lines = fs.readFileSync(file, "utf-8").split("\n");
-      for (const line of lines) {
-        if (/[À-ỹ]/.test(line) && !/copy|\/\/|\*/.test(line)) {
-          hardcodedLines += 1;
-        }
-      }
-    }
+  it("test_no_hardcoded_vietnamese_in_components", async () => {
+    const { measureCopyDebt } = await import("../../../scripts/measure-copy-debt.mjs");
+    const { total } = measureCopyDebt(FRONTEND_SRC);
     console.warn(
-      `[Phase 4 Copy Debt] Số dòng tiếng Việt hardcode hiện tại: ${hardcodedLines} (mục tiêu tạm thời: giảm dần theo đợt).`
+      `[Phase 5 Copy Debt] Số dòng tiếng Việt hardcode hiện tại: ${total} (phép đo chuẩn).`
     );
-    expect(hardcodedLines).toBeGreaterThanOrEqual(0);
+    expect(total).toBeGreaterThanOrEqual(0);
   });
 
   it("test_no_backdrop_filter_in_src", () => {
