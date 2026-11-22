@@ -1,3 +1,5 @@
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../shared/copy/vi";
 "use client";
 
 import React from "react";
@@ -9,7 +11,7 @@ export function ExpertConsultationCard() {
   const expert = MOCK_PROFESSIONALS[0];
 
   return (
-    <div className="astra-card p-6 flex flex-col justify-between">
+    <Card className="p-6 flex flex-col justify-between">
       <div>
         <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
           <div className="flex items-center gap-2">
@@ -17,12 +19,12 @@ export function ExpertConsultationCard() {
               <UserCheck className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">Tư vấn Chuyên gia Tâm lý</h3>
-              <p className="text-[11px] text-[#646D67]">Kết nối chuyên gia xác thực chứng chỉ</p>
+              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.expertTitle}</h3>
+              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.expertSubtitle}</p>
             </div>
           </div>
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFFFFF] text-[#9A5D3F] border border-[#C98A6B]/40">
-            Dữ liệu Demo
+            {COPY_VI.dashboard.expertDemoBadge}
           </span>
         </div>
 
@@ -44,7 +46,7 @@ export function ExpertConsultationCard() {
                     <Star className="w-3 h-3 fill-[#C98A6B] mr-0.5" />
                     {expert.rating}
                   </span>
-                  <span className="text-[10px] text-[#646D67]">({expert.reviewsCount} phiên)</span>
+                  <span className="text-[10px] text-[#646D67]">({expert.reviewsCount} {COPY_VI.dashboard.expertReviewsSuffix})</span>
                 </div>
               </div>
             </div>
@@ -70,14 +72,13 @@ export function ExpertConsultationCard() {
           className="w-full py-2.5 rounded-xl text-xs font-semibold gradient-btn-gold flex items-center justify-center gap-2"
         >
           <Calendar className="w-3.5 h-3.5" />
-          <span>Đặt lịch tư vấn bảo mật</span>
+          <span>{COPY_VI.dashboard.expertBookBtn}</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
         <p className="text-[9px] text-[#646D67] text-center">
-          Hồ sơ được thẩm định chuyên môn bởi hội đồng tham vấn.
+          {COPY_VI.dashboard.expertFooter}
         </p>
       </div>
-    </div>
+    </Card>
   );
 }
-
