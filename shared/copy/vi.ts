@@ -102,6 +102,12 @@ export const COPY_VI = {
     timezoneDataIncomplete: "Một số dữ liệu cũ chưa có múi giờ chính xác nên chưa hiển thị trên biểu đồ theo ngày.",
     checkinSuccess: "Đã lưu điểm danh cảm xúc hôm nay.",
     checkinError: "Không thể lưu điểm danh cảm xúc. Vui lòng thử lại.",
+    welcomeDefaultName: "Bạn",
+    welcomeEyebrow: "MIND TRACE AI • HỆ SINH THÁI TÂM TRÍ VÀ CẢM XÚC",
+    welcomeGreeting: "Xin chào,",
+    welcomePrompt: "Hôm nay tâm trí bạn đang cảm thấy như thế nào? Dành một vài phút tĩnh lặng để lắng nghe chính mình, ghi chép nhật ký hoặc làm bài kiểm tra sàng lọc sức khỏe tinh thần.",
+    welcomeScreeningCta: "Kiểm tra nhanh PHQ-9 / GAD-7",
+    welcomeCompanionCta: "Trò chuyện cùng AI",
   },
   companion: {
     loginRequired: "Vui lòng đăng nhập để trò chuyện.",

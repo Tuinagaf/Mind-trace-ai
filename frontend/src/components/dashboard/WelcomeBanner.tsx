@@ -4,13 +4,15 @@ import React from "react";
 import Link from "next/link";
 import { Sparkles, Heart, Brain, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function WelcomeBanner() {
   const { user } = useAuth();
-  const userName = user?.fullName || "Bạn";
+  const userName = user?.fullName || COPY_VI.dashboard.welcomeDefaultName;
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#E6E1D8] bg-gradient-to-r from-[#FFFFFF] via-[#FAF8F5] to-[#F3EFE9] p-6 lg:p-8 shadow-sm">
+    <Card className="relative overflow-hidden p-6 lg:p-8">
       {/* Decorative background glow circles */}
       <div className="absolute -top-12 -right-12 w-64 h-64 rounded-full bg-[#4A6B5D]/10 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-10 -left-10 w-48 h-48 rounded-full bg-[#C98A6B]/10 blur-2xl pointer-events-none" />
@@ -19,15 +21,15 @@ export function WelcomeBanner() {
         <div className="space-y-3 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F3EFE9] border border-[#E6E1D8] text-[#4A6B5D] text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5 text-[#9A5D3F]" />
-            <span>MIND TRACE AI • HỆ SINH THÁI TÂM TRÍ VÀ CẢM XÚC</span>
+            <span>{COPY_VI.dashboard.welcomeEyebrow}</span>
           </div>
 
           <h1 className="text-2xl lg:text-3xl font-extrabold text-[#232925] tracking-tight">
-            Xin chào, <span className="gradient-text-gold">{userName}</span>!
+            {COPY_VI.dashboard.welcomeGreeting} <span className="gradient-text-gold">{userName}</span>!
           </h1>
 
           <p className="text-sm text-[#646D67] leading-relaxed">
-            Hôm nay tâm trí bạn đang cảm thấy như thế nào? Dành một vài phút tĩnh lặng để lắng nghe chính mình, ghi chép nhật ký hoặc làm bài kiểm tra sàng lọc sức khỏe tinh thần.
+            {COPY_VI.dashboard.welcomePrompt}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -67,7 +69,7 @@ export function WelcomeBanner() {
           <span className="text-[10px] text-[#4A6B5D] mt-1">↑ +5% so với tuần trước</span>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }
 
