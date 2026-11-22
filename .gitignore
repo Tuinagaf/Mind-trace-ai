@@ -23,6 +23,7 @@ __pycache__/
 
 # Node / Next.js
 frontend/node_modules/
+node_modules/
 frontend/.next/
 frontend/out/
 frontend/tsconfig.tsbuildinfo
