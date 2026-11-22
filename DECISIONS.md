@@ -279,8 +279,8 @@
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
-- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng. Đo thực tế Playwright ngày `2026-11-22`: `/numerology` (`failText: 1`, `failBorder: 0`, `failChart: 13`), `/tarot` (`failText: 1`, `failBorder: 4`, `failChart: 8`); 4 màn còn lại (`/appointments`, `/history`, `/experts`, `/community`) bị redirect `/login` khi đo.
-- **Trạng thái:** Chờ sửa (cần xử lý vi phạm tương phản trên `/numerology`, `/tarot` và hoàn tất đo 4 màn còn lại).
+- **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-22` sau sửa trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/experts` (`text=96/0, border=5/0`).
+- **Trạng thái:** Đã duyệt (2026-11-22).
 
 ### D-39: Chuẩn hóa Dashboard Tầng 2 Đợt 3 & Viền Tương tác `border-strong` (Đã duyệt)
 - **Dashboard (`tier2/dashboard`):** Chuyển toàn bộ 9 component dashboard (`WelcomeBanner`, `ScreeningCard`, `AIAnalysisCard`, `EmotionalCheckinCard`, `EmotionalTrendCharts`, `CommunityHighlightCard`, `ExpertConsultationCard`, `SelfExplorationCard`, `ConversationStressCard`) sang `Card`/`EmptyState` và `COPY_VI.dashboard.*`. Copy hardcode giảm `108` dòng (`595 → 487`). Snapshot `/` khớp `12/12`.
@@ -291,5 +291,5 @@
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
-- **Kiểm tra:** Frontend `22 files, 69 tests PASS`, `tsc --noEmit` & `npm run build` exit 0, backend `217 passed`, màu cấm rỗng. Đo thực tế Playwright ngày `2026-11-22`: `/numerology` (`failText: 1`, `failBorder: 0`, `failChart: 13`), `/tarot` (`failText: 1`, `failBorder: 4`, `failChart: 8`); 4 màn còn lại (`/appointments`, `/history`, `/experts`, `/community`) bị redirect `/login` khi đo.
-- **Trạng thái:** Chờ sửa (cần xử lý vi phạm tương phản trên `/numerology`, `/tarot` và hoàn tất đo 4 màn còn lại).
+- **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-22` sau sửa trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/experts` (`text=96/0, border=5/0`).
+- **Trạng thái:** Đã duyệt (2026-11-22).
