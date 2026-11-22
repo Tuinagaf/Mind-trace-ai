@@ -1,5 +1,7 @@
 "use client";
 
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
 import { TAROT_DECK } from "@/lib/mockData";
@@ -23,15 +25,15 @@ export default function TarotPage() {
         setDrawnCards([
           {
             card: shuffled[0],
-            position: mode === "daily" ? "Lá bài ngày hôm nay" : "Góc nhìn phản chiếu",
+            position: mode === "daily" ? COPY_VI.tarot.s1 : COPY_VI.tarot.s2,
             isFlipped: true,
           },
         ]);
       } else {
         setDrawnCards([
-          { card: shuffled[0], position: "1. Nền tảng / Trạng thái đã qua", isFlipped: true },
-          { card: shuffled[1], position: "2. Năng lượng & Thách thức hiện tại", isFlipped: true },
-          { card: shuffled[2], position: "3. Lời gợi mở & Xu hướng phát triển", isFlipped: true },
+          { card: shuffled[0], position: COPY_VI.tarot.s3, isFlipped: true },
+          { card: shuffled[1], position: COPY_VI.tarot.s4, isFlipped: true },
+          { card: shuffled[2], position: COPY_VI.tarot.s5, isFlipped: true },
         ]);
       }
       setIsDrawing(false);
@@ -44,11 +46,12 @@ export default function TarotPage() {
       <div className="border-b border-[#E6E1D8] pb-4">
         <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
           <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
-          <span>CHIÊM NGHIỆM TÂM TRÍ VÀ TRỰC GIÁC NỘI TÂM</span>
+          <span>{COPY_VI.tarot.s6}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#232925]">Tarot Tự Khám Phá</h1>
+        <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.tarot.s7}</h1>
         <p className="text-xs text-[#646D67] mt-1">
-          Sử dụng hình tượng biểu trưng của các lá bài Tarot như một chiếc gương phản chiếu để thấu hiểu suy nghĩ và cảm xúc bên trong bạn.
+          
+          {COPY_VI.tarot.s8}
         </p>
       </div>
 
@@ -56,8 +59,9 @@ export default function TarotPage() {
       <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/30 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#9A5D3F] mb-0.5">QUY ƯỚC & GIỚI HẠN CHIÊM NGHIỆM:</p>
-          Tarot trên Mind Trace AI là trải nghiệm mang tính giải trí và tự vấn tâm lý (Self-Reflection), <strong>tuyệt đối không phải công cụ tiên tri mê tín, không chẩn đoán bệnh lý</strong> và không làm thay đổi các chỉ số sàng lọc y khoa của bạn.
+          <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.tarot.s9}</p>
+          
+          {COPY_VI.tarot.s10} <strong>{COPY_VI.tarot.s11}</strong>  {COPY_VI.tarot.s12}
         </div>
       </div>
 
@@ -65,9 +69,9 @@ export default function TarotPage() {
       <div className="astra-card p-6 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
-            { id: "daily", label: "Lá bài trong ngày", desc: "1 lá truyền cảm hứng mỗi sáng" },
-            { id: "single", label: "Trải bài 1 lá", desc: "Tập trung vào 1 câu hỏi cụ thể" },
-            { id: "three", label: "Trải bài 3 lá", desc: "Quá khứ • Hiện tại • Lời gợi mở" },
+            { id: "daily", label: COPY_VI.tarot.s13, desc: COPY_VI.tarot.s14 },
+            { id: "single", label: COPY_VI.tarot.s15, desc: COPY_VI.tarot.s16 },
+            { id: "three", label: COPY_VI.tarot.s17, desc: COPY_VI.tarot.s18 },
           ].map((m) => {
             const isSelected = mode === m.id;
             return (
@@ -93,13 +97,14 @@ export default function TarotPage() {
         {mode !== "daily" && (
           <div>
             <label className="text-xs text-[#646D67] font-semibold block mb-1">
-              Câu hỏi hoặc chủ đề bạn đang muốn suy ngẫm (Tùy chọn):
+              
+              {COPY_VI.tarot.s19}
             </label>
             <input
               type="text"
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
-              placeholder="Ví dụ: Tôi nên tiếp cận áp lực công việc hiện tại với tâm thế nào?..."
+              placeholder={COPY_VI.tarot.s20}
               className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#C98A6B]"
             />
           </div>
@@ -114,12 +119,12 @@ export default function TarotPage() {
             {isDrawing ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Đang kết nối năng lượng & trải bài...</span>
+                <span>{COPY_VI.tarot.s21}</span>
               </>
             ) : (
               <>
                 <Eye className="w-4 h-4" />
-                <span>Bắt đầu rút bài</span>
+                <span>{COPY_VI.tarot.s22}</span>
               </>
             )}
           </button>
@@ -154,7 +159,7 @@ export default function TarotPage() {
 
                 <div>
                   <h3 className="text-sm font-bold text-[#232925]">{item.card.nameVi}</h3>
-                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">Nguyên tố: {item.card.element}</p>
+                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card.element}</p>
                 </div>
 
                 {/* Keywords */}
@@ -169,10 +174,10 @@ export default function TarotPage() {
                 {/* Interpretation */}
                 <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[#E6E1D8]">
                   <p className="text-[11px] text-[#232925] leading-relaxed">
-                    <strong>Thông điệp:</strong> {item.card.meaningUpright}
+                    <strong>{COPY_VI.tarot.s24}</strong> {item.card.meaningUpright}
                   </p>
                   <div className="pt-2 border-t border-[#E6E1D8] text-[11px] text-[#9A5D3F] leading-relaxed">
-                    💡 <strong>Câu hỏi gợi mở:</strong> "{item.card.reflectionPrompt}"
+                    💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card.reflectionPrompt}"
                   </div>
                 </div>
               </div>
@@ -181,7 +186,8 @@ export default function TarotPage() {
 
           {/* Reflection summary */}
           <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 text-xs text-[#646D67] leading-relaxed text-center">
-            Bạn có thể dùng thông điệp của lá bài như một lời gợi mở để suy nghĩ về cảm xúc và lựa chọn của mình.
+            
+            {COPY_VI.tarot.s26}
           </div>
         </div>
       )}
