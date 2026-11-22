@@ -1,5 +1,7 @@
 "use client";
 
+import { Card } from "@/components/ui/Card";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import Link from "next/link";
 import {
@@ -48,11 +50,12 @@ export default function ExpertsPage() {
       <div className="border-b border-[#E6E1D8] pb-4">
         <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
           <UserCheck className="w-4 h-4" />
-          <span>DANH BẠ CHUYÊN GIA TÂM LÝ & SỨC KHỎE TINH THẦN</span>
+          <span>{COPY_VI.experts.s1}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#232925]">Tìm Chuyên gia Tham vấn</h1>
+        <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.experts.s2}</h1>
         <p className="text-xs text-[#646D67] mt-1">
-          Kết nối cùng đội ngũ thạc sĩ tâm lý, bác sĩ tâm thần và chuyên gia khai vấn đã qua thẩm định hồ sơ năng lực.
+          
+          {COPY_VI.experts.s3}
         </p>
       </div>
 
@@ -60,8 +63,9 @@ export default function ExpertsPage() {
       <div className="p-4 rounded-2xl bg-[#C98A6B]/10 border border-[#C98A6B]/40 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#9A5D3F] mb-0.5">LƯU Ý DỮ LIỆU THỬ NGHIỆM (DEMONSTRATION):</p>
-          Các hồ sơ chuyên gia hiển thị dưới đây là dữ liệu minh họa kỹ thuật phục vụ giai đoạn phát triển nền tảng. Khi triển khai thực tế, mọi chuyên gia đều phải hoàn tất quy trình xác thực chứng chỉ hành nghề và phê duyệt từ ban quản trị y tế.
+          <p className="font-semibold text-[#9A5D3F] mb-0.5">{COPY_VI.experts.s4}</p>
+          
+          {COPY_VI.experts.s5}
         </div>
       </div>
 
@@ -86,8 +90,8 @@ export default function ExpertsPage() {
                       <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
                       {pro.rating}
                     </span>
-                    <span className="text-[10px] text-[#646D67]">({pro.reviewsCount} đánh giá)</span>
-                    <span className="text-[10px] text-[#4A6B5D]">{pro.experienceYears} năm KN</span>
+                    <span className="text-[10px] text-[#646D67]">({pro.reviewsCount}  {COPY_VI.experts.s6}</span>
+                    <span className="text-[10px] text-[#4A6B5D]">{pro.experienceYears}  {COPY_VI.experts.s7}</span>
                   </div>
                 </div>
               </div>
@@ -99,7 +103,7 @@ export default function ExpertsPage() {
 
               {/* Specializations */}
               <div className="space-y-1.5 mb-3">
-                <span className="text-[10px] text-[#646D67] font-semibold block">Chuyên môn sâu:</span>
+                <span className="text-[10px] text-[#646D67] font-semibold block">{COPY_VI.experts.s8}</span>
                 <div className="flex flex-wrap gap-1">
                   {pro.specializations.map((spec, idx) => (
                     <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8]">
@@ -126,7 +130,7 @@ export default function ExpertsPage() {
               className="w-full py-2.5 rounded-xl gradient-btn-gold text-xs font-semibold flex items-center justify-center gap-2"
             >
               <Calendar className="w-3.5 h-3.5" />
-              <span>Đặt lịch hẹn tư vấn</span>
+              <span>{COPY_VI.experts.s9}</span>
             </button>
           </div>
         ))}
@@ -146,23 +150,25 @@ export default function ExpertsPage() {
             {bookingSuccess ? (
               <div className="text-center py-6 space-y-3">
                 <CheckCircle2 className="w-12 h-12 text-[#4A6B5D] mx-auto animate-bounce" />
-                <h3 className="text-base font-bold text-[#232925]">Đặt lịch thành công!</h3>
+                <h3 className="text-base font-bold text-[#232925]">{COPY_VI.experts.s10}</h3>
                 <p className="text-xs text-[#646D67]">
-                  Yêu cầu hẹn phiên tham vấn với <strong className="text-[#9A5D3F]">{selectedPro.fullName}</strong> đã được gửi. Bạn có thể kiểm tra trạng thái tại mục "Lịch tư vấn".
+                  
+                  {COPY_VI.experts.s11} <strong className="text-[#9A5D3F]">{selectedPro.fullName}</strong>  {COPY_VI.experts.s12}
                 </p>
                 <div className="pt-2">
                   <Link
                     href="/appointments"
                     className="gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-block"
                   >
-                    Xem lịch hẹn của tôi
+                    
+                    {COPY_VI.experts.s13}
                   </Link>
                 </div>
               </div>
             ) : (
               <form onSubmit={handleConfirmBooking} className="space-y-4">
                 <div className="pb-3 border-b border-[#E6E1D8]">
-                  <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase">ĐẶT LỊCH THAM VẤN (DEMO)</span>
+                  <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase">{COPY_VI.experts.s14}</span>
                   <h3 className="text-sm font-bold text-[#232925] mt-0.5">{selectedPro.fullName}</h3>
                   <p className="text-xs text-[#646D67]">{selectedPro.title}</p>
                 </div>
@@ -170,7 +176,8 @@ export default function ExpertsPage() {
                 {/* Slot Selection */}
                 <div>
                   <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
-                    Chọn khung giờ còn trống:
+                    
+                    {COPY_VI.experts.s15}
                   </label>
                   <select
                     value={bookingTime}
@@ -188,13 +195,14 @@ export default function ExpertsPage() {
                 {/* Format Selection */}
                 <div>
                   <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
-                    Hình thức tham vấn:
+                    
+                    {COPY_VI.experts.s16}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { id: "online_video", label: "Video Call", icon: Video },
-                      { id: "voice_call", label: "Gọi thoại", icon: Phone },
-                      { id: "chat", label: "Nhắn tin", icon: MessageCircle },
+                      { id: "voice_call", label: COPY_VI.experts.s17, icon: Phone },
+                      { id: "chat", label: COPY_VI.experts.s18, icon: MessageCircle },
                     ].map((fmt) => {
                       const Icon = fmt.icon;
                       const isSelected = bookingFormat === fmt.id;
@@ -220,13 +228,14 @@ export default function ExpertsPage() {
                 {/* Notes */}
                 <div>
                   <label className="text-xs text-[#646D67] font-semibold block mb-1">
-                    Ghi chú mong muốn (Tùy chọn):
+                    
+                    {COPY_VI.experts.s19}
                   </label>
                   <textarea
                     rows={3}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Tóm tắt ngắn gọn vấn đề bạn muốn trao đổi cùng chuyên gia..."
+                    placeholder={COPY_VI.experts.s20}
                     className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
                   />
                 </div>
@@ -237,13 +246,15 @@ export default function ExpertsPage() {
                     onClick={() => setSelectedPro(null)}
                     className="px-4 py-2 rounded-xl text-xs text-[#646D67]"
                   >
-                    Hủy
+                    
+                    {COPY_VI.experts.s21}
                   </button>
                   <button
                     type="submit"
                     className="gradient-btn-gold px-5 py-2 rounded-xl text-xs font-semibold"
                   >
-                    Xác nhận đặt lịch
+                    
+                    {COPY_VI.experts.s22}
                   </button>
                 </div>
               </form>
