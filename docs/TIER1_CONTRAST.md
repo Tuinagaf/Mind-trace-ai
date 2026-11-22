@@ -24,3 +24,13 @@
 |---|---|---|---|---|
 | `DELETE /api/v1/journals/{journal_id}` | `backend/app/api/v1/journals.py:47` | `204` (`HTTP_204_NO_CONTENT`, thân rỗng) | `204` | **Khớp** |
 | `DELETE /api/v1/devices/{device_id}` | `backend/app/api/v1/devices.py:57` | `204` (`HTTP_204_NO_CONTENT`) | `204` | **Khớp** |
+
+## 3. Trạng thái `disabled`
+- Miễn ngưỡng tương phản theo WCAG 1.4.3 (`disabled` / `loading` trên `Button` đo được `2.27:1`).
+- Yêu cầu mọi component ở trạng thái `disabled` phải gắn thuộc tính `disabled` hoặc `aria-disabled="true"`, kèm dấu hiệu không dựa vào màu (con trỏ `cursor: not-allowed` và tooltip hoặc nhãn giải thích khi phù hợp).
+
+## 4. Lệnh tái lập đối chiếu DELETE
+```bash
+grep -rn "@router\.delete\|methods=.*DELETE" backend/app/api/
+```
+Kết quả: 2 route (`backend/app/api/v1/journals.py:47` và `backend/app/api/v1/devices.py:57`), đều trả `204`.
