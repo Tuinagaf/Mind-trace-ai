@@ -71,10 +71,10 @@ export default function AppointmentsPage() {
               <span
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold w-fit border ${
                   apt.status === "confirmed"
-                    ? "bg-[#10B981]/20 text-[#4A6B5D] border-[#10B981]/40"
+                    ? "bg-[#10B981]/20 text-[var(--sage-800)] border-[#10B981]/40"
                     : apt.status === "pending"
                     ? "bg-[#C98A6B]/20 text-[#9A5D3F] border-[#C98A6B]/40"
-                    : "bg-[#716A8E]/20 text-[#646D67] border-[#716A8E]/40"
+                    : "bg-[#716A8E]/20 text-[var(--sage-800)] border-[#716A8E]/40"
                 }`}
               >
                 {apt.status === "confirmed"
@@ -110,7 +110,7 @@ export default function AppointmentsPage() {
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   disabled
-                  className="px-4 py-2 rounded-xl bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[#232925] flex items-center gap-2 opacity-80"
+                  className="px-4 py-2 rounded-xl bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[var(--sage-800)] flex items-center gap-2 opacity-80"
                 >
                   <Video className="w-3.5 h-3.5 text-[#4A6B5D]" />
                   <span>{COPY_VI.appointments.s20}</span>
