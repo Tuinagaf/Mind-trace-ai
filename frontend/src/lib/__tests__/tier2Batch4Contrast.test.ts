@@ -34,4 +34,12 @@ describe("Tier 2 Batch 4 remaining contrast fixes", () => {
     expect(content).not.toContain('bg-[#716A8E]/20 text-[#646D67]');
     expect(content).not.toContain('bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[#232925]');
   });
+
+  it("history/page.tsx uses sage-800 (#2E3A33) for sync and real-data badges", () => {
+    const content = fs.readFileSync(
+      path.join(FRONTEND_DIR, "app/(protected)/history/page.tsx"),
+      "utf8"
+    );
+    expect(content).not.toContain("bg-[#10B981]/15 text-[#4A6B5D]");
+  });
 });
