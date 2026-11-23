@@ -225,7 +225,7 @@ export default function HistoryPage() {
           <span
             className={`text-[10px] px-2 py-0.5 rounded border flex items-center gap-1 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
+                ? "bg-[#10B981]/15 text-[var(--sage-800)] border-[#10B981]/30"
                 : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
             }`}
           >
@@ -285,7 +285,7 @@ export default function HistoryPage() {
                           {COPY_VI.history.s27}
                         </span>
                       ) : (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[#4A6B5D] border border-[#10B981]/30">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[var(--sage-800)] border border-[#10B981]/30">
                           
                           {COPY_VI.history.s28}
                         </span>
