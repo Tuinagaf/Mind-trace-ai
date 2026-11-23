@@ -280,7 +280,7 @@
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
 - **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-22` sau sửa trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/experts` (`text=96/0, border=5/0`).
-- **Trạng thái:** Đã duyệt (2026-11-22).
+- **Trạng thái:** Chờ kiểm chứng (2026-11-22).
 
 ### D-39: Chuẩn hóa Dashboard Tầng 2 Đợt 3 & Viền Tương tác `border-strong` (Đã duyệt)
 - **Dashboard (`tier2/dashboard`):** Chuyển toàn bộ 9 component dashboard (`WelcomeBanner`, `ScreeningCard`, `AIAnalysisCard`, `EmotionalCheckinCard`, `EmotionalTrendCharts`, `CommunityHighlightCard`, `ExpertConsultationCard`, `SelfExplorationCard`, `ConversationStressCard`) sang `Card`/`EmptyState` và `COPY_VI.dashboard.*`. Copy hardcode giảm `108` dòng (`595 → 487`). Snapshot `/` khớp `12/12`.
@@ -292,4 +292,4 @@
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
 - **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-22` sau sửa trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/experts` (`text=96/0, border=5/0`).
-- **Trạng thái:** Đã duyệt (2026-11-22).
+- **Trạng thái:** Chờ kiểm chứng (2026-11-22).
