@@ -24,4 +24,14 @@ describe("Tier 2 Batch 4 remaining contrast fixes", () => {
     expect(match![0]).not.toContain("var(--border-token)");
     expect(match![0]).toContain("var(--border-strong)");
   });
+
+  it("appointments/page.tsx uses sage-800 (#2E3A33) for status badges and meeting notice", () => {
+    const content = fs.readFileSync(
+      path.join(FRONTEND_DIR, "app/(protected)/appointments/page.tsx"),
+      "utf8"
+    );
+    expect(content).not.toContain('bg-[#10B981]/20 text-[#4A6B5D]');
+    expect(content).not.toContain('bg-[#716A8E]/20 text-[#646D67]');
+    expect(content).not.toContain('bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[#232925]');
+  });
 });
