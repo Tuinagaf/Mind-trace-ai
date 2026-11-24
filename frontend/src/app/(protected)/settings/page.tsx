@@ -1,46 +1,87 @@
 "use client";
 
 import React, { useState } from "react";
-import { Shield, Lock, Download, Trash2, CheckCircle2, AlertTriangle, EyeOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Shield, Lock, Download, Trash2, CheckCircle2 } from "lucide-react";
+import { Card } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
+import { Input } from "@/components/ui/Input";
+import { apiClient } from "@/lib/apiClient";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [dataConsent, setDataConsent] = useState(true);
   const [analyticsConsent, setAnalyticsConsent] = useState(true);
   const [anonymizeCommunity, setAnonymizeCommunity] = useState(true);
+
+  const [showExportConfirm, setShowExportConfirm] = useState(false);
+  const [exportPiiConfirmed, setExportPiiConfirmed] = useState(false);
   const [exportNotice, setExportNotice] = useState(false);
 
-  const handleExportData = () => {
-    setExportNotice(true);
-    setTimeout(() => setExportNotice(false), 3000);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const s = COPY_VI.settings;
+
+  const handleExportData = async () => {
+    if (!exportPiiConfirmed) return;
+    try {
+      const data = await apiClient.get<Record<string, unknown>>("/me/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mindtrace-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setExportNotice(true);
+      setShowExportConfirm(false);
+      setTimeout(() => setExportNotice(false), 3000);
+    } catch {
+      setErrorMsg("Không thể xuất dữ liệu lúc này.");
+    }
   };
 
-  const handleDeleteAccount = () => {
-    if (confirm("CẢNH BÁO: Toàn bộ nhật ký, kết quả sàng lọc và dữ liệu tài khoản sẽ bị xóa vĩnh viễn. Bạn có chắc chắn muốn tiếp tục?")) {
-      alert("Yêu cầu xóa dữ liệu theo Nghị định 13/2023/NĐ-CP đã được tiếp nhận.");
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmText !== s.deleteConfirmPhrase) return;
+    setIsDeleting(true);
+    setErrorMsg(null);
+    try {
+      await apiClient.delete("/auth/account", { confirm: "XÓA TÀI KHOẢN" });
+      if (typeof window !== "undefined") {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
+      router.push("/login");
+    } catch {
+      setErrorMsg("Không thể xóa tài khoản lúc này.");
+      setIsDeleting(false);
     }
   };
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-12">
-      <div className="border-b border-[#E6E1D8] pb-4">
-        <h1 className="text-2xl font-extrabold text-[#232925]">Cài Đặt & Quyền Riêng Tư</h1>
-        <p className="text-xs text-[#646D67] mt-1">
-          Tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân tại Việt Nam
-        </p>
+      <div className="border-b border-[var(--border-strong)] pb-4">
+        <h1 className="text-2xl font-extrabold text-[#232925]">{s.title}</h1>
+        <p className="text-xs text-[#646D67] mt-1">{s.subtitle}</p>
       </div>
 
       {/* Privacy & Consent Section */}
-      <div className="astra-card p-6 space-y-5">
+      <Card className="p-6 space-y-5">
         <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
           <Shield className="w-4 h-4 text-[#4A6B5D]" />
-          Quản lý Đồng thuận & Xử lý Dữ liệu Nhạy cảm
+          {s.consentTitle}
         </h3>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">Bảo mật Nhật ký & Trắc nghiệm</p>
-              <p className="text-[11px] text-[#646D67]">Mã hóa đầu cuối và không bao giờ đưa vào tập huấn luyện công khai</p>
+              <p className="text-xs font-semibold text-[#232925]">{s.dataConsentLabel}</p>
+              <p className="text-[11px] text-[#646D67]">{s.dataConsentDesc}</p>
             </div>
             <input
               type="checkbox"
@@ -50,10 +91,10 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">Ẩn danh hóa tự động trên Cộng đồng</p>
-              <p className="text-[11px] text-[#646D67]">Mặc định chọn chế độ ẩn danh khi đăng bài chia sẻ</p>
+              <p className="text-xs font-semibold text-[#232925]">{s.anonymizeLabel}</p>
+              <p className="text-[11px] text-[#646D67]">{s.anonymizeDesc}</p>
             </div>
             <input
               type="checkbox"
@@ -63,10 +104,10 @@ export default function SettingsPage() {
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">Thống kê cảm xúc tổng hợp</p>
-              <p className="text-[11px] text-[#646D67]">Hiển thị biểu đồ xu hướng cảm xúc hàng tuần</p>
+              <p className="text-xs font-semibold text-[#232925]">{s.analyticsLabel}</p>
+              <p className="text-[11px] text-[#646D67]">{s.analyticsDesc}</p>
             </div>
             <input
               type="checkbox"
@@ -76,52 +117,109 @@ export default function SettingsPage() {
             />
           </div>
         </div>
-      </div>
+      </Card>
 
       {/* Data Export & Deletion Controls */}
-      <div className="astra-card p-6 space-y-4">
+      <Card className="p-6 space-y-4">
         <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
           <Lock className="w-4 h-4 text-[#9A5D3F]" />
-          Kiểm soát Dữ liệu Cá nhân
+          {s.dataControlTitle}
         </h3>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
           <div>
-            <p className="text-xs font-semibold text-[#232925]">Xuất toàn bộ dữ liệu (Data Export)</p>
-            <p className="text-[11px] text-[#646D67]">Tải về bản sao JSON chứa toàn bộ nhật ký và kết quả trắc nghiệm</p>
+            <p className="text-xs font-semibold text-[#232925]">{s.exportTitle}</p>
+            <p className="text-[11px] text-[#646D67]">{s.exportDesc}</p>
           </div>
-          <button
-            onClick={handleExportData}
-            className="px-4 py-2 rounded-xl bg-[#F3EFE9] text-xs font-semibold text-[#4A6B5D] border border-[#4A6B5D] hover:bg-[#6B8CAE]/10 flex items-center gap-2 flex-shrink-0"
+          <Button
+            variant="secondary"
+            onClick={() => setShowExportConfirm((v) => !v)}
+            className="flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Xuất dữ liệu</span>
-          </button>
+            <span>{s.exportButton}</span>
+          </Button>
         </div>
 
+        {showExportConfirm && (
+          <Alert variant="warning" className="space-y-3">
+            <p className="text-xs text-[#232925]">{s.exportPiiWarning}</p>
+            <label className="flex items-center gap-2 text-xs text-[#232925] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={exportPiiConfirmed}
+                onChange={(e) => setExportPiiConfirmed(e.target.checked)}
+                className="accent-[#4A6B5D] w-4 h-4"
+              />
+              <span>{s.exportPiiCheckbox}</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="primary"
+                disabled={!exportPiiConfirmed}
+                onClick={handleExportData}
+                className="border-[var(--border-strong)]"
+              >
+                {s.exportButton}
+              </Button>
+              <Button variant="ghost" onClick={() => setShowExportConfirm(false)}>
+                {s.cancelButton}
+              </Button>
+            </div>
+          </Alert>
+        )}
+
         {exportNotice && (
-          <div className="p-3 rounded-xl bg-[#10B981]/20 border border-[#10B981]/40 text-xs text-[#4A6B5D] flex items-center gap-2">
+          <Alert variant="success" className="flex items-center gap-2 text-xs">
             <CheckCircle2 className="w-4 h-4" />
-            <span>Dữ liệu cá nhân của bạn đã được đóng gói và sẵn sàng tải về.</span>
-          </div>
+            <span>{s.exportNotice}</span>
+          </Alert>
         )}
 
         {/* Delete Account */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F]">
           <div>
-            <p className="text-xs font-semibold text-[#9A5D3F]">Yêu cầu xóa toàn bộ dữ liệu & tài khoản</p>
-            <p className="text-[11px] text-[#646D67]">Hủy vĩnh viễn tài khoản và xóa mọi hồ sơ y tế theo yêu cầu</p>
+            <p className="text-xs font-semibold text-[#9A5D3F]">{s.deleteTitle}</p>
+            <p className="text-[11px] text-[#646D67]">{s.deleteDesc}</p>
           </div>
-          <button
-            onClick={handleDeleteAccount}
-            className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-xs font-semibold text-white hover:bg-[#F3EFE9] flex items-center gap-2 flex-shrink-0"
+          <Button
+            variant="danger"
+            onClick={() => setShowDeleteConfirm(true)}
+            className="bg-[#9A5D3F] text-white flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
-            <span>Xóa tài khoản</span>
-          </button>
+            <span>{s.deleteButton}</span>
+          </Button>
         </div>
-      </div>
+
+        {showDeleteConfirm && (
+          <Alert variant="danger" className="space-y-3">
+            <p className="text-xs text-[#232925]">{s.deleteWarning}</p>
+            <p className="text-xs font-semibold text-[#232925]">{s.deleteConfirmLabel}</p>
+            <Input
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder={s.deleteConfirmPhrase}
+              className="border-[var(--border-strong)]"
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="danger"
+                disabled={deleteConfirmText !== s.deleteConfirmPhrase || isDeleting}
+                onClick={handleDeleteAccount}
+                className="bg-[#9A5D3F] text-white border-[var(--border-strong)]"
+              >
+                {s.deleteConfirmButton}
+              </Button>
+              <Button variant="ghost" onClick={() => setShowDeleteConfirm(false)}>
+                {s.cancelButton}
+              </Button>
+            </div>
+          </Alert>
+        )}
+
+        {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
+      </Card>
     </div>
   );
 }
-
