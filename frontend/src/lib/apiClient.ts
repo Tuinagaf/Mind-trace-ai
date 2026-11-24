@@ -52,29 +52,14 @@ export interface ApiRequestOptions extends Omit<RequestInit, "body"> {
   _isRetry?: boolean;
 }
 
-export const AUTH_LOGOUT_EVENT = "mindtrace:auth-logout";
-const BROADCAST_CHANNEL_NAME = "mindtrace-auth";
+import type { AuthBroadcastMessage, Platform } from "./platform/types";
+import { AUTH_LOGOUT_EVENT, createWebPlatform } from "./platform/web";
 
-type AuthBroadcastMessage =
-  | { type: "REFRESH_SUCCESS"; accessToken: string }
-  | { type: "REFRESH_START" }
-  | { type: "AUTH_LOGOUT" };
+export { AUTH_LOGOUT_EVENT };
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 const CLIENT_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-
-function getCookie(name: string): string | null {
-  if (typeof document === "undefined" || !document.cookie) return null;
-  const parts = document.cookie.split(";");
-  for (const part of parts) {
-    const trimmed = part.trim();
-    if (trimmed.startsWith(`${name}=`)) {
-      return decodeURIComponent(trimmed.slice(name.length + 1));
-    }
-  }
-  return null;
-}
 
 function buildUrl(path: string): string {
   return path.startsWith("http")
@@ -85,12 +70,12 @@ function buildUrl(path: string): string {
 export class ApiClient {
   private inMemoryAccessToken: string | null = null;
   private refreshInFlight: Promise<string | null> | null = null;
-  private authChannel: BroadcastChannel | null = null;
-  private onMessageBound: ((e: MessageEvent) => void) | null = null;
   private isPeerRefreshing = false;
   private peerRefreshResolvers: Array<(token: string | null) => void> = [];
+  private readonly platform: Platform;
 
-  constructor() {
+  constructor(platform: Platform = createWebPlatform()) {
+    this.platform = platform;
     this.initBroadcastChannel();
   }
 
@@ -103,32 +88,21 @@ export class ApiClient {
   }
 
   private initBroadcastChannel(): void {
-    if (typeof BroadcastChannel !== "undefined") {
-      try {
-        this.authChannel = new BroadcastChannel(BROADCAST_CHANNEL_NAME);
-        this.onMessageBound = (e: MessageEvent) => {
-          const data = e.data as AuthBroadcastMessage;
-          if (!data) return;
-          if (data.type === "REFRESH_START") {
-            this.isPeerRefreshing = true;
-          } else if (data.type === "REFRESH_SUCCESS" && data.accessToken) {
-            this.inMemoryAccessToken = data.accessToken;
-            this.isPeerRefreshing = false;
-            this.resolvePeerRefresh(data.accessToken);
-          } else if (data.type === "AUTH_LOGOUT") {
-            this.inMemoryAccessToken = null;
-            this.isPeerRefreshing = false;
-            this.resolvePeerRefresh(null);
-            if (typeof window !== "undefined") {
-              window.dispatchEvent(new CustomEvent(AUTH_LOGOUT_EVENT));
-            }
-          }
-        };
-        this.authChannel.onmessage = this.onMessageBound;
-      } catch {
-        this.authChannel = null;
+    this.platform.onBroadcast((data: AuthBroadcastMessage) => {
+      if (!data) return;
+      if (data.type === "REFRESH_START") {
+        this.isPeerRefreshing = true;
+      } else if (data.type === "REFRESH_SUCCESS" && data.accessToken) {
+        this.inMemoryAccessToken = data.accessToken;
+        this.isPeerRefreshing = false;
+        this.resolvePeerRefresh(data.accessToken);
+      } else if (data.type === "AUTH_LOGOUT") {
+        this.inMemoryAccessToken = null;
+        this.isPeerRefreshing = false;
+        this.resolvePeerRefresh(null);
+        this.platform.emitLogout();
       }
-    }
+    });
   }
 
   private resolvePeerRefresh(token: string | null): void {
@@ -154,18 +128,10 @@ export class ApiClient {
   }
 
   private broadcast(msg: AuthBroadcastMessage): void {
-    try {
-      this.authChannel?.postMessage(msg);
-    } catch {}
+    this.platform.broadcast(msg);
   }
 
   public destroy(): void {
-    if (this.authChannel) {
-      try {
-        this.authChannel.close();
-      } catch {}
-      this.authChannel = null;
-    }
     this.peerRefreshResolvers = [];
   }
 
@@ -190,7 +156,7 @@ export class ApiClient {
     }
     const method = (options.method || "GET").toUpperCase();
     if (WRITE_METHODS.has(method)) {
-      const csrf = getCookie("csrf_token");
+      const csrf = this.platform.readCookie("csrf_token");
       if (csrf) {
         headers["X-CSRF-Token"] = csrf;
       }
@@ -204,9 +170,7 @@ export class ApiClient {
   private dispatchLogout(): void {
     this.setInMemoryAccessToken(null);
     this.broadcast({ type: "AUTH_LOGOUT" });
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new CustomEvent(AUTH_LOGOUT_EVENT));
-    }
+    this.platform.emitLogout();
   }
 
   private async executeRefreshFetch(): Promise<string | null> {
@@ -253,27 +217,11 @@ export class ApiClient {
   }
 
   private readRefreshEpoch(): number {
-    if (typeof localStorage === "undefined") {
-      return 0;
-    }
-    try {
-      const raw = localStorage.getItem("mindtrace.refreshEpoch");
-      if (!raw) return 0;
-      const parsed = Number.parseInt(raw, 10);
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-    } catch {
-      return 0;
-    }
+    return this.platform.getEpoch();
   }
 
   private bumpRefreshEpoch(): void {
-    if (typeof localStorage === "undefined") {
-      return;
-    }
-    try {
-      const next = this.readRefreshEpoch() + 1;
-      localStorage.setItem("mindtrace.refreshEpoch", String(next));
-    } catch {}
+    this.platform.setEpoch(this.readRefreshEpoch() + 1);
   }
 
   public async performRefresh(): Promise<string | null> {
@@ -285,36 +233,22 @@ export class ApiClient {
       const tokenBeforeLock = this.inMemoryAccessToken;
       const epochBeforeLock = this.readRefreshEpoch();
 
-      const hasWebLocks =
-        typeof navigator !== "undefined" &&
-        Boolean(navigator.locks) &&
-        typeof navigator.locks.request === "function";
-
-      if (hasWebLocks) {
-        return await navigator.locks.request(
-          "mindtrace-refresh",
-          { mode: "exclusive" },
-          async () => {
-            if (this.inMemoryAccessToken && this.inMemoryAccessToken !== tokenBeforeLock) {
-              return this.inMemoryAccessToken;
-            }
-            if (this.readRefreshEpoch() !== epochBeforeLock) {
-              const peerToken = await this.waitForPeerRefresh(1000);
-              if (peerToken) {
-                return peerToken;
-              }
-            }
-            return await this.executeRefreshFetch();
+      return await this.platform.withRefreshLock("mindtrace-refresh", async () => {
+        if (this.inMemoryAccessToken && this.inMemoryAccessToken !== tokenBeforeLock) {
+          return this.inMemoryAccessToken;
+        }
+        if (this.readRefreshEpoch() !== epochBeforeLock) {
+          const peerToken = await this.waitForPeerRefresh(1000);
+          if (peerToken) {
+            return peerToken;
           }
-        );
-      } else {
-        // Fallback khi không có navigator.locks: dùng BroadcastChannel
+        }
         if (this.isPeerRefreshing) {
           const peerToken = await this.waitForPeerRefresh();
           if (peerToken) return peerToken;
         }
         return await this.executeRefreshFetch();
-      }
+      });
     })().finally(() => {
       this.refreshInFlight = null;
     });
@@ -366,7 +300,7 @@ export class ApiClient {
 
     if (parsed && parsed.success === false && parsed.error) {
       const hasActiveSession =
-        Boolean(this.inMemoryAccessToken) || Boolean(options.accessToken) || getCookie("session_hint") === "1";
+        Boolean(this.inMemoryAccessToken) || Boolean(options.accessToken) || this.platform.readCookie("session_hint") === "1";
       const isAuthRefreshable =
         response.status === 401 &&
         parsed.error.code === "AUTH_UNAUTHORIZED" &&

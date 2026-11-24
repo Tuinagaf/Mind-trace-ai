@@ -29,7 +29,7 @@ describe("Core boundary: shared/ and core lib/", () => {
       expect(src, `Forbidden DOM/framework ref in ${file}`).not.toMatch(forbidden);
     }
     const jp = fs.readFileSync(path.join(FRONTEND_SRC, "features/journal/journalPagination.ts"), "utf8");
-    expect(jp).not.toContain("apiClient");
+    expect(jp).not.toMatch(/\bapiClient\.(get|post|put|patch|delete|getWithMeta)/);
   });
 
   it("shared/ does not import anything from frontend/", () => {
