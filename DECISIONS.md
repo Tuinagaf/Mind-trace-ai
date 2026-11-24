@@ -278,7 +278,7 @@
 
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
-- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `tests/test_phase5_account_delete.py` `5 passed`. Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`text=20/0, border=2/0`).
+- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `222 passed` (gồm `tests/test_phase5_account_delete.py` `6 passed` với test rollback). Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`before=20, after=20, matchText=20, diffText=0, diffOrder=0, text=20/0, border=2/0`).
 - **Trạng thái:** Đã duyệt (2026-11-24).
 
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
@@ -296,7 +296,7 @@
 
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
-- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `tests/test_phase5_account_delete.py` `5 passed`. Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`text=20/0, border=2/0`).
+- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `222 passed` (gồm `tests/test_phase5_account_delete.py` `6 passed` với test rollback). Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`before=20, after=20, matchText=20, diffText=0, diffOrder=0, text=20/0, border=2/0`).
 - **Trạng thái:** Đã duyệt (2026-11-24).
 
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
