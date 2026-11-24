@@ -1,4 +1,4 @@
-import { apiClient, ApiError, ApiMeta } from "@/lib/apiClient";
+import { ApiError, type ApiMeta } from "@/lib/apiClient";
 import { JournalEntry } from "@/types";
 
 export function mapJournalEntry(d: any): JournalEntry {
@@ -19,14 +19,9 @@ export type FetchJournalPageFn = (
   cursor: string | null
 ) => Promise<{ data: any[]; meta?: ApiMeta }>;
 
-const defaultFetchPage: FetchJournalPageFn = (cursor) =>
-  apiClient.getWithMeta<any[]>(
-    cursor ? `/journals?limit=20&cursor=${encodeURIComponent(cursor)}` : "/journals?limit=20"
-  );
-
 export async function loadMoreJournalsWithCursorFallback(
   cursor: string,
-  fetchPage: FetchJournalPageFn = defaultFetchPage
+  fetchPage: FetchJournalPageFn
 ): Promise<{ refreshed: boolean; entries: JournalEntry[]; nextCursor: string | null }> {
   try {
     const { data, meta } = await fetchPage(cursor);

@@ -93,7 +93,11 @@ describe("apiClient & cursor fallback", () => {
       });
     vi.stubGlobal("fetch", fetchMock);
 
-    const res = await loadMoreJournalsWithCursorFallback("expired-cursor-1");
+    const res = await loadMoreJournalsWithCursorFallback("expired-cursor-1", (cursor) =>
+      apiClient.getWithMeta<any[]>(
+        cursor ? `/journals?limit=20&cursor=${encodeURIComponent(cursor)}` : "/journals?limit=20"
+      )
+    );
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       "/api/v1/journals?limit=20&cursor=expired-cursor-1",

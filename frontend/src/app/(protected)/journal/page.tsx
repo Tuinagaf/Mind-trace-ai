@@ -100,7 +100,11 @@ export default function JournalPage() {
     if (!nextCursor || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const result = await loadMoreJournalsWithCursorFallback(nextCursor);
+      const result = await loadMoreJournalsWithCursorFallback(nextCursor, (cursor) =>
+        apiClient.getWithMeta<any[]>(
+          cursor ? `/journals?limit=20&cursor=${encodeURIComponent(cursor)}` : "/journals?limit=20"
+        )
+      );
       if (result.refreshed) {
         setEntries(result.entries);
         setNextCursor(result.nextCursor);
