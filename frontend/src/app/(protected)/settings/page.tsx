@@ -51,7 +51,9 @@ export default function SettingsPage() {
     setIsDeleting(true);
     setErrorMsg(null);
     try {
-      await apiClient.delete("/auth/account", { confirm: "XÓA TÀI KHOẢN" });
+      await apiClient.delete("/auth/account", {
+        body: JSON.stringify({ confirm: "XÓA TÀI KHOẢN" }),
+      });
       if (typeof window !== "undefined") {
         localStorage.clear();
         sessionStorage.clear();
@@ -170,7 +172,7 @@ export default function SettingsPage() {
         )}
 
         {exportNotice && (
-          <Alert variant="success" className="flex items-center gap-2 text-xs">
+          <Alert variant="info" className="flex items-center gap-2 text-xs">
             <CheckCircle2 className="w-4 h-4" />
             <span>{s.exportNotice}</span>
           </Alert>
@@ -193,7 +195,7 @@ export default function SettingsPage() {
         </div>
 
         {showDeleteConfirm && (
-          <Alert variant="danger" className="space-y-3">
+          <Alert variant="crisis" className="space-y-3">
             <p className="text-xs text-[#232925]">{s.deleteWarning}</p>
             <p className="text-xs font-semibold text-[#232925]">{s.deleteConfirmLabel}</p>
             <Input
@@ -218,7 +220,7 @@ export default function SettingsPage() {
           </Alert>
         )}
 
-        {errorMsg && <Alert variant="danger">{errorMsg}</Alert>}
+        {errorMsg && <Alert variant="crisis">{errorMsg}</Alert>}
       </Card>
     </div>
   );

@@ -358,11 +358,6 @@ export const COPY_VI = {
     s21: "Hủy",
     s22: "Xác nhận đặt lịch",
   },
-  settings: {
-    pageTitle: "Cài đặt Tài khoản & Quyền riêng tư",
-    pageSubtitle: "Quản lý tùy chọn cá nhân, thông báo và bảo mật.",
-    saveBtn: "Lưu thay đổi",
-  },
   history: {
     s1: "Sàng lọc Trầm cảm PHQ-9",
     s2: "Mức độ nhẹ (Mild)",
