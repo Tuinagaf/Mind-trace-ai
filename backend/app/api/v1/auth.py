@@ -248,3 +248,25 @@ def get_me(
         is_verified=current_user.is_verified,
         created_at=current_user.created_at,
     )
+
+
+from typing import Literal
+from fastapi import Response, status
+from pydantic import BaseModel
+
+
+class DeleteAccountIn(BaseModel):
+    confirm: Literal["XÓA TÀI KHOẢN"]
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: DeleteAccountIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xóa ngay identity_vault và nội dung cá nhân trong một transaction; giữ ai_gateway_audit."""
+    db.delete(current_user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -1,10 +1,12 @@
 """Router quản lý quyền riêng tư và Consent (API_CONTRACT mục 4.1 & 4.2)."""
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
+from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.consents import ConsentsEnvelopeOut, ConsentsUpdateIn
 from app.services.consent_service import ConsentService
 
@@ -29,3 +31,26 @@ def update_my_consents(
 ):
     data = ConsentService.update_consents(db, user_id=current_user.id, payload=payload)
     return ConsentsEnvelopeOut(success=True, data=data)
+
+
+@router.get("/export")
+def export_my_data(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Xuất dữ liệu cá nhân dạng JSON (giải mã, không gồm hash mật khẩu và nội dung audit)."""
+    identity = IdentityVaultRepository.get_decrypted_identity(db, current_user.id) or {}
+    consents = ConsentService.get_consents(db, user_id=current_user.id)
+    payload = {
+        "user": {
+            "id": str(current_user.id),
+            "email": identity.get("email") or "",
+            "full_name": identity.get("full_name") or "",
+            "role": current_user.role,
+        },
+        "consents": consents.model_dump() if hasattr(consents, "model_dump") else consents,
+    }
+    return JSONResponse(
+        content=payload,
+        headers={"Content-Disposition": 'attachment; filename="mindtrace-export.json"'},
+    )
