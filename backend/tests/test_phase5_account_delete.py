@@ -139,3 +139,29 @@ def test_delete_account_rejects_wrong_confirmation(client, db_session):
     )
     assert resp.status_code == 422
     assert db_session.query(User).filter(User.id == uid).first() is not None
+
+
+def test_delete_account_rollback_on_mid_transaction_error(client, db_session, monkeypatch):
+    from sqlalchemy.orm import Session
+
+    token = _register_and_login(client, "del_rollback@example.com")
+    uid = _me_id(client, token)
+    db_session.add(JournalEntry(user_id=uid, title="t", content="keep_me", mood_score=3))
+    db_session.commit()
+
+    def _boom(self):
+        raise RuntimeError("simulated commit failure")
+
+    monkeypatch.setattr(Session, "commit", _boom)
+    with pytest.raises(RuntimeError, match="simulated commit failure"):
+        client.request(
+            "DELETE",
+            "/api/v1/auth/account",
+            json={"confirm": "XÓA TÀI KHOẢN"},
+            headers=_csrf_headers(client, token),
+        )
+    monkeypatch.undo()
+    db_session.expire_all()
+    assert db_session.query(User).filter(User.id == uid).first() is not None
+    assert db_session.query(IdentityVault).filter(IdentityVault.user_id == uid).first() is not None
+    assert db_session.query(JournalEntry).filter(JournalEntry.user_id == uid).first() is not None
