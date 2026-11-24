@@ -3,6 +3,7 @@ import { Quicksand } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { QueryProvider } from "@/components/providers/QueryProvider";
+import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 
 const quicksandSans = Quicksand({
   subsets: ["vietnamese", "latin"],
@@ -47,6 +48,7 @@ export default function RootLayout({
       <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white font-sans">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
+          <ServiceWorkerRegister />
         </QueryProvider>
       </body>
     </html>
