@@ -276,6 +276,11 @@
 - **DELETE Contract:** `DELETE /api/v1/journals/{journal_id}` và `DELETE /api/v1/devices/{device_id}` đều trả `204 No Content` khớp `API_CONTRACT.md`.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
 
+### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
+- **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
+- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `tests/test_phase5_account_delete.py` `5 passed`. Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`text=20/0, border=2/0`).
+- **Trạng thái:** Đã duyệt (2026-11-24).
+
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
@@ -288,6 +293,11 @@
 - **Phát sinh & Fix:** `ConversationStressCard.tsx` được đưa vào đợt 3 do cùng mẫu dashboard; commit `4337d56` chỉ đưa chỉ thị `"use client";` lên đầu 4 file, không đổi logic.
 - **Viền tương tác (`border-strong` `#7A7267`):** Chuyển `33` vị trí tương tác (`input`, `textarea`, `select`, `button` có viền; tăng `1` so với bảng `32` ban đầu do tính thêm `Navbar.tsx:121`) từ `border-[#E6E1D8]` (`1.30:1`) sang `border-[var(--border-strong)]` (`4.77:1` trên `#FFFFFF`, `4.32:1` trên `#F7F4EE`, đạt `>= 3.0:1`). `134` viền trang trí giữ nguyên `#E6E1D8` để tránh nặng thị giác. Kiểm tự động bởi `borderInteractive.test.ts`. Đo thực tế Playwright ngày `2026-11-22`: `/login` (`2` input, `0` vi phạm), `/register` (`4` input, `0` vi phạm), chữ và chart `0` vi phạm.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
+
+### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
+- **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
+- **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `tests/test_phase5_account_delete.py` `5 passed`. Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`text=20/0, border=2/0`).
+- **Trạng thái:** Đã duyệt (2026-11-24).
 
 ### D-40: Chuẩn hóa Tầng 2 Đợt 4 — 6 Màn hình Còn lại (Đã duyệt)
 - **Phạm vi (`tier2/batch-4`):** Chuyển `numerology`, `tarot`, `appointments`, `history`, `experts`, `community` sang `Card` (`@/components/ui/Card`) và `COPY_VI.*` (`shared/copy/vi.ts`), giữ nguyên logic và viền tương tác `border-strong` (`#7A7267`).
