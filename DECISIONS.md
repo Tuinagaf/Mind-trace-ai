@@ -276,6 +276,15 @@
 - **DELETE Contract:** `DELETE /api/v1/journals/{journal_id}` và `DELETE /api/v1/devices/{device_id}` đều trả `204 No Content` khớp `API_CONTRACT.md`.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
 
+### D-42: Nền móng dùng chung & PWA Mobile-First (Chờ kiểm thiết bị)
+- **Phạm vi (`tier3/pwa-mobile-first`):**
+  - Chuyển `mockData.ts` sang `shared/fixtures/demo.ts`.
+  - Tách `journalPagination.ts` khỏi `apiClient` (nhận `fetchPage`).
+  - Tách `apiClient.ts` thành lõi thuần TypeScript + `Platform` adapter (`lib/platform/types.ts`, `lib/platform/web.ts`), giữ nguyên 100% hành vi `csrf_token`, `AUTH_LOGOUT_EVENT`, `mindtrace.refreshEpoch`, `BroadcastChannel`, `navigator.locks`.
+  - Thêm `app/manifest.ts`, icons (`192`, `512`, `apple-touch-icon`), meta `viewport-fit=cover`, `public/sw.js` (chỉ cache app shell tĩnh, không cache `/api/` hay response có auth/cookie), `public/offline.html`, `AppShell` `safe-area-inset-bottom`.
+- **Kiểm tra:** `coreBoundary.test.ts`, `pwaManifest.test.ts`, `pwaServiceWorker.test.ts` PASS; `npm test -- --run` (`27 files, 84 passed`), `tsc --noEmit`, `npm run build` exit 0.
+- **Trạng thái:** Chờ kiểm thiết bị (2026-11-24).
+
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
 - **Kiểm tra:** Frontend `24 files, 78 passed`, `tsc --noEmit` & `npm run build` exit 0; backend `222 passed` (gồm `tests/test_phase5_account_delete.py` `6 passed` với test rollback). Đo Playwright `/settings`: `1440×900` (`before=50, after=50, matchText=50, text=50/0, border=3/0`), `390×844` (`before=20, after=20, matchText=20, diffText=0, diffOrder=0, text=20/0, border=2/0`).
@@ -293,6 +302,15 @@
 - **Phát sinh & Fix:** `ConversationStressCard.tsx` được đưa vào đợt 3 do cùng mẫu dashboard; commit `4337d56` chỉ đưa chỉ thị `"use client";` lên đầu 4 file, không đổi logic.
 - **Viền tương tác (`border-strong` `#7A7267`):** Chuyển `33` vị trí tương tác (`input`, `textarea`, `select`, `button` có viền; tăng `1` so với bảng `32` ban đầu do tính thêm `Navbar.tsx:121`) từ `border-[#E6E1D8]` (`1.30:1`) sang `border-[var(--border-strong)]` (`4.77:1` trên `#FFFFFF`, `4.32:1` trên `#F7F4EE`, đạt `>= 3.0:1`). `134` viền trang trí giữ nguyên `#E6E1D8` để tránh nặng thị giác. Kiểm tự động bởi `borderInteractive.test.ts`. Đo thực tế Playwright ngày `2026-11-22`: `/login` (`2` input, `0` vi phạm), `/register` (`4` input, `0` vi phạm), chữ và chart `0` vi phạm.
 - **Trạng thái:** Đã duyệt bởi Project Lead, ngày 2026-11-22.
+
+### D-42: Nền móng dùng chung & PWA Mobile-First (Chờ kiểm thiết bị)
+- **Phạm vi (`tier3/pwa-mobile-first`):**
+  - Chuyển `mockData.ts` sang `shared/fixtures/demo.ts`.
+  - Tách `journalPagination.ts` khỏi `apiClient` (nhận `fetchPage`).
+  - Tách `apiClient.ts` thành lõi thuần TypeScript + `Platform` adapter (`lib/platform/types.ts`, `lib/platform/web.ts`), giữ nguyên 100% hành vi `csrf_token`, `AUTH_LOGOUT_EVENT`, `mindtrace.refreshEpoch`, `BroadcastChannel`, `navigator.locks`.
+  - Thêm `app/manifest.ts`, icons (`192`, `512`, `apple-touch-icon`), meta `viewport-fit=cover`, `public/sw.js` (chỉ cache app shell tĩnh, không cache `/api/` hay response có auth/cookie), `public/offline.html`, `AppShell` `safe-area-inset-bottom`.
+- **Kiểm tra:** `coreBoundary.test.ts`, `pwaManifest.test.ts`, `pwaServiceWorker.test.ts` PASS; `npm test -- --run` (`27 files, 84 passed`), `tsc --noEmit`, `npm run build` exit 0.
+- **Trạng thái:** Chờ kiểm thiết bị (2026-11-24).
 
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).

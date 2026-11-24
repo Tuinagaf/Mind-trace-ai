@@ -23,3 +23,20 @@
 
 ### (c) Thuần hiển thị
 - `frontend/src/features/auth/AuthContext.tsx`: React Context + `window.addEventListener`.
+
+## 3. Danh sách kiểm thiết bị thủ công (Chưa đánh dấu đạt)
+### iPhone Safari
+- [ ] Thêm vào màn hình chính (Add to Home Screen)
+- [ ] Mở từ icon (display `standalone`, không thanh địa chỉ)
+- [ ] Đăng nhập thành công
+- [ ] Xoay màn hình dọc/ngang không vỡ bố cục
+- [ ] Bàn phím ảo không che ô nhập
+- [ ] Offline hiện trang tĩnh `/offline.html` (không lộ dữ liệu cá nhân)
+
+### Android Chrome
+- [ ] Thêm vào màn hình chính (Install App / Add to Home Screen)
+- [ ] Mở từ icon (display `standalone`)
+- [ ] Đăng nhập thành công
+- [ ] Xoay màn hình dọc/ngang không vỡ bố cục
+- [ ] Bàn phím ảo không che ô nhập
+- [ ] Offline hiện trang tĩnh `/offline.html` (không lộ dữ liệu cá nhân)
