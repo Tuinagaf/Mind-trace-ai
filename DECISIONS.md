@@ -281,6 +281,7 @@
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
 - **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-23` trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/appointments` (`text=55/0, border=3/0`), `/history` (`text=73/0, border=3/0`), `/experts` (`text=96/0, border=5/0`), `/community` (`text=71/0, border=2/0`).
 - **Trạng thái:** Đã duyệt (2026-11-23).
+- **Kiểm lại diff snapshot:** khớp 100% text và thứ tự sáu màn, phiên đo: 2026-11-24T08:35:08+07:00, đo cùng phiên.
 
 ### D-39: Chuẩn hóa Dashboard Tầng 2 Đợt 3 & Viền Tương tác `border-strong` (Đã duyệt)
 - **Dashboard (`tier2/dashboard`):** Chuyển toàn bộ 9 component dashboard (`WelcomeBanner`, `ScreeningCard`, `AIAnalysisCard`, `EmotionalCheckinCard`, `EmotionalTrendCharts`, `CommunityHighlightCard`, `ExpertConsultationCard`, `SelfExplorationCard`, `ConversationStressCard`) sang `Card`/`EmptyState` và `COPY_VI.dashboard.*`. Copy hardcode giảm `108` dòng (`595 → 487`). Snapshot `/` khớp `12/12`.
@@ -293,3 +294,4 @@
 - **Copy hardcode:** Giảm `163` dòng (`487 → 324` dòng theo `measure-copy-debt.mjs`).
 - **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-23` trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/appointments` (`text=55/0, border=3/0`), `/history` (`text=73/0, border=3/0`), `/experts` (`text=96/0, border=5/0`), `/community` (`text=71/0, border=2/0`).
 - **Trạng thái:** Đã duyệt (2026-11-23).
+- **Kiểm lại diff snapshot:** khớp 100% text và thứ tự sáu màn, phiên đo: 2026-11-24T08:35:08+07:00, đo cùng phiên.
