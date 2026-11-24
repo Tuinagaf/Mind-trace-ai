@@ -361,13 +361,20 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/app/config"): (False, None),
         ("POST", "/api/v1/devices/register"): (True, {"platform": "ios", "push_token": "tok-env-cov", "app_version": "1.0.0"}),
         ("DELETE", "/api/v1/devices/{device_id}"): (True, None),
+        ("DELETE", "/api/v1/auth/account"): (True, {"confirm": "XÓA TÀI KHOẢN"}),
+        ("GET", "/api/v1/me/export"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
 
-    # Chạy DELETE /journals/{journal_id} cuối cùng để không xóa jrn-test-id trước PATCH
-    ordered = [item for item in discovered if item != ("DELETE", "/api/v1/journals/{journal_id}")]
+    # Chạy DELETE /journals/{journal_id} và DELETE /auth/account cuối cùng
+    ordered = [
+        item
+        for item in discovered
+        if item not in (("DELETE", "/api/v1/journals/{journal_id}"), ("DELETE", "/api/v1/auth/account"))
+    ]
     ordered.append(("DELETE", "/api/v1/journals/{journal_id}"))
+    ordered.append(("DELETE", "/api/v1/auth/account"))
 
     for method, raw_path in ordered:
         need_auth, payload = request_specs[(method, raw_path)]

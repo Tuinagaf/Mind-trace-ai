@@ -267,6 +267,10 @@ def delete_my_account(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Xóa ngay identity_vault và nội dung cá nhân trong một transaction; giữ ai_gateway_audit."""
+    from app.models.professional import Appointment, Professional
+
+    db.query(Appointment).filter(Appointment.user_id == current_user.id).delete(synchronize_session=False)
+    db.query(Professional).filter(Professional.user_id == current_user.id).delete(synchronize_session=False)
     db.delete(current_user)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

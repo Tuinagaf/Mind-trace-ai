@@ -1,6 +1,7 @@
 """Router quản lý quyền riêng tư và Consent (API_CONTRACT mục 4.1 & 4.2)."""
 
 from fastapi import APIRouter, Depends
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -51,6 +52,6 @@ def export_my_data(
         "consents": consents.model_dump() if hasattr(consents, "model_dump") else consents,
     }
     return JSONResponse(
-        content=payload,
+        content=jsonable_encoder(payload),
         headers={"Content-Disposition": 'attachment; filename="mindtrace-export.json"'},
     )
