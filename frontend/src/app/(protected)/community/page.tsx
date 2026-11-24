@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   X
 } from "lucide-react";
-import { MOCK_COMMUNITY_POSTS } from "@/lib/mockData";
+import { MOCK_COMMUNITY_POSTS } from "../../../../../shared/fixtures/demo";
 import { CommunityPost } from "@/types";
 import { formatDateVi } from "@/lib/utils";
 

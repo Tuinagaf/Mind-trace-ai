@@ -16,7 +16,7 @@ import {
   CheckCircle2,
   Server
 } from "lucide-react";
-import { PHQ9_QUESTIONNAIRE, GAD7_QUESTIONNAIRE } from "@/lib/mockData";
+import { PHQ9_QUESTIONNAIRE, GAD7_QUESTIONNAIRE } from "../../../../../shared/fixtures/demo";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { Questionnaire, ScreeningResult } from "@/types";

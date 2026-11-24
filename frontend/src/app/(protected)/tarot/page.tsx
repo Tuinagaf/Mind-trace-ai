@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
-import { TAROT_DECK } from "@/lib/mockData";
+import { TAROT_DECK } from "../../../../../shared/fixtures/demo";
 import { TarotCard } from "@/types";
 
 export default function TarotPage() {

@@ -18,7 +18,7 @@ import {
   X,
   AlertCircle
 } from "lucide-react";
-import { MOCK_PROFESSIONALS } from "@/lib/mockData";
+import { MOCK_PROFESSIONALS } from "../../../../../shared/fixtures/demo";
 import { Professional, Appointment } from "@/types";
 
 export default function ExpertsPage() {

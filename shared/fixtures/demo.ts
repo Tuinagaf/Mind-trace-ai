@@ -1,3 +1,4 @@
+// Dữ liệu tổng hợp, không phải dữ liệu người dùng.
 import { 
   Questionnaire, 
   ScreeningResult, 
@@ -7,7 +8,7 @@ import {
   TarotCard, 
   DashboardOverview
 } from "@/types";
-import { WARM_DAYLIGHT_COLORS } from "../../../shared/tokens/colors";
+import { WARM_DAYLIGHT_COLORS } from "../tokens/colors";
 
 export const PHQ9_QUESTIONNAIRE: Questionnaire = {
   id: "q_phq9",
