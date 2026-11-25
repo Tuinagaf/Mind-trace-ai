@@ -243,3 +243,31 @@ def get_my_professional_appointments(
         }
         for a in apts
     ])
+
+
+@router.get("/me/clients")
+def get_my_consented_clients(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    now = datetime.now(timezone.utc)
+    consents = (
+        db.query(ExpertConsent)
+        .filter(
+            ExpertConsent.professional_id == pro.id,
+            ExpertConsent.revoked_at.is_(None),
+            or_(ExpertConsent.expires_at.is_(None), ExpertConsent.expires_at > now),
+        )
+        .order_by(ExpertConsent.created_at.desc())
+        .all()
+    )
+    return ok([
+        {
+            "user_id": c.user_id,
+            "scope": c.scope,
+            "expires_at": c.expires_at.isoformat() if c.expires_at else None,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        }
+        for c in consents
+    ])
