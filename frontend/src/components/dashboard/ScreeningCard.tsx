@@ -24,7 +24,7 @@ export function ScreeningCard() {
               <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.screeningSubtitle}</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#6B8CAE]/20 text-[#4A6B5D] border border-[#6B8CAE]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#6B8CAE]/20 text-[var(--sage-800)] border border-[#6B8CAE]/40">
             Validated
           </span>
         </div>
