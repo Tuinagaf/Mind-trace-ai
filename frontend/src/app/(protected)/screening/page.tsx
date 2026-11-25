@@ -328,7 +328,7 @@ export default function ScreeningPage() {
               </div>
               <button
                 onClick={() => startTest(PHQ9_QUESTIONNAIRE)}
-                className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startPhq}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -354,7 +354,7 @@ export default function ScreeningPage() {
               </div>
               <button
                 onClick={() => startTest(GAD7_QUESTIONNAIRE)}
-                className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startGad}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
