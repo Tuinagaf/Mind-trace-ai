@@ -548,7 +548,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleEdit(entry)}
-                    className="p-1.5 rounded-lg text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] transition-colors"
                     title={COPY_VI.journal.editTitle}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -556,7 +556,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(entry.id)}
-                    className="p-1.5 rounded-lg text-[#9A5D3F] hover:text-[#9A5D3F] hover:bg-[#F3EFE9] transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[#9A5D3F] hover:text-[#9A5D3F] hover:bg-[#F3EFE9] transition-colors"
                     title={COPY_VI.journal.deleteTitle}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
