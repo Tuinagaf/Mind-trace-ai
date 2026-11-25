@@ -71,7 +71,7 @@ export function AIAnalysisCard() {
           <div className="flex items-center gap-2">
             <Link
               href="/ai-analysis"
-              className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8] hover:bg-[#4A6B5D] hover:text-white transition-colors"
+              className="min-h-[44px] inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8] hover:bg-[#4A6B5D] hover:text-white transition-colors"
             >
               {COPY_VI.dashboard.aiOpenFull}
             </Link>

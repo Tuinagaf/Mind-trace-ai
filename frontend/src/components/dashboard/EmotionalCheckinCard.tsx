@@ -236,7 +236,7 @@ export function EmotionalCheckinCard() {
           onClick={handleSave}
           disabled={isSaving || isSaved}
           className={cn(
-            "w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all",
+            "w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all",
             isSaved ? "bg-[#10B981] text-white" : "gradient-btn-primary"
           )}
         >
