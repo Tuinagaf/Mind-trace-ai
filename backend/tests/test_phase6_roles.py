@@ -59,8 +59,8 @@ def test_regular_user_cannot_access_professional_endpoint(client):
 
 
 def test_professional_requires_active_expert_consent_and_revocation_notifies(client, db_session):
-    u_tok, u_csrf, u_id = _register_and_login(client, "p6_client@example.com")
     p_tok, _, p_uid = _register_and_login(client, "p6_pro@example.com")
+    u_tok, u_csrf, u_id = _register_and_login(client, "p6_client@example.com")
 
     pro_user = db_session.query(User).filter(User.id == p_uid).first()
     pro_user.role = "professional"
@@ -77,6 +77,12 @@ def test_professional_requires_active_expert_consent_and_revocation_notifies(cli
         db_session.add(pro)
     db_session.commit()
     pro_id = pro.id
+
+    # Đảm bảo trạng thái sạch trước khi kiểm thử
+    client.delete(
+        f"/api/v1/me/expert-consents/{pro_id}",
+        headers={"Authorization": f"Bearer {u_tok}", "X-CSRF-Token": u_csrf},
+    )
 
     # Chưa có consent -> 403
     r_no = client.get(

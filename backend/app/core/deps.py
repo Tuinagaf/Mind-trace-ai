@@ -77,8 +77,33 @@ def require_role(allowed_roles: List[str]):
         if current_user.role not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Tài khoản không có quyền thực hiện thao tác này. Quyền yêu cầu: {allowed_roles}",
+                detail="Không có quyền thực hiện thao tác này.",
             )
         return current_user
 
     return role_checker
+
+
+def require_expert_access(
+    user_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_role(["professional"])),
+) -> User:
+    from app.models.privacy import ExpertConsent
+    from app.models.professional import Professional
+
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập.")
+    consent = (
+        db.query(ExpertConsent)
+        .filter(
+            ExpertConsent.user_id == user_id,
+            ExpertConsent.professional_id == pro.id,
+            ExpertConsent.revoked_at.is_(None),
+        )
+        .first()
+    )
+    if not consent:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập.")
+    return current_user

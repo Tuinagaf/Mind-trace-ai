@@ -141,3 +141,11 @@ def get_user_appointments(
             )
         )
     return ok(out, meta={"next_cursor": next_cursor})
+
+
+@router.get("/me/clients/{user_id}/summary")
+def get_client_summary_for_professional(
+    user_id: str,
+    _pro_user=Depends(__import__("app.core.deps", fromlist=["require_expert_access"]).require_expert_access),
+):
+    return ok({"user_id": user_id, "summary": {}})
