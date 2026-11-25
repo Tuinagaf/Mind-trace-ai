@@ -182,3 +182,29 @@ def get_my_professional_profile(
         "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
         "is_verified": pro.is_verified,
     })
+
+
+@router.get("/me/appointments")
+def get_my_professional_appointments(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    apts = (
+        db.query(Appointment)
+        .filter(Appointment.professional_id == pro.id)
+        .order_by(Appointment.created_at.desc())
+        .all()
+    )
+    return ok([
+        {
+            "id": a.id,
+            "user_id": a.user_id,
+            "scheduled_time": a.scheduled_time,
+            "format": a.format,
+            "status": a.status,
+            "notes": a.notes,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        }
+        for a in apts
+    ])
