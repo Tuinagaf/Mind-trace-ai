@@ -363,18 +363,22 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/devices/{device_id}"): (True, None),
         ("DELETE", "/api/v1/auth/account"): (True, {"confirm": "XÓA TÀI KHOẢN"}),
         ("GET", "/api/v1/me/export"): (True, None),
+        ("GET", "/api/v1/professionals/me/clients/{user_id}/summary"): (True, None),
+        ("POST", "/api/v1/me/expert-consents/{professional_id}"): (True, {"scope": "summary_only"}),
+        ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
 
-    # Chạy DELETE /journals/{journal_id} và DELETE /auth/account cuối cùng
-    ordered = [
-        item
-        for item in discovered
-        if item not in (("DELETE", "/api/v1/journals/{journal_id}"), ("DELETE", "/api/v1/auth/account"))
-    ]
-    ordered.append(("DELETE", "/api/v1/journals/{journal_id}"))
-    ordered.append(("DELETE", "/api/v1/auth/account"))
+    # Chạy DELETE /journals/{journal_id}, expert-consents và DELETE /auth/account cuối cùng
+    tail_routes = (
+        ("DELETE", "/api/v1/journals/{journal_id}"),
+        ("POST", "/api/v1/me/expert-consents/{professional_id}"),
+        ("DELETE", "/api/v1/me/expert-consents/{professional_id}"),
+        ("DELETE", "/api/v1/auth/account"),
+    )
+    ordered = [item for item in discovered if item not in tail_routes]
+    ordered.extend(tail_routes)
 
     for method, raw_path in ordered:
         need_auth, payload = request_specs[(method, raw_path)]
@@ -383,6 +387,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{journal_id}", "jrn-test-id")
             .replace("{post_id}", "post-test-id")
             .replace("{device_id}", "dev-test-id")
+            .replace("{professional_id}", "pro-test-id")
+            .replace("{user_id}", user.id)
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
@@ -401,14 +407,20 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             req_headers["X-Client-Platform"] = "ios"
             payload = {"refresh_token": rt}
         res = client.request(method, url, headers=req_headers, json=payload)
-        assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
-        if res.status_code == 204:
-            continue
-        body = res.json()
-        assert body["success"] is True, f"{method} {url} missing success=true"
-        assert "data" in body, f"{method} {url} missing data"
-        if raw_path in paginated_paths and method == "GET":
-            assert "meta" in body and "next_cursor" in body["meta"], f"{method} {url} missing meta.next_cursor"
+        if raw_path == "/api/v1/professionals/me/clients/{user_id}/summary":
+            assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
+            body = res.json()
+            assert body["success"] is False, f"{method} {url} missing success=false"
+            assert "error" in body, f"{method} {url} missing error"
+        else:
+            assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
+            if res.status_code == 204:
+                continue
+            body = res.json()
+            assert body["success"] is True, f"{method} {url} missing success=true"
+            assert "data" in body, f"{method} {url} missing data"
+            if raw_path in paginated_paths and method == "GET":
+                assert "meta" in body and "next_cursor" in body["meta"], f"{method} {url} missing meta.next_cursor"
 
         # Kiểm tra error envelope khi route yêu cầu auth mà thiếu token -> 401
         if need_auth:
