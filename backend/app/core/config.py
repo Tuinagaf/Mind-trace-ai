@@ -68,6 +68,7 @@ class Settings(BaseSettings):
     AI_MODEL_NAME: str = "gemini-1.5-flash"
     AI_STRESS_SCORING_ENABLED: bool = False
     GEMINI_ENABLED: bool = False
+    LOCAL_SUMMARY_UPLOAD_ENABLED: bool = False
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-1.5-flash"
     GEMINI_D04_APPROVED: bool = False

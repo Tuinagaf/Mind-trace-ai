@@ -47,3 +47,14 @@ class AnalyticsUserSnapshot(Base):
     journal_count = Column(Integer, default=0, nullable=False)
     policy_version = Column(String(32), nullable=True)
     synced_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ExpertConsent(Base):
+    __tablename__ = "expert_consents"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    scope = Column(String(64), default="summary_12", nullable=False)
+    granted_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
