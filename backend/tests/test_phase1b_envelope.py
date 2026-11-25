@@ -364,6 +364,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/auth/account"): (True, {"confirm": "XÓA TÀI KHOẢN"}),
         ("GET", "/api/v1/me/export"): (True, None),
         ("GET", "/api/v1/professionals/me/clients/{user_id}/summary"): (True, None),
+        ("GET", "/api/v1/professionals/me/profile"): (True, None),
+        ("GET", "/api/v1/professionals/me/appointments"): (True, None),
+        ("PATCH", "/api/v1/professionals/me/appointments/{appointment_id}"): (True, {"status": "confirmed"}),
+        ("GET", "/api/v1/professionals/me/clients"): (True, None),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"): (True, {"scope": "summary_only"}),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
     }
@@ -389,6 +393,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{device_id}", "dev-test-id")
             .replace("{professional_id}", "pro-test-id")
             .replace("{user_id}", user.id)
+            .replace("{appointment_id}", "apt-test-id")
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
@@ -407,7 +412,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             req_headers["X-Client-Platform"] = "ios"
             payload = {"refresh_token": rt}
         res = client.request(method, url, headers=req_headers, json=payload)
-        if raw_path == "/api/v1/professionals/me/clients/{user_id}/summary":
+        if raw_path in {
+            "/api/v1/professionals/me/clients/{user_id}/summary",
+            "/api/v1/professionals/me/profile",
+            "/api/v1/professionals/me/appointments",
+            "/api/v1/professionals/me/appointments/{appointment_id}",
+            "/api/v1/professionals/me/clients",
+        }:
             assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
             body = res.json()
             assert body["success"] is False, f"{method} {url} missing success=false"
