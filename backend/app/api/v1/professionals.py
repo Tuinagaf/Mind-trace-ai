@@ -184,6 +184,41 @@ def get_my_professional_profile(
     })
 
 
+class AppointmentStatusUpdate(BaseModel):
+    status: str
+
+
+@router.patch("/me/appointments/{appointment_id}")
+def update_my_professional_appointment_status(
+    appointment_id: str,
+    payload: AppointmentStatusUpdate,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    if payload.status not in ("confirmed", "cancelled"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Trạng thái không hợp lệ")
+    pro = _get_current_professional(db, pro_user)
+    apt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+        .first()
+    )
+    if not apt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy lịch hẹn")
+    apt.status = payload.status
+    db.commit()
+    db.refresh(apt)
+    return ok({
+        "id": apt.id,
+        "user_id": apt.user_id,
+        "scheduled_time": apt.scheduled_time,
+        "format": apt.format,
+        "status": apt.status,
+        "notes": apt.notes,
+        "created_at": apt.created_at.isoformat() if apt.created_at else None,
+    })
+
+
 @router.get("/me/appointments")
 def get_my_professional_appointments(
     pro_user: User = Depends(require_role("professional")),
