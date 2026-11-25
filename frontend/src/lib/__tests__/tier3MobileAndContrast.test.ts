@@ -39,3 +39,21 @@ describe("Tier 3 Group B: Touch targets >= 44x44 for Navbar and icon buttons", (
     expect(src).toContain("min-h-[44px]");
   });
 });
+
+describe("Tier 3 Group C: Text buttons and links >= 44px height", () => {
+  it("login/page.tsx has min-h-[44px] on submit button and links", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(auth)/login/page.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("min-h-[44px]");
+  });
+
+  it("settings/page.tsx has min-h-[44px] on export and delete buttons", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(protected)/settings/page.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("min-h-[44px]");
+  });
+});

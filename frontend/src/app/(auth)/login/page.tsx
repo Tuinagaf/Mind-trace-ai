@@ -107,7 +107,7 @@ export default function LoginPage() {
           <div>
             <div className="flex justify-between items-center mb-1.5">
               <label className="text-xs text-[#646D67] font-medium">{COPY_VI.auth.passwordLabel}</label>
-              <a href="#" className="text-[11px] text-[#4A6B5D] hover:underline">
+              <a href="#" className="min-h-[44px] inline-flex items-center text-[11px] text-[#4A6B5D] hover:underline">
                 {COPY_VI.auth.forgotPassword}
               </a>
             </div>
@@ -127,7 +127,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-2"
+            className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-2"
           >
             <span>{isSubmitting ? COPY_VI.auth.submittingLogin : COPY_VI.auth.loginSubmit}</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -136,7 +136,7 @@ export default function LoginPage() {
 
         <div className="mt-6 pt-4 border-t border-[#E6E1D8] text-center text-xs text-[#646D67]">
           {COPY_VI.auth.noAccount}{" "}
-          <Link href="/register" className="text-[#9A5D3F] font-semibold hover:underline">
+          <Link href="/register" className="min-h-[44px] inline-flex items-center text-[#9A5D3F] font-semibold hover:underline">
             {COPY_VI.auth.registerFree}
           </Link>
         </div>
