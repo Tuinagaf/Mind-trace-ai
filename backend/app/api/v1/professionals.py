@@ -1,14 +1,17 @@
 import json
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_current_user, get_db, require_role
 from app.core.encryption import decrypt_field
 from app.core.responses import ok
+from app.models.privacy import ExpertConsent
 from app.models.professional import Appointment, Professional
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
@@ -149,3 +152,119 @@ def get_client_summary_for_professional(
     _pro_user=Depends(__import__("app.core.deps", fromlist=["require_expert_access"]).require_expert_access),
 ):
     return ok({"user_id": user_id, "summary": {}})
+
+
+def _get_current_professional(db: Session, pro_user: User) -> Professional:
+    pro = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Professional.user_id == pro_user.id)
+        .first()
+    )
+    if not pro:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ chuyên gia")
+    return pro
+
+
+@router.get("/me/profile")
+def get_my_professional_profile(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    return ok({
+        "id": pro.id,
+        "full_name": _get_pro_name(pro),
+        "title": pro.title,
+        "bio": pro.bio,
+        "hourly_rate": pro.hourly_rate,
+        "specializations": json.loads(pro.specializations_json) if pro.specializations_json else [],
+        "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
+        "is_verified": pro.is_verified,
+    })
+
+
+class AppointmentStatusUpdate(BaseModel):
+    status: str
+
+
+@router.patch("/me/appointments/{appointment_id}")
+def update_my_professional_appointment_status(
+    appointment_id: str,
+    payload: AppointmentStatusUpdate,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    if payload.status not in ("confirmed", "cancelled"):
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Trạng thái không hợp lệ")
+    pro = _get_current_professional(db, pro_user)
+    apt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+        .first()
+    )
+    if not apt:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy lịch hẹn")
+    apt.status = payload.status
+    db.commit()
+    db.refresh(apt)
+    return ok({
+        "id": apt.id,
+        "user_id": apt.user_id,
+        "scheduled_time": apt.scheduled_time,
+        "format": apt.format,
+        "status": apt.status,
+        "notes": apt.notes,
+        "created_at": apt.created_at.isoformat() if apt.created_at else None,
+    })
+
+
+@router.get("/me/appointments")
+def get_my_professional_appointments(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    apts = (
+        db.query(Appointment)
+        .filter(Appointment.professional_id == pro.id)
+        .order_by(Appointment.created_at.desc())
+        .all()
+    )
+    return ok([
+        {
+            "id": a.id,
+            "user_id": a.user_id,
+            "scheduled_time": a.scheduled_time,
+            "format": a.format,
+            "status": a.status,
+            "notes": a.notes,
+            "created_at": a.created_at.isoformat() if a.created_at else None,
+        }
+        for a in apts
+    ])
+
+
+@router.get("/me/clients")
+def get_my_consented_clients(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    consents = (
+        db.query(ExpertConsent)
+        .filter(
+            ExpertConsent.professional_id == pro.id,
+            ExpertConsent.revoked_at.is_(None),
+        )
+        .order_by(ExpertConsent.granted_at.desc())
+        .all()
+    )
+    return ok([
+        {
+            "user_id": c.user_id,
+            "scope": c.scope,
+            "granted_at": c.granted_at.isoformat() if c.granted_at else None,
+        }
+        for c in consents
+    ])
