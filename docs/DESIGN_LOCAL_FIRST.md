@@ -88,12 +88,12 @@ flowchart LR
 ---
 
 ## 6. Rủi ro & Câu hỏi mở
-- **Rủi ro:**
-  1. *Mất máy / xóa trình duyệt:* Mất dữ liệu thô nếu người dùng chưa xuất bản sao lưu.
-  2. *Lộ bản tóm tắt:* Dù không có văn bản tự do, chuỗi `phq9_latest_score` + `stress_high_days` vẫn là dữ liệu sức khỏe nhạy cảm.
-  3. *Chuyên gia lạm dụng:* Chụp màn hình hoặc lưu bản tóm tắt trước khi bị thu hồi quyền.
-  4. *Pháp lý (D-05 / D-06):* Tuân thủ Nghị định 13/2023/NĐ-CP về dữ liệu sức khỏe và ranh giới không chẩn đoán y khoa.
-- **Câu hỏi mở cần chốt trước khi code:**
-  1. Dùng mật khẩu đăng nhập hay Passkey riêng để dẫn xuất khóa IndexedDB (nếu đổi mật khẩu thì re-wrap khóa thế nào)?
-  2. Chu kỳ đồng bộ bản tóm tắt lên server: tự động cuối tuần hay người dùng bấm nút gửi?
-  3. Khi người dùng thu hồi quyền chuyên gia, có gửi thông báo cho chuyên gia không hay chỉ thu hồi im lặng?
+- **Rủi ro & Quyết định đã chốt (2026-11-26):**
+  1. *Di chuyển dữ liệu hiện có:* `journal_entries` và `messages` trên server phải được xuất về máy (file mã hóa), kiểm tra số dòng và checksum khớp trước khi xóa khỏi server theo thời hạn; không xóa nếu chưa xác nhận xuất thành công.
+  2. *Khóa IndexedDB:* Khóa dữ liệu ngẫu nhiên 256-bit lưu dưới dạng đã wrap; khóa wrap dẫn xuất từ mật khẩu đăng nhập qua Argon2id (hoặc PBKDF2 fallback), tự động mở khóa khi đăng nhập thành công. Đổi mật khẩu chỉ re-wrap khóa dữ liệu; quên mật khẩu không khôi phục được dữ liệu thô (cần thông báo ngay màn đăng ký và cung cấp bản sao lưu tự quản). Passkey là tùy chọn sau.
+  3. *Chu kỳ gửi bản tóm tắt:* Hàng tháng hiện popup ở trang chủ với xem trước đủ 12 chỉ số và nút `"không chia sẻ tháng này"`, mặc định không gửi; không nhắc khi có tín hiệu nguy cơ gần đây (thay bằng đường dây hỗ trợ). `phq9_latest_score` và `gad7_latest_score` mặc định tắt, chỉ bật theo từng chuyên gia.
+  4. *Feature flag:* `LOCAL_SUMMARY_UPLOAD_ENABLED=false` (khóa đến khi D-05 và D-06 đóng).
+  5. *Thu hồi quyền chuyên gia:*
+     - Người dùng tự thu hồi / xóa tài khoản: thông báo chuyên gia `"quyền truy cập bản tóm tắt đã kết thúc"` (không nêu lý do) và cập nhật trạng thái lịch hẹn nếu có.
+     - Hệ thống khóa chuyên gia vì vi phạm: admin xác minh, khóa tài khoản chuyên gia, chặn truy cập ngay, ghi audit, chỉ thông báo phạm vi cần thiết cho người bị ảnh hưởng; chuyển cơ quan có thẩm quyền nếu vi phạm pháp luật.
+     - Cả hai trường hợp: không gửi lại nội dung đã chia sẻ; chuyên gia phải xác nhận xóa bản tóm tắt trong app khi quyền kết thúc.
