@@ -189,7 +189,7 @@ export function EmotionalCheckinCard() {
                 aria-label={`${COPY_VI.dashboard.checkinStressAriaPrefix} ${lvl}`}
                 onClick={() => handleStressChange(lvl)}
                 className={cn(
-                  "py-1.5 rounded-lg text-xs font-medium border transition-colors",
+                  "min-h-[44px] py-1.5 rounded-lg text-xs font-medium border transition-colors",
                   stressLevel === lvl
                     ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
                     : "bg-[#FFFFFF] border-[var(--border-strong)] text-[#646D67] hover:bg-[#F3EFE9]"
@@ -202,7 +202,7 @@ export function EmotionalCheckinCard() {
               type="button"
               onClick={() => handleStressChange(null)}
               className={cn(
-                "py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
+                "min-h-[44px] py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
                 stressLevel === null
                   ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
                   : "bg-[#FFFFFF] border-[var(--border-strong)] text-[#646D67] hover:bg-[#F3EFE9]"
