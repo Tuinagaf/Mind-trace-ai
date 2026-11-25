@@ -323,3 +323,9 @@
 - **Kiểm tra:** Đo thực tế Playwright ngày `2026-11-23` trên `tier2/batch-4-fix`: `/numerology` (`text=44/0, border=4/0`), `/tarot` (`text=48/0, border=6/0`), `/appointments` (`text=55/0, border=3/0`), `/history` (`text=73/0, border=3/0`), `/experts` (`text=96/0, border=5/0`), `/community` (`text=71/0, border=2/0`).
 - **Trạng thái:** Đã duyệt (2026-11-24).
 - **Kiểm lại diff snapshot:** khớp 100% text và thứ tự sáu màn, phiên đo: 2026-11-24T08:35:08+07:00, đo cùng phiên.
+
+
+### D-43: Professional Portal (`feat/professional-portal`) (Chờ kiểm chứng)
+- **Phạm vi:** Thêm 4 endpoint chuyên gia trong `backend/app/api/v1/professionals.py` (`GET /me/profile`, `GET /me/appointments`, `PATCH /me/appointments/{appointment_id}`, `GET /me/clients`) dùng `require_role("professional")` và `ExpertConsent` (`revoked_at IS NULL`); thêm trang `/professional` dùng `Card`, `Button`, `Alert`, `COPY_VI.professional`, viền `border-strong`.
+- **Kiểm tra:** Backend `229 passed` (gồm `4 passed` trong `tests/test_professional_portal.py`), Frontend `28 files, 95 passed`, `tsc --noEmit` & `next build` exit `0`.
+- **Trạng thái:** chờ kiểm chứng.
