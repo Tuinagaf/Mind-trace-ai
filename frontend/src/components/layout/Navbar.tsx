@@ -148,7 +148,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           <div className="relative">
             <button
               onClick={() => setShowNotifications(!showNotifications)}
-              className="p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg transition-colors relative"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg transition-colors relative"
             >
               <Bell className="w-4 h-4" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4A6B5D] ring-2 ring-[#FFFFFF]" />
@@ -187,7 +187,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* User Avatar & Menu */}
           <Link
             href="/profile"
-            className="flex items-center gap-2 pl-2 border-l border-[#E6E1D8] text-left hover:opacity-90 transition-opacity"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-2 border-l border-[#E6E1D8] text-left hover:opacity-90 transition-opacity"
           >
             <div className="w-8 h-8 rounded-full overflow-hidden bg-[#F3EFE9] border border-[#4A6B5D]/60">
               {user?.avatarUrl ? (
