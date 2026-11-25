@@ -283,7 +283,7 @@
   - Tách `apiClient.ts` thành lõi thuần TypeScript + `Platform` adapter (`lib/platform/types.ts`, `lib/platform/web.ts`), giữ nguyên 100% hành vi `csrf_token`, `AUTH_LOGOUT_EVENT`, `mindtrace.refreshEpoch`, `BroadcastChannel`, `navigator.locks`.
   - Thêm `app/manifest.ts`, icons (`192`, `512`, `apple-touch-icon`), meta `viewport-fit=cover`, `public/sw.js` (chỉ cache app shell tĩnh, không cache `/api/` hay response có auth/cookie), `public/offline.html`, `AppShell` `safe-area-inset-bottom`.
 - **Kiểm tra:** `coreBoundary.test.ts`, `pwaManifest.test.ts`, `pwaServiceWorker.test.ts` PASS; `npm test -- --run` (`27 files, 84 passed`), `tsc --noEmit`, `npm run build` exit 0.
-- **Trạng thái:** Chờ kiểm chứng (2026-11-24).
+- **Trạng thái:** Chờ kiểm chứng (2026-11-25). Còn `smallTouch` ở `390×844`: `/` (`14`), `/journal` (`9`), `/login` (`1`), `/settings` (`2`), `/screening` (`5`), `/companion` (`3`); tương phản `0` vi phạm chữ và `0` vi phạm viền trên cả 6 trang × 2 viewport.
 
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
@@ -310,7 +310,7 @@
   - Tách `apiClient.ts` thành lõi thuần TypeScript + `Platform` adapter (`lib/platform/types.ts`, `lib/platform/web.ts`), giữ nguyên 100% hành vi `csrf_token`, `AUTH_LOGOUT_EVENT`, `mindtrace.refreshEpoch`, `BroadcastChannel`, `navigator.locks`.
   - Thêm `app/manifest.ts`, icons (`192`, `512`, `apple-touch-icon`), meta `viewport-fit=cover`, `public/sw.js` (chỉ cache app shell tĩnh, không cache `/api/` hay response có auth/cookie), `public/offline.html`, `AppShell` `safe-area-inset-bottom`.
 - **Kiểm tra:** `coreBoundary.test.ts`, `pwaManifest.test.ts`, `pwaServiceWorker.test.ts` PASS; `npm test -- --run` (`27 files, 84 passed`), `tsc --noEmit`, `npm run build` exit 0.
-- **Trạng thái:** Chờ kiểm chứng (2026-11-24).
+- **Trạng thái:** Chờ kiểm chứng (2026-11-25). Còn `smallTouch` ở `390×844`: `/` (`14`), `/journal` (`9`), `/login` (`1`), `/settings` (`2`), `/screening` (`5`), `/companion` (`3`); tương phản `0` vi phạm chữ và `0` vi phạm viền trên cả 6 trang × 2 viewport.
 
 ### D-41: Chuẩn hóa Tầng 2 Đợt 5 — Màn Cài đặt (`/settings`) (Đã duyệt)
 - **Phạm vi (`tier2/batch-5-settings`):** Chuyển `settings/page.tsx` sang `Card`, `Button`, `Alert`, `Input` và `COPY_VI.settings.*`; hoàn thiện luồng xuất dữ liệu JSON (`GET /api/v1/me/export` với cảnh báo PII) và xóa tài khoản 2 bước (`DELETE /api/v1/auth/account` với `"XÓA TÀI KHOẢN"`, xóa `identity_vault` và nội dung cá nhân trong 1 transaction, giữ `ai_gateway_audit` 365 ngày).
