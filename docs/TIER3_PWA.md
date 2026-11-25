@@ -40,3 +40,11 @@
 - [ ] Xoay màn hình dọc/ngang không vỡ bố cục
 - [ ] Bàn phím ảo không che ô nhập
 - [ ] Offline hiện trang tĩnh `/offline.html` (không lộ dữ liệu cá nhân)
+
+## 4. Phân loại phần tử chạm `< 44×44` ở `390×844`
+- **Navbar (trên `/`, `/journal`, `/settings`, `/screening`, `/companion`):** `button 32×32` (chuông thông báo), `a 41×32` (hồ sơ) → **(a) cần sửa**.
+- **`/`:** 3 link `WelcomeBanner`, nút `"Lưu điểm danh cảm xúc"`, `"Mở trang đầy đủ"`, `"Phân tích ngay"`, `"7 ngày"`, `"30 ngày"`, 4 link card dưới → **(a) cần sửa**.
+- **`/journal`:** `"Viết nhật ký mới"` (`146×32`), 6 nút icon (`26×26`) → **(a) cần sửa**.
+- **`/login`:** `"Trải nghiệm nhanh (Demo)"` (`133×43`) → **(a) cần sửa**.
+- **`/screening`:** `"Xem lịch sử bài test đã làm"` (`131×32`), 2 nút `"Bắt đầu bài kiểm tra..."` (`308×36`) → **(a) cần sửa**.
+- **`/companion`:** `button 30×30` → **(a) cần sửa**.
