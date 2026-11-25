@@ -136,7 +136,7 @@ export default function SettingsPage() {
           <Button
             variant="secondary"
             onClick={() => setShowExportConfirm((v) => !v)}
-            className="flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
+            className="min-h-[44px] flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{s.exportButton}</span>
@@ -187,7 +187,7 @@ export default function SettingsPage() {
           <Button
             variant="danger"
             onClick={() => setShowDeleteConfirm(true)}
-            className="bg-[#9A5D3F] text-white flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
+            className="min-h-[44px] bg-[#9A5D3F] text-white flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{s.deleteButton}</span>
