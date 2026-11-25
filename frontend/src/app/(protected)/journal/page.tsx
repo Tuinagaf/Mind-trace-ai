@@ -294,7 +294,7 @@ export default function JournalPage() {
           <button
             type="button"
             onClick={handleOpenNew}
-            className="gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md"
+            className="min-h-[44px] gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md"
           >
             <Plus className="w-4 h-4" />
             <span>{COPY_VI.journal.newEntryBtn}</span>
