@@ -81,7 +81,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={handleQuickDemo}
-              className="px-2.5 py-1 rounded-lg bg-[#4A6B5D] text-white text-[11px] font-medium hover:bg-[#3E5B4F] transition-colors"
+              className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[#4A6B5D] text-white text-[11px] font-medium hover:bg-[#3E5B4F] transition-colors"
             >
               {COPY_VI.auth.demoButton}
             </button>
