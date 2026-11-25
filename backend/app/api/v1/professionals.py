@@ -1,14 +1,17 @@
 import json
+from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
-from app.core.deps import get_current_user, get_db
+from app.core.deps import get_current_user, get_db, require_role
 from app.core.encryption import decrypt_field
 from app.core.responses import ok
+from app.models.privacy import ExpertConsent
 from app.models.professional import Appointment, Professional
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
@@ -149,3 +152,33 @@ def get_client_summary_for_professional(
     _pro_user=Depends(__import__("app.core.deps", fromlist=["require_expert_access"]).require_expert_access),
 ):
     return ok({"user_id": user_id, "summary": {}})
+
+
+def _get_current_professional(db: Session, pro_user: User) -> Professional:
+    pro = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Professional.user_id == pro_user.id)
+        .first()
+    )
+    if not pro:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy hồ sơ chuyên gia")
+    return pro
+
+
+@router.get("/me/profile")
+def get_my_professional_profile(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _get_current_professional(db, pro_user)
+    return ok({
+        "id": pro.id,
+        "full_name": _get_pro_name(pro),
+        "title": pro.title,
+        "bio": pro.bio,
+        "hourly_rate": pro.hourly_rate,
+        "specializations": json.loads(pro.specializations_json) if pro.specializations_json else [],
+        "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
+        "is_verified": pro.is_verified,
+    })
