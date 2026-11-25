@@ -97,3 +97,11 @@ flowchart LR
      - Người dùng tự thu hồi / xóa tài khoản: thông báo chuyên gia `"quyền truy cập bản tóm tắt đã kết thúc"` (không nêu lý do) và cập nhật trạng thái lịch hẹn nếu có.
      - Hệ thống khóa chuyên gia vì vi phạm: admin xác minh, khóa tài khoản chuyên gia, chặn truy cập ngay, ghi audit, chỉ thông báo phạm vi cần thiết cho người bị ảnh hưởng; chuyển cơ quan có thẩm quyền nếu vi phạm pháp luật.
      - Cả hai trường hợp: không gửi lại nội dung đã chia sẻ; chuyên gia phải xác nhận xóa bản tóm tắt trong app khi quyền kết thúc.
+
+---
+
+## 7. Nợ có điều kiện
+1. **Dữ liệu thô hiện có trên server (`journal_entries`, `messages`):** Vẫn tồn tại trên server trong giai đoạn chuyển tiếp. *Điều kiện đóng:* Hoàn thành luồng xuất file mã hóa về máy, kiểm tra khớp số dòng/checksum và chạy job xóa server theo thời hạn.
+2. **Feature flag `LOCAL_SUMMARY_UPLOAD_ENABLED=false`:** Luồng tải bản tóm tắt từ máy người dùng lên server đang bị khóa mặc định. *Điều kiện đóng:* D-05 và D-06 đóng hoàn toàn và đạt kiểm thử bảo mật/envelope.
+3. **Lưu trữ & RAG cục bộ trên trình duyệt (IndexedDB + WebCrypto):** Chưa triển khai tầng lưu trữ mã hóa bằng khóa 256-bit đã wrap và truy xuất RAG cục bộ trên frontend. *Điều kiện đóng:* Hoàn thành module IndexedDB mã hóa, luồng sao lưu tự quản và RAG cục bộ kèm test.
+4. **Luồng admin khóa chuyên gia & xác nhận xóa bản tóm tắt:** Mới có nền quyền `require_expert_access` và thu hồi consent từ phía người dùng. *Điều kiện đóng:* Triển khai xong endpoint admin khóa chuyên gia vi phạm, ghi audit và xác nhận xóa bản tóm tắt trong app chuyên gia.
