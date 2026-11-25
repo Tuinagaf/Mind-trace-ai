@@ -268,7 +268,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         <button
           type="submit"
           disabled={!inputText.trim() || isTyping}
-          className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-xl gradient-btn-primary text-white disabled:opacity-40"
+          className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl gradient-btn-primary text-white disabled:opacity-40"
         >
           <Send className="w-3.5 h-3.5" />
         </button>
