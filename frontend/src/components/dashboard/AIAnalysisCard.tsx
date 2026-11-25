@@ -94,7 +94,7 @@ export function AIAnalysisCard() {
             <button
               onClick={handleAnalyze}
               disabled={loading || !text.trim()}
-              className="absolute right-3 bottom-3 px-3 py-1.5 rounded-lg gradient-btn-primary text-xs flex items-center gap-1.5 disabled:opacity-50"
+              className="absolute right-3 bottom-3 min-h-[44px] px-3 py-1.5 rounded-lg gradient-btn-primary text-xs flex items-center gap-1.5 disabled:opacity-50"
             >
               {loading ? (
                 <>

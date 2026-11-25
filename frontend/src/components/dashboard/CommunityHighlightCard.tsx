@@ -71,7 +71,7 @@ export function CommunityHighlightCard() {
 
       <Link
         href="/community"
-        className="w-full py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex items-center justify-center gap-2"
+        className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex items-center justify-center gap-2"
       >
         <span>{COPY_VI.dashboard.communityJoinBtn}</span>
         <ArrowRight className="w-3.5 h-3.5" />

@@ -35,7 +35,7 @@ export function WelcomeBanner() {
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               href="/screening"
-              className="gradient-btn-primary px-4 py-2 rounded-xl text-xs flex items-center gap-2"
+              className="gradient-btn-primary min-h-[44px] px-4 py-2 rounded-xl text-xs flex items-center gap-2"
             >
               <Brain className="w-4 h-4" />
               <span>{COPY_VI.dashboard.welcomeQuickScreening}</span>
@@ -44,7 +44,7 @@ export function WelcomeBanner() {
 
             <Link
               href="/ai-analysis"
-              className="px-4 py-2 rounded-xl text-xs font-medium bg-[#FFFFFF] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-[#FFFFFF] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
               <span>{COPY_VI.dashboard.welcomeQuickAi}</span>
@@ -52,7 +52,7 @@ export function WelcomeBanner() {
 
             <Link
               href="/tarot"
-              className="px-4 py-2 rounded-xl text-xs font-medium bg-[#F3EFE9] text-[#9A5D3F] border border-[#C98A6B]/40 hover:border-[#C98A6B] transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-[#F3EFE9] text-[#9A5D3F] border border-[#C98A6B]/40 hover:border-[#C98A6B] transition-colors flex items-center gap-2"
             >
               <span>{COPY_VI.dashboard.welcomeQuickTarot}</span>
             </Link>

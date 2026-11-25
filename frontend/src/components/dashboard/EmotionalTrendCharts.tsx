@@ -72,7 +72,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
             <div className="flex items-center gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E6E1D8]">
               <button
                 onClick={() => setRange("7d")}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                className={`min-h-[44px] px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
                   range === "7d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >
@@ -80,7 +80,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
               </button>
               <button
                 onClick={() => setRange("30d")}
-                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
+                className={`min-h-[44px] px-2.5 py-1 rounded text-[11px] font-medium transition-colors ${
                   range === "30d" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67] hover:text-[#232925]"
                 }`}
               >

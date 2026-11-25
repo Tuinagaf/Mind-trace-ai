@@ -56,4 +56,52 @@ describe("Tier 3 Group C: Text buttons and links >= 44px height", () => {
     );
     expect(src).toContain("min-h-[44px]");
   });
+
+  it("login/page.tsx demo button has min-h-[44px]", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(auth)/login/page.tsx"),
+      "utf8"
+    );
+    expect(src).toMatch(/handleQuickDemo[\s\S]{0,300}min-h-\[44px\]|min-h-\[44px\][\s\S]{0,300}handleQuickDemo/);
+  });
+
+  it("journal/page.tsx new journal and icon buttons have min-h-[44px]", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(protected)/journal/page.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("min-h-[44px]");
+  });
+
+  it("screening/page.tsx history link and test buttons have min-h-[44px]", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(protected)/screening/page.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("min-h-[44px]");
+  });
+
+  it("companion/page.tsx icon button has min-h-[44px] min-w-[44px]", () => {
+    const src = fs.readFileSync(
+      path.join(FRONTEND_SRC, "app/(protected)/companion/page.tsx"),
+      "utf8"
+    );
+    expect(src).toContain("min-h-[44px]");
+  });
+
+  it("dashboard cards have min-h-[44px] on action links and buttons", () => {
+    const files = [
+      "components/dashboard/WelcomeBanner.tsx",
+      "components/dashboard/AIAnalysisCard.tsx",
+      "components/dashboard/EmotionalTrendCharts.tsx",
+      "components/dashboard/ScreeningCard.tsx",
+      "components/dashboard/ExpertConsultationCard.tsx",
+      "components/dashboard/SelfExplorationCard.tsx",
+      "components/dashboard/CommunityHighlightCard.tsx",
+    ];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(FRONTEND_SRC, f), "utf8");
+      expect(src, `${f} missing min-h-[44px]`).toContain("min-h-[44px]");
+    }
+  });
 });

@@ -70,7 +70,7 @@ export function SelfExplorationCard() {
       <div className="space-y-2">
         <Link
           href="/tarot"
-          className="w-full py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
+          className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
         >
           <Eye className="w-3.5 h-3.5" />
           <span>{COPY_VI.dashboard.selfStartBtn}</span>

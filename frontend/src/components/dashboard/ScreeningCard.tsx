@@ -73,7 +73,7 @@ export function ScreeningCard() {
       <div className="space-y-2">
         <Link
           href="/screening"
-          className="w-full py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
+          className="w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold gradient-btn-primary flex items-center justify-center gap-2"
         >
           <span>{COPY_VI.dashboard.screeningStartBtn}</span>
           <ArrowRight className="w-3.5 h-3.5" />
