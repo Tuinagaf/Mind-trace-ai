@@ -96,10 +96,14 @@ describe("ApiClient cross-tab race condition (epoch + BroadcastChannel)", () => 
     vi.stubGlobal("localStorage", createMockStorage());
     vi.stubGlobal("sessionStorage", createMockStorage());
     vi.stubGlobal("BroadcastChannel", DelayedBroadcastChannel);
-    Object.defineProperty(navigator, "locks", {
-      value: createMockLocks(),
-      configurable: true,
-    });
+    if (typeof globalThis.navigator === "undefined") {
+      vi.stubGlobal("navigator", { locks: createMockLocks() });
+    } else {
+      Object.defineProperty(navigator, "locks", {
+        value: createMockLocks(),
+        configurable: true,
+      });
+    }
   });
 
   afterEach(() => {
