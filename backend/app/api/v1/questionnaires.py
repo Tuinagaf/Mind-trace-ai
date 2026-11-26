@@ -86,10 +86,27 @@ def submit_questionnaire(
         raise HTTPException(status_code=404, detail="Không tìm thấy thang đo.")
 
     # Rule-based calculation (AI NEVER overrides scores)
-    if q.code == "PHQ-9":
-        eval_result = ScreeningService.evaluate_phq9(submission.answers)
-    elif q.code == "GAD-7":
-        eval_result = ScreeningService.evaluate_gad7(submission.answers)
+    scale_version_id = None
+    if q.code in ("PHQ-9", "GAD-7"):
+        from app.services.screening_scale_service import resolve_scale_level
+
+        try:
+            eval_result = (
+                ScreeningService.evaluate_phq9(submission.answers)
+                if q.code == "PHQ-9"
+                else ScreeningService.evaluate_gad7(submission.answers)
+            )
+            scale_info = resolve_scale_level(db, q.code, eval_result["score"])
+        except LookupError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+
+        scale_version_id = scale_info["version_id"]
+        eval_result["severity_level"] = scale_info["level_label"]
+        eval_result["severity_label_vi"] = scale_info["level_label"]
+        eval_result["interpretation_vi"] = scale_info["recommendation"]
+        eval_result["recommendations_vi"] = [scale_info["recommendation"]] if scale_info["recommendation"] else []
     else:
         total = sum(submission.answers.values())
         eval_result = {
@@ -112,23 +129,25 @@ def submit_questionnaire(
         interpretation=eval_result["interpretation_vi"],
         recommendations_json=json.dumps(eval_result["recommendations_vi"]),
         is_crisis_signal=eval_result["is_crisis_signal"],
+        scale_version_id=scale_version_id,
     )
     db.add(record)
     db.commit()
     db.refresh(record)
 
-    return ScreeningResultOut(
-        id=record.id,
-        questionnaire_code=record.questionnaire_code,
-        score=record.score,
-        max_score=record.max_score,
-        severity_level=record.severity_level,
-        severity_label_vi=eval_result["severity_label_vi"],
-        interpretation_vi=record.interpretation,
-        recommendations_vi=eval_result["recommendations_vi"],
-        is_crisis_signal=record.is_crisis_signal,
-        created_at=record.created_at,
-    )
+    return {
+        "id": record.id,
+        "questionnaire_code": record.questionnaire_code,
+        "score": record.score,
+        "max_score": record.max_score,
+        "severity_level": record.severity_level,
+        "severity_label_vi": eval_result["severity_label_vi"],
+        "interpretation_vi": record.interpretation,
+        "recommendations_vi": eval_result["recommendations_vi"],
+        "is_crisis_signal": record.is_crisis_signal,
+        "scale_version_id": record.scale_version_id,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+    }
 
 
 @router.get("/user/results", response_model=List[ScreeningResultOut])

@@ -76,6 +76,7 @@ class ScreeningResultOut(BaseModel):
     interpretation_vi: str
     recommendations_vi: List[str]
     is_crisis_signal: bool
+    scale_version_id: Optional[str] = None
     created_at: datetime
 
 
