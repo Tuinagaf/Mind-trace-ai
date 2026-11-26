@@ -70,6 +70,7 @@ def test_submit_without_published_scale_returns_4xx_envelope_and_no_severity(no_
     body = res.json()
     assert body["success"] is False
     assert "data" not in body or body["data"] is None
+    assert "severity_level" not in (body.get("data") or {})
     serialized = json.dumps(body)
     assert "severity_label" not in serialized
     assert db.query(ScreeningResult).filter(ScreeningResult.user_id == user.id).count() == 0
