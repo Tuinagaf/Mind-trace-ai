@@ -1,20 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Quicksand } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/AuthContext";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 
-const quicksandSans = Quicksand({
-  subsets: ["vietnamese", "latin"],
-  weight: ["500", "600", "700"],
+const quicksandSans = localFont({
+  src: [
+    { path: "../../public/fonts/Quicksand-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Quicksand-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../../public/fonts/Quicksand-Bold.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-sans",
 });
 
-const quicksandHeading = Quicksand({
-  subsets: ["vietnamese", "latin"],
-  weight: ["500", "600", "700"],
+const quicksandHeading = localFont({
+  src: [
+    { path: "../../public/fonts/Quicksand-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Quicksand-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../../public/fonts/Quicksand-Bold.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-heading",
 });
