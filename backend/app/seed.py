@@ -170,6 +170,20 @@ def seed_database():
                 )
             )
 
+        from app.models.support_contact import SupportContact
+
+        if not db.query(SupportContact).filter(SupportContact.phone == "0886173205").first():
+            db.add(
+                SupportContact(
+                    label="Đường dây tư vấn khách hàng (do đội vận hành Mind Trace cung cấp)",
+                    phone="0886173205",
+                    provider="Mind Trace",
+                    verified_source="",
+                    verified_on="",
+                    published=False,
+                )
+            )
+
         db.commit()
         print("Successfully seeded MIND TRACE AI database with demo data!")
     except Exception as e:
