@@ -18,11 +18,10 @@ import {
   X,
   AlertCircle
 } from "lucide-react";
-import { MOCK_PROFESSIONALS } from "../../../../../shared/fixtures/demo";
 import { Professional, Appointment } from "@/types";
 
 export default function ExpertsPage() {
-  const [professionals] = useState<Professional[]>(MOCK_PROFESSIONALS);
+  const [professionals] = useState<Professional[]>([]);
   const [selectedPro, setSelectedPro] = useState<Professional | null>(null);
   const [bookingTime, setBookingTime] = useState("");
   const [bookingFormat, setBookingFormat] = useState<"online_video" | "voice_call" | "chat">("online_video");
