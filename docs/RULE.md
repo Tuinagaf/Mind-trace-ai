@@ -392,3 +392,13 @@ Nếu không trả lời được một trong các câu trên, dừng và báo c
 ### 15.5. Hướng dẫn cho người dùng không chuyên
 
 Khi một việc cần người dùng tự làm (cài phần mềm, tạo tài khoản dịch vụ, nhập khóa, bật quyền trên thiết bị), AI phải ghi thành danh sách bước đánh số, mỗi bước một hành động cụ thể, kèm cách kiểm tra đã làm xong.
+
+### 15.6. Quy trình nhánh (repo private, Free)
+
+Do repository đang ở chế độ private trên gói GitHub Free (không bật được Branch Protection tự động), mọi thay đổi phải tuân thủ:
+
+- **(a) Không push `main`:** Cấm push trực tiếp hoặc force push lên `main`.
+- **(b) PR bắt buộc:** Mọi thay đổi đều phải đi qua nhánh riêng và Pull Request.
+- **(c) `gh pr checks` xanh trước khi merge:** Toàn bộ job CI (`backend`, `frontend`, `forbidden-colors`) phải đạt trạng thái xanh trước khi merge.
+- **(d) Kiểm cục bộ đủ trước khi push:** Phải chạy đủ kiểm tra cục bộ (`pytest`, `npm test`, `tsc --noEmit`, `npm run build`, kiểm tra màu cấm) và ghi số liệu thật trước khi push.
+- **(e) Chủ repo là người merge:** AI assistant không tự merge PR; chủ repo là người duyệt và merge thủ công.
