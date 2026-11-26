@@ -67,6 +67,7 @@ class ScreeningResult(Base):
     interpretation = Column(Text, nullable=False)
     recommendations_json = Column(Text, nullable=True)
     is_crisis_signal = Column(Boolean, default=False)
+    scale_version_id = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     user = relationship("User", back_populates="screening_results")

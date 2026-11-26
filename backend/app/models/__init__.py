@@ -13,6 +13,7 @@ from app.models.community import (
 )
 from app.models.companion import Conversation, Message
 from app.models.idempotency import IdempotencyKey
+from app.models.screening_scale import ScreeningScale
 from app.models.support_contact import SupportContact
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import Appointment, Professional, ProfessionalVerification

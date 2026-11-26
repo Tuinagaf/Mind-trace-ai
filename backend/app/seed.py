@@ -184,6 +184,49 @@ def seed_database():
                 )
             )
 
+        from app.models.screening_scale import ScreeningScale
+
+        if not db.query(ScreeningScale).filter(ScreeningScale.scale_code == "PHQ-9").first():
+            for min_s, max_s, label in [
+                (0, 4, "minimal"),
+                (5, 9, "mild"),
+                (10, 14, "moderate"),
+                (15, 19, "moderately_severe"),
+                (20, 27, "severe"),
+            ]:
+                db.add(
+                    ScreeningScale(
+                        scale_code="PHQ-9",
+                        version=1,
+                        min_score=min_s,
+                        max_score=max_s,
+                        level_label=label,
+                        recommendation="",
+                        source="chờ chủ repo xác nhận nguồn",
+                        status="draft",
+                    )
+                )
+
+        if not db.query(ScreeningScale).filter(ScreeningScale.scale_code == "GAD-7").first():
+            for min_s, max_s, label in [
+                (0, 4, "minimal"),
+                (5, 9, "mild"),
+                (10, 14, "moderate"),
+                (15, 21, "severe"),
+            ]:
+                db.add(
+                    ScreeningScale(
+                        scale_code="GAD-7",
+                        version=1,
+                        min_score=min_s,
+                        max_score=max_s,
+                        level_label=label,
+                        recommendation="",
+                        source="chờ chủ repo xác nhận nguồn",
+                        status="draft",
+                    )
+                )
+
         db.commit()
         print("Successfully seeded MIND TRACE AI database with demo data!")
     except Exception as e:
