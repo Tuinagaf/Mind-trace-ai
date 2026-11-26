@@ -6,10 +6,9 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 import React from "react";
 import Link from "next/link";
 import { Layers, Compass, Sparkles, ArrowRight, Eye } from "lucide-react";
-import { TAROT_DECK } from "../../../../shared/fixtures/demo";
 
 export function SelfExplorationCard() {
-  const dailyCard = TAROT_DECK[0]; // The Fool
+  const dailyCard: any = null;
 
   return (
     <Card className="p-6 flex flex-col justify-between">
