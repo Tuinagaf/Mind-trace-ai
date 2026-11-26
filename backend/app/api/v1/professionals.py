@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
-from app.core.deps import get_current_user, get_db, require_role
+from app.core.deps import get_current_user, get_db, require_expert_access, require_role
 from app.core.encryption import decrypt_field
 from app.core.responses import ok
 from app.models.privacy import ExpertConsent
@@ -149,7 +149,7 @@ def get_user_appointments(
 @router.get("/me/clients/{user_id}/summary")
 def get_client_summary_for_professional(
     user_id: str,
-    _pro_user=Depends(__import__("app.core.deps", fromlist=["require_expert_access"]).require_expert_access),
+    _pro_user=Depends(require_expert_access),
 ):
     return ok({"user_id": user_id, "summary": {}})
 
