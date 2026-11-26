@@ -81,3 +81,26 @@ def test_app_config_db_error_returns_fallback_115():
             assert data["is_fallback"] is True
             numbers = [h["number"] for h in data["crisis_hotlines"]]
             assert "115" in numbers
+
+
+def test_screening_text_has_no_hardcoded_hotline_numbers():
+    from app.services.screening_service import ScreeningService
+
+    phq9_res = ScreeningService.evaluate_phq9({f"phq9_{i}": 3 for i in range(1, 10)})
+    gad7_res = ScreeningService.evaluate_gad7({f"gad7_{i}": 3 for i in range(1, 8)})
+    combined = f"{phq9_res.get('recommendation', '')} {gad7_res.get('recommendation', '')}"
+    assert "1900 599 930" not in combined
+    assert "0886173205" not in combined
+
+
+def test_backend_app_has_no_hardcoded_old_hotline():
+    from pathlib import Path
+
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    hits = []
+    for py_file in app_dir.rglob("*.py"):
+        if "__pycache__" in py_file.parts:
+            continue
+        if "1900 599 930" in py_file.read_text(encoding="utf-8"):
+            hits.append(str(py_file))
+    assert hits == [], f"Found hardcoded old hotline in: {hits}"
