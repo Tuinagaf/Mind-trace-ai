@@ -15,10 +15,7 @@ class Settings(BaseSettings):
     HOTLINES_VERIFIED_ON: str = ""
     ALLOW_UNVERIFIED_HOTLINES: bool = False
     ALLOW_UNVERIFIED_HOTLINES_UNTIL: str = ""
-    CRISIS_HOTLINES: List[dict[str, str]] = [
-        {"label_vi": "Hỗ trợ sức khỏe tâm thần (tạm)", "number": "1900 599 930"},
-        {"label_vi": "Cấp cứu", "number": "115"},
-    ]
+    EMERGENCY_FALLBACK_HOTLINE: dict[str, str] = {"label_vi": "Cấp cứu", "number": "115"}
     SECRET_KEY: str = "mind-trace-ai-dev-secret-key-change-in-production"
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30  # RULE 6.4.2 & API_CONTRACT 1.2
@@ -79,7 +76,6 @@ class Settings(BaseSettings):
     AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
     # Emergency Hotline Settings (D-05: provisional, pending official verification)
-    CRISIS_HOTLINE_PHONE: str = "1900 599 930"
     EMERGENCY_AMBULANCE_PHONE: str = "115"
 
     model_config = SettingsConfigDict(

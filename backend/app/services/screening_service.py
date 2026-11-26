@@ -26,7 +26,7 @@ class ScreeningService:
             recommendations_vi = [
                 "Khuyến nghị khẩn cấp: Bạn nên gặp trực tiếp bác sĩ chuyên khoa tâm thần hoặc chuyên gia tâm lý lâm sàng.",
                 "Chia sẻ trung thực với một người thân đáng tin cậy để nhận được sự đồng hành.",
-                "Nếu xuất hiện suy nghĩ tiêu cực hoặc làm hại bản thân, vui lòng gọi ngay đường dây khẩn cấp 1900 599 930.",
+                "Nếu có suy nghĩ tiêu cực hoặc muốn làm hại bản thân, hãy liên hệ đường dây hỗ trợ trong ứng dụng hoặc số khẩn cấp.",
             ]
         elif total_score >= 15:
             severity_level = "moderately_severe"
