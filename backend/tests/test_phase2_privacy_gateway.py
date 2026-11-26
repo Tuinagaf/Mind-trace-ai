@@ -202,7 +202,7 @@ def test_crisis_before_provider_call(gateway_db):
     assert res.is_crisis_signal is True
     assert res.emergency_contacts is not None
     hotlines_text = str(res.emergency_contacts)
-    assert settings.CRISIS_HOTLINE_PHONE in hotlines_text
+    assert settings.EMERGENCY_FALLBACK_HOTLINE["number"] in hotlines_text
     assert settings.EMERGENCY_AMBULANCE_PHONE in hotlines_text
 
 

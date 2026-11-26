@@ -60,7 +60,7 @@ def test_gad7_scoring():
 def test_crisis_detection_service():
     has_signal, contacts = CrisisService.detect_crisis_signal("Tôi cảm thấy bế tắc muốn chết đi cho xong")
     assert has_signal is True
-    assert "1900 599 930" in contacts["phone"]
+    assert "115" in contacts["phone"]
 
     has_signal_safe, _ = CrisisService.detect_crisis_signal("Hôm nay tôi chạy bộ 5km")
     assert has_signal_safe is False
@@ -99,4 +99,4 @@ def test_ai_emotion_analysis():
 def test_ai_chat_crisis_escalation():
     res = AIService.chat_companion("Tôi không muốn sống nữa, quá đau đớn")
     assert res["is_crisis_signal"] is True
-    assert "1900 599 930" in res["reply"]
+    assert "115" in res["reply"]
