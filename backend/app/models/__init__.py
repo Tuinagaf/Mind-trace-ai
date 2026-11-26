@@ -13,6 +13,7 @@ from app.models.community import (
 )
 from app.models.companion import Conversation, Message
 from app.models.idempotency import IdempotencyKey
+from app.models.knowledge import KnowledgeArticle
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import Appointment, Professional, ProfessionalVerification
 from app.models.reflection import NumerologyProfile, TarotReading

@@ -566,4 +566,14 @@ export const COPY_VI = {
     summaryTitle: "Bản tóm tắt khách hàng",
     closeBtn: "Đóng",
   },
+  knowledge: {
+    pageTitle: "Thư viện Kiến thức",
+    pageSubtitle: "Các bài viết tham khảo đã được kiểm duyệt chuyên môn.",
+    emptyTitle: "Chưa có bài viết nào được xuất bản",
+    emptyDescription: "Nội dung đang chờ chủ repo viết và duyệt trước khi hiển thị công khai.",
+    loadError: "Không thể tải danh sách bài viết.",
+    notFound: "Không tìm thấy bài viết hoặc bài viết chưa được xuất bản.",
+    backToList: "Quay lại Thư viện Kiến thức",
+    readMore: "Đọc tiếp",
+  },
 } as const;

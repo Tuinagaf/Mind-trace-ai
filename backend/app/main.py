@@ -13,6 +13,7 @@ from app.api.v1.consents import router as consents_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.journals import router as journals_router
 from app.api.v1.numerology import router as numerology_router
+from app.api.v1.knowledge import router as knowledge_router
 from app.api.v1.professionals import router as professionals_router
 from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.tarot import router as tarot_router
@@ -61,6 +62,7 @@ app.include_router(ai_router, prefix=settings.API_V1_STR)
 app.include_router(journals_router, prefix=settings.API_V1_STR)
 app.include_router(dashboard_router, prefix=settings.API_V1_STR)
 app.include_router(community_router, prefix=settings.API_V1_STR)
+app.include_router(knowledge_router, prefix=settings.API_V1_STR)
 app.include_router(professionals_router, prefix=settings.API_V1_STR)
 app.include_router(tarot_router, prefix=settings.API_V1_STR)
 app.include_router(numerology_router, prefix=settings.API_V1_STR)

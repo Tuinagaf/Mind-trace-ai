@@ -252,6 +252,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         CommunityPost,
         DeviceToken,
         JournalEntry,
+        KnowledgeArticle,
         Professional,
         Questionnaire,
         QuestionnaireQuestion,
@@ -309,6 +310,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     )
     db.add(post)
     db.add(DeviceToken(id="dev-test-id", user_id=user.id, platform="ios", push_token="tok-env-seed", app_version="1.0.0"))
+    db.add(KnowledgeArticle(id="kb-test-id", slug="kb-test-slug", title="KB Test", summary="S", body="B", published=True))
     db.commit()
 
     # Thu thập toàn bộ route /api/v1/* từ app.openapi()["paths"]
@@ -370,6 +372,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/professionals/me/clients"): (True, None),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"): (True, {"scope": "summary_only"}),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
+        ("GET", "/api/v1/knowledge"): (False, None),
+        ("GET", "/api/v1/knowledge/{slug}"): (False, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -394,6 +398,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{professional_id}", "pro-test-id")
             .replace("{user_id}", user.id)
             .replace("{appointment_id}", "apt-test-id")
+            .replace("{slug}", "kb-test-slug")
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
