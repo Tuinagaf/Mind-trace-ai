@@ -16,12 +16,11 @@ import {
   CheckCircle2,
   X
 } from "lucide-react";
-import { MOCK_COMMUNITY_POSTS } from "../../../../../shared/fixtures/demo";
 import { CommunityPost } from "@/types";
 import { formatDateVi } from "@/lib/utils";
 
 export default function CommunityPage() {
-  const [posts, setPosts] = useState<CommunityPost[]>(MOCK_COMMUNITY_POSTS);
+  const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [isPosting, setIsPosting] = useState(false);
   const [activeCommentPostId, setActiveCommentPostId] = useState<string | null>(null);
   const [commentText, setCommentText] = useState("");
