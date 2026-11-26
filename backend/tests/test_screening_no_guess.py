@@ -15,7 +15,7 @@ from app.main import app
 def no_guess_client(tmp_path: Path):
     db_path = tmp_path / "no_guess.db"
     engine = create_engine(f"sqlite:///{db_path}", connect_args={"check_same_thread": False})
-    import app.models  # noqa: F401
+    import app.models as _models  # noqa: F401
     from app.models.clinical import Questionnaire
     from app.models.user import User
 
