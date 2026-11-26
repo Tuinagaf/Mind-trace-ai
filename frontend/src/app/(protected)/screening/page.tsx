@@ -16,19 +16,27 @@ import {
   CheckCircle2,
   Server
 } from "lucide-react";
-import { PHQ9_QUESTIONNAIRE, GAD7_QUESTIONNAIRE } from "../../../../../shared/fixtures/demo";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { Questionnaire, ScreeningResult } from "@/types";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 
+const EMPTY_QUESTIONNAIRE: Questionnaire = {
+  id: "",
+  code: "PHQ-9",
+  title: "",
+  description: "",
+  disclaimer: "",
+  estimatedMinutes: 0,
+  questionsCount: 0,
+  questions: [],
+  options: [],
+};
+
 export default function ScreeningPage() {
-  const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([
-    PHQ9_QUESTIONNAIRE,
-    GAD7_QUESTIONNAIRE,
-  ]);
-  const [selectedQuestionnaire, setSelectedQuestionnaire] = useState<Questionnaire>(PHQ9_QUESTIONNAIRE);
+  const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
+  const [selectedQuestionnaire, setSelectedQuestionnaire] = useState<Questionnaire>(EMPTY_QUESTIONNAIRE);
   const [inProgress, setInProgress] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
@@ -318,16 +326,16 @@ export default function ScreeningPage() {
                   </span>
                   <span className="text-xs text-[#646D67]">{COPY_VI.screening.phqMeta}</span>
                 </div>
-                <h3 className="text-base font-bold text-[#232925] mb-2">{PHQ9_QUESTIONNAIRE.title}</h3>
+                <h3 className="text-base font-bold text-[#232925] mb-2">{questionnaires[0]?.title ?? "PHQ-9"}</h3>
                 <p className="text-xs text-[#646D67] leading-relaxed mb-4">
-                  {PHQ9_QUESTIONNAIRE.description}
+                  {questionnaires[0]?.description ?? ""}
                 </p>
                 <div className="text-[11px] text-[#4A6B5D] bg-[#6B8CAE]/10 p-2.5 rounded-lg border border-[#4A6B5D] mb-4">
                   {COPY_VI.screening.phqRec}
                 </div>
               </div>
               <button
-                onClick={() => startTest(PHQ9_QUESTIONNAIRE)}
+                onClick={() => questionnaires[0] && startTest(questionnaires[0])}
                 className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startPhq}</span>
@@ -344,16 +352,16 @@ export default function ScreeningPage() {
                   </span>
                   <span className="text-xs text-[#646D67]">{COPY_VI.screening.gadMeta}</span>
                 </div>
-                <h3 className="text-base font-bold text-[#232925] mb-2">{GAD7_QUESTIONNAIRE.title}</h3>
+                <h3 className="text-base font-bold text-[#232925] mb-2">{questionnaires[1]?.title ?? "GAD-7"}</h3>
                 <p className="text-xs text-[#646D67] leading-relaxed mb-4">
-                  {GAD7_QUESTIONNAIRE.description}
+                  {questionnaires[1]?.description ?? ""}
                 </p>
                 <div className="text-[11px] text-[#4A6B5D] bg-[#10B981]/10 p-2.5 rounded-lg border border-[#10B981]/20 mb-4">
                   {COPY_VI.screening.gadRec}
                 </div>
               </div>
               <button
-                onClick={() => startTest(GAD7_QUESTIONNAIRE)}
+                onClick={() => questionnaires[1] && startTest(questionnaires[1])}
                 className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startGad}</span>

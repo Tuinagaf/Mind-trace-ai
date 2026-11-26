@@ -1,15 +1,15 @@
 "use client";
 
 import { Card } from "@/components/ui/Card";
+import type { Professional } from "@/types";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 import React from "react";
 import Link from "next/link";
 import { UserCheck, Star, Calendar, ArrowRight, ShieldCheck } from "lucide-react";
-import { MOCK_PROFESSIONALS } from "../../../../shared/fixtures/demo";
 
 export function ExpertConsultationCard() {
-  const expert = MOCK_PROFESSIONALS[0];
+  const expert = null as Professional | null;
 
   return (
     <Card className="p-6 flex flex-col justify-between">

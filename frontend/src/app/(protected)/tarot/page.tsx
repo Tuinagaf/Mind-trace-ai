@@ -4,7 +4,6 @@ import { Card } from "@/components/ui/Card";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
-import { TAROT_DECK } from "../../../../../shared/fixtures/demo";
 import { TarotCard } from "@/types";
 
 export default function TarotPage() {
@@ -19,7 +18,7 @@ export default function TarotPage() {
 
     setTimeout(() => {
       // Shuffle cards
-      const shuffled = [...TAROT_DECK].sort(() => 0.5 - Math.random());
+      const shuffled: TarotCard[] = [];
 
       if (mode === "daily" || mode === "single") {
         setDrawnCards([

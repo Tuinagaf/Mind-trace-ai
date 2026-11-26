@@ -19,7 +19,6 @@ import {
   Server,
   X
 } from "lucide-react";
-import { MOCK_JOURNAL_ENTRIES } from "../../../../../shared/fixtures/demo";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { loadMoreJournalsWithCursorFallback } from "@/features/journal/journalPagination";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
@@ -30,7 +29,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 
 export default function JournalPage() {
   const { user, isAuthenticated } = useAuth();
-  const [entries, setEntries] = useState<JournalEntry[]>(MOCK_JOURNAL_ENTRIES);
+  const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isWriting, setIsWriting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
