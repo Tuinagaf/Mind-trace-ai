@@ -5,20 +5,22 @@ import { AuthProvider } from "@/features/auth/AuthContext";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { ServiceWorkerRegister } from "@/components/providers/ServiceWorkerRegister";
 
-const quicksandSrc = [
-  { path: "../../public/fonts/Quicksand-Medium.woff2", weight: "500", style: "normal" as const },
-  { path: "../../public/fonts/Quicksand-SemiBold.woff2", weight: "600", style: "normal" as const },
-  { path: "../../public/fonts/Quicksand-Bold.woff2", weight: "700", style: "normal" as const },
-];
-
 const quicksandSans = localFont({
-  src: quicksandSrc,
+  src: [
+    { path: "../../public/fonts/Quicksand-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Quicksand-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../../public/fonts/Quicksand-Bold.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-sans",
 });
 
 const quicksandHeading = localFont({
-  src: quicksandSrc,
+  src: [
+    { path: "../../public/fonts/Quicksand-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../public/fonts/Quicksand-SemiBold.woff2", weight: "600", style: "normal" },
+    { path: "../../public/fonts/Quicksand-Bold.woff2", weight: "700", style: "normal" },
+  ],
   display: "swap",
   variable: "--font-heading",
 });
