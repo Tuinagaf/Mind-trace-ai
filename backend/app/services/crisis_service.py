@@ -28,7 +28,7 @@ class CrisisService:
 
         contacts = {
             "hotline_name": "Đường dây nóng hỗ trợ tâm lý khẩn cấp Việt Nam",
-            "phone": settings.CRISIS_HOTLINE_PHONE,
+            "phone": settings.EMERGENCY_FALLBACK_HOTLINE["number"],
             "emergency_phone": settings.EMERGENCY_AMBULANCE_PHONE,
             "availability": "24/7 Miễn phí & Bảo mật",
             "message": "Nếu bạn đang có suy nghĩ tự làm hại hoặc cảm thấy không thể chịu đựng thêm nữa, xin vui lòng gọi ngay để được trợ giúp y tế khẩn cấp.",
