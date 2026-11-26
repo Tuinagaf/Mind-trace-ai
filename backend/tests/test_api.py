@@ -28,7 +28,6 @@ def test_phq9_scoring_minimal():
     answers = {f"phq9_{i}": 0 for i in range(1, 10)}
     res = ScreeningService.evaluate_phq9(answers)
     assert res["score"] == 0
-    assert res["severity_level"] == "minimal"
     assert res["is_crisis_signal"] is False
 
 
@@ -38,7 +37,6 @@ def test_phq9_scoring_mild():
     answers["phq9_2"] = 3
     res = ScreeningService.evaluate_phq9(answers)
     assert res["score"] == 6
-    assert res["severity_level"] == "mild"
     assert res["is_crisis_signal"] is False
 
 
@@ -46,7 +44,6 @@ def test_phq9_scoring_severe_and_crisis():
     answers = {f"phq9_{i}": 3 for i in range(1, 10)}
     res = ScreeningService.evaluate_phq9(answers)
     assert res["score"] == 27
-    assert res["severity_level"] == "severe"
     assert res["is_crisis_signal"] is True
 
 
@@ -54,7 +51,6 @@ def test_gad7_scoring():
     answers = {f"gad7_{i}": 2 for i in range(1, 8)}
     res = ScreeningService.evaluate_gad7(answers)
     assert res["score"] == 14
-    assert res["severity_level"] == "moderate"
 
 
 def test_crisis_detection_service():

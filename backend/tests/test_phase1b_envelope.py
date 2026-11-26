@@ -309,6 +309,14 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     )
     db.add(post)
     db.add(DeviceToken(id="dev-test-id", user_id=user.id, platform="ios", push_token="tok-env-seed", app_version="1.0.0"))
+    from app.services.screening_scale_service import publish_scale_thresholds
+    publish_scale_thresholds(
+        db,
+        scale_code="PHQ-9",
+        thresholds=[{"min_score": 0, "max_score": 27, "level_label": "minimal", "recommendation": "OK"}],
+        source="Test",
+        approved_by="test",
+    )
     db.commit()
 
     # Thu thập toàn bộ route /api/v1/* từ app.openapi()["paths"]
