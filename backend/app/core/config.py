@@ -76,7 +76,6 @@ class Settings(BaseSettings):
     AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
     # Emergency Hotline Settings (D-05: provisional, pending official verification)
-    CRISIS_HOTLINE_PHONE: str = "1900 599 930"
     EMERGENCY_AMBULANCE_PHONE: str = "115"
 
     model_config = SettingsConfigDict(
