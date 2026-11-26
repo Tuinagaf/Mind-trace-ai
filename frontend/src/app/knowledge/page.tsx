@@ -58,7 +58,7 @@ export default function KnowledgeListPage() {
         <div className="h-24 animate-pulse rounded-[20px] bg-[var(--surface-muted)]" />
       )}
 
-      {!loading && error && <Alert variant="danger">{error}</Alert>}
+      {!loading && error && <Alert variant="warning">{error}</Alert>}
 
       {!loading && !error && articles.length === 0 && (
         <EmptyState
