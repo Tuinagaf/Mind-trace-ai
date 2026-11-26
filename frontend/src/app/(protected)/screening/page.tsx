@@ -22,9 +22,21 @@ import { Questionnaire, ScreeningResult } from "@/types";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 
+const EMPTY_QUESTIONNAIRE: Questionnaire = {
+  id: "",
+  code: "PHQ-9",
+  title: "",
+  description: "",
+  disclaimer: "",
+  estimatedMinutes: 0,
+  questionsCount: 0,
+  questions: [],
+  options: [],
+};
+
 export default function ScreeningPage() {
   const [questionnaires, setQuestionnaires] = useState<Questionnaire[]>([]);
-  const [selectedQuestionnaire, setSelectedQuestionnaire] = useState<Questionnaire | null>(null);
+  const [selectedQuestionnaire, setSelectedQuestionnaire] = useState<Questionnaire>(EMPTY_QUESTIONNAIRE);
   const [inProgress, setInProgress] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
