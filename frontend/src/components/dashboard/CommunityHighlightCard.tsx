@@ -6,10 +6,9 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 import React from "react";
 import Link from "next/link";
 import { Users, Heart, MessageSquare, ArrowRight, ShieldCheck } from "lucide-react";
-import { MOCK_COMMUNITY_POSTS } from "../../../../shared/fixtures/demo";
 
 export function CommunityHighlightCard() {
-  const topPost = MOCK_COMMUNITY_POSTS[0];
+  const topPost: any = null;
 
   return (
     <Card className="p-6 flex flex-col justify-between">
