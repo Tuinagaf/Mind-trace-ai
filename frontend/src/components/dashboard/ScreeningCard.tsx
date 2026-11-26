@@ -6,10 +6,9 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 import React from "react";
 import Link from "next/link";
 import { ClipboardCheck, ArrowRight, ShieldCheck, AlertTriangle } from "lucide-react";
-import { INITIAL_DASHBOARD_DATA } from "../../../../shared/fixtures/demo";
 
 export function ScreeningCard() {
-  const lastScreening = INITIAL_DASHBOARD_DATA.lastScreening;
+  const lastScreening: any = null;
 
   return (
     <Card className="p-6 flex flex-col justify-between">
