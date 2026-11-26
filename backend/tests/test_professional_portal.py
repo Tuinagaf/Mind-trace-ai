@@ -175,3 +175,15 @@ def test_professional_appointment_confirm_cancel_ownership(pro_portal_client):
     )
     assert res_other.status_code == 404
     assert res_other.json()["success"] is False
+
+
+def test_regular_user_without_consent_gets_403_without_leaking_role_or_user_id(pro_portal_client):
+    client, _pro_h, user_h, _regular_id, revoked_id, _apt_own_id, _apt_other_id = pro_portal_client
+    res = client.get(f"/api/v1/professionals/me/clients/{revoked_id}/summary", headers=user_h)
+    assert res.status_code == 403
+    body = res.json()
+    assert body["success"] is False
+    assert body["error"]["code"] == ErrorCode.AUTH_FORBIDDEN
+    serialized = json.dumps(body)
+    assert revoked_id not in serialized
+    assert "professional" not in serialized.lower()
