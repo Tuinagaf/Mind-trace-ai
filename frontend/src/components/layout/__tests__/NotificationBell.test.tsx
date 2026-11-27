@@ -5,12 +5,12 @@ import { NotificationBell } from "../NotificationBell";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
 vi.mock("@/lib/apiClient", () => ({
-  apiFetch: vi.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({
-      success: true,
-      data: { items: [], total: 0, unread_count: 0, limit: 20, offset: 0 },
-    }),
+  apiRequest: vi.fn().mockResolvedValue({
+    items: [],
+    total: 0,
+    unread_count: 0,
+    limit: 20,
+    offset: 0,
   }),
 }));
 

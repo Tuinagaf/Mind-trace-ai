@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Bell } from "lucide-react";
-import { apiFetch } from "@/lib/apiClient";
+import { apiRequest } from "@/lib/apiClient";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -23,13 +23,12 @@ export function NotificationBell() {
 
   const loadNotifications = async () => {
     try {
-      const res = await apiFetch("/api/v1/notifications?limit=20&offset=0");
-      if (!res.ok) return;
-      const body = await res.json();
-      if (body?.success && body?.data) {
-        setItems(body.data.items ?? []);
-        setUnreadCount(body.data.unread_count ?? 0);
-      }
+      const data = await apiRequest<{
+        items: NotificationItem[];
+        unread_count: number;
+      }>("/api/v1/notifications?limit=20&offset=0");
+      setItems(data.items ?? []);
+      setUnreadCount(data.unread_count ?? 0);
     } catch {
       // Bỏ qua lỗi mạng tạm thời trên chuông thông báo
     }
@@ -43,8 +42,7 @@ export function NotificationBell() {
 
   const handleMarkRead = async (id: string) => {
     try {
-      const res = await apiFetch(`/api/v1/notifications/${id}/read`, { method: "PATCH" });
-      if (!res.ok) return;
+      await apiRequest(`/api/v1/notifications/${id}/read`, { method: "PATCH" });
       setItems((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch {
