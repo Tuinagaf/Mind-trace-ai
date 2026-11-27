@@ -371,6 +371,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/community/posts"): (True, {"title": "P", "content": "C", "is_anonymous": True}),
         ("POST", "/api/v1/community/posts/{post_id}/comments"): (True, {"content": "Cmt", "is_anonymous": True}),
         ("POST", "/api/v1/community/posts/{post_id}/report"): (True, {"reason": "spam"}),
+        ("DELETE", "/api/v1/community/posts/{post_id}"): (True, None),
         ("GET", "/api/v1/professionals"): (False, None),
         ("POST", "/api/v1/professionals/appointments"): (True, {"professional_id": "pro-test-id", "scheduled_time": "2026-11-25 09:00"}),
         ("GET", "/api/v1/professionals/user/appointments"): (True, None),
@@ -397,6 +398,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     # Chạy DELETE /journals/{journal_id}, expert-consents và DELETE /auth/account cuối cùng
     tail_routes = (
         ("DELETE", "/api/v1/journals/{journal_id}"),
+        ("DELETE", "/api/v1/community/posts/{post_id}"),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"),
         ("DELETE", "/api/v1/auth/account"),
