@@ -185,6 +185,9 @@ class CommunityPostOut(BaseModel):
     likes_count: int
     comments_count: int
     created_at: datetime
+    anonymous_label: Optional[str] = None
+    content_warning: bool = False
+    support: Optional[dict] = None
 
 
 class CommentCreate(BaseModel):
