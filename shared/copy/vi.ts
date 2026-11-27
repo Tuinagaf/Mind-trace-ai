@@ -566,4 +566,11 @@ export const COPY_VI = {
     summaryTitle: "Bản tóm tắt khách hàng",
     closeBtn: "Đóng",
   },
+  notifications: {
+    bellLabel: "Thông báo",
+    title: "Thông báo",
+    markRead: "Đánh dấu đã đọc",
+    emptyTitle: "Chưa có thông báo",
+    emptyDescription: "Các cập nhật hệ thống sẽ hiển thị tại đây.",
+  },
 } as const;

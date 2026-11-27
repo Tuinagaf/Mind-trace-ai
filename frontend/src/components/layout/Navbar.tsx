@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
+import { NotificationBell } from "./NotificationBell";
 
 interface NavbarProps {
   onToggleMobileMenu?: () => void;
@@ -145,44 +146,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           </Link>
 
           {/* Notifications Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg transition-colors relative"
-            >
-              <Bell className="w-4 h-4" />
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4A6B5D] ring-2 ring-[#FFFFFF]" />
-            </button>
-
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-80 bg-[#FFFFFF] border border-[#E6E1D8] rounded-2xl shadow-card p-3 z-50">
-                <div className="flex items-center justify-between pb-2 border-b border-[#E6E1D8] mb-2">
-                  <span className="text-xs font-semibold text-[#232925]">Thông báo</span>
-                  <span className="text-[10px] text-[#4A6B5D] cursor-pointer hover:underline">Đã đọc tất cả</span>
-                </div>
-                <div className="space-y-2">
-                  {notifications.map((n) => {
-                    const Icon = n.icon;
-                    return (
-                      <div
-                        key={n.id}
-                        className="p-2.5 rounded-xl bg-[#FAF8F5] hover:bg-[#F3EFE9] border border-[#E6E1D8] transition-colors flex gap-2.5 text-left"
-                      >
-                        <div className="p-1.5 rounded-lg bg-[#FFFFFF] h-fit">
-                          <Icon className={`w-4 h-4 ${n.color}`} />
-                        </div>
-                        <div>
-                          <p className="text-xs font-medium text-[#232925]">{n.title}</p>
-                          <p className="text-[11px] text-[#646D67] mt-0.5 line-clamp-2">{n.message}</p>
-                          <span className="text-[9px] text-[#646D67] mt-1 block">{n.time}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          <NotificationBell />
 
           {/* User Avatar & Menu */}
           <Link
