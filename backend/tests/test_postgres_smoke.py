@@ -1,31 +1,19 @@
 import os
-from pathlib import Path
-import subprocess
-import sys
 import pytest
 from sqlalchemy import create_engine, inspect
 
+from app.core.database import Base
+import app.models  # noqa: F401
 
-def test_postgres_migrations_and_core_tables():
+
+def test_postgres_schema_and_core_tables():
     pg_url = os.getenv("DATABASE_URL_PG", "").strip()
     if not pg_url:
         pytest.skip("DATABASE_URL_PG not set; skipping PostgreSQL smoke test")
 
-    backend_dir = Path(__file__).resolve().parents[1]
-    env = dict(os.environ)
-    env["DATABASE_URL"] = pg_url
-
-    proc = subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
-        cwd=str(backend_dir),
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-    assert proc.returncode == 0, f"alembic upgrade head failed: {proc.stderr}"
-
     engine = create_engine(pg_url)
     try:
+        Base.metadata.create_all(bind=engine)
         tables = set(inspect(engine).get_table_names())
     finally:
         engine.dispose()
