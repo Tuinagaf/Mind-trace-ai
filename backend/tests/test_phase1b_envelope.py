@@ -317,6 +317,16 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         source="Test",
         approved_by="test",
     )
+    from app.models.system import Notification
+    db.add(
+        Notification(
+            id="notif-test-id",
+            user_id=user.id,
+            title="Cập nhật hệ thống",
+            message="Bạn có một cập nhật mới trong ứng dụng.",
+            notification_type="info",
+        )
+    )
     db.commit()
 
     # Thu thập toàn bộ route /api/v1/* từ app.openapi()["paths"]
@@ -378,6 +388,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/professionals/me/clients"): (True, None),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"): (True, {"scope": "summary_only"}),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
+        ("GET", "/api/v1/notifications"): (True, None),
+        ("PATCH", "/api/v1/notifications/{notification_id}/read"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -402,6 +414,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{professional_id}", "pro-test-id")
             .replace("{user_id}", user.id)
             .replace("{appointment_id}", "apt-test-id")
+            .replace("{notification_id}", "notif-test-id")
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
@@ -431,6 +444,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             body = res.json()
             assert body["success"] is False, f"{method} {url} missing success=false"
             assert "error" in body, f"{method} {url} missing error"
+        elif raw_path == "/api/v1/notifications/{notification_id}/read":
+            assert res.status_code in (200, 404), f"{method} {url} expected 200/404, got {res.status_code}: {res.text}"
+            body = res.json()
+            assert "success" in body, f"{method} {url} missing success"
         else:
             assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
             if res.status_code == 204:
