@@ -42,6 +42,8 @@ class UserRepository:
 
         profile = UserProfile(user_id=user.id)
         db.add(profile)
+        db.flush()
+        db.refresh(user)
 
         IdentityVaultRepository.upsert_identity(
             db=db,
