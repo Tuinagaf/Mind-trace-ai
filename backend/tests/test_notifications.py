@@ -1,6 +1,7 @@
 """Tests for in-app notifications without sensitive content."""
 
 import re
+import uuid
 
 from fastapi.testclient import TestClient
 
@@ -11,7 +12,9 @@ from app.models.system import Notification
 client = TestClient(app, raise_server_exceptions=False)
 
 
-def _register_and_login(email: str, password: str = "Passw0rd123!", full_name: str = "User Test") -> dict:
+def _register_and_login(email_prefix: str, password: str = "Passw0rd123!", full_name: str = "User Test") -> dict:
+    local = email_prefix.split("@")[0]
+    email = f"{local}_{uuid.uuid4().hex[:8]}@example.com"
     res = client.post(
         "/api/v1/auth/register",
         json={"email": email, "password": password, "full_name": full_name},

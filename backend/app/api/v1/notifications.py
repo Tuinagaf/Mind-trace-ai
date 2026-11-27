@@ -1,0 +1,68 @@
+"""API endpoints cho thông báo trong ứng dụng (in-app notifications)."""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_user
+from app.models.user import User
+from app.services.notification_service import list_notifications, mark_notification_read
+
+router = APIRouter(prefix="/notifications", tags=["Notifications"])
+
+
+def _serialize_notification(n) -> dict:
+    return {
+        "id": n.id,
+        "title": n.title,
+        "message": n.message,
+        "notification_type": n.notification_type,
+        "is_read": bool(n.is_read),
+        "created_at": n.created_at.isoformat() if n.created_at else None,
+    }
+
+
+@router.get("")
+def get_my_notifications(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Lấy danh sách thông báo của người dùng hiện tại."""
+    items, total, unread_count = list_notifications(
+        db,
+        user_id=current_user.id,
+        limit=limit,
+        offset=offset,
+    )
+    return {
+        "success": True,
+        "data": {
+            "items": [_serialize_notification(n) for n in items],
+            "total": total,
+            "unread_count": unread_count,
+            "limit": limit,
+            "offset": offset,
+        },
+    }
+
+
+@router.patch("/{notification_id}/read")
+def read_notification(
+    notification_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đánh dấu một thông báo của người dùng hiện tại là đã đọc."""
+    notif = mark_notification_read(
+        db,
+        user_id=current_user.id,
+        notification_id=notification_id,
+    )
+    if not notif:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thông báo")
+    return {
+        "success": True,
+        "data": _serialize_notification(notif),
+    }
