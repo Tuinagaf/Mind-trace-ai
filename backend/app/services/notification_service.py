@@ -1,0 +1,88 @@
+"""Service tạo và quản lý thông báo trong ứng dụng (in-app notifications).
+
+Các mẫu thông báo dưới đây là mẫu hệ thống cố định (system templates),
+không chứa nội dung nghiệp vụ nhạy cảm, PII, điểm sàng lọc, mức độ,
+nội dung nhật ký, tin nhắn chat hay lý do thu hồi quyền truy cập.
+"""
+
+from sqlalchemy.orm import Session
+
+from app.models.system import Notification
+
+# Mẫu thông báo hệ thống cố định — tuyệt đối không nội suy dữ liệu nhạy cảm.
+NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
+    "consent_revoked": (
+        "Cập nhật quyền truy cập",
+        "Quyền truy cập bản tóm tắt đã kết thúc.",
+        "info",
+    ),
+    "system_update": (
+        "Cập nhật hệ thống",
+        "Bạn có một cập nhật mới trong ứng dụng.",
+        "info",
+    ),
+}
+
+
+def create_notification_from_template(
+    db: Session,
+    *,
+    user_id: str,
+    template_key: str,
+) -> Notification:
+    """Tạo thông báo từ mẫu hệ thống cố định."""
+    if template_key not in NOTIFICATION_TEMPLATES:
+        raise ValueError(f"Unknown notification template: {template_key}")
+    title, message, notification_type = NOTIFICATION_TEMPLATES[template_key]
+    notif = Notification(
+        user_id=user_id,
+        title=title,
+        message=message,
+        notification_type=notification_type,
+    )
+    db.add(notif)
+    return notif
+
+
+def list_notifications(
+    db: Session,
+    *,
+    user_id: str,
+    limit: int = 20,
+    offset: int = 0,
+) -> tuple[list[Notification], int, int]:
+    """Lấy danh sách thông báo của user hiện tại (kèm tổng số và số chưa đọc)."""
+    base_q = db.query(Notification).filter(Notification.user_id == user_id)
+    total = base_q.count()
+    unread_count = base_q.filter(Notification.is_read.is_(False)).count()
+    items = (
+        base_q.order_by(Notification.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return items, total, unread_count
+
+
+def mark_notification_read(
+    db: Session,
+    *,
+    user_id: str,
+    notification_id: str,
+) -> Notification | None:
+    """Đánh dấu đã đọc nếu thông báo thuộc về user hiện tại."""
+    notif = (
+        db.query(Notification)
+        .filter(
+            Notification.id == notification_id,
+            Notification.user_id == user_id,
+        )
+        .first()
+    )
+    if not notif:
+        return None
+    if not notif.is_read:
+        notif.is_read = True
+        db.commit()
+        db.refresh(notif)
+    return notif

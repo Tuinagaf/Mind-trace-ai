@@ -92,7 +92,7 @@ def revoke_expert_consent(
     from app.models.base import utc_now
     from app.models.privacy import ExpertConsent
     from app.models.professional import Professional
-    from app.models.system import Notification
+    from app.services.notification_service import create_notification_from_template
 
     active = (
         db.query(ExpertConsent)
@@ -108,12 +108,10 @@ def revoke_expert_consent(
         c.revoked_at = now
     pro = db.query(Professional).filter(Professional.id == professional_id).first()
     if pro:
-        db.add(
-            Notification(
-                user_id=pro.user_id,
-                title="Cập nhật quyền truy cập",
-                message="Quyền truy cập bản tóm tắt đã kết thúc.",
-            )
+        create_notification_from_template(
+            db,
+            user_id=pro.user_id,
+            template_key="consent_revoked",
         )
     db.commit()
     return {"success": True, "data": {"professional_id": professional_id, "revoked": True}}
