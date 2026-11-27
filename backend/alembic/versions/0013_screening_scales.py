@@ -33,8 +33,11 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_screening_scales_code_status", "screening_scales", ["scale_code", "status"])
-    with op.batch_alter_table("screening_results") as batch_op:
-        batch_op.add_column(sa.Column("scale_version_id", sa.String(), nullable=True))
+    bind = op.get_bind()
+    cols = {c["name"] for c in sa.inspect(bind).get_columns("screening_results")}
+    if "scale_version_id" not in cols:
+        with op.batch_alter_table("screening_results") as batch_op:
+            batch_op.add_column(sa.Column("scale_version_id", sa.String(), nullable=True))
 
 
 def downgrade() -> None:

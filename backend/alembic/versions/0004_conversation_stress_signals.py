@@ -32,7 +32,7 @@ def upgrade() -> None:
             sa.Column("model_version", sa.String(50), nullable=False),
             sa.Column("prompt_version", sa.String(50), nullable=False),
             sa.Column("input_hash", sa.String(64), nullable=False),
-            sa.Column("is_crisis_flagged", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+            sa.Column("is_crisis_flagged", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
             sa.CheckConstraint("phase IN ('before', 'after')", name="ck_conv_stress_phase"),
             sa.CheckConstraint(

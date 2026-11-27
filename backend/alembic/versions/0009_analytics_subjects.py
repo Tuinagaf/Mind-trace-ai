@@ -20,6 +20,11 @@ def upgrade() -> None:
     bind = op.get_bind()
     insp = sa.inspect(bind)
     if "analytics_subjects" not in insp.get_table_names():
+        hex_check = (
+            "length(subject_id) = 64 AND subject_id NOT GLOB '*[^0-9a-f]*'"
+            if bind.dialect.name == "sqlite"
+            else "subject_id ~ '^[0-9a-f]{64}$'"
+        )
         op.create_table(
             "analytics_subjects",
             sa.Column("subject_id", sa.String(64), primary_key=True),
@@ -32,13 +37,14 @@ def upgrade() -> None:
             sa.Column("policy_version", sa.String(32), nullable=True),
             sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
             sa.CheckConstraint(
-                "length(subject_id) = 64 AND subject_id NOT GLOB '*[^0-9a-f]*'",
+                hex_check,
                 name="ck_analytics_subjects_subject_id_hex64",
             ),
         )
+    view_prefix = "CREATE VIEW IF NOT EXISTS" if bind.dialect.name == "sqlite" else "CREATE OR REPLACE VIEW"
     op.execute(
-        """
-        CREATE VIEW IF NOT EXISTS analytics_summary_by_band AS
+        f"""
+        {view_prefix} analytics_summary_by_band AS
         SELECT
             age_band,
             province,

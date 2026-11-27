@@ -24,7 +24,7 @@ def upgrade() -> None:
         sa.Column("provider", sa.String(length=120), nullable=False, server_default=""),
         sa.Column("verified_source", sa.String(length=255), nullable=False, server_default=""),
         sa.Column("verified_on", sa.String(length=32), nullable=False, server_default=""),
-        sa.Column("published", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        sa.Column("published", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
