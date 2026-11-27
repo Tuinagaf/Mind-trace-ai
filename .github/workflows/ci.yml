@@ -49,6 +49,11 @@ jobs:
       - name: Install dependencies
         working-directory: backend
         run: pip install -r requirements.txt
+      - name: Initialize and migrate PostgreSQL schema
+        working-directory: backend
+        run: |
+          python -c "from app.core.database import Base, engine; import app.models; Base.metadata.create_all(bind=engine)"
+          alembic stamp head
       - name: Run pytest on PostgreSQL
         working-directory: backend
         run: pytest -q
