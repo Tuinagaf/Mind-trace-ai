@@ -35,6 +35,7 @@ describe("AuthContext 1C-a cookie refresh & in-memory token", () => {
   });
 
   it("authenticates on mount via /auth/refresh + /auth/me when refresh cookie is valid", async () => {
+    document.cookie = "session_hint=1";
     const fetchMock = vi.fn(async (url: string) => {
       if (url === "/api/v1/auth/refresh") {
         return {
@@ -80,6 +81,7 @@ describe("AuthContext 1C-a cookie refresh & in-memory token", () => {
   });
 
   it("transitions to unauthenticated on mount when /auth/refresh fails (no cookie)", async () => {
+    document.cookie = "session_hint=1";
     const fetchMock = vi.fn(async (url: string) => {
       if (url === "/api/v1/auth/refresh") {
         return {
