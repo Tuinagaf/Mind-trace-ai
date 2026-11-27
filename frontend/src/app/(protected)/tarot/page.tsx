@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
@@ -146,13 +147,17 @@ export default function TarotPage() {
 
                 {/* Card visual */}
                 <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-[0_0_25px_rgba(255,203,36,0.25)] relative group">
-                  <img
-                    src={item.card.imageUrl}
-                    alt={item.card.nameVi}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {item.card?.imageUrl ? (
+                    <img
+                      src={item.card?.imageUrl}
+                      alt={item.card?.nameVi ?? ""}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <EmptyState title={COPY_VI.tarot.s1} />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-[#232925]">{item.card.nameEn}</span>
+                    <span className="text-xs font-bold text-[#232925]">{item.card?.nameEn ?? ""}</span>
                   </div>
                 </div>
 
