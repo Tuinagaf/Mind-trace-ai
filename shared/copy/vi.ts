@@ -333,6 +333,11 @@ export const COPY_VI = {
     s35: "Nội dung spam hoặc quảng cáo thương mại trái phép",
     s36: "Hủy",
     s37: "Gửi báo cáo",
+    emptyTitle: "Chưa có bài viết nào",
+    emptyDescription: "Hãy là người đầu tiên chia sẻ câu chuyện tích cực.",
+    contentWarningTitle: "Nội dung có thể nhạy cảm",
+    viewContentBtn: "Xem nội dung",
+    anonymousCheckbox: "Đăng ẩn danh",
   },
   experts: {
     s1: "DANH BẠ CHUYÊN GIA TÂM LÝ & SỨC KHỎE TINH THẦN",
