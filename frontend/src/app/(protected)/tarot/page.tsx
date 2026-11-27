@@ -162,13 +162,13 @@ export default function TarotPage() {
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-[#232925]">{item.card.nameVi}</h3>
-                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card.element}</p>
+                  <h3 className="text-sm font-bold text-[#232925]">{item.card?.nameVi ?? ""}</h3>
+                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card?.element ?? ""}</p>
                 </div>
 
                 {/* Keywords */}
                 <div className="flex flex-wrap justify-center gap-1">
-                  {item.card.keywords.map((kw, i) => (
+                  {(item.card?.keywords ?? []).map((kw, i) => (
                     <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[var(--border-strong)]">
                       {kw}
                     </span>
@@ -178,10 +178,10 @@ export default function TarotPage() {
                 {/* Interpretation */}
                 <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[var(--border-strong)]">
                   <p className="text-[11px] text-[#232925] leading-relaxed">
-                    <strong>{COPY_VI.tarot.s24}</strong> {item.card.meaningUpright}
+                    <strong>{COPY_VI.tarot.s24}</strong> {item.card?.meaningUpright ?? ""}
                   </p>
                   <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[var(--sage-800)] leading-relaxed">
-                    💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card.reflectionPrompt}"
+                    💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card?.reflectionPrompt ?? ""}"
                   </div>
                 </div>
               </div>

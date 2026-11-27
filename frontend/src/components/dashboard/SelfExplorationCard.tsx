@@ -42,9 +42,9 @@ export function SelfExplorationCard() {
             <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase tracking-wider block">
               {COPY_VI.dashboard.selfTodayCard}
             </span>
-            <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard.nameVi}</h4>
+            <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard?.nameVi ?? ""}</h4>
             <p className="text-[10px] text-[#646D67] line-clamp-2 mt-1 leading-relaxed">
-              "{dailyCard.reflectionPrompt}"
+              {dailyCard?.reflectionPrompt ? `"${dailyCard?.reflectionPrompt}"` : ""}
             </p>
           </div>
         </div>
