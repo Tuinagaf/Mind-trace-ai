@@ -64,6 +64,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let isMounted = true;
+    const hasSessionHint =
+      typeof document !== "undefined" &&
+      document.cookie.split(";").some((c) => c.trim().startsWith("session_hint="));
+    if (!hasSessionHint) {
+      setInMemoryAccessToken(null);
+      setUser(null);
+      setAccessToken(null);
+      setStatus("unauthenticated");
+      return () => {
+        isMounted = false;
+      };
+    }
     async function restoreSession() {
       try {
         const refreshPromise = apiClient.post<{ access_token: string }>("/auth/refresh");
