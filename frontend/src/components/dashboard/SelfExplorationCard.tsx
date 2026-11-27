@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 import React from "react";
@@ -31,15 +32,19 @@ export function SelfExplorationCard() {
         {/* Daily Card Preview */}
         <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#211B38] to-[#090813] border border-[#C98A6B]/30 mb-4 flex items-center gap-3.5">
           <div className="w-14 h-20 rounded-lg overflow-hidden border border-[#C98A6B]/50 flex-shrink-0 shadow-[0_0_12px_rgba(255,203,36,0.2)]">
-            <img src={dailyCard.imageUrl} alt={dailyCard.nameVi} className="w-full h-full object-cover" />
+            {dailyCard?.imageUrl ? (
+              <img src={dailyCard?.imageUrl} alt={dailyCard?.nameVi ?? ""} className="w-full h-full object-cover" />
+            ) : (
+              <EmptyState title={COPY_VI.dashboard.selfTodayCard} />
+            )}
           </div>
           <div className="min-w-0">
             <span className="text-[10px] text-[#9A5D3F] font-semibold uppercase tracking-wider block">
               {COPY_VI.dashboard.selfTodayCard}
             </span>
-            <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard.nameVi}</h4>
+            <h4 className="text-xs font-bold text-[#232925] truncate">{dailyCard?.nameVi ?? ""}</h4>
             <p className="text-[10px] text-[#646D67] line-clamp-2 mt-1 leading-relaxed">
-              "{dailyCard.reflectionPrompt}"
+              {dailyCard?.reflectionPrompt ? `"${dailyCard?.reflectionPrompt}"` : ""}
             </p>
           </div>
         </div>

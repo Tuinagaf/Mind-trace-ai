@@ -83,6 +83,21 @@ def test_app_config_db_error_returns_fallback_115():
             assert "115" in numbers
 
 
+def test_app_config_no_published_contacts_returns_fallback_115():
+    with patch(
+        "app.api.v1.app.get_published_support_contacts",
+        return_value=[],
+    ):
+        with TestClient(app) as client:
+            res = client.get("/api/v1/app/config")
+            assert res.status_code == 200
+            data = res.json()["data"]
+            assert data["hotlines_verified"] is False
+            assert data["is_fallback"] is True
+            numbers = [h["number"] for h in data["crisis_hotlines"]]
+            assert "115" in numbers
+
+
 def test_screening_text_has_no_hardcoded_hotline_numbers():
     from app.services.screening_service import ScreeningService
 

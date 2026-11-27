@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
@@ -146,24 +147,28 @@ export default function TarotPage() {
 
                 {/* Card visual */}
                 <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-[0_0_25px_rgba(255,203,36,0.25)] relative group">
-                  <img
-                    src={item.card.imageUrl}
-                    alt={item.card.nameVi}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+                  {item.card?.imageUrl ? (
+                    <img
+                      src={item.card?.imageUrl}
+                      alt={item.card?.nameVi ?? ""}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <EmptyState title={COPY_VI.tarot.s1} />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-[#232925]">{item.card.nameEn}</span>
+                    <span className="text-xs font-bold text-[#232925]">{item.card?.nameEn ?? ""}</span>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-[#232925]">{item.card.nameVi}</h3>
-                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card.element}</p>
+                  <h3 className="text-sm font-bold text-[#232925]">{item.card?.nameVi ?? ""}</h3>
+                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card?.element ?? ""}</p>
                 </div>
 
                 {/* Keywords */}
                 <div className="flex flex-wrap justify-center gap-1">
-                  {item.card.keywords.map((kw, i) => (
+                  {(item.card?.keywords ?? []).map((kw, i) => (
                     <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[var(--border-strong)]">
                       {kw}
                     </span>
@@ -173,10 +178,10 @@ export default function TarotPage() {
                 {/* Interpretation */}
                 <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[var(--border-strong)]">
                   <p className="text-[11px] text-[#232925] leading-relaxed">
-                    <strong>{COPY_VI.tarot.s24}</strong> {item.card.meaningUpright}
+                    <strong>{COPY_VI.tarot.s24}</strong> {item.card?.meaningUpright ?? ""}
                   </p>
                   <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[var(--sage-800)] leading-relaxed">
-                    💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card.reflectionPrompt}"
+                    💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card?.reflectionPrompt ?? ""}"
                   </div>
                 </div>
               </div>

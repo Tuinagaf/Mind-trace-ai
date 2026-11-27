@@ -20,6 +20,9 @@ def get_app_config(db: Session = Depends(get_db)):
         contacts = get_published_support_contacts(db)
         if settings.HOTLINES_VERIFIED:
             hotlines = [{"label_vi": c.label, "number": c.phone} for c in contacts]
+        if not hotlines:
+            is_fallback = True
+            hotlines = [settings.EMERGENCY_FALLBACK_HOTLINE]
     except Exception:
         is_fallback = True
         hotlines = [settings.EMERGENCY_FALLBACK_HOTLINE]
