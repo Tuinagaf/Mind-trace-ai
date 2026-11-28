@@ -468,6 +468,12 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("PATCH", "/api/v1/chat/memory/{memory_id}"): (True, {"content": "Mục ghi nhớ đã sửa"}),
         ("DELETE", "/api/v1/chat/memory/{memory_id}"): (True, None),
         ("DELETE", "/api/v1/chat/memory"): (True, None),
+        ("POST", "/api/v1/chat/screening/sessions"): (True, None),
+        ("POST", "/api/v1/chat/screening/sessions/{session_id}/answer"): (
+            True,
+            {"item_code": "sleep", "option_code": "never"},
+        ),
+        ("GET", "/api/v1/chat/screening/sessions/{session_id}/result"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -478,6 +484,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/chat/memory"),
         ("POST", "/api/v1/chat/sessions/{session_id}/close"),
         ("DELETE", "/api/v1/chat/sessions/{session_id}"),
+        ("POST", "/api/v1/chat/screening/sessions"),
         ("DELETE", "/api/v1/notifications/{notification_id}"),
         ("DELETE", "/api/v1/journals/{journal_id}"),
         ("DELETE", "/api/v1/community/posts/{post_id}"),
@@ -552,6 +559,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/notifications/{notification_id}",
             "/api/v1/professionals/register",
             "/api/v1/professionals/me/appeal",
+            "/api/v1/chat/screening/sessions/{session_id}/answer",
+            "/api/v1/chat/screening/sessions/{session_id}/result",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()
