@@ -269,3 +269,30 @@ def test_reactions_toggle_saves_nested_comments_sort_and_fixed_notification():
         ).status_code
         == 409
     )
+
+
+def test_list_posts_likes_count_reflects_total_reactions():
+    """Bật reaction 'empathy' và 'listen' trên một bài; GET danh sách trả likes_count = 2 (tổng reaction), không phụ thuộc cột cũ."""
+    _u1, h1 = _make_user("comm_lc_a")
+    _u2, h2 = _make_user("comm_lc_b")
+
+    res = client.post(
+        "/api/v1/community/posts",
+        headers=h1,
+        json={"title": "Đếm tổng phản ứng", "topic_code": "healing", "content": "Nội dung kiểm tra likes_count động."},
+    )
+    assert res.status_code == 201, res.text
+    post_id = res.json()["data"]["id"]
+
+    # Bật reaction empathy và listen
+    r1 = client.post(f"/api/v1/community/posts/{post_id}/reactions", headers=h2, json={"kind": "empathy"})
+    assert r1.status_code == 200 and r1.json()["data"]["active"] is True
+    r2 = client.post(f"/api/v1/community/posts/{post_id}/reactions", headers=h2, json={"kind": "listen"})
+    assert r2.status_code == 200 and r2.json()["data"]["active"] is True
+
+    # GET danh sách bài trả likes_count = 2 (tổng reaction)
+    listing = client.get("/api/v1/community/posts?topic=healing&limit=50", headers=h1)
+    assert listing.status_code == 200, listing.text
+    matches = [p for p in listing.json()["data"] if p["id"] == post_id]
+    assert len(matches) == 1
+    assert matches[0]["likes_count"] == 2
