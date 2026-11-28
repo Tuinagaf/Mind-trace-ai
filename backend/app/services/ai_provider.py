@@ -1,0 +1,245 @@
+"""AI provider abstraction (MockProvider default + gated GeminiProvider with 429 key rotation)."""
+
+from abc import ABC, abstractmethod
+import logging
+import threading
+import time
+from typing import Dict, List, Optional, Sequence, Tuple
+
+import httpx
+
+from app.core.config import settings
+from app.services.crisis_service import CrisisService
+
+logger = logging.getLogger(__name__)
+
+COUNSEL_SYSTEM_PROMPT = (
+    "Bạn là trợ lý AI tâm sự và lắng nghe thấu cảm bằng tiếng Việt. "
+    "Nguyên tắc bắt buộc: không chẩn đoán, không gọi tên bệnh lý, không kê đơn hay tư vấn dùng thuốc. "
+    "Chỉ lắng nghe, phản hồi nhẹ nhàng, và gợi ý hoạt động thư giãn nhẹ (như hít thở sâu, nghỉ ngơi, viết nhật ký). "
+    "Khi người dùng có dấu hiệu nguy hiểm hoặc tự làm hại, hãy ưu tiên phản hồi an toàn và cung cấp đường dây hỗ trợ khẩn cấp."
+)
+
+_SAFE_FALLBACK_REPLY = (
+    "Mình đang ở đây lắng nghe bạn. Hiện tại hệ thống đang phản hồi ở chế độ an toàn, "
+    "bạn có thể thử hít thở chậm vài nhịp hoặc nghỉ ngơi một chút nhé."
+)
+
+
+def _crisis_reply_text(user_message: str) -> str | None:
+    has_signal, contacts = CrisisService.detect_crisis_signal(user_message)
+    if not has_signal:
+        return None
+    phone = contacts.get("phone") or settings.EMERGENCY_AMBULANCE_PHONE
+    emergency = contacts.get("emergency_phone") or settings.EMERGENCY_AMBULANCE_PHONE
+    return (
+        f"{contacts['message']} "
+        f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
+    )
+
+
+class AIProvider(ABC):
+    @abstractmethod
+    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+        """Sinh phản hồi văn bản từ system_prompt, ngữ cảnh và tin nhắn người dùng."""
+
+
+class MockProvider(AIProvider):
+    """Provider mặc định deterministic, không gọi mạng."""
+
+    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+        crisis_text = _crisis_reply_text(user_message)
+        if crisis_text is not None:
+            return crisis_text
+        return (
+            "Cảm ơn bạn đã chia sẻ. Mình đang lắng nghe và đồng hành cùng bạn — "
+            "bạn có thể thử hít thở chậm vài nhịp hoặc kể thêm điều khiến bạn bận tâm lúc này nhé."
+        )
+
+
+class GeminiKeyPool:
+    """Quản lý xoay vòng danh sách khóa Gemini (thread-safe, cooldown khi gặp 429, không log giá trị khóa)."""
+
+    def __init__(self, api_keys: Sequence[str], cooldown_seconds: int = 60) -> None:
+        self._keys: List[str] = [k.strip() for k in api_keys if k and k.strip()]
+        self._cooldown_seconds = max(1, int(cooldown_seconds))
+        self._cooldown_until: Dict[int, float] = {}
+        self._cursor: int = 0
+        self._lock = threading.Lock()
+
+    @property
+    def size(self) -> int:
+        return len(self._keys)
+
+    def available_candidates(self) -> List[Tuple[int, str]]:
+        """Trả danh sách (index, key) đang sẵn sàng theo thứ tự xoay vòng từ vị trí hiện tại."""
+        now = time.monotonic()
+        with self._lock:
+            n = len(self._keys)
+            if n == 0:
+                return []
+            start = self._cursor % n
+            candidates: List[Tuple[int, str]] = []
+            for offset in range(n):
+                idx = (start + offset) % n
+                if self._cooldown_until.get(idx, 0.0) <= now:
+                    candidates.append((idx, self._keys[idx]))
+            return candidates
+
+    def mark_success(self, idx: int) -> None:
+        with self._lock:
+            self._cursor = idx
+
+    def mark_rate_limited(self, idx: int) -> None:
+        now = time.monotonic()
+        with self._lock:
+            self._cooldown_until[idx] = now + self._cooldown_seconds
+            if self._keys:
+                self._cursor = (idx + 1) % len(self._keys)
+
+
+class GeminiProvider(AIProvider):
+    """Provider gọi Gemini REST qua httpx (timeout 20s, xoay vòng khóa khi gặp 429, không log key/nội dung)."""
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        *,
+        api_keys: Optional[Sequence[str]] = None,
+        model: str,
+        base_url: str,
+        read_timeout: float = 20.0,
+        cooldown_seconds: int = 60,
+    ) -> None:
+        keys: List[str] = []
+        if api_keys:
+            keys.extend([k for k in api_keys if k and k.strip()])
+        if api_key and api_key.strip() and api_key.strip() not in keys:
+            keys.append(api_key.strip())
+        self._pool = GeminiKeyPool(keys, cooldown_seconds=cooldown_seconds)
+        self._model = model
+        self._base_url = base_url.rstrip("/")
+        self._read_timeout = read_timeout
+
+    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+        crisis_text = _crisis_reply_text(user_message)
+        if crisis_text is not None:
+            return crisis_text
+
+        candidates = self._pool.available_candidates()
+        if not candidates:
+            logger.warning(
+                "All %d Gemini API keys are in rate-limit cooldown; returning safe fallback.",
+                self._pool.size,
+            )
+            return _SAFE_FALLBACK_REPLY
+
+        url = f"{self._base_url}/models/{self._model}:generateContent"
+        combined_user_text = f"{context}\n\n[Tin nhắn mới]\n{user_message}" if context else user_message
+        body = {
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": combined_user_text}]}],
+            "generationConfig": {"maxOutputTokens": settings.GEMINI_MAX_OUTPUT_TOKENS},
+        }
+        timeout = httpx.Timeout(
+            connect=settings.GEMINI_CONNECT_TIMEOUT,
+            read=self._read_timeout,
+            write=10.0,
+            pool=5.0,
+        )
+
+        with httpx.Client(timeout=timeout) as http_client:
+            for idx, key in candidates:
+                try:
+                    resp = http_client.post(
+                        url,
+                        headers={
+                            "Content-Type": "application/json",
+                            "x-goog-api-key": key,
+                        },
+                        json=body,
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "GeminiProvider request failed on key_index=%d exc_type=%s; returning safe fallback.",
+                        idx,
+                        type(exc).__name__,
+                    )
+                    return _SAFE_FALLBACK_REPLY
+
+                if resp.status_code == 429:
+                    self._pool.mark_rate_limited(idx)
+                    logger.warning(
+                        "GeminiProvider key_index=%d hit 429 quota limit; rotating to next key.",
+                        idx,
+                    )
+                    continue
+
+                if resp.status_code != 200:
+                    logger.warning(
+                        "GeminiProvider non-200 status=%s on key_index=%d; returning safe fallback.",
+                        resp.status_code,
+                        idx,
+                    )
+                    return _SAFE_FALLBACK_REPLY
+
+                self._pool.mark_success(idx)
+                logger.info("provider=gemini key_index=%d status=200", idx + 1)
+                data = resp.json()
+                candidates_out = data.get("candidates") or []
+                if candidates_out:
+                    parts = (candidates_out[0].get("content") or {}).get("parts") or []
+                    text = "".join(str(p.get("text", "")) for p in parts).strip()
+                    if text:
+                        return text
+                return _SAFE_FALLBACK_REPLY
+
+        logger.warning(
+            "All %d Gemini API keys exhausted with 429; returning safe fallback.",
+            self._pool.size,
+        )
+        return _SAFE_FALLBACK_REPLY
+
+
+_CACHED_PROVIDER_SIGNATURE: Optional[Tuple[Tuple[str, ...], str, str, float, int]] = None
+_CACHED_GEMINI_PROVIDER: Optional[GeminiProvider] = None
+
+
+def get_ai_provider() -> AIProvider:
+    """Chọn GeminiProvider chỉ khi đủ cả 3 điều kiện; thiếu bất kỳ điều kiện nào thì fallback MockProvider."""
+    global _CACHED_PROVIDER_SIGNATURE, _CACHED_GEMINI_PROVIDER
+
+    provider_is_gemini = (settings.AI_PROVIDER or "").strip().lower() == "gemini"
+    enabled = bool(settings.GEMINI_ENABLED)
+    d04_approved = bool(settings.GEMINI_D04_APPROVED)
+    keys = settings.get_gemini_api_keys()
+    has_key = len(keys) > 0
+
+    if provider_is_gemini and enabled and d04_approved and has_key:
+        sig = (
+            tuple(keys),
+            settings.GEMINI_MODEL,
+            settings.GEMINI_API_BASE_URL,
+            float(settings.GEMINI_READ_TIMEOUT),
+            int(settings.GEMINI_KEY_COOLDOWN_SECONDS),
+        )
+        if _CACHED_GEMINI_PROVIDER is None or _CACHED_PROVIDER_SIGNATURE != sig:
+            _CACHED_GEMINI_PROVIDER = GeminiProvider(
+                api_keys=keys,
+                model=settings.GEMINI_MODEL,
+                base_url=settings.GEMINI_API_BASE_URL,
+                read_timeout=settings.GEMINI_READ_TIMEOUT,
+                cooldown_seconds=settings.GEMINI_KEY_COOLDOWN_SECONDS,
+            )
+            _CACHED_PROVIDER_SIGNATURE = sig
+        return _CACHED_GEMINI_PROVIDER
+
+    if provider_is_gemini or enabled:
+        logger.warning(
+            "GeminiProvider not selected (provider_is_gemini=%s, enabled=%s, d04_approved=%s, key_count=%d); using MockProvider.",
+            provider_is_gemini,
+            enabled,
+            d04_approved,
+            len(keys),
+        )
+    return MockProvider()
