@@ -320,7 +320,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     )
     from app.models.system import Notification
     from app.models.models import Appointment
-    from app.models.companion import ChatSession, Conversation
+    from app.models.companion import ChatSession, Conversation, UserMemory
     db.add(
         Notification(
             id="notif-test-id",
@@ -328,6 +328,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             title="Cập nhật hệ thống",
             message="Bạn có một cập nhật mới trong ứng dụng.",
             notification_type="info",
+        )
+    )
+    db.add(
+        UserMemory(
+            id="mem-test-id",
+            user_id=user.id,
+            content=encrypt_field("Ghi nhớ kiểm thử envelope"),
         )
     )
     db.add(
@@ -456,12 +463,19 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/chat/sessions/{session_id}/close"): (True, None),
         ("DELETE", "/api/v1/chat/sessions/{session_id}"): (True, None),
         ("GET", "/api/v1/chat/mood"): (True, None),
+        ("GET", "/api/v1/chat/memory"): (True, None),
+        ("POST", "/api/v1/chat/memory"): (True, {"content": "Mục ghi nhớ kiểm thử"}),
+        ("PATCH", "/api/v1/chat/memory/{memory_id}"): (True, {"content": "Mục ghi nhớ đã sửa"}),
+        ("DELETE", "/api/v1/chat/memory/{memory_id}"): (True, None),
+        ("DELETE", "/api/v1/chat/memory"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
 
     # Chạy DELETE /journals/{journal_id}, expert-consents, chat/sessions close+delete và DELETE /auth/account cuối cùng
     tail_routes = (
+        ("DELETE", "/api/v1/chat/memory/{memory_id}"),
+        ("DELETE", "/api/v1/chat/memory"),
         ("POST", "/api/v1/chat/sessions/{session_id}/close"),
         ("DELETE", "/api/v1/chat/sessions/{session_id}"),
         ("DELETE", "/api/v1/notifications/{notification_id}"),
@@ -489,9 +503,12 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{appointment_id}", "apt-test-id")
             .replace("{notification_id}", "notif-test-id")
             .replace("{session_id}", "sess-test-id")
+            .replace("{memory_id}", "mem-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
+        elif method == "DELETE" and raw_path == "/api/v1/chat/memory":
+            url = f"{url}?confirm=true"
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
             req_headers["X-CSRF-Token"] = client.cookies.get("csrf_token")
