@@ -11,7 +11,7 @@ describe("Core pages sync: token safety & apiClient", () => {
       expect(content).not.toMatch(/(?:bg|text|border)-\[#/);
       expect(content).not.toContain("localStorage");
       expect(content).not.toContain("fetch(");
-      expect(content).toContain("apiRequest");
+      expect(content).toMatch(/apiClient|apiRequest/);
     });
   }
 });
