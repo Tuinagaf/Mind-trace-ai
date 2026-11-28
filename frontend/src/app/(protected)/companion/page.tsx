@@ -170,9 +170,9 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
   };
 
   return (
-    <div className="space-y-4 max-w-4xl mx-auto pb-12 flex flex-col h-[calc(100vh-8rem)]">
+    <div className="space-y-4 max-w-6xl mx-auto pb-6 flex flex-col h-[calc(100vh-8rem)]">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border transition-colors">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow flex items-center justify-center">
             <div className="w-full h-full bg-canvas rounded-xl flex items-center justify-center">
