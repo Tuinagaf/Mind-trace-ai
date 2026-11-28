@@ -1,0 +1,770 @@
+"""Service quản lý slot 30 phút, đặt lịch liên tiếp, duyệt/từ chối, chia sẻ hồ sơ và tin nhắn mã hóa trong lịch."""
+
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from typing import Dict, List, Optional
+
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.encryption import decrypt_field, encrypt_field
+from app.core.exceptions import AppException, ErrorCode
+from app.models.professional import Appointment, ExpertAppointmentMessage, ExpertSlot, Professional
+from app.models.user import User
+from app.services.notification_service import create_notification_from_template
+
+MAX_CONSECUTIVE_SLOTS = 8  # 8 * 30 phút = 4 giờ
+SLOT_DURATION_MINUTES = 30
+DIRECTORY_WINDOW_DAYS = 14
+VALID_FORMATS = frozenset({"online", "offline"})
+ACTIVE_MESSAGE_STATUSES = frozenset({"requested", "accepted"})
+
+
+def _to_utc(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _normalize_dt_for_cmp(dt: datetime) -> datetime:
+    """So sánh an toàn giữa datetime từ SQLite (naive) và PostgreSQL (tz-aware)."""
+    return _to_utc(dt)
+
+
+def parse_hourly_rate_vnd(raw_rate: Optional[str]) -> int:
+    """Chuyển chuỗi giá theo giờ sang số nguyên VND (ví dụ '500k' -> 500000, '600.000 VND' -> 600000)."""
+    if not raw_rate:
+        return 0
+    s = raw_rate.strip().lower()
+    # Dạng '500k' hoặc '1.5m'
+    m_k = re.search(r"(\d+(?:[.,]\d+)?)\s*k\b", s)
+    if m_k:
+        val = float(m_k.group(1).replace(",", "."))
+        return int(round(val * 1000))
+    m_m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:m|tr|triệu)\b", s)
+    if m_m:
+        val = float(m_m.group(1).replace(",", "."))
+        return int(round(val * 1_000_000))
+    digits = re.sub(r"[^\d]", "", s)
+    if digits:
+        return int(digits)
+    return 0
+
+
+def _serialize_slot(slot: ExpertSlot) -> dict:
+    return {
+        "id": slot.id,
+        "professional_id": slot.professional_id,
+        "starts_at": _to_utc(slot.starts_at).isoformat(),
+        "duration_minutes": slot.duration_minutes,
+        "status": slot.status,
+        "created_at": _to_utc(slot.created_at).isoformat() if slot.created_at else None,
+    }
+
+
+def _release_appointment_slots(db: Session, apt: Appointment) -> None:
+    """Trả toàn bộ slot gắn với lịch hẹn về trạng thái open."""
+    slots = db.query(ExpertSlot).filter(ExpertSlot.appointment_id == apt.id).all()
+    seen_ids = set()
+    for s in slots:
+        s.status = "open"
+        s.appointment_id = None
+        seen_ids.add(s.id)
+    if apt.slot_id and apt.slot_id not in seen_ids:
+        primary = db.query(ExpertSlot).filter(ExpertSlot.id == apt.slot_id).first()
+        if primary is not None:
+            primary.status = "open"
+            primary.appointment_id = None
+
+
+def _serialize_appointment_for_user(apt: Appointment, pro: Optional[Professional]) -> dict:
+    return {
+        "id": apt.id,
+        "professional_id": apt.professional_id,
+        "professional_title": pro.title if pro else "Chuyên gia",
+        "slot_id": apt.slot_id,
+        "scheduled_at": _to_utc(apt.scheduled_at).isoformat() if apt.scheduled_at else None,
+        "scheduled_time": apt.scheduled_time,
+        "format": apt.format,
+        "status": apt.status,
+        "notes": apt.notes,
+        "price_total": apt.price_total,
+        "location_text": apt.location_text,
+        "decline_reason": apt.decline_reason,
+        "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
+        "agreed_share": bool(apt.agreed_share),
+        "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
+        "created_at": _to_utc(apt.created_at).isoformat() if apt.created_at else None,
+    }
+
+
+def _serialize_appointment_for_pro(apt: Appointment) -> dict:
+    return {
+        "id": apt.id,
+        "user_id": apt.user_id,
+        "slot_id": apt.slot_id,
+        "scheduled_at": _to_utc(apt.scheduled_at).isoformat() if apt.scheduled_at else None,
+        "scheduled_time": apt.scheduled_time,
+        "format": apt.format,
+        "status": apt.status,
+        "notes": apt.notes,
+        "price_total": apt.price_total,
+        "location_text": apt.location_text,
+        "decline_reason": apt.decline_reason,
+        "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
+        "agreed_share": bool(apt.agreed_share),
+        "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
+        "created_at": _to_utc(apt.created_at).isoformat() if apt.created_at else None,
+    }
+
+
+class ExpertSlotService:
+    # ------------------------------------------------------------------
+    # Professional slot management
+    # ------------------------------------------------------------------
+    @staticmethod
+    def create_slots(db: Session, pro: Professional, starts_at_list: List[datetime]) -> List[dict]:
+        if not starts_at_list or len(starts_at_list) > 50:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Danh sách khung giờ phải có từ 1 đến 50 mốc.",
+            )
+
+        now = datetime.now(timezone.utc)
+        normalized: List[datetime] = []
+        seen: set[datetime] = set()
+        for raw_dt in starts_at_list:
+            dt = _to_utc(raw_dt)
+            if dt.minute not in (0, 30) or dt.second != 0 or dt.microsecond != 0:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Mốc bắt đầu slot phải là bội số của 30 phút (phút 00 hoặc 30, giây 00).",
+                )
+            if dt <= now:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Không thể tạo khung giờ trong quá khứ.",
+                )
+            if dt in seen:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Danh sách có khung giờ bị trùng lặp.",
+                )
+            seen.add(dt)
+            normalized.append(dt)
+
+        existing_slots = (
+            db.query(ExpertSlot)
+            .filter(ExpertSlot.professional_id == pro.id)
+            .all()
+        )
+        existing_times = {_to_utc(s.starts_at) for s in existing_slots}
+        for dt in normalized:
+            if dt in existing_times:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Khung giờ đã tồn tại.",
+                )
+
+        created: List[ExpertSlot] = []
+        for dt in normalized:
+            slot = ExpertSlot(
+                professional_id=pro.id,
+                starts_at=dt,
+                duration_minutes=SLOT_DURATION_MINUTES,
+                status="open",
+            )
+            db.add(slot)
+            created.append(slot)
+        db.commit()
+        for s in created:
+            db.refresh(s)
+        return [_serialize_slot(s) for s in created]
+
+    @staticmethod
+    def list_my_slots(
+        db: Session,
+        pro: Professional,
+        from_dt: Optional[datetime] = None,
+        to_dt: Optional[datetime] = None,
+    ) -> List[dict]:
+        slots = (
+            db.query(ExpertSlot)
+            .filter(ExpertSlot.professional_id == pro.id)
+            .order_by(ExpertSlot.starts_at.asc())
+            .all()
+        )
+        f_utc = _to_utc(from_dt) if from_dt else None
+        t_utc = _to_utc(to_dt) if to_dt else None
+        out = []
+        for s in slots:
+            s_utc = _to_utc(s.starts_at)
+            if f_utc and s_utc < f_utc:
+                continue
+            if t_utc and s_utc > t_utc:
+                continue
+            out.append(_serialize_slot(s))
+        return out
+
+    @staticmethod
+    def delete_my_slot(db: Session, pro: Professional, slot_id: str) -> dict:
+        slot = (
+            db.query(ExpertSlot)
+            .filter(ExpertSlot.id == slot_id, ExpertSlot.professional_id == pro.id)
+            .first()
+        )
+        if not slot:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy khung giờ.",
+            )
+        if slot.status != "open":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể xóa khung giờ đang ở trạng thái open.",
+            )
+        db.delete(slot)
+        db.commit()
+        return {"id": slot_id, "deleted": True}
+
+    # ------------------------------------------------------------------
+    # Professional appointment actions
+    # ------------------------------------------------------------------
+    @staticmethod
+    def accept_appointment(
+        db: Session,
+        pro: Professional,
+        appointment_id: str,
+        *,
+        location_text: Optional[str] = None,
+        price_total: Optional[str] = None,
+    ) -> dict:
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.status != "requested":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể chấp nhận lịch hẹn đang ở trạng thái requested.",
+            )
+        loc_clean = (location_text or "").strip() if location_text is not None else ""
+        if apt.format == "offline" and not loc_clean:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Lịch hẹn trực tiếp (offline) bắt buộc có địa điểm (location_text).",
+            )
+        if len(loc_clean) > 255:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Địa điểm không được vượt quá 255 ký tự.",
+            )
+
+        apt.status = "accepted"
+        apt.confirmed_at = datetime.now(timezone.utc)
+        if loc_clean:
+            apt.location_text = loc_clean
+        if price_total is not None and str(price_total).strip():
+            apt.price_total = str(price_total).strip()[:50]
+
+        create_notification_from_template(
+            db,
+            user_id=apt.user_id,
+            template_key="appointment_accepted",
+        )
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_pro(apt)
+
+    @staticmethod
+    def decline_appointment(
+        db: Session,
+        pro: Professional,
+        appointment_id: str,
+        *,
+        reason: Optional[str] = None,
+        proposed_alt_time: Optional[datetime] = None,
+    ) -> dict:
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.status != "requested":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể từ chối lịch hẹn đang ở trạng thái requested.",
+            )
+        reason_clean = (reason or "").strip() if reason is not None else ""
+        if reason is not None and len(reason_clean) > 500:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Lý do từ chối tối đa 500 ký tự.",
+            )
+        if not reason_clean and proposed_alt_time is None:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Bắt buộc cung cấp lý do từ chối (reason) hoặc đề xuất thời gian khác (proposed_alt_time).",
+            )
+
+        apt.status = "declined"
+        apt.decline_reason = reason_clean or None
+        apt.proposed_alt_time = _to_utc(proposed_alt_time) if proposed_alt_time is not None else None
+        _release_appointment_slots(db, apt)
+
+        create_notification_from_template(
+            db,
+            user_id=apt.user_id,
+            template_key="appointment_declined",
+        )
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_pro(apt)
+
+    @staticmethod
+    def complete_appointment(db: Session, pro: Professional, appointment_id: str) -> dict:
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.status != "accepted":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted.",
+            )
+        apt.status = "completed"
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_pro(apt)
+
+    @staticmethod
+    def cancel_appointment_by_pro(db: Session, pro: Professional, appointment_id: str) -> dict:
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.status not in ("requested", "accepted"):
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Không thể hủy lịch hẹn ở trạng thái hiện tại.",
+            )
+        apt.status = "cancelled"
+        _release_appointment_slots(db, apt)
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_pro(apt)
+
+    # ------------------------------------------------------------------
+    # User-facing directory & booking
+    # ------------------------------------------------------------------
+    @staticmethod
+    def list_experts(
+        db: Session,
+        *,
+        topic: Optional[str] = None,
+        fmt: Optional[str] = None,
+        sort: str = "fit",
+    ) -> List[dict]:
+        if sort not in ("fit", "price"):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Tham số sort chỉ chấp nhận 'fit' hoặc 'price'.",
+            )
+        if fmt is not None and fmt != "" and fmt not in VALID_FORMATS:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Tham số format chỉ chấp nhận 'online' hoặc 'offline'.",
+            )
+
+        pros = (
+            db.query(Professional)
+            .filter(Professional.is_verified.is_(True))
+            .all()
+        )
+        now = datetime.now(timezone.utc)
+        window_end = now + timedelta(days=DIRECTORY_WINDOW_DAYS)
+
+        pro_ids = [p.id for p in pros]
+        slots_by_pro: Dict[str, List[dict]] = {pid: [] for pid in pro_ids}
+        if pro_ids:
+            all_open = (
+                db.query(ExpertSlot)
+                .filter(
+                    ExpertSlot.professional_id.in_(pro_ids),
+                    ExpertSlot.status == "open",
+                )
+                .order_by(ExpertSlot.starts_at.asc())
+                .all()
+            )
+            for s in all_open:
+                s_utc = _to_utc(s.starts_at)
+                if now < s_utc <= window_end:
+                    slots_by_pro[s.professional_id].append(_serialize_slot(s))
+
+        topic_norm = (topic or "").strip().lower()
+        scored = []
+        for p in pros:
+            specs = json.loads(p.specializations_json) if p.specializations_json else []
+            price_val = parse_hourly_rate_vnd(p.hourly_rate)
+            fit_score = 0
+            if topic_norm:
+                for sp in specs:
+                    if topic_norm in str(sp).lower():
+                        fit_score += 1
+            item = {
+                "id": p.id,
+                "title": p.title,
+                "bio": p.bio,
+                "hourly_rate": p.hourly_rate,
+                "hourly_rate_vnd": price_val,
+                "specializations": specs,
+                "experience_years": p.experience_years,
+                "formats": ["online", "offline"],
+                "open_slots": slots_by_pro.get(p.id, []),
+            }
+            scored.append((fit_score, price_val, p.id, item))
+
+        if sort == "price":
+            scored.sort(key=lambda x: (x[1], -x[0], x[2]))
+        else:
+            scored.sort(key=lambda x: (-x[0], x[1], x[2]))
+
+        return [row[3] for row in scored]
+
+    @staticmethod
+    def book_slots(
+        db: Session,
+        user_id: str,
+        *,
+        slot_ids: List[str],
+        fmt: str,
+        reason_topic: Optional[str] = None,
+    ) -> dict:
+        if fmt not in VALID_FORMATS:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Hình thức lịch hẹn chỉ chấp nhận 'online' hoặc 'offline'.",
+            )
+        if not slot_ids or len(slot_ids) > MAX_CONSECUTIVE_SLOTS:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Số slot đặt mỗi lần phải từ 1 đến {MAX_CONSECUTIVE_SLOTS} (tối đa 4 giờ).",
+            )
+        if len(set(slot_ids)) != len(slot_ids):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Danh sách slot_ids không được chứa phần tử trùng lặp.",
+            )
+
+        slots = db.query(ExpertSlot).filter(ExpertSlot.id.in_(slot_ids)).all()
+        if len(slots) != len(slot_ids):
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Một hoặc nhiều khung giờ không tồn tại.",
+            )
+
+        pro_ids = {s.professional_id for s in slots}
+        if len(pro_ids) != 1:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Tất cả các slot phải thuộc cùng một chuyên gia.",
+            )
+        pro_id = next(iter(pro_ids))
+        pro = db.query(Professional).filter(Professional.id == pro_id).first()
+        if not pro or not pro.is_verified:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Chuyên gia không khả dụng.",
+            )
+
+        now = datetime.now(timezone.utc)
+        slots.sort(key=lambda s: _to_utc(s.starts_at))
+        for s in slots:
+            if s.status != "open":
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Khung giờ đã được đặt hoặc không còn trống.",
+                )
+            if _to_utc(s.starts_at) <= now:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Không thể đặt khung giờ đã qua.",
+                )
+
+        # Kiểm tra liên tiếp 30 phút
+        for idx in range(len(slots) - 1):
+            diff = _to_utc(slots[idx + 1].starts_at) - _to_utc(slots[idx].starts_at)
+            if diff != timedelta(minutes=SLOT_DURATION_MINUTES):
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Các khung giờ đặt cùng một lịch phải liên tiếp nhau mỗi 30 phút.",
+                )
+
+        hourly_vnd = parse_hourly_rate_vnd(pro.hourly_rate)
+        total_vnd = (len(slots) * hourly_vnd) // 2
+        first_slot = slots[0]
+        first_dt = _to_utc(first_slot.starts_at)
+
+        apt = Appointment(
+            user_id=user_id,
+            professional_id=pro.id,
+            slot_id=first_slot.id,
+            scheduled_at=first_dt,
+            scheduled_time=first_dt.isoformat(),
+            format=fmt,
+            status="requested",
+            notes=(reason_topic or "").strip() or None,
+            price_total=str(total_vnd),
+            agreed_share=False,
+        )
+        db.add(apt)
+        db.flush()
+
+        for s in slots:
+            s.status = "booked"
+            s.appointment_id = apt.id
+
+        create_notification_from_template(
+            db,
+            user_id=pro.user_id,
+            template_key="appointment_requested",
+        )
+        db.commit()
+        db.refresh(apt)
+
+        data = _serialize_appointment_for_user(apt, pro)
+        data["slot_ids"] = [s.id for s in slots]
+        return data
+
+    @staticmethod
+    def list_user_appointments(db: Session, user_id: str) -> List[dict]:
+        apts = (
+            db.query(Appointment)
+            .options(joinedload(Appointment.professional))
+            .filter(Appointment.user_id == user_id)
+            .order_by(Appointment.created_at.desc())
+            .all()
+        )
+        return [_serialize_appointment_for_user(a, a.professional) for a in apts]
+
+    @staticmethod
+    def cancel_appointment_by_user(db: Session, user_id: str, appointment_id: str) -> dict:
+        apt = (
+            db.query(Appointment)
+            .options(joinedload(Appointment.professional))
+            .filter(Appointment.id == appointment_id, Appointment.user_id == user_id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        now = datetime.now(timezone.utc)
+        if apt.status == "requested":
+            pass
+        elif apt.status == "accepted":
+            if apt.scheduled_at is not None and _to_utc(apt.scheduled_at) <= now:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Không thể hủy lịch hẹn đã đến giờ.",
+                )
+        else:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Không thể hủy lịch hẹn ở trạng thái hiện tại.",
+            )
+
+        apt.status = "cancelled"
+        _release_appointment_slots(db, apt)
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_user(apt, apt.professional)
+
+    @staticmethod
+    def confirm_share(db: Session, user_id: str, appointment_id: str, agreed: bool) -> dict:
+        apt = (
+            db.query(Appointment)
+            .options(joinedload(Appointment.professional))
+            .filter(Appointment.id == appointment_id, Appointment.user_id == user_id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.status != "accepted":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể xác nhận chia sẻ hồ sơ khi lịch hẹn đã được chấp nhận (accepted).",
+            )
+        apt.agreed_share = bool(agreed)
+        db.commit()
+        db.refresh(apt)
+        return _serialize_appointment_for_user(apt, apt.professional)
+
+    # ------------------------------------------------------------------
+    # Encrypted in-appointment messages
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _resolve_message_participant(
+        db: Session,
+        appointment_id: str,
+        current_user: User,
+    ) -> tuple[Appointment, Professional, str]:
+        apt = (
+            db.query(Appointment)
+            .options(joinedload(Appointment.professional))
+            .filter(Appointment.id == appointment_id)
+            .first()
+        )
+        if not apt or not apt.professional:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        if apt.user_id == current_user.id:
+            return apt, apt.professional, "user"
+        if apt.professional.user_id == current_user.id:
+            return apt, apt.professional, "professional"
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy lịch hẹn.",
+        )
+
+    @staticmethod
+    def send_message(
+        db: Session,
+        appointment_id: str,
+        current_user: User,
+        content: str,
+    ) -> dict:
+        apt, pro, sender_role = ExpertSlotService._resolve_message_participant(
+            db, appointment_id, current_user
+        )
+        if apt.status not in ACTIVE_MESSAGE_STATUSES:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể nhắn tin khi lịch hẹn đang ở trạng thái requested hoặc accepted.",
+            )
+        text = (content or "").strip()
+        if not text or len(text) > 1000:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Nội dung tin nhắn phải có từ 1 đến 1000 ký tự.",
+            )
+
+        msg = ExpertAppointmentMessage(
+            appointment_id=apt.id,
+            sender_role=sender_role,
+            content=encrypt_field(text),
+        )
+        db.add(msg)
+        db.commit()
+        db.refresh(msg)
+        return {
+            "id": msg.id,
+            "appointment_id": msg.appointment_id,
+            "sender_role": msg.sender_role,
+            "sender_display_name": pro.title if msg.sender_role == "professional" else "Người dùng",
+            "content": text,
+            "created_at": _to_utc(msg.created_at).isoformat() if msg.created_at else None,
+        }
+
+    @staticmethod
+    def list_messages(
+        db: Session,
+        appointment_id: str,
+        current_user: User,
+    ) -> List[dict]:
+        apt, pro, _sender_role = ExpertSlotService._resolve_message_participant(
+            db, appointment_id, current_user
+        )
+        if apt.status not in ACTIVE_MESSAGE_STATUSES:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể xem tin nhắn khi lịch hẹn đang ở trạng thái requested hoặc accepted.",
+            )
+        rows = (
+            db.query(ExpertAppointmentMessage)
+            .filter(ExpertAppointmentMessage.appointment_id == apt.id)
+            .order_by(ExpertAppointmentMessage.created_at.asc(), ExpertAppointmentMessage.id.asc())
+            .all()
+        )
+        return [
+            {
+                "id": m.id,
+                "appointment_id": m.appointment_id,
+                "sender_role": m.sender_role,
+                "sender_display_name": pro.title if m.sender_role == "professional" else "Người dùng",
+                "content": decrypt_field(m.content) or "",
+                "created_at": _to_utc(m.created_at).isoformat() if m.created_at else None,
+            }
+            for m in rows
+        ]

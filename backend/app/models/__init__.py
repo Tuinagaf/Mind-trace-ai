@@ -28,7 +28,13 @@ from app.models.idempotency import IdempotencyKey
 from app.models.screening_scale import ScreeningScale
 from app.models.support_contact import SupportContact
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
-from app.models.professional import Appointment, Professional, ProfessionalVerification
+from app.models.professional import (
+    Appointment,
+    ExpertAppointmentMessage,
+    ExpertSlot,
+    Professional,
+    ProfessionalVerification,
+)
 from app.models.reflection import NumerologyProfile, TarotReading
 from app.models.system import AIGatewayAudit, AuditLog, Notification
 from app.models.user import (
@@ -68,6 +74,8 @@ __all__ = [
     "Professional",
     "ProfessionalVerification",
     "Appointment",
+    "ExpertSlot",
+    "ExpertAppointmentMessage",
     "ChatSession",
     "Conversation",
     "DailyMood",

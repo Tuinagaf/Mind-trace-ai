@@ -20,6 +20,7 @@ from app.api.v1.knowledge import router as knowledge_router
 from app.api.v1.notifications import router as notifications_router
 from app.api.v1.numerology import router as numerology_router
 from app.api.v1.professionals import router as professionals_router
+from app.api.v1.appointments import appointments_router, experts_router
 from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.tarot import router as tarot_router
 from app.core.config import settings
@@ -72,6 +73,8 @@ app.include_router(journals_router, prefix=settings.API_V1_STR)
 app.include_router(dashboard_router, prefix=settings.API_V1_STR)
 app.include_router(community_router, prefix=settings.API_V1_STR)
 app.include_router(professionals_router, prefix=settings.API_V1_STR)
+app.include_router(experts_router, prefix=settings.API_V1_STR)
+app.include_router(appointments_router, prefix=settings.API_V1_STR)
 app.include_router(tarot_router, prefix=settings.API_V1_STR)
 app.include_router(numerology_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)

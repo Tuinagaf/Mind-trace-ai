@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -58,12 +58,56 @@ class Appointment(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    slot_id = Column(
+        String(36),
+        ForeignKey("expert_slots.id", ondelete="SET NULL", use_alter=True, name="fk_appointments_slot_id"),
+        nullable=True,
+    )
     scheduled_time = Column(String(100), nullable=False)
     scheduled_at = Column(DateTime(timezone=True), nullable=True)  # Chuẩn hóa ISO-8601 UTC cho v1.1
     format = Column(String(50), default="online_video")
-    status = Column(String(50), default="pending")  # pending, confirmed, completed, cancelled
+    status = Column(String(50), default="pending")  # requested, accepted, declined, completed, cancelled (+ legacy pending/confirmed)
     notes = Column(Text, nullable=True)
+    price_total = Column(String(50), nullable=True)
+    location_text = Column(String(255), nullable=True)
+    decline_reason = Column(Text, nullable=True)
+    proposed_alt_time = Column(DateTime(timezone=True), nullable=True)
+    agreed_share = Column(Boolean, nullable=False, default=False, server_default=false())
+    confirmed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     user = relationship("User", back_populates="appointments")
     professional = relationship("Professional", back_populates="appointments")
+
+
+class ExpertSlot(Base):
+    __tablename__ = "expert_slots"
+    __table_args__ = (
+        UniqueConstraint("professional_id", "starts_at", name="uq_expert_slots_pro_starts_at"),
+        Index("ix_expert_slots_pro_starts_at", "professional_id", "starts_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    starts_at = Column(DateTime(timezone=True), nullable=False)
+    duration_minutes = Column(Integer, nullable=False, default=30, server_default="30")
+    status = Column(String(20), nullable=False, default="open", server_default="open")  # open, booked, blocked
+    appointment_id = Column(
+        String(36),
+        ForeignKey("appointments.id", ondelete="SET NULL", use_alter=True, name="fk_expert_slots_appointment_id"),
+        nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class ExpertAppointmentMessage(Base):
+    __tablename__ = "expert_appointment_messages"
+    __table_args__ = (
+        Index("ix_expert_apt_messages_apt_created", "appointment_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    sender_role = Column(String(20), nullable=False)  # user | professional
+    content = Column(Text, nullable=False)  # encrypted via encrypt_field
+    created_at = Column(DateTime(timezone=True), default=utc_now)
