@@ -426,6 +426,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/admin/reports"): (True, None),
         ("POST", "/api/v1/admin/reports/{report_id}/resolve"): (True, {"action": "dismiss"}),
         ("GET", "/api/v1/admin/stats"): (True, None),
+        ("GET", "/api/v1/admin/experts/suspended"): (True, None),
+        ("POST", "/api/v1/admin/experts/{expert_id}/suspend"): (True, {"reason": "Vi phạm kiểm thử"}),
+        ("POST", "/api/v1/admin/experts/{expert_id}/appeal-decision"): (True, {"decision": "upheld"}),
+        ("POST", "/api/v1/professionals/me/appeal"): (True, {"text": "Nội dung kháng nghị kiểm thử"}),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -486,6 +490,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/reports",
             "/api/v1/admin/reports/{report_id}/resolve",
             "/api/v1/admin/stats",
+            "/api/v1/admin/experts/suspended",
+            "/api/v1/admin/experts/{expert_id}/suspend",
+            "/api/v1/admin/experts/{expert_id}/appeal-decision",
         }:
             assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
             body = res.json()
@@ -495,6 +502,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/notifications/{notification_id}/read",
             "/api/v1/notifications/{notification_id}",
             "/api/v1/professionals/register",
+            "/api/v1/professionals/me/appeal",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()
