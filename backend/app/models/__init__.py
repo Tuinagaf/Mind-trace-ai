@@ -1,3 +1,4 @@
+from app.models.admin_role import AdminAuditLog, UserRole
 from app.models.base import Base, generate_uuid, utc_now
 from app.models.clinical import (
     Questionnaire,
@@ -63,4 +64,6 @@ __all__ = [
     "Notification",
     "AuditLog",
     "AIGatewayAudit",
+    "UserRole",
+    "AdminAuditLog",
 ]
