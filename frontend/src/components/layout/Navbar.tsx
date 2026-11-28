@@ -18,6 +18,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { NotificationBell } from "./NotificationBell";
+import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 
 interface NavbarProps {
   onToggleMobileMenu?: () => void;
@@ -144,6 +145,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             <Sparkles className="w-3.5 h-3.5 text-[#9A5D3F]" />
             <span>Trợ lý AI</span>
           </Link>
+
+          {/* Theme Switcher */}
+          <ThemeSwitcher />
 
           {/* Notifications Dropdown */}
           <NotificationBell />
