@@ -145,6 +145,10 @@ def review_expert_verification(
     ver.reviewed_by = reviewer.id
     ver.reviewed_at = now
     pro.is_verified = payload.decision == "approved"
+    if payload.decision == "approved":
+        pro_user = db.query(User).filter(User.id == pro.user_id).first()
+        if pro_user:
+            pro_user.role = "professional"
 
     used_role = "expert_reviewer" if has_role(db, reviewer.id, "expert_reviewer") else "ops_admin"
     db.add(
