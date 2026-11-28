@@ -374,3 +374,74 @@ def register_professional(
     db.refresh(pro)
 
     return ok({"professional_id": pro.id, "status": "pending"})
+
+
+class ExpertAppealRequest(BaseModel):
+    text: str
+
+
+@router.post("/me/appeal")
+def submit_my_suspension_appeal(
+    payload: ExpertAppealRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chuyên gia đang suspended gửi kháng nghị trong thời hạn 7 ngày."""
+    text_clean = (payload.text or "").strip()
+    if not text_clean or len(text_clean) > 2000:
+        raise AppException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Nội dung kháng nghị bắt buộc có độ dài từ 1 đến 2000 ký tự.",
+        )
+
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Hồ sơ chuyên gia không ở trạng thái có thể kháng nghị.",
+        )
+
+    ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == pro.id)
+        .first()
+    )
+    now = datetime.now(timezone.utc)
+    if (
+        ver is None
+        or ver.verification_status != "suspended"
+        or ver.appeal_status != "open"
+        or ver.appeal_deadline is None
+    ):
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Hồ sơ chuyên gia không ở trạng thái có thể kháng nghị.",
+        )
+
+    dl = (
+        ver.appeal_deadline.replace(tzinfo=timezone.utc)
+        if ver.appeal_deadline.tzinfo is None
+        else ver.appeal_deadline
+    )
+    if now > dl:
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Đã quá thời hạn gửi kháng nghị.",
+        )
+
+    ver.appeal_text = text_clean
+    ver.appeal_status = "open"
+    db.commit()
+    db.refresh(ver)
+    return ok(
+        {
+            "professional_id": pro.id,
+            "appeal_status": ver.appeal_status,
+            "appeal_deadline": ver.appeal_deadline.isoformat() if ver.appeal_deadline else None,
+        }
+    )

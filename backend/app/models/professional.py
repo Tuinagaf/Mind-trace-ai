@@ -37,6 +37,12 @@ class ProfessionalVerification(Base):
     review_reason = Column(Text, nullable=True)
     reviewed_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    suspension_reason = Column(Text, nullable=True)
+    suspended_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    suspended_at = Column(DateTime(timezone=True), nullable=True)
+    appeal_status = Column(String(20), nullable=False, default="none", server_default="none")
+    appeal_text = Column(Text, nullable=True)
+    appeal_deadline = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     professional = relationship("Professional", back_populates="verification")
