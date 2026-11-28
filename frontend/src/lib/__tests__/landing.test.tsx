@@ -18,8 +18,8 @@ describe("Public landing page & /dashboard route", () => {
   it("renders public landing at / with links to /login, /register, and 115 crisis note", async () => {
     const { default: LandingPage } = await import("../../app/page");
     render(<LandingPage />);
-    expect(screen.getByRole("link", { name: /Đăng nhập/i }).getAttribute("href")).toBe("/login");
-    expect(screen.getByRole("link", { name: /Đăng ký/i }).getAttribute("href")).toBe("/register");
+    expect(screen.getAllByRole("link", { name: /Đăng nhập/i })[0].getAttribute("href")).toBe("/login");
+    expect(screen.getAllByRole("link", { name: /Đăng ký/i })[0].getAttribute("href")).toBe("/register");
     expect(screen.getByText(/115/)).toBeTruthy();
   });
 
