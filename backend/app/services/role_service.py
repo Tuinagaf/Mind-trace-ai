@@ -1,6 +1,6 @@
 """Pure service layer for admin roles (`user_roles`) and audit logging (`admin_audit_logs`)."""
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,16 @@ from app.core.roles import validate_role
 from app.models.admin_role import AdminAuditLog, UserRole
 from app.models.base import utc_now
 from app.models.user import User
+
+ALLOWED_AUDIT_DETAIL_KEYS: frozenset[str] = frozenset({"source", "role"})
+
+
+def validate_audit_detail(detail: Dict[str, Any]) -> Dict[str, Any]:
+    """Ensure audit log detail only contains whitelisted keys (no PII)."""
+    unknown = set(detail.keys()) - ALLOWED_AUDIT_DETAIL_KEYS
+    if unknown:
+        raise ValueError(f"Audit detail contains disallowed keys: {sorted(unknown)}")
+    return dict(detail)
 
 
 def _ensure_user_exists(db: Session, user_id: str) -> User:
@@ -70,7 +80,9 @@ def grant_role(
             action="grant_role",
             target_user_id=user_id,
             role=validated_role,
-            detail={"source": "cli_bootstrap" if actor is None else "service", "role": validated_role},
+            detail=validate_audit_detail(
+                {"source": "cli" if actor is None else "service", "role": validated_role}
+            ),
             created_at=utc_now(),
         )
     )
@@ -108,7 +120,9 @@ def revoke_role(
             action="revoke_role",
             target_user_id=user_id,
             role=validated_role,
-            detail={"source": "cli_bootstrap" if actor is None else "service", "role": validated_role},
+            detail=validate_audit_detail(
+                {"source": "cli" if actor is None else "service", "role": validated_role}
+            ),
             created_at=utc_now(),
         )
     )
