@@ -1,9 +1,11 @@
 """Admin routes (A3-A4): /me/roles, /audit-logs, and /experts/{expert_id}/review."""
 
+from datetime import timedelta
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
+from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
@@ -16,6 +18,7 @@ from app.models.community import CommunityPost, CommunityReport
 from app.models.knowledge import KnowledgeArticle
 from app.models.professional import Professional, ProfessionalVerification
 from app.models.user import User
+from app.models.wellness import EmotionCheckin, JournalEntry
 from app.services.notification_service import create_notification_from_template
 from app.services.professional_service import sync_professional_verification_status
 from app.services.role_service import has_role, validate_audit_detail
@@ -312,5 +315,89 @@ def resolve_community_report(
             "id": report.id,
             "status": report.status,
             "action": payload.action,
+        }
+    )
+
+
+_SMALL_CELL_THRESHOLD = 10
+
+
+def _suppress_subgroup(count: int) -> dict:
+    if count < _SMALL_CELL_THRESHOLD:
+        return {"count": None, "suppressed": True}
+    return {"count": int(count), "suppressed": False}
+
+
+@router.get("/stats")
+def get_admin_stats(
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Trả thống kê tổng hợp ẩn danh cho ops_admin (không ghi audit, áp dụng small-cell < 10 cho nhóm con)."""
+    cutoff = utc_now() - timedelta(days=30)
+
+    total_users = db.query(func.count(User.id)).scalar() or 0
+
+    checkin_users = select(EmotionCheckin.user_id).where(EmotionCheckin.created_at >= cutoff)
+    journal_users = select(JournalEntry.user_id).where(JournalEntry.created_at >= cutoff)
+    active_union = union(checkin_users, journal_users).subquery()
+    active_users_30d = db.query(func.count()).select_from(active_union).scalar() or 0
+
+    checkins_30d = (
+        db.query(func.count(EmotionCheckin.id))
+        .filter(EmotionCheckin.created_at >= cutoff)
+        .scalar()
+        or 0
+    )
+    community_posts = db.query(func.count(CommunityPost.id)).scalar() or 0
+    open_reports = (
+        db.query(func.count(CommunityReport.id))
+        .filter(CommunityReport.status.in_(("open", "pending")))
+        .scalar()
+        or 0
+    )
+
+    # Nhóm con: chuyên gia theo trạng thái (pending / approved)
+    pro_rows = (
+        db.query(Professional.is_verified, ProfessionalVerification.verification_status)
+        .outerjoin(
+            ProfessionalVerification,
+            Professional.id == ProfessionalVerification.professional_id,
+        )
+        .all()
+    )
+    pro_counts = {"pending": 0, "approved": 0}
+    for is_verified, ver_status in pro_rows:
+        if is_verified or ver_status == "approved":
+            pro_counts["approved"] += 1
+        elif ver_status != "rejected":
+            pro_counts["pending"] += 1
+    professionals_by_status = {
+        status_key: _suppress_subgroup(cnt)
+        for status_key, cnt in pro_counts.items()
+        if cnt > 0
+    }
+
+    # Nhóm con: báo cáo theo lý do
+    report_reason_rows = (
+        db.query(CommunityReport.reason, func.count(CommunityReport.id))
+        .group_by(CommunityReport.reason)
+        .all()
+    )
+    reports_by_reason = {
+        reason: _suppress_subgroup(cnt)
+        for reason, cnt in report_reason_rows
+        if reason and cnt > 0
+    }
+
+    return ok(
+        {
+            "total_users": int(total_users),
+            "active_users_30d": int(active_users_30d),
+            "checkins_30d": int(checkins_30d),
+            "community_posts": int(community_posts),
+            "open_reports": int(open_reports),
+            "professionals_by_status": professionals_by_status,
+            "reports_by_reason": reports_by_reason,
         }
     )
