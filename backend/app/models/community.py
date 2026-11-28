@@ -21,6 +21,7 @@ class CommunityPost(Base):
     likes_count = Column(Integer, default=0)
     comments_count = Column(Integer, default=0)
     is_flagged = Column(Boolean, default=False)
+    is_hidden = Column(Boolean, default=False, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
