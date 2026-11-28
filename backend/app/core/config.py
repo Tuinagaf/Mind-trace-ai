@@ -68,6 +68,8 @@ class Settings(BaseSettings):
     GEMINI_ENABLED: bool = False
     LOCAL_SUMMARY_UPLOAD_ENABLED: bool = False
     GEMINI_API_KEY: str = ""
+    GEMINI_API_KEYS: str = ""  # Comma-separated list of Gemini API keys for 429 rotation
+    GEMINI_KEY_COOLDOWN_SECONDS: int = 60
     GEMINI_API_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
     GEMINI_MODEL: str = "gemini-1.5-flash"
     GEMINI_D04_APPROVED: bool = False
@@ -75,6 +77,19 @@ class Settings(BaseSettings):
     GEMINI_READ_TIMEOUT: float = 20.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 512
     CHAT_CONTEXT_TOKEN_BUDGET: int = 3000
+
+    def get_gemini_api_keys(self) -> List[str]:
+        """Trả danh sách khóa Gemini đã chuẩn hóa (ưu tiên GEMINI_API_KEYS, bổ sung GEMINI_API_KEY nếu có)."""
+        keys: List[str] = []
+        raw_list = (self.GEMINI_API_KEYS or "").split(",")
+        for item in raw_list:
+            k = item.strip()
+            if k and k not in keys:
+                keys.append(k)
+        single = (self.GEMINI_API_KEY or "").strip()
+        if single and single not in keys:
+            keys.append(single)
+        return keys
     AI_GATEWAY_MAX_CONTEXT_RECORDS: int = 5
     AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
