@@ -466,7 +466,7 @@ export default function JournalPage() {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={COPY_VI.journal.searchPlaceholder}
-            className="w-full bg-surface border border-[var(--border-strong)] rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+            className="w-full bg-surface border border-[var(--border-strong)] rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors"
           />
         </div>
         <span className="text-xs text-ink-muted whitespace-nowrap">
@@ -475,7 +475,12 @@ export default function JournalPage() {
       </div>
 
       {/* Journal Entries List or Empty State */}
-      {filteredEntries.length === 0 ? (
+      {isLoading ? (
+        <div className="astra-card p-10 text-center flex items-center justify-center gap-2 text-xs text-ink-muted">
+          <span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <span>{COPY_VI.journal.loadingMore}</span>
+        </div>
+      ) : filteredEntries.length === 0 ? (
         <div className="astra-card p-12 text-center space-y-4">
           <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mx-auto text-primary">
             <BookOpen className="w-8 h-8" />
