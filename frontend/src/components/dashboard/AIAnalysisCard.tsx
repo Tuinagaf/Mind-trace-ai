@@ -58,20 +58,20 @@ export function AIAnalysisCard() {
   return (
     <Card className="p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
+        <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#9A5D3F]">
+            <div className="p-1.5 rounded-lg bg-primary/20 text-accent">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.aiTitle}</h3>
-              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.aiSubtitle}</p>
+              <h3 className="text-sm font-bold text-ink">{COPY_VI.dashboard.aiTitle}</h3>
+              <p className="text-[11px] text-ink-muted">{COPY_VI.dashboard.aiSubtitle}</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Link
               href="/ai-analysis"
-              className="min-h-[44px] inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8] hover:bg-[#4A6B5D] hover:text-white transition-colors"
+              className="min-h-[44px] inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted text-primary border border-border hover:bg-primary hover:text-white transition-colors"
             >
               {COPY_VI.dashboard.aiOpenFull}
             </Link>
@@ -80,7 +80,7 @@ export function AIAnalysisCard() {
 
         {/* Input box */}
         <div className="space-y-2 mb-4">
-          <label className="text-xs text-[#646D67] font-medium block">
+          <label className="text-xs text-ink-muted font-medium block">
             {COPY_VI.dashboard.aiInputLabel}
           </label>
           <div className="relative">
@@ -89,7 +89,7 @@ export function AIAnalysisCard() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={COPY_VI.dashboard.aiInputPlaceholder}
-              className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+              className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
             />
             <button
               onClick={handleAnalyze}
@@ -113,17 +113,17 @@ export function AIAnalysisCard() {
 
         {/* Output Visualization */}
         {result && (
-          <div className="bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 space-y-3 animate-in fade-in duration-300">
+          <div className="bg-surface-muted border border-border rounded-xl p-4 space-y-3 animate-in fade-in duration-300">
             {/* Top row: Sentiment & Mock indicator */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xs text-[#646D67]">{COPY_VI.dashboard.aiDominantSentiment}</span>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F] uppercase">
+                <span className="text-xs text-ink-muted">{COPY_VI.dashboard.aiDominantSentiment}</span>
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-surface-muted text-accent border border-accent uppercase">
                   {result.sentiment === "negative" ? COPY_VI.dashboard.aiNegativeLabel : result.sentiment}
                 </span>
               </div>
               {result.is_mock && (
-                <span className="text-[10px] text-[#9A5D3F] bg-[#C98A6B]/10 border border-[#9A5D3F] px-2 py-0.5 rounded">
+                <span className="text-[10px] text-accent bg-accent/10 border border-accent px-2 py-0.5 rounded">
                   {COPY_VI.dashboard.aiDemoBadge}
                 </span>
               )}
@@ -131,15 +131,15 @@ export function AIAnalysisCard() {
 
             {/* Emotions breakdown with confidence bars */}
             <div>
-              <p className="text-[11px] text-[#646D67] font-semibold mb-1.5">{COPY_VI.dashboard.aiEmotionSpectrum}</p>
+              <p className="text-[11px] text-ink-muted font-semibold mb-1.5">{COPY_VI.dashboard.aiEmotionSpectrum}</p>
               <div className="space-y-1.5">
                 {result.emotions.map((emo, idx) => (
                   <div key={idx} className="space-y-1">
                     <div className="flex justify-between text-[10px]">
-                      <span className="text-[#232925]">{emo.name}</span>
-                      <span className="text-[#4A6B5D] font-medium">{Math.round(emo.confidence * 100)}%</span>
+                      <span className="text-ink">{emo.name}</span>
+                      <span className="text-primary font-medium">{Math.round(emo.confidence * 100)}%</span>
                     </div>
-                    <div className="w-full bg-[#FFFFFF] h-1.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-surface-raised h-1.5 rounded-full overflow-hidden">
                       <div
                         className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
                         style={{ width: `${emo.confidence * 100}%` }}
@@ -153,27 +153,27 @@ export function AIAnalysisCard() {
             {/* Topics & Stress signals */}
             <div className="flex flex-wrap gap-1.5 pt-1">
               {result.topics.map((t, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-surface-muted text-ink-muted border border-border">
                   #{t}
                 </span>
               ))}
               {result.stress_signals.map((s, idx) => (
-                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F]">
+                <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-surface-muted text-accent border border-accent">
                   ⚠️ {s}
                 </span>
               ))}
             </div>
 
             {/* Supportive feedback */}
-            <div className="p-2.5 rounded-lg bg-[#F3EFE9] border border-[#4A6B5D]/30">
-              <p className="text-[11px] text-[#232925] leading-relaxed">
-                💡 <span className="text-[#646D67]">{result.supportive_response}</span>
+            <div className="p-2.5 rounded-lg bg-surface-muted border border-primary/30">
+              <p className="text-[11px] text-ink leading-relaxed">
+                💡 <span className="text-ink-muted">{result.supportive_response}</span>
               </p>
             </div>
 
             {/* Required Disclaimer */}
-            <p className="text-[9px] text-[#646D67] italic flex items-center gap-1 border-t border-[#E6E1D8] pt-2">
-              <AlertCircle className="w-3 h-3 text-[#9A5D3F] flex-shrink-0" />
+            <p className="text-[9px] text-ink-muted italic flex items-center gap-1 border-t border-border pt-2">
+              <AlertCircle className="w-3 h-3 text-accent flex-shrink-0" />
               <span>{result.disclaimer}</span>
             </p>
           </div>
@@ -181,8 +181,8 @@ export function AIAnalysisCard() {
       </div>
 
       {!result && (
-        <div className="p-3 rounded-xl bg-[#F3EFE9] border border-[#E6E1D8] flex items-center gap-2.5 text-xs text-[#646D67]">
-          <CheckCircle2 className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
+        <div className="p-3 rounded-xl bg-surface-muted border border-border flex items-center gap-2.5 text-xs text-ink-muted">
+          <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
           <span>{COPY_VI.dashboard.aiEmptyHint}</span>
         </div>
       )}

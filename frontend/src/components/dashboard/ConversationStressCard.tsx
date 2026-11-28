@@ -24,16 +24,16 @@ export function ConversationStressCard({ data }: ConversationStressCardProps) {
 
   return (
     <Card className="p-6">
-      <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
+      <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
         <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-[#6B8CAE]/20 text-[#4A6B5D]">
+          <div className="p-1.5 rounded-lg bg-primary/20 text-primary">
             <MessageSquareHeart className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[#232925]">
+            <h3 className="text-sm font-bold text-ink">
               {COPY_VI.dashboard.conversationStressDisclaimer}
             </h3>
-            <p className="text-[11px] text-[#646D67]">
+            <p className="text-[11px] text-ink-muted">
               {COPY_VI.dashboard.conversationStressSessions}: {data.sessions_count} {COPY_VI.dashboard.stressSessionsUnit}
             </p>
           </div>
@@ -41,27 +41,27 @@ export function ConversationStressCard({ data }: ConversationStressCardProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-        <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-          <span className="text-[10px] text-[#646D67]">
+        <div className="p-3 rounded-xl bg-surface-muted border border-border">
+          <span className="text-[10px] text-ink-muted">
             {COPY_VI.dashboard.conversationStressBefore}
           </span>
-          <p className="text-base font-semibold text-[#232925] mt-0.5">
+          <p className="text-base font-semibold text-ink mt-0.5">
             {data.before_avg.toFixed(1)} / 5.0
           </p>
         </div>
-        <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-          <span className="text-[10px] text-[#646D67]">
+        <div className="p-3 rounded-xl bg-surface-muted border border-border">
+          <span className="text-[10px] text-ink-muted">
             {COPY_VI.dashboard.conversationStressAfter}
           </span>
-          <p className="text-base font-semibold text-[#232925] mt-0.5">
+          <p className="text-base font-semibold text-ink mt-0.5">
             {data.after_avg.toFixed(1)} / 5.0
           </p>
         </div>
-        <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-          <span className="text-[10px] text-[#646D67]">
+        <div className="p-3 rounded-xl bg-surface-muted border border-border">
+          <span className="text-[10px] text-ink-muted">
             {COPY_VI.dashboard.conversationStressDelta}
           </span>
-          <p className="text-base font-semibold text-[#646D67] mt-0.5">{deltaLabel}</p>
+          <p className="text-base font-semibold text-ink-muted mt-0.5">{deltaLabel}</p>
         </div>
       </div>
     </Card>
