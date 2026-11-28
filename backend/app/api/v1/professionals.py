@@ -16,6 +16,7 @@ from app.models.privacy import ExpertConsent
 from app.models.professional import Appointment, Professional, ProfessionalVerification
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
+from app.services.expert_slot_service import ExpertSlotService, _serialize_appointment_for_pro
 
 router = APIRouter(prefix="/professionals", tags=["Professional Directory & Consultation"])
 
@@ -268,18 +269,116 @@ def get_my_professional_appointments(
         .order_by(Appointment.created_at.desc())
         .all()
     )
-    return ok([
-        {
-            "id": a.id,
-            "user_id": a.user_id,
-            "scheduled_time": a.scheduled_time,
-            "format": a.format,
-            "status": a.status,
-            "notes": a.notes,
-            "created_at": a.created_at.isoformat() if a.created_at else None,
-        }
-        for a in apts
-    ])
+    return ok([_serialize_appointment_for_pro(a) for a in apts])
+
+
+class CreateSlotsRequest(BaseModel):
+    starts_at: List[datetime] = Field(..., min_length=1)
+
+
+@router.post("/me/slots", status_code=status.HTTP_201_CREATED)
+def create_my_slots(
+    payload: CreateSlotsRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(ExpertSlotService.create_slots(db, pro, payload.starts_at))
+
+
+@router.get("/me/slots")
+def list_my_slots(
+    from_dt: Optional[datetime] = Query(None, alias="from"),
+    to_dt: Optional[datetime] = Query(None, alias="to"),
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(ExpertSlotService.list_my_slots(db, pro, from_dt=from_dt, to_dt=to_dt))
+
+
+@router.delete("/me/slots/{slot_id}")
+def delete_my_slot(
+    slot_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(ExpertSlotService.delete_my_slot(db, pro, slot_id))
+
+
+class AcceptAppointmentRequest(BaseModel):
+    location_text: Optional[str] = None
+    price_total: Optional[str] = None
+
+
+@router.post("/me/appointments/{appointment_id}/accept")
+def accept_my_appointment(
+    appointment_id: str,
+    payload: AcceptAppointmentRequest = AcceptAppointmentRequest(),
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(
+        ExpertSlotService.accept_appointment(
+            db,
+            pro,
+            appointment_id,
+            location_text=payload.location_text,
+            price_total=payload.price_total,
+        )
+    )
+
+
+class DeclineAppointmentRequest(BaseModel):
+    reason: Optional[str] = None
+    proposed_alt_time: Optional[datetime] = None
+
+
+@router.post("/me/appointments/{appointment_id}/decline")
+def decline_my_appointment(
+    appointment_id: str,
+    payload: DeclineAppointmentRequest = DeclineAppointmentRequest(),
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(
+        ExpertSlotService.decline_appointment(
+            db,
+            pro,
+            appointment_id,
+            reason=payload.reason,
+            proposed_alt_time=payload.proposed_alt_time,
+        )
+    )
+
+
+@router.post("/me/appointments/{appointment_id}/complete")
+def complete_my_appointment(
+    appointment_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(ExpertSlotService.complete_appointment(db, pro, appointment_id))
+
+
+@router.post("/me/appointments/{appointment_id}/cancel")
+def cancel_my_professional_appointment(
+    appointment_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(ExpertSlotService.cancel_appointment_by_pro(db, pro, appointment_id))
 
 
 @router.get("/me/clients")
