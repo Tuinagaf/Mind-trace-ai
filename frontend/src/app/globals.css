@@ -4,13 +4,15 @@
 
 @layer base {
   :root {
-    --background: #FAF8F5;
+    --bg: #F7F4EC;
+    --background: #F7F4EC;
     --foreground: #232925;
     --sidebar: #FFFFFF;
     --card: #FFFFFF;
     --surface-secondary: #F3EFE9;
-    --primary: #4A6B5D;
-    --primary-hover: #3E5B4F;
+    --primary: #326F65;
+    --primary-hover: #2A5C54;
+    --primary-foreground: #FFFFFF;
     --accent-gold: #C98A6B;
     --accent-cyan: #6B8CAE;
     --text-primary: #232925;
@@ -18,7 +20,7 @@
     --border: #E6E1D8;
 
     /* Warm Soft Palette tokens */
-    --sage-600: #4A6B5D;
+    --sage-600: var(--primary);
     --sage-800: #2E3A33;
     --terra-600: #9A5D3F;
     --canvas: #EAE5DB;
@@ -29,11 +31,36 @@
     --border-token: #E4DDD1;
     --border-strong: #7A7267;
     --text-muted: #4E5A53;
-    --text-on-accent: #FFFFFF;
+    --text-on-accent: var(--primary-foreground);
     --sage-soft: #E3EBE6;
     --terra-soft: #F1E4DA;
     --sand-deep: #D9CDBB;
     --slate-info: #6B8CAE;
+  }
+
+  html[data-theme="dark"],
+  html.dark {
+    --bg: #1E2421;
+    --background: #1E2421;
+    --canvas: #1E2421;
+    --surface: #283029;
+    --surface-raised: #283029;
+    --card: #283029;
+    --surface-secondary: #323B34;
+    --surface-muted: #323B34;
+    --primary: #8FC3B3;
+    --primary-hover: #7AB0A0;
+    --primary-foreground: #1E2421;
+    --text-primary: #E8E4DA;
+    --foreground: #E8E4DA;
+    --text-secondary: #B9C2B8;
+    --text-muted: #B9C2B8;
+    --border: #4A554D;
+    --border-token: #4A554D;
+    --border-strong: #4A554D;
+    --sage-600: var(--primary);
+    --sage-800: #E8E4DA;
+    --text-on-accent: var(--primary-foreground);
   }
 
   * {
