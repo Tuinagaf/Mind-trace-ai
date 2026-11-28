@@ -75,7 +75,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Bạn chưa ghi nhận tâm trạng hôm nay. Hãy dành 1 phút để lắng nghe bản thân!",
       time: "10 phút trước",
       icon: Heart,
-      color: "text-[#4A6B5D]",
+      color: "text-primary",
     },
     {
       id: 2,
@@ -83,7 +83,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Phiên tham vấn trực tuyến với ThS. Lê Thanh Hà vào Thứ 7 tuần này.",
       time: "2 giờ trước",
       icon: CalendarCheck,
-      color: "text-[#4A6B5D]",
+      color: "text-primary",
     },
     {
       id: 3,
@@ -91,36 +91,36 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       message: "Hãy đối xử dịu dàng với chính mình, bạn đã làm rất tốt ngày hôm nay.",
       time: "Hôm qua",
       icon: Sparkles,
-      color: "text-[#9A5D3F]",
+      color: "text-accent",
     },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E6E1D8] px-4 lg:px-8 flex items-center justify-between">
+      <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 lg:px-8 flex items-center justify-between">
         {/* Left: Mobile Toggle & Breadcrumb */}
         <div className="flex items-center gap-3">
           <button
             onClick={onToggleMobileMenu}
-            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] rounded-lg"
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg"
           >
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-[#646D67]">Mind Trace</span>
-            <span className="text-xs text-[#646D67]">/</span>
-            <span className="text-sm font-semibold text-[#232925]">{getBreadcrumbTitle()}</span>
+            <span className="text-xs text-ink-muted">Mind Trace</span>
+            <span className="text-xs text-ink-muted">/</span>
+            <span className="text-sm font-semibold text-ink">{getBreadcrumbTitle()}</span>
           </div>
         </div>
 
         {/* Center: Search input */}
         <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-[#646D67] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] text-[#232925] placeholder-[#646D67] text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-[#4A6B5D] transition-colors"
+              className="w-full bg-surface border border-[var(--border-strong)] text-ink placeholder:text-ink-muted text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-primary transition-colors"
             />
           </div>
         </div>
@@ -130,7 +130,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* Crisis Hotline Button */}
           <button
             onClick={() => setShowCrisisModal(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#9A5D3F] text-[#9A5D3F] text-xs font-semibold hover:bg-[#E6E1D8] transition-all"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-muted border border-accent text-accent text-xs font-semibold hover:bg-surface-muted transition-all"
           >
             <PhoneCall className="w-3.5 h-3.5 animate-pulse" />
             <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>
@@ -140,9 +140,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* AI Shortcut Button */}
           <Link
             href="/companion"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F3EFE9] border border-[#E6E1D8] text-[#232925] text-xs font-medium hover:border-[#4A6B5D] transition-colors"
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-muted border border-border text-ink text-xs font-medium hover:border-primary transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#9A5D3F]" />
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
             <span>Trợ lý AI</span>
           </Link>
 
@@ -155,20 +155,20 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* User Avatar & Menu */}
           <Link
             href="/profile"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-2 border-l border-[#E6E1D8] text-left hover:opacity-90 transition-opacity"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-2 border-l border-border text-left hover:opacity-90 transition-opacity"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-[#F3EFE9] border border-[#4A6B5D]/60">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/60">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#4A6B5D]">
+                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-primary">
                   {user?.fullName.charAt(0) || "U"}
                 </div>
               )}
             </div>
             <div className="hidden xl:block">
-              <p className="text-xs font-medium text-[#232925] leading-tight">{user?.fullName || "Người dùng"}</p>
-              <span className="text-[10px] text-[#4A6B5D] font-medium">{user?.role || "USER"}</span>
+              <p className="text-xs font-medium text-ink leading-tight">{user?.fullName || "Người dùng"}</p>
+              <span className="text-[10px] text-primary font-medium">{user?.role || "USER"}</span>
             </div>
           </Link>
         </div>
@@ -177,47 +177,47 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       {/* Emergency Helpline Modal */}
       {showCrisisModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#FFFFFF] border border-[#9A5D3F] rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-surface border border-accent rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setShowCrisisModal(false)}
-              className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
+              className="absolute top-4 right-4 text-ink-muted hover:text-ink"
             >
               <X className="w-5 h-5" />
             </button>
-            <div className="flex items-center gap-3 text-[#9A5D3F] mb-4">
+            <div className="flex items-center gap-3 text-accent mb-4">
               <ShieldAlert className="w-7 h-7" />
               <h3 className="text-lg font-bold">Hỗ trợ khẩn cấp 24/7</h3>
             </div>
-            <p className="text-xs text-[#646D67] leading-relaxed mb-4">
+            <p className="text-xs text-ink-muted leading-relaxed mb-4">
               Nếu bạn hoặc người thân đang ở trong trạng thái nguy hiểm, suy nghĩ tiêu cực nghiêm trọng hoặc có ý định tự hại, xin vui lòng KHÔNG chịu đựng một mình. Hãy liên hệ ngay:
             </p>
-            <div className="space-y-3 bg-[#FAF8F5] p-4 rounded-xl border border-[#E6E1D8] mb-5">
+            <div className="space-y-3 bg-canvas p-4 rounded-xl border border-border mb-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#646D67]">Đường dây nóng hỗ trợ tâm lý</p>
-                  <p className="text-lg font-bold text-[#9A5D3F]">{CRISIS_HOTLINE_VI.phone}</p>
+                  <p className="text-xs text-ink-muted">Đường dây nóng hỗ trợ tâm lý</p>
+                  <p className="text-lg font-bold text-accent">{CRISIS_HOTLINE_VI.phone}</p>
                 </div>
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-                  className="px-3 py-1.5 rounded-lg bg-[#C98A6B] text-black font-semibold text-xs"
+                  className="px-3 py-1.5 rounded-lg bg-accent text-black font-semibold text-xs"
                 >
                   Gọi ngay
                 </a>
               </div>
-              <div className="border-t border-[#E6E1D8] pt-2 flex items-center justify-between">
+              <div className="border-t border-border pt-2 flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-[#646D67]">Cấp cứu Y tế Quốc gia</p>
-                  <p className="text-lg font-bold text-[#9A5D3F]">{CRISIS_HOTLINE_VI.emergencyPhone}</p>
+                  <p className="text-xs text-ink-muted">Cấp cứu Y tế Quốc gia</p>
+                  <p className="text-lg font-bold text-accent">{CRISIS_HOTLINE_VI.emergencyPhone}</p>
                 </div>
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.emergencyPhone}`}
-                  className="px-3 py-1.5 rounded-lg bg-[#9A5D3F] text-white font-semibold text-xs"
+                  className="px-3 py-1.5 rounded-lg bg-primary text-white font-semibold text-xs"
                 >
                   Gọi 115
                 </a>
               </div>
             </div>
-            <p className="text-[11px] text-[#646D67] text-center">
+            <p className="text-[11px] text-ink-muted text-center">
               MIND TRACE AI là công cụ hỗ trợ sức khỏe tinh thần, không thay thế cho can thiệp y tế khẩn cấp.
             </p>
           </div>
