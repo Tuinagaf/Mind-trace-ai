@@ -68,11 +68,13 @@ class Settings(BaseSettings):
     GEMINI_ENABLED: bool = False
     LOCAL_SUMMARY_UPLOAD_ENABLED: bool = False
     GEMINI_API_KEY: str = ""
+    GEMINI_API_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
     GEMINI_MODEL: str = "gemini-1.5-flash"
     GEMINI_D04_APPROVED: bool = False
     GEMINI_CONNECT_TIMEOUT: float = 5.0
     GEMINI_READ_TIMEOUT: float = 20.0
     GEMINI_MAX_OUTPUT_TOKENS: int = 512
+    CHAT_CONTEXT_TOKEN_BUDGET: int = 3000
     AI_GATEWAY_MAX_CONTEXT_RECORDS: int = 5
     AI_GATEWAY_CONTEXT_WINDOW_DAYS: int = 14
 
