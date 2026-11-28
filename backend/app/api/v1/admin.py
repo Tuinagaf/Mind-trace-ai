@@ -442,12 +442,48 @@ def list_suspended_experts(
             "is_appeal_overdue": (
                 row.appeal_status == "open" and _is_past_deadline(row.appeal_deadline, now)
             ),
-            "suspension_reason": row.suspension_reason,
             "appeal_text": row.appeal_text,
         }
         for row in rows
     ]
     return ok(items)
+
+
+@router.get("/experts/{expert_id}/suspension")
+def get_expert_suspension_detail(
+    expert_id: str,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Trả chi tiết tạm ngưng gồm suspension_reason chỉ cho chính ops_admin đã ký khóa (chỉ đọc, không ghi audit)."""
+    ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == expert_id)
+        .first()
+    )
+    if ver is None or ver.verification_status != "suspended":
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ tạm ngưng.",
+        )
+    if ver.suspended_by is None or ver.suspended_by != admin_user.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Chỉ quản trị viên đã ký tạm ngưng mới có quyền xem lý do chi tiết.",
+        )
+    return ok(
+        {
+            "expert_id": ver.professional_id,
+            "status": ver.verification_status,
+            "suspended_at": ver.suspended_at.isoformat() if ver.suspended_at else None,
+            "appeal_status": ver.appeal_status,
+            "appeal_deadline": ver.appeal_deadline.isoformat() if ver.appeal_deadline else None,
+            "suspension_reason": ver.suspension_reason,
+            "appeal_text": ver.appeal_text,
+        }
+    )
 
 
 @router.post("/experts/{expert_id}/suspend")
