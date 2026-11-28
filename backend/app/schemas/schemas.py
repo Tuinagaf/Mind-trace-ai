@@ -169,9 +169,51 @@ class EmotionCheckinOut(BaseModel):
 # Community Schemas
 class CommunityPostCreate(BaseModel):
     title: str
+    topic_code: str
     content: str
     tags: List[str] = []
     is_anonymous: bool = True
+    reply_intent: Optional[str] = None
+
+    @field_validator("title")
+    @classmethod
+    def _validate_title(cls, v: str) -> str:
+        s = (v or "").strip()
+        if not s or len(s) > 120:
+            raise ValueError("Tiêu đề phải có độ dài từ 1 đến 120 ký tự.")
+        return s
+
+    @field_validator("content")
+    @classmethod
+    def _validate_content(cls, v: str) -> str:
+        s = (v or "").strip()
+        if not s or len(s) > 5000:
+            raise ValueError("Nội dung phải có độ dài từ 1 đến 5000 ký tự.")
+        return s
+
+    @field_validator("topic_code")
+    @classmethod
+    def _validate_topic_code(cls, v: str) -> str:
+        from app.core.community_topics import COMMUNITY_TOPICS
+
+        s = (v or "").strip()
+        if s not in COMMUNITY_TOPICS:
+            raise ValueError("Mã chủ đề cộng đồng không hợp lệ.")
+        return s
+
+    @field_validator("reply_intent")
+    @classmethod
+    def _validate_reply_intent(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        from app.core.community_topics import REPLY_INTENTS
+
+        s = v.strip()
+        if not s:
+            return None
+        if s not in REPLY_INTENTS:
+            raise ValueError("reply_intent không hợp lệ.")
+        return s
 
 
 class CommunityPostOut(BaseModel):
@@ -180,6 +222,9 @@ class CommunityPostOut(BaseModel):
     author_name: str
     is_anonymous: bool
     title: str
+    topic_code: Optional[str] = None
+    reply_intent: Optional[str] = None
+    image_url: Optional[str] = None
     content: str
     tags: List[str]
     likes_count: int
@@ -193,6 +238,11 @@ class CommunityPostOut(BaseModel):
 class CommentCreate(BaseModel):
     content: str
     is_anonymous: bool = False
+    parent_id: Optional[str] = None
+
+
+class ReactionToggleRequest(BaseModel):
+    kind: str
 
 
 class ReportCreate(BaseModel):

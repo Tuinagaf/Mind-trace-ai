@@ -3,17 +3,28 @@
 import hashlib
 import hmac
 import json
-from typing import List, Optional, Tuple
+import uuid
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
 
+from app.core.community_topics import COMMUNITY_TOPICS, REACTION_KINDS
 from app.core.config import settings
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.encryption import decrypt_field
+from app.core.exceptions import AppException, ErrorCode
+from app.models.community import CommunityComment, CommunityPost, CommunityReaction, CommunitySave
+from app.models.user import User
 from app.repositories.community_repository import CommunityRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
 from app.services.crisis_service import CrisisService
+from app.services.notification_service import create_notification_from_template
+
+MAX_IMAGE_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_COMMENT_DEPTH = 2
 
 
 def _compute_author_hash(user_id: str) -> str:
@@ -27,6 +38,93 @@ def _compute_author_hash(user_id: str) -> str:
     return hmac.new(key, user_id.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+def _detect_image_magic(data: bytes) -> Optional[Tuple[str, str]]:
+    """Kiểm magic bytes thực tế (không tin Content-Type hay đuôi file)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    return None
+
+
+def _media_type_for_ext(filename: str) -> str:
+    ext = Path(filename).suffix.lower()
+    if ext == ".jpg":
+        return "image/jpeg"
+    if ext == ".png":
+        return "image/png"
+    if ext == ".webp":
+        return "image/webp"
+    return "application/octet-stream"
+
+
+def _serialize_post(
+    p: CommunityPost,
+    current_user_id: Optional[str],
+    reaction_total: int = 0,
+) -> Optional[CommunityPostOut]:
+    title_str = p.title or ""
+    is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {p.content}")
+    if is_crisis and p.author_id != current_user_id:
+        return None
+    if p.is_anonymous:
+        label = p.anonymous_label or f"Người ẩn danh #{_compute_author_hash(p.author_id)[:4].upper()}"
+        author_name = label
+    elif p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
+        label = None
+        author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Người dùng"
+    else:
+        label = None
+        author_name = "Người dùng"
+    tags = json.loads(p.tags_json) if p.tags_json else []
+    image_url = f"/api/v1/community/posts/{p.id}/image" if p.image_path else None
+    return CommunityPostOut(
+        id=p.id,
+        author_name=author_name,
+        is_anonymous=p.is_anonymous,
+        anonymous_label=label,
+        title=title_str,
+        topic_code=p.topic_code,
+        reply_intent=p.reply_intent,
+        image_url=image_url,
+        content=p.content,
+        tags=tags,
+        likes_count=reaction_total,
+        comments_count=p.comments_count,
+        created_at=p.created_at,
+        content_warning=is_crisis,
+    )
+
+
+def _reaction_totals_for_posts(db: Session, post_ids: List[str]) -> Dict[str, int]:
+    """Đếm tổng số phản ứng từ bảng community_reactions cho danh sách post_id (cùng nguồn với sort=popular)."""
+    if not post_ids:
+        return {}
+    rows = (
+        db.query(CommunityReaction.post_id, func.count(CommunityReaction.id))
+        .filter(CommunityReaction.post_id.in_(post_ids))
+        .group_by(CommunityReaction.post_id)
+        .all()
+    )
+    return {post_id: int(cnt) for post_id, cnt in rows}
+
+
+def _reaction_counts(db: Session, post_id: str) -> Dict[str, int]:
+    counts = {k: 0 for k in sorted(REACTION_KINDS)}
+    rows = (
+        db.query(CommunityReaction.kind, func.count(CommunityReaction.id))
+        .filter(CommunityReaction.post_id == post_id)
+        .group_by(CommunityReaction.kind)
+        .all()
+    )
+    for kind, cnt in rows:
+        if kind in counts:
+            counts[kind] = int(cnt)
+    return counts
+
+
 class CommunityService:
     @staticmethod
     def list_posts(
@@ -34,43 +132,49 @@ class CommunityService:
         limit: int = 20,
         cursor: Optional[str] = None,
         current_user_id: Optional[str] = None,
+        topic: Optional[str] = None,
+        sort: str = "new",
+        offset: int = 0,
     ) -> Tuple[List[CommunityPostOut], Optional[str]]:
-        parsed_cursor = decode_cursor(cursor) if cursor else None
-        rows = CommunityRepository.list_posts(db, limit=limit, cursor=parsed_cursor)
+        if sort not in ("new", "popular"):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Tham số sort chỉ chấp nhận 'new' hoặc 'popular'.",
+            )
+        if topic is not None and topic != "" and topic not in COMMUNITY_TOPICS:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Mã chủ đề không hợp lệ.",
+            )
+        parsed_cursor = decode_cursor(cursor) if (cursor and sort == "new") else None
+        rows = CommunityRepository.list_posts(
+            db,
+            limit=limit,
+            cursor=parsed_cursor,
+            topic=topic or None,
+            sort=sort,
+            offset=offset,
+        )
         has_more = len(rows) > limit
         page_rows = rows[:limit]
-        next_cursor = encode_cursor(page_rows[-1].created_at, page_rows[-1].id) if has_more and page_rows else None
+        next_cursor = (
+            encode_cursor(page_rows[-1].created_at, page_rows[-1].id)
+            if (has_more and page_rows and sort == "new")
+            else None
+        )
 
-        out = []
+        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in page_rows])
+        out: List[CommunityPostOut] = []
         for p in page_rows:
-            is_crisis, _ = CrisisService.detect_crisis_signal(f"{p.title} {p.content}")
-            if is_crisis and p.author_id != current_user_id:
-                continue
-            if p.is_anonymous:
-                label = p.anonymous_label or f"Người ẩn danh #{_compute_author_hash(p.author_id)[:4].upper()}"
-                author_name = label
-            elif p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
-                label = None
-                author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Người dùng"
-            else:
-                label = None
-                author_name = "Người dùng"
-            tags = json.loads(p.tags_json) if p.tags_json else []
-            out.append(
-                CommunityPostOut(
-                    id=p.id,
-                    author_name=author_name,
-                    is_anonymous=p.is_anonymous,
-                    anonymous_label=label,
-                    title=p.title,
-                    content=p.content,
-                    tags=tags,
-                    likes_count=p.likes_count,
-                    comments_count=p.comments_count,
-                    created_at=p.created_at,
-                    content_warning=is_crisis,
-                )
+            item = _serialize_post(
+                p,
+                current_user_id=current_user_id,
+                reaction_total=reaction_totals.get(p.id, 0),
             )
+            if item is not None:
+                out.append(item)
         return out, next_cursor
 
     @staticmethod
@@ -87,6 +191,8 @@ class CommunityService:
             content=payload.content,
             tags=payload.tags,
             is_anonymous=payload.is_anonymous,
+            topic_code=payload.topic_code,
+            reply_intent=payload.reply_intent,
         )
         if payload.is_anonymous and ahash and label:
             post.author_hash = ahash
@@ -105,15 +211,197 @@ class CommunityService:
             author_name=author_name,
             is_anonymous=post.is_anonymous,
             anonymous_label=label,
-            title=post.title,
+            title=post.title or "",
+            topic_code=post.topic_code,
+            reply_intent=post.reply_intent,
+            image_url=None,
             content=post.content,
             tags=payload.tags,
-            likes_count=post.likes_count,
+            likes_count=0,
             comments_count=post.comments_count,
             created_at=post.created_at,
             content_warning=is_crisis,
             support=support,
         )
+
+    @staticmethod
+    def upload_post_image(db: Session, post_id: str, user_id: str, data: bytes) -> dict:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        if post.author_id != user_id:
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Chỉ tác giả mới có quyền tải ảnh cho bài viết này.",
+            )
+        if len(data) > MAX_IMAGE_BYTES:
+            raise AppException(
+                status_code=413,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Ảnh vượt quá dung lượng tối đa 2 MB.",
+            )
+        detected = _detect_image_magic(data)
+        if detected is None:
+            raise AppException(
+                status_code=415,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Định dạng ảnh không hợp lệ (chỉ chấp nhận jpg, png, webp).",
+            )
+        ext, _media_type = detected
+        upload_dir = Path(settings.COMMUNITY_UPLOAD_DIR)
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = f"{uuid.uuid4().hex}{ext}"
+        dest = upload_dir / safe_name
+        dest.write_bytes(data)
+
+        post.image_path = safe_name
+        db.commit()
+        return {
+            "post_id": post.id,
+            "image_url": f"/api/v1/community/posts/{post.id}/image",
+        }
+
+    @staticmethod
+    def get_post_image(db: Session, post_id: str) -> Tuple[bytes, str]:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden or post.is_flagged or not post.image_path:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy ảnh bài viết.",
+            )
+        upload_dir = Path(settings.COMMUNITY_UPLOAD_DIR)
+        file_path = (upload_dir / Path(post.image_path).name).resolve()
+        if not file_path.is_file() or not str(file_path).startswith(str(upload_dir.resolve())):
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy ảnh bài viết.",
+            )
+        return file_path.read_bytes(), _media_type_for_ext(file_path.name)
+
+    @staticmethod
+    def toggle_reaction(db: Session, post_id: str, user_id: str, kind: str) -> dict:
+        if kind not in REACTION_KINDS:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Loại phản hồi không hợp lệ.",
+            )
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        existing = (
+            db.query(CommunityReaction)
+            .filter(
+                CommunityReaction.post_id == post.id,
+                CommunityReaction.user_id == user_id,
+                CommunityReaction.kind == kind,
+            )
+            .first()
+        )
+        if existing is not None:
+            db.delete(existing)
+            active = False
+        else:
+            db.add(
+                CommunityReaction(
+                    post_id=post.id,
+                    user_id=user_id,
+                    reaction_type=kind,
+                    kind=kind,
+                )
+            )
+            active = True
+        db.commit()
+        return {
+            "post_id": post.id,
+            "kind": kind,
+            "active": active,
+            "counts": _reaction_counts(db, post.id),
+        }
+
+    @staticmethod
+    def get_reactions(db: Session, post_id: str) -> dict:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        return {
+            "post_id": post.id,
+            "counts": _reaction_counts(db, post.id),
+        }
+
+    @staticmethod
+    def save_post(db: Session, post_id: str, user_id: str) -> dict:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        existing = (
+            db.query(CommunitySave)
+            .filter(CommunitySave.post_id == post.id, CommunitySave.user_id == user_id)
+            .first()
+        )
+        if existing is None:
+            db.add(CommunitySave(post_id=post.id, user_id=user_id))
+            db.commit()
+        return {"post_id": post.id, "saved": True}
+
+    @staticmethod
+    def unsave_post(db: Session, post_id: str, user_id: str) -> dict:
+        existing = (
+            db.query(CommunitySave)
+            .filter(CommunitySave.post_id == post_id, CommunitySave.user_id == user_id)
+            .first()
+        )
+        if existing is not None:
+            db.delete(existing)
+            db.commit()
+        return {"post_id": post_id, "saved": False}
+
+    @staticmethod
+    def list_saved_posts(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> List[CommunityPostOut]:
+        saves = (
+            db.query(CommunitySave)
+            .options(
+                joinedload(CommunitySave.post)
+                .joinedload(CommunityPost.author)
+                .joinedload(User.identity_vault)
+            )
+            .filter(CommunitySave.user_id == user_id)
+            .order_by(CommunitySave.created_at.desc(), CommunitySave.id.desc())
+            .offset(offset)
+            .limit(limit)
+            .all()
+        )
+        visible_posts = [sv.post for sv in saves if sv.post is not None and not sv.post.is_hidden and not sv.post.is_flagged]
+        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in visible_posts])
+        out: List[CommunityPostOut] = []
+        for p in visible_posts:
+            item = _serialize_post(
+                p,
+                current_user_id=user_id,
+                reaction_total=reaction_totals.get(p.id, 0),
+            )
+            if item is not None:
+                out.append(item)
+        return out
 
     @staticmethod
     def delete_post(db: Session, post_id: str, user_id: str) -> dict:
@@ -134,16 +422,64 @@ class CommunityService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Bài viết không tồn tại.",
             )
+        if post.is_hidden or post.is_flagged:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Bài viết đã bị ẩn và không nhận bình luận mới.",
+            )
+
+        depth = 0
+        parent_id: Optional[str] = payload.parent_id
+        if parent_id:
+            parent = (
+                db.query(CommunityComment)
+                .filter(
+                    CommunityComment.id == parent_id,
+                    CommunityComment.post_id == post.id,
+                )
+                .first()
+            )
+            if parent is None:
+                raise AppException(
+                    status_code=404,
+                    code=ErrorCode.RESOURCE_NOT_FOUND,
+                    message="Không tìm thấy bình luận cha.",
+                )
+            depth = int(parent.depth or 0) + 1
+            if depth > MAX_COMMENT_DEPTH:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Bình luận chỉ hỗ trợ tối đa 3 cấp (depth 0–2).",
+                )
+
         comment = CommunityRepository.create_comment(
             db=db,
             post=post,
             author_id=user_id,
             content=payload.content,
             is_anonymous=payload.is_anonymous,
+            parent_id=parent_id,
+            depth=depth,
         )
+
+        # Thông báo cố định khi có bình luận trực tiếp vào bài của người khác
+        if parent_id is None and post.author_id != user_id:
+            create_notification_from_template(
+                db,
+                user_id=post.author_id,
+                template_key="post_commented",
+            )
+
         db.commit()
         db.refresh(comment)
-        return {"message": "Bình luận đã được gửi thành công.", "comment_id": comment.id}
+        return {
+            "message": "Bình luận đã được gửi thành công.",
+            "comment_id": comment.id,
+            "parent_id": comment.parent_id,
+            "depth": comment.depth,
+        }
 
     @staticmethod
     def report_post(db: Session, post_id: str, user_id: str, payload: ReportCreate) -> dict:

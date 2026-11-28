@@ -4,10 +4,10 @@ import json
 from datetime import datetime
 from typing import List, Optional, Tuple
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.community import CommunityComment, CommunityPost, CommunityReport
+from app.models.community import CommunityComment, CommunityPost, CommunityReaction, CommunityReport
 from app.models.user import User
 
 
@@ -17,12 +17,39 @@ class CommunityRepository:
         db: Session,
         limit: int = 20,
         cursor: Optional[Tuple[datetime, str]] = None,
+        topic: Optional[str] = None,
+        sort: str = "new",
+        offset: int = 0,
     ) -> List[CommunityPost]:
         q = (
             db.query(CommunityPost)
             .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
             .filter(CommunityPost.is_flagged == False, CommunityPost.is_hidden == False)  # noqa: E712
         )
+        if topic:
+            q = q.filter(CommunityPost.topic_code == topic)
+
+        if sort == "popular":
+            react_counts = (
+                db.query(
+                    CommunityReaction.post_id.label("post_id"),
+                    func.count(CommunityReaction.id).label("react_cnt"),
+                )
+                .group_by(CommunityReaction.post_id)
+                .subquery()
+            )
+            engagement = func.coalesce(react_counts.c.react_cnt, 0) + func.coalesce(
+                CommunityPost.comments_count, 0
+            )
+            q = q.outerjoin(react_counts, CommunityPost.id == react_counts.c.post_id).order_by(
+                desc(engagement),
+                CommunityPost.created_at.desc(),
+                CommunityPost.id.desc(),
+            )
+            if offset > 0:
+                q = q.offset(offset)
+            return q.limit(limit + 1).all()
+
         if cursor is not None:
             cursor_t, cursor_i = cursor
             cursor_t_cmp = cursor_t.replace(tzinfo=None) if cursor_t.tzinfo else cursor_t
@@ -32,11 +59,10 @@ class CommunityRepository:
                     and_(CommunityPost.created_at == cursor_t_cmp, CommunityPost.id < cursor_i),
                 )
             )
-        return (
-            q.order_by(CommunityPost.created_at.desc(), CommunityPost.id.desc())
-            .limit(limit + 1)
-            .all()
-        )
+        q = q.order_by(CommunityPost.created_at.desc(), CommunityPost.id.desc())
+        if offset > 0 and cursor is None:
+            q = q.offset(offset)
+        return q.limit(limit + 1).all()
 
     @staticmethod
     def get_post(db: Session, post_id: str) -> Optional[CommunityPost]:
@@ -50,10 +76,14 @@ class CommunityRepository:
         content: str,
         tags: List[str],
         is_anonymous: bool,
+        topic_code: Optional[str] = None,
+        reply_intent: Optional[str] = None,
     ) -> CommunityPost:
         post = CommunityPost(
             author_id=author_id,
             title=title,
+            topic_code=topic_code,
+            reply_intent=reply_intent,
             content=content,
             tags_json=json.dumps(tags, ensure_ascii=False),
             is_anonymous=is_anonymous,
@@ -68,10 +98,14 @@ class CommunityRepository:
         author_id: str,
         content: str,
         is_anonymous: bool,
+        parent_id: Optional[str] = None,
+        depth: int = 0,
     ) -> CommunityComment:
         comment = CommunityComment(
             post_id=post.id,
             author_id=author_id,
+            parent_id=parent_id,
+            depth=depth,
             content=content,
             is_anonymous=is_anonymous,
         )

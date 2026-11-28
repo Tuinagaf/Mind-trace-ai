@@ -250,7 +250,7 @@ def test_community_post_requires_csrf(csrf_client):
     res = client.post(
         "/api/v1/community/posts",
         headers={"Authorization": f"Bearer {access_token}", "X-Client-Platform": "web"},
-        json={"title": "Community CSRF", "content": "Body", "is_anonymous": True},
+        json={"title": "Community CSRF", "topic_code": "talk", "content": "Body", "is_anonymous": True},
     )
     assert res.status_code == 403
     assert res.json()["error"]["code"] == ErrorCode.AUTH_FORBIDDEN
