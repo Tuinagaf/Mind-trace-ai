@@ -10,6 +10,7 @@ from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db, require_expert_access, require_role
 from app.core.encryption import decrypt_field
+from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.models.privacy import ExpertConsent
 from app.models.professional import Appointment, Professional
@@ -192,6 +193,16 @@ def _get_current_professional(db: Session, pro_user: User) -> Professional:
     return pro
 
 
+def _require_verified_professional(pro: Professional) -> Professional:
+    if not pro.is_verified:
+        raise AppException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Hồ sơ chuyên gia chưa được phê duyệt.",
+        )
+    return pro
+
+
 @router.get("/me/profile")
 def get_my_professional_profile(
     pro_user: User = Depends(require_role("professional")),
@@ -223,7 +234,7 @@ def update_my_professional_appointment_status(
 ):
     if payload.status not in ("confirmed", "cancelled"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Trạng thái không hợp lệ")
-    pro = _get_current_professional(db, pro_user)
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     apt = (
         db.query(Appointment)
         .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
@@ -250,7 +261,7 @@ def get_my_professional_appointments(
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
-    pro = _get_current_professional(db, pro_user)
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     apts = (
         db.query(Appointment)
         .filter(Appointment.professional_id == pro.id)
@@ -276,7 +287,7 @@ def get_my_consented_clients(
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
-    pro = _get_current_professional(db, pro_user)
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     consents = (
         db.query(ExpertConsent)
         .filter(
