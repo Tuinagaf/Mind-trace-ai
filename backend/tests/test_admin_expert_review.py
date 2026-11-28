@@ -6,10 +6,10 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.core.database import Base, SessionLocal, engine
+from app.core.security import create_access_token
 from app.main import app
 from app.models.admin_role import AdminAuditLog
 from app.models.professional import Professional, ProfessionalVerification
-from app.models.user import User, UserRoleEnum
 from app.repositories.user_repository import UserRepository
 from app.services.role_service import grant_role, validate_audit_detail
 
@@ -19,35 +19,27 @@ client = TestClient(app)
 
 def _register_and_login(prefix: str, password: str = "StrongPass123!", role: str = "user"):
     email = f"{prefix}_{uuid.uuid4().hex[:8]}@example.com"
-    client.post(
-        "/api/v1/auth/register",
-        json={"email": email, "password": password, "full_name": f"Full Name {prefix}"},
-    )
     db = SessionLocal()
     try:
-        user = UserRepository.find_by_email(db, email)
-        assert user is not None
-        if role != "user":
-            user.role = role
-            db.commit()
+        user = UserRepository.create_user(
+            db=db,
+            email=email,
+            hashed_password="hashed_pw_placeholder",
+            full_name=f"Full Name {prefix}",
+            role=role,
+            is_verified=True,
+        )
+        db.commit()
         user_id = user.id
     finally:
         db.close()
 
-    res = client.post(
-        "/api/v1/auth/login",
-        json={"email": email, "password": password},
-        headers={"X-Client-Platform": "ios"},
-    )
-    assert res.status_code == 200
-    payload = res.json()
-    token = payload.get("access_token") or payload.get("data", {}).get("access_token")
-    client.cookies.clear()
+    token = create_access_token(user_id)
     return user_id, email, {"Authorization": f"Bearer {token}", "X-Client-Platform": "ios"}
 
 
 def _create_pending_expert(prefix: str):
-    pro_user_id, pro_email, pro_headers = _register_and_login(prefix, role=UserRoleEnum.PROFESSIONAL.value)
+    pro_user_id, pro_email, pro_headers = _register_and_login(prefix, role="professional")
     db = SessionLocal()
     try:
         pro = Professional(
