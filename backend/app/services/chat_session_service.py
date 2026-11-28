@@ -9,7 +9,7 @@ from app.core.database import SessionLocal
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.models.base import generate_uuid, utc_now
-from app.models.companion import ChatSession, Conversation, Message, SessionInsight
+from app.models.companion import ChatSession, Conversation, Message, SessionInsight, UserMemory
 from app.services.mood_service import compute_daily_mood, to_utc_date
 from app.services.privacy_gateway import PrivacyGateway
 from app.services.session_analysis_service import analyze_session
@@ -171,6 +171,9 @@ def delete_session(db: Session, session: ChatSession) -> None:
     user_id = session.user_id
     closed_day = to_utc_date(session.closed_at) if session.closed_at is not None else None
     conv = db.query(Conversation).filter(Conversation.id == session.id).first()
+    db.query(UserMemory).filter(UserMemory.source_session_id == session.id).update(
+        {"source_session_id": None}, synchronize_session=False
+    )
     db.query(SessionInsight).filter(SessionInsight.session_id == session.id).delete(synchronize_session=False)
     db.query(Message).filter(Message.session_id == session.id).delete(synchronize_session=False)
     db.delete(session)
