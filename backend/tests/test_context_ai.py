@@ -160,17 +160,24 @@ def test_ai_provider_selection_and_no_key_in_logs(monkeypatch, caplog):
     assert secret_key not in caplog.text
 
     # Missing key -> MockProvider
+    monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_ENABLED", True)
     monkeypatch.setattr(settings, "GEMINI_D04_APPROVED", True)
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEYS", "")
     assert isinstance(get_ai_provider(), MockProvider)
 
-    # All 3 conditions present -> GeminiProvider (instantiated only, NO network call)
+    # All 3 conditions present + AI_PROVIDER=gemini -> GeminiProvider (instantiated only, NO network call)
+    monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_ENABLED", True)
     monkeypatch.setattr(settings, "GEMINI_D04_APPROVED", True)
     monkeypatch.setattr(settings, "GEMINI_API_KEY", secret_key)
     provider_real = get_ai_provider()
     assert isinstance(provider_real, GeminiProvider)
+
+    # AI_PROVIDER=mock must return MockProvider even if GEMINI_ENABLED, D04, and key are all set
+    monkeypatch.setattr(settings, "AI_PROVIDER", "mock")
+    assert isinstance(get_ai_provider(), MockProvider)
 
 
 def test_gemini_key_rotation_on_429_and_no_key_in_logs(monkeypatch, caplog):
@@ -178,6 +185,7 @@ def test_gemini_key_rotation_on_429_and_no_key_in_logs(monkeypatch, caplog):
     from app.services.ai_provider import GeminiProvider, get_ai_provider
 
     keys = ["FAKE_KEY_ONE_111", "FAKE_KEY_TWO_222", "FAKE_KEY_THREE_333"]
+    monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_ENABLED", True)
     monkeypatch.setattr(settings, "GEMINI_D04_APPROVED", True)
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
@@ -264,3 +272,83 @@ def test_counsel_chat_uses_context_and_provider_and_saves_messages(monkeypatch):
     assert len(msgs) == 2
     assert msgs[1]["sender_type"] == "companion"
     assert msgs[1]["content"].startswith("Mình đang lắng nghe bạn.")
+
+
+def test_gemini_two_429_succeeds_on_third_and_timeout_5xx_empty_fallback(monkeypatch, caplog):
+    import httpx
+    from app.services.ai_provider import GeminiProvider
+
+    keys = ["ROT_KEY_A_111", "ROT_KEY_B_222", "ROT_KEY_C_333"]
+    provider = GeminiProvider(
+        api_keys=keys,
+        model="gemini-1.5-flash",
+        base_url="https://example.invalid/v1beta",
+        read_timeout=20.0,
+        cooldown_seconds=60,
+    )
+
+    class _FakeResp:
+        def __init__(self, status_code: int, payload=None):
+            self.status_code = status_code
+            self._payload = payload if payload is not None else {}
+
+        def json(self):
+            return self._payload
+
+    # (a) First 2 keys return 429, 3rd key succeeds
+    tried = []
+
+    def _two_429_then_ok(self, url, headers=None, json=None):
+        k = (headers or {}).get("x-goog-api-key")
+        tried.append(k)
+        if k in ("ROT_KEY_A_111", "ROT_KEY_B_222"):
+            return _FakeResp(429)
+        return _FakeResp(200, {"candidates": [{"content": {"parts": [{"text": "Thành công từ khóa 3."}]}}]})
+
+    monkeypatch.setattr(httpx.Client, "post", _two_429_then_ok)
+    with caplog.at_level(logging.WARNING):
+        out = provider.generate("sys", "ctx", "Xin chào")
+    assert out == "Thành công từ khóa 3."
+    assert tried == ["ROT_KEY_A_111", "ROT_KEY_B_222", "ROT_KEY_C_333"]
+    for k in keys:
+        assert k not in caplog.text
+
+    # (b) Timeout -> safe fallback (no retry loop)
+    def _raise_timeout(self, url, headers=None, json=None):
+        raise httpx.ReadTimeout("simulated timeout")
+
+    monkeypatch.setattr(httpx.Client, "post", _raise_timeout)
+    out_to = provider.generate("sys", "ctx", "Xin chào")
+    assert "an toàn" in out_to.lower() or "lắng nghe" in out_to.lower()
+
+    # (b2) 5xx -> safe fallback
+    monkeypatch.setattr(httpx.Client, "post", lambda self, url, headers=None, json=None: _FakeResp(503))
+    out_5xx = provider.generate("sys", "ctx", "Xin chào")
+    assert "an toàn" in out_5xx.lower() or "lắng nghe" in out_5xx.lower()
+
+    # (c) Empty Gemini response -> safe fallback
+    monkeypatch.setattr(httpx.Client, "post", lambda self, url, headers=None, json=None: _FakeResp(200, {"candidates": []}))
+    out_empty = provider.generate("sys", "ctx", "Xin chào")
+    assert "an toàn" in out_empty.lower() or "lắng nghe" in out_empty.lower()
+
+
+def test_ai_service_uses_ai_provider_not_legacy_ai_api_key(monkeypatch):
+    from pathlib import Path
+    from app.services import ai_provider
+    from app.services.ai_service import AIService
+
+    src = (Path(__file__).resolve().parents[1] / "app" / "services" / "ai_service.py").read_text(encoding="utf-8")
+    assert "AI_API_KEY" not in src
+
+    called = []
+
+    class _FakeGemini(ai_provider.AIProvider):
+        def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+            called.append(user_message)
+            return "Phản hồi qua ai_provider."
+
+    monkeypatch.setattr(ai_provider, "get_ai_provider", lambda: _FakeGemini())
+    res = AIService.chat_companion("Hôm nay mình hơi căng thẳng.")
+    assert called == ["Hôm nay mình hơi căng thẳng."]
+    assert res["reply"] == "Phản hồi qua ai_provider."
+    assert res["is_crisis_signal"] is False
