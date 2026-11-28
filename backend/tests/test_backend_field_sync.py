@@ -166,3 +166,91 @@ def test_cancel_user_appointment():
 
     res_missing = client.post("/api/v1/professionals/appointments/nonexistent/cancel", headers=headers)
     assert res_missing.status_code == 404
+
+
+def test_cancel_completed_appointment_returns_409():
+    email = f"appt_comp_{uuid.uuid4().hex[:8]}@example.com"
+    headers = _register_and_login(email)
+
+    db = SessionLocal()
+    try:
+        user = UserRepository.find_by_email(db, email)
+        assert user is not None
+        pro = db.query(Professional).first()
+        if not pro:
+            pro = Professional(
+                id=str(uuid.uuid4()),
+                user_id=user.id,
+                title="Chuyên gia kiểm thử",
+                bio="Chuyên gia kiểm thử",
+                hourly_rate="0",
+                specializations_json='["Tâm lý học"]',
+                is_verified=True,
+            )
+            db.add(pro)
+            db.flush()
+        apt = Appointment(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            professional_id=pro.id,
+            scheduled_time="2026-12-01T10:00:00Z",
+            format="online",
+            status="completed",
+        )
+        db.add(apt)
+        db.commit()
+        apt_id = apt.id
+    finally:
+        db.close()
+
+    res = client.post(f"/api/v1/professionals/appointments/{apt_id}/cancel", headers=headers)
+    assert res.status_code == 409
+    assert res.json().get("success") is False
+
+    db = SessionLocal()
+    try:
+        refreshed = db.query(Appointment).filter(Appointment.id == apt_id).first()
+        assert refreshed is not None
+        assert refreshed.status == "completed"
+    finally:
+        db.close()
+
+
+def test_cancel_cancelled_appointment_returns_409():
+    email = f"appt_canc_{uuid.uuid4().hex[:8]}@example.com"
+    headers = _register_and_login(email)
+
+    db = SessionLocal()
+    try:
+        user = UserRepository.find_by_email(db, email)
+        assert user is not None
+        pro = db.query(Professional).first()
+        if not pro:
+            pro = Professional(
+                id=str(uuid.uuid4()),
+                user_id=user.id,
+                title="Chuyên gia kiểm thử",
+                bio="Chuyên gia kiểm thử",
+                hourly_rate="0",
+                specializations_json='["Tâm lý học"]',
+                is_verified=True,
+            )
+            db.add(pro)
+            db.flush()
+        apt = Appointment(
+            id=str(uuid.uuid4()),
+            user_id=user.id,
+            professional_id=pro.id,
+            scheduled_time="2026-12-01T10:00:00Z",
+            format="online",
+            status="cancelled",
+        )
+        db.add(apt)
+        db.commit()
+        apt_id = apt.id
+    finally:
+        db.close()
+
+    res = client.post(f"/api/v1/professionals/appointments/{apt_id}/cancel", headers=headers)
+    assert res.status_code == 409
+    assert res.json().get("success") is False
