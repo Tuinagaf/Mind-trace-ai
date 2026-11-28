@@ -25,8 +25,11 @@ def _register_and_login(email: str, password: str = "StrongPass123!"):
         headers={"X-Client-Type": "mobile"},
     )
     assert res.status_code == 200
-    token = res.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    payload = res.json()
+    token = payload.get("access_token") or payload.get("data", {}).get("access_token")
+    assert token
+    client.cookies.clear()
+    return {"Authorization": f"Bearer {token}", "X-Client-Platform": "ios"}
 
 
 def test_stage2_endpoints_require_auth_401_envelope():
