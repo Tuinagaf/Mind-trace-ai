@@ -3,7 +3,7 @@ import logging
 from typing import Dict, Any, List, Optional
 import httpx
 
-from app.core.config import settings
+from app.services import ai_provider
 from app.services.crisis_service import CrisisService
 
 logger = logging.getLogger(__name__)
@@ -14,15 +14,16 @@ class AIService:
     def analyze_emotion(cls, text: str) -> Dict[str, Any]:
         """
         Analyze Vietnamese text for sentiment, emotions, topics, and stress signals.
-        Uses external LLM if credentials are configured; otherwise uses explicitly labeled mock mode.
+        Uses unified ai_provider gate; falls back to explicitly labeled mock mode.
         """
-        if settings.AI_PROVIDER != "mock" and settings.AI_API_KEY:
+        provider = ai_provider.get_ai_provider()
+        if not isinstance(provider, ai_provider.MockProvider):
             try:
                 result = cls._call_external_llm_for_analysis(text)
                 result["is_mock"] = False
                 return result
             except Exception as e:
-                logger.error(f"External LLM call failed, falling back to mock mode: {e}")
+                logger.warning("External LLM analysis fallback to mock exc_type=%s", type(e).__name__)
 
         # Explicit Mock Mode
         return cls._generate_mock_analysis(text)
@@ -50,16 +51,21 @@ class AIService:
                 "emergency_contacts": contacts,
             }
 
-        # Step 2: External LLM if configured
-        if settings.AI_PROVIDER != "mock" and settings.AI_API_KEY:
+        # Step 2: Unified ai_provider gate
+        provider = ai_provider.get_ai_provider()
+        if not isinstance(provider, ai_provider.MockProvider):
             try:
-                reply = cls._call_external_llm_for_chat(message, conversation_history)
+                reply = provider.generate(
+                    system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                    context="",
+                    user_message=message,
+                )
                 return {
                     "reply": reply,
                     "is_crisis_signal": False,
                 }
             except Exception as e:
-                logger.error(f"External LLM chat failed: {e}")
+                logger.warning("External LLM chat fallback to mock exc_type=%s", type(e).__name__)
 
         # Step 3: Mock Empathetic Vietnamese Response
         reply = cls._generate_mock_chat_reply(message)
