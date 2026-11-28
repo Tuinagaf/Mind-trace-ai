@@ -79,6 +79,40 @@ def analyze_emotion(
     return EmotionAnalysisResponse(**result)
 
 
+@router.get("/user/results")
+def get_user_ai_results(
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Lấy lịch sử phân tích cảm xúc AI của người dùng hiện tại (không lộ PII/user_id)."""
+    rows = (
+        db.query(AIAnalysis)
+        .filter(AIAnalysis.user_id == current_user.id)
+        .order_by(AIAnalysis.created_at.desc())
+        .limit(min(max(limit, 1), 100))
+        .all()
+    )
+    items = []
+    for r in rows:
+        items.append(
+            {
+                "id": r.id,
+                "source_type": r.source_type,
+                "sentiment": r.sentiment,
+                "emotions": json.loads(r.emotions_json) if r.emotions_json else [],
+                "topics": json.loads(r.topics_json) if r.topics_json else [],
+                "stress_signals": json.loads(r.stress_signals_json) if r.stress_signals_json else [],
+                "summary": r.summary,
+                "supportive_response": r.supportive_response,
+                "disclaimer": r.disclaimer,
+                "is_mock": bool(r.is_mock),
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+        )
+    return {"success": True, "data": items}
+
+
 CHAT_IDEMPOTENCY_ROUTE = "ai.chat"
 
 
