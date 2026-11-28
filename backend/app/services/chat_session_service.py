@@ -1,0 +1,189 @@
+"""Service quản lý phiên trò chuyện (`chat_sessions`: open/closed, không tự xóa)."""
+
+import logging
+from typing import Tuple
+
+from sqlalchemy.orm import Session
+
+from app.core.encryption import decrypt_field, encrypt_field
+from app.core.exceptions import AppException, ErrorCode
+from app.models.base import generate_uuid, utc_now
+from app.models.companion import ChatSession, Conversation, Message
+from app.services.privacy_gateway import PrivacyGateway
+
+logger = logging.getLogger(__name__)
+
+VALID_MODES: frozenset[str] = frozenset({"counsel", "screening"})
+
+
+def enqueue_session_analysis(session_id: str) -> None:
+    """Điểm mở rộng sau khi đóng phiên (no-op ở bước 1; bước sau sẽ triển khai chấm điểm)."""
+    logger.info("enqueue_session_analysis session_id=%s", session_id)
+
+
+def auto_title_from_message(text: str) -> str:
+    """Sinh tiêu đề tối đa 60 ký tự từ câu đầu đã làm sạch khoảng trắng."""
+    cleaned = " ".join((text or "").split())
+    return cleaned[:60]
+
+
+def get_user_session_or_404(db: Session, user_id: str, session_id: str) -> ChatSession:
+    session = (
+        db.query(ChatSession)
+        .filter(ChatSession.id == session_id, ChatSession.user_id == user_id)
+        .first()
+    )
+    if not session:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy phiên trò chuyện.",
+        )
+    return session
+
+
+def create_session(db: Session, user_id: str, mode: str) -> ChatSession:
+    """Tạo phiên mới; tự động đóng phiên open cùng mode (nếu có) trong cùng transaction."""
+    if mode not in VALID_MODES:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chế độ phiên không hợp lệ.",
+        )
+
+    now = utc_now()
+    open_existing = (
+        db.query(ChatSession)
+        .filter(
+            ChatSession.user_id == user_id,
+            ChatSession.mode == mode,
+            ChatSession.status == "open",
+        )
+        .all()
+    )
+    for old in open_existing:
+        old.status = "closed"
+        old.closed_at = now
+    db.flush()
+
+    sid = generate_uuid()
+    session = ChatSession(
+        id=sid,
+        user_id=user_id,
+        title="",
+        mode=mode,
+        status="open",
+        started_at=now,
+        closed_at=None,
+    )
+    conv = Conversation(
+        id=sid,
+        user_id=user_id,
+        title="Phiên trò chuyện",
+    )
+    db.add(session)
+    db.add(conv)
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+def close_session(db: Session, session: ChatSession) -> ChatSession:
+    """Đóng phiên đang mở và kích hoạt hook phân tích đúng một lần."""
+    if session.status == "closed":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Phiên trò chuyện đã đóng trước đó.",
+        )
+    session.status = "closed"
+    session.closed_at = utc_now()
+    db.commit()
+    db.refresh(session)
+    enqueue_session_analysis(session.id)
+    return session
+
+
+def send_session_message(
+    db: Session,
+    session: ChatSession,
+    user_id: str,
+    content: str,
+    request_id: str,
+) -> Tuple[Message, Message, bool]:
+    """Gửi tin nhắn vào phiên đang mở; tự sinh tiêu đề nếu rỗng; mã hóa nội dung lưu DB."""
+    if session.status != "open":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Phiên trò chuyện đã đóng. Vui lòng tạo phiên mới để tiếp tục.",
+        )
+
+    if not (session.title or "").strip():
+        session.title = auto_title_from_message(content)
+
+    gateway_res = PrivacyGateway.process_chat(
+        db=db,
+        user_id=user_id,
+        message=content,
+        request_id=request_id,
+    )
+
+    conv = db.query(Conversation).filter(Conversation.id == session.id).first()
+    if conv is None:
+        conv = Conversation(id=session.id, user_id=user_id, title=session.title or "Phiên trò chuyện")
+        db.add(conv)
+        db.flush()
+
+    user_msg = Message(
+        conversation_id=conv.id,
+        session_id=session.id,
+        sender_type="user",
+        content=encrypt_field(content),
+        is_crisis_flag=gateway_res.is_crisis_signal,
+    )
+    companion_msg = Message(
+        conversation_id=conv.id,
+        session_id=session.id,
+        sender_type="companion",
+        content=encrypt_field(gateway_res.reply),
+        is_crisis_flag=gateway_res.is_crisis_signal,
+    )
+    db.add(user_msg)
+    db.add(companion_msg)
+    db.commit()
+    db.refresh(session)
+    db.refresh(user_msg)
+    db.refresh(companion_msg)
+    return user_msg, companion_msg, bool(gateway_res.is_crisis_signal)
+
+
+def delete_session(db: Session, session: ChatSession) -> None:
+    """Xóa phiên và toàn bộ tin nhắn của phiên (chỉ khi người dùng chủ động xóa)."""
+    conv = db.query(Conversation).filter(Conversation.id == session.id).first()
+    db.query(Message).filter(Message.session_id == session.id).delete(synchronize_session=False)
+    db.delete(session)
+    if conv is not None:
+        db.delete(conv)
+    db.commit()
+
+
+def serialize_session(session: ChatSession) -> dict:
+    return {
+        "id": session.id,
+        "title": session.title or "",
+        "mode": session.mode,
+        "status": session.status,
+        "started_at": session.started_at.isoformat() if session.started_at else None,
+        "closed_at": session.closed_at.isoformat() if session.closed_at else None,
+    }
+
+
+def serialize_message(msg: Message) -> dict:
+    return {
+        "id": msg.id,
+        "sender_type": msg.sender_type,
+        "content": decrypt_field(msg.content) or "",
+        "is_crisis_flag": bool(msg.is_crisis_flag),
+        "created_at": msg.created_at.isoformat() if msg.created_at else None,
+    }
