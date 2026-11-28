@@ -5,12 +5,14 @@ import uuid
 
 import pytest
 
-from app.core.database import SessionLocal
+from app.core.database import Base, SessionLocal, engine
 from app.core.exceptions import AppException
 from app.core.roles import ROLES
 from app.models.admin_role import AdminAuditLog, UserRole
 from app.repositories.user_repository import UserRepository
 from app.services.role_service import grant_role, has_role, list_roles, revoke_role
+
+Base.metadata.create_all(bind=engine)
 
 
 def _create_user(db, prefix: str, full_name: str = "Nguyen Van Audit"):
