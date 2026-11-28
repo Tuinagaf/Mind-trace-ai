@@ -13,7 +13,7 @@ from app.models.community import (
     CommunityReaction,
     CommunityReport,
 )
-from app.models.companion import ChatSession, Conversation, DailyMood, Message, SessionInsight
+from app.models.companion import ChatSession, Conversation, DailyMood, Message, SessionInsight, UserMemory
 from app.models.idempotency import IdempotencyKey
 from app.models.screening_scale import ScreeningScale
 from app.models.support_contact import SupportContact
@@ -62,6 +62,7 @@ __all__ = [
     "DailyMood",
     "Message",
     "SessionInsight",
+    "UserMemory",
     "IdempotencyKey",
     "TarotReading",
     "NumerologyProfile",

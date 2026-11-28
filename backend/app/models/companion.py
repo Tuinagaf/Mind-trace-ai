@@ -106,3 +106,21 @@ class DailyMood(Base):
     label = Column(Integer, nullable=False)
     session_count = Column(Integer, nullable=False, default=0)
     topics = Column(JSON, nullable=False, default=list)
+
+
+class UserMemory(Base):
+    __tablename__ = "user_memory"
+    __table_args__ = (
+        Index("ix_user_memory_user_created", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    content = Column(Text, nullable=False)  # Mã hóa mức trường qua encrypt_field/decrypt_field
+    source_session_id = Column(
+        String(36),
+        ForeignKey("chat_sessions.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
