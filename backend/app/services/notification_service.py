@@ -36,6 +36,21 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Có bình luận mới trên bài viết của bạn.",
         "info",
     ),
+    "appointment_requested": (
+        "Lịch hẹn mới",
+        "Bạn có lịch hẹn mới đang chờ xác nhận.",
+        "info",
+    ),
+    "appointment_accepted": (
+        "Xác nhận lịch hẹn",
+        "Lịch hẹn của bạn đã được chuyên gia xác nhận.",
+        "info",
+    ),
+    "appointment_declined": (
+        "Cập nhật lịch hẹn",
+        "Chuyên gia không thể nhận lịch hẹn này. Bạn có thể chọn khung giờ khác.",
+        "info",
+    ),
 }
 
 
