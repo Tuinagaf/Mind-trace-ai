@@ -51,15 +51,15 @@ export default function ExpertsPage() {
           <UserCheck className="w-4 h-4" />
           <span>{COPY_VI.experts.s1}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.experts.s2}</h1>
-        <p className="text-xs text-[#646D67] mt-1">
+        <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.experts.s2}</h1>
+        <p className="text-xs text-ink-muted mt-1">
           
           {COPY_VI.experts.s3}
         </p>
       </div>
 
       {/* Demonstration Banner */}
-      <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[#C98A6B]/40 flex items-start gap-3">
+      <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-accent/40 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
         <div className="text-xs text-[var(--sage-800)] leading-relaxed">
           <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.experts.s4}</p>
@@ -75,37 +75,37 @@ export default function ExpertsPage() {
             <div>
               {/* Header with Avatar & Rating */}
               <div className="flex items-start gap-3 mb-3">
-                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#4A6B5D]/50 flex-shrink-0">
+                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-primary/50 flex-shrink-0">
                   <img src={pro.avatarUrl} alt={pro.fullName} className="w-full h-full object-cover" />
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-bold text-[#232925]">{pro.fullName}</h3>
-                    <ShieldCheck className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
+                    <h3 className="text-sm font-bold text-ink">{pro.fullName}</h3>
+                    <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
                   </div>
-                  <p className="text-[11px] text-[#646D67] line-clamp-1">{pro.title}</p>
+                  <p className="text-[11px] text-ink-muted line-clamp-1">{pro.title}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="flex items-center text-xs text-[var(--sage-800)] font-bold">
                       <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
                       {pro.rating}
                     </span>
-                    <span className="text-[10px] text-[#646D67]">({pro.reviewsCount}  {COPY_VI.experts.s6}</span>
-                    <span className="text-[10px] text-[#4A6B5D]">{pro.experienceYears}  {COPY_VI.experts.s7}</span>
+                    <span className="text-[10px] text-ink-muted">({pro.reviewsCount}  {COPY_VI.experts.s6}</span>
+                    <span className="text-[10px] text-primary">{pro.experienceYears}  {COPY_VI.experts.s7}</span>
                   </div>
                 </div>
               </div>
 
               {/* Bio summary */}
-              <p className="text-xs text-[#646D67] line-clamp-3 leading-relaxed mb-3">
+              <p className="text-xs text-ink-muted line-clamp-3 leading-relaxed mb-3">
                 {pro.bio}
               </p>
 
               {/* Specializations */}
               <div className="space-y-1.5 mb-3">
-                <span className="text-[10px] text-[#646D67] font-semibold block">{COPY_VI.experts.s8}</span>
+                <span className="text-[10px] text-ink-muted font-semibold block">{COPY_VI.experts.s8}</span>
                 <div className="flex flex-wrap gap-1">
                   {pro.specializations.map((spec, idx) => (
-                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#232925] border border-[var(--border-strong)]">
+                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-surface-muted text-ink border border-[var(--border-strong)]">
                       {spec}
                     </span>
                   ))}
@@ -113,7 +113,7 @@ export default function ExpertsPage() {
               </div>
 
               {/* Credentials preview */}
-              <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)] text-[10px] text-[#646D67] space-y-1 mb-2">
+              <div className="p-2.5 rounded-xl bg-surface-muted border border-[var(--border-strong)] text-[10px] text-ink-muted space-y-1 mb-2">
                 {pro.credentials.slice(0, 2).map((c, idx) => (
                   <p key={idx} className="truncate">• {c}</p>
                 ))}
@@ -138,19 +138,19 @@ export default function ExpertsPage() {
       {/* Booking Modal */}
       {selectedPro && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-[#FFFFFF] border border-[#4A6B5D]/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+          <div className="bg-surface-raised border border-primary/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedPro(null)}
-              className="absolute top-4 right-4 text-[#646D67] hover:text-[#232925]"
+              className="absolute top-4 right-4 text-ink-muted hover:text-ink"
             >
               <X className="w-5 h-5" />
             </button>
 
             {bookingSuccess ? (
               <div className="text-center py-6 space-y-3">
-                <CheckCircle2 className="w-12 h-12 text-[#4A6B5D] mx-auto animate-bounce" />
-                <h3 className="text-base font-bold text-[#232925]">{COPY_VI.experts.s10}</h3>
-                <p className="text-xs text-[#646D67]">
+                <CheckCircle2 className="w-12 h-12 text-primary mx-auto animate-bounce" />
+                <h3 className="text-base font-bold text-ink">{COPY_VI.experts.s10}</h3>
+                <p className="text-xs text-ink-muted">
                   
                   {COPY_VI.experts.s11} <strong className="text-[var(--sage-800)]">{selectedPro.fullName}</strong>  {COPY_VI.experts.s12}
                 </p>
@@ -168,20 +168,20 @@ export default function ExpertsPage() {
               <form onSubmit={handleConfirmBooking} className="space-y-4">
                 <div className="pb-3 border-b border-[var(--border-strong)]">
                   <span className="text-[10px] text-[var(--sage-800)] font-semibold uppercase">{COPY_VI.experts.s14}</span>
-                  <h3 className="text-sm font-bold text-[#232925] mt-0.5">{selectedPro.fullName}</h3>
-                  <p className="text-xs text-[#646D67]">{selectedPro.title}</p>
+                  <h3 className="text-sm font-bold text-ink mt-0.5">{selectedPro.fullName}</h3>
+                  <p className="text-xs text-ink-muted">{selectedPro.title}</p>
                 </div>
 
                 {/* Slot Selection */}
                 <div>
-                  <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
+                  <label className="text-xs text-ink-muted font-semibold block mb-1.5">
                     
                     {COPY_VI.experts.s15}
                   </label>
                   <select
                     value={bookingTime}
                     onChange={(e) => setBookingTime(e.target.value)}
-                    className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] outline-none"
+                    className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink outline-none"
                   >
                     {selectedPro.availableSlots.map((slot, idx) => (
                       <option key={idx} value={slot}>
@@ -193,7 +193,7 @@ export default function ExpertsPage() {
 
                 {/* Format Selection */}
                 <div>
-                  <label className="text-xs text-[#646D67] font-semibold block mb-1.5">
+                  <label className="text-xs text-ink-muted font-semibold block mb-1.5">
                     
                     {COPY_VI.experts.s16}
                   </label>
@@ -212,8 +212,8 @@ export default function ExpertsPage() {
                           onClick={() => setBookingFormat(fmt.id as any)}
                           className={`p-2 rounded-xl border text-center flex flex-col items-center gap-1 text-[11px] font-medium transition-all ${
                             isSelected
-                              ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
-                              : "bg-[#FAF8F5] border-[var(--border-strong)] text-[#646D67]"
+                              ? "bg-surface-muted border-primary text-ink"
+                              : "bg-surface-muted border-[var(--border-strong)] text-ink-muted"
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" />
@@ -226,7 +226,7 @@ export default function ExpertsPage() {
 
                 {/* Notes */}
                 <div>
-                  <label className="text-xs text-[#646D67] font-semibold block mb-1">
+                  <label className="text-xs text-ink-muted font-semibold block mb-1">
                     
                     {COPY_VI.experts.s19}
                   </label>
@@ -235,7 +235,7 @@ export default function ExpertsPage() {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder={COPY_VI.experts.s20}
-                    className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl p-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                    className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
                   />
                 </div>
 
@@ -243,7 +243,7 @@ export default function ExpertsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedPro(null)}
-                    className="px-4 py-2 rounded-xl text-xs text-[#646D67]"
+                    className="px-4 py-2 rounded-xl text-xs text-ink-muted"
                   >
                     
                     {COPY_VI.experts.s21}
