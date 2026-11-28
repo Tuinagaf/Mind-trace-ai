@@ -119,14 +119,14 @@ export default function AIAnalysisPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#E6E1D8] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="border-b border-border pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
-            <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
+            <Sparkles className="w-4 h-4 text-accent" />
             <span>PHÂN TÍCH CẢM XÚC & SẮC THÁI NGÔN NGỮ AI</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">Phân tích Cảm xúc Văn bản</h1>
-          <p className="text-xs text-[#646D67] mt-1">
+          <h1 className="text-2xl font-extrabold text-ink">Phân tích Cảm xúc Văn bản</h1>
+          <p className="text-xs text-ink-muted mt-1">
             Nhập văn bản chia sẻ tự do tiếng Việt để nhận diện phổ cảm xúc, chủ đề tiềm ẩn, tín hiệu áp lực và tóm tắt nội dung.
           </p>
         </div>
@@ -135,8 +135,8 @@ export default function AIAnalysisPage() {
           <span
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
+                ? "bg-surface-muted/15 text-primary border-border/30"
+                : "bg-surface-muted/10 text-accent border-accent"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -148,7 +148,7 @@ export default function AIAnalysisPage() {
       {/* Input Form */}
       <div className="astra-card p-6 space-y-4">
         <div>
-          <label className="text-xs text-[#646D67] font-semibold block mb-2">
+          <label className="text-xs text-ink-muted font-semibold block mb-2">
             Nhập văn bản hoặc suy nghĩ của bạn (Tiếng Việt tự do):
           </label>
           <textarea
@@ -159,13 +159,13 @@ export default function AIAnalysisPage() {
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Chia sẻ những gì bạn đang trải qua hoặc cảm thấy hôm nay..."
-            className="w-full bg-[#FAF8F5] border border-[#E6E1D8] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+            className="w-full bg-canvas border border-border rounded-xl p-4 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
           />
         </div>
 
         {/* Error reporting alert */}
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F] flex items-center gap-2.5 text-xs text-[#9A5D3F] animate-in fade-in duration-200">
+          <div className="p-3.5 rounded-xl bg-surface-muted border border-accent flex items-center gap-2.5 text-xs text-accent animate-in fade-in duration-200">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -173,7 +173,7 @@ export default function AIAnalysisPage() {
 
         {/* Sample text chips */}
         <div className="space-y-1.5">
-          <span className="text-[10px] text-[#646D67]">Hoặc chọn nhanh câu mẫu để thử nghiệm:</span>
+          <span className="text-[10px] text-ink-muted">Hoặc chọn nhanh câu mẫu để thử nghiệm:</span>
           <div className="flex flex-wrap gap-2">
             {sampleTexts.map((sample, idx) => (
               <button
@@ -183,7 +183,7 @@ export default function AIAnalysisPage() {
                   setInputText(sample);
                   setErrorMsg(null);
                 }}
-                className="text-[10px] px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8] hover:border-[#4A6B5D] hover:text-[#232925] transition-colors truncate max-w-md text-left"
+                className="text-[10px] px-2.5 py-1 rounded-lg bg-surface-muted text-ink-muted border border-border hover:border-primary hover:text-ink transition-colors truncate max-w-md text-left"
               >
                 "{sample}"
               </button>
@@ -191,8 +191,8 @@ export default function AIAnalysisPage() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-[#E6E1D8]">
-          <span className="text-[11px] text-[#646D67]">Độ dài: {inputText.length} ký tự</span>
+        <div className="flex items-center justify-between pt-2 border-t border-border">
+          <span className="text-[11px] text-ink-muted">Độ dài: {inputText.length} ký tự</span>
           <button
             type="button"
             onClick={handleAnalyze}
@@ -217,21 +217,21 @@ export default function AIAnalysisPage() {
       {/* Result Section */}
       {analysisResult && (
         <div className="astra-card p-6 md:p-8 space-y-6 animate-in fade-in duration-300">
-          <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D8]">
+          <div className="flex items-center justify-between pb-4 border-b border-border">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-[#646D67]">Sắc thái chủ đạo:</span>
+              <span className="text-xs text-ink-muted">Sắc thái chủ đạo:</span>
               <span
                 className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${
                   analysisResult.sentiment === "positive"
-                    ? "bg-[#10B981]/20 text-[#4A6B5D] border-[#10B981]/40"
-                    : "bg-[#F3EFE9] text-[#9A5D3F] border-[#9A5D3F]"
+                    ? "bg-surface-muted/20 text-primary border-border/40"
+                    : "bg-surface-muted text-accent border-accent"
                 }`}
               >
                 {analysisResult.sentiment === "positive" ? "Tích cực / Hân hoan" : "Trầm lắng / Căng thẳng"}
               </span>
             </div>
             {analysisResult.is_mock && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
+              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface-muted/10 text-accent border border-accent">
                 Dữ liệu minh họa
               </span>
             )}
@@ -239,18 +239,18 @@ export default function AIAnalysisPage() {
 
           {/* Emotions Spectrum */}
           <div>
-            <h4 className="text-xs font-bold text-[#232925] mb-3 flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#4A6B5D]" />
+            <h4 className="text-xs font-bold text-ink mb-3 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-primary" />
               <span>Phổ cảm xúc phát hiện & Độ tin cậy (Confidence):</span>
             </h4>
             <div className="space-y-3">
               {analysisResult.emotions.map((emo, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-[#232925]">{emo.name}</span>
-                    <span className="text-[#4A6B5D] font-semibold">{Math.round(emo.confidence * 100)}%</span>
+                    <span className="text-ink">{emo.name}</span>
+                    <span className="text-primary font-semibold">{Math.round(emo.confidence * 100)}%</span>
                   </div>
-                  <div className="w-full bg-[#FAF8F5] h-2 rounded-full overflow-hidden border border-[#E6E1D8]">
+                  <div className="w-full bg-canvas h-2 rounded-full overflow-hidden border border-border">
                     <div
                       className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
                       style={{ width: `${emo.confidence * 100}%` }}
@@ -262,46 +262,46 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Summary Box */}
-          <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] space-y-2">
-            <h4 className="text-xs font-bold text-[#4A6B5D] flex items-center gap-2 uppercase tracking-wider">
-              <FileText className="w-4 h-4 text-[#4A6B5D]" />
+          <div className="p-4 rounded-xl bg-canvas border border-border space-y-2">
+            <h4 className="text-xs font-bold text-primary flex items-center gap-2 uppercase tracking-wider">
+              <FileText className="w-4 h-4 text-primary" />
               <span>Tóm tắt nội dung phân tích:</span>
             </h4>
-            <p className="text-xs text-[#232925] leading-relaxed">
+            <p className="text-xs text-ink leading-relaxed">
               {analysisResult.summary}
             </p>
           </div>
 
           {/* Topics and Stress Signals */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-              <span className="text-xs font-semibold text-[#646D67] flex items-center gap-1.5 mb-2">
-                <Tag className="w-3.5 h-3.5 text-[#4A6B5D]" />
+            <div className="p-4 rounded-xl bg-canvas border border-border">
+              <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 mb-2">
+                <Tag className="w-3.5 h-3.5 text-primary" />
                 Chủ đề liên quan:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {analysisResult.topics.map((t, idx) => (
-                  <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#232925] border border-[#E6E1D8]">
+                  <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-surface-muted text-ink border border-border">
                     #{t}
                   </span>
                 ))}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8]">
-              <span className="text-xs font-semibold text-[#646D67] flex items-center gap-1.5 mb-2">
-                <AlertCircle className="w-3.5 h-3.5 text-[#9A5D3F]" />
+            <div className="p-4 rounded-xl bg-canvas border border-border">
+              <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 mb-2">
+                <AlertCircle className="w-3.5 h-3.5 text-accent" />
                 Tín hiệu căng thẳng nhận diện:
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {analysisResult.stress_signals.length > 0 ? (
                   analysisResult.stress_signals.map((s, idx) => (
-                    <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F]">
+                    <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-surface-muted text-accent border border-accent">
                       ⚠️ {s}
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-[#4A6B5D] flex items-center gap-1">
+                  <span className="text-xs text-primary flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" /> Không có tín hiệu căng thẳng nguy hiểm.
                   </span>
                 )}
@@ -310,12 +310,12 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Supportive response */}
-          <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 space-y-2">
-            <h4 className="text-xs font-bold text-[#232925] flex items-center gap-2">
-              <ThumbsUp className="w-4 h-4 text-[#9A5D3F]" />
+          <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 space-y-2">
+            <h4 className="text-xs font-bold text-ink flex items-center gap-2">
+              <ThumbsUp className="w-4 h-4 text-accent" />
               Phản hồi gợi ý thấu cảm từ AI:
             </h4>
-            <p className="text-xs text-[#646D67] leading-relaxed">
+            <p className="text-xs text-ink-muted leading-relaxed">
               {analysisResult.supportive_response}
             </p>
           </div>
@@ -324,7 +324,7 @@ export default function AIAnalysisPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <Link
               href="/history"
-              className="text-xs text-[#4A6B5D] hover:text-[#4A6B5D] flex items-center gap-1.5 transition-colors"
+              className="text-xs text-primary hover:text-primary flex items-center gap-1.5 transition-colors"
             >
               <History className="w-3.5 h-3.5" />
               <span>Xem lịch sử phân tích</span>
@@ -336,7 +336,7 @@ export default function AIAnalysisPage() {
                 setInputText("");
                 setAnalysisResult(null);
               }}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink hover:bg-surface-muted flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Phân tích đoạn văn khác</span>
@@ -344,8 +344,8 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Mandatory Safety Disclaimer */}
-          <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] text-[10px] text-[#646D67] flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#9A5D3F] flex-shrink-0" />
+          <div className="p-3 rounded-xl bg-canvas border border-border text-[10px] text-ink-muted flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-accent flex-shrink-0" />
             <span>{analysisResult.disclaimer}</span>
           </div>
         </div>

@@ -267,14 +267,14 @@ export default function ScreeningPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Page Header */}
-      <div className="border-b border-[#E6E1D8] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="border-b border-border pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
             <ClipboardList className="w-4 h-4" />
             <span>{COPY_VI.screening.eyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.screening.pageTitle}</h1>
-          <p className="text-xs text-[#646D67] mt-1">
+          <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.screening.pageTitle}</h1>
+          <p className="text-xs text-ink-muted mt-1">
             {COPY_VI.screening.pageSubtitle}
           </p>
         </div>
@@ -283,8 +283,8 @@ export default function ScreeningPage() {
           <span
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
+                ? "bg-surface-muted/15 text-primary border-border/30"
+                : "bg-surface-muted/10 text-accent border-accent"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -294,10 +294,10 @@ export default function ScreeningPage() {
       </div>
 
       {/* Clinical Disclaimer Banner */}
-      <div className="p-4 rounded-2xl bg-[#F3EFE9] border border-[#9A5D3F] flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[#9A5D3F] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[#646D67] leading-relaxed">
-          <p className="font-semibold text-[#232925] mb-0.5">{COPY_VI.screening.medicalBannerTitle}</p>
+      <div className="p-4 rounded-2xl bg-surface-muted border border-accent flex items-start gap-3">
+        <AlertCircle className="w-5 h-5 text-accent flex-shrink-0 mt-0.5" />
+        <div className="text-xs text-ink-muted leading-relaxed">
+          <p className="font-semibold text-ink mb-0.5">{COPY_VI.screening.medicalBannerTitle}</p>
           {COPY_VI.screening.medicalBannerPrefix} <strong>{COPY_VI.screening.medicalBannerStrong}</strong> {COPY_VI.screening.medicalBannerSuffix}
         </div>
       </div>
@@ -306,10 +306,10 @@ export default function ScreeningPage() {
       {!inProgress && !result && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-[#232925]">{COPY_VI.screening.listHeading}</h2>
+            <h2 className="text-sm font-bold text-ink">{COPY_VI.screening.listHeading}</h2>
             <Link
               href="/history"
-              className="text-xs text-[#4A6B5D] hover:text-[#4A6B5D] flex items-center gap-1 transition-colors"
+              className="text-xs text-primary hover:text-primary flex items-center gap-1 transition-colors"
             >
               <History className="w-3.5 h-3.5" />
               <span>{COPY_VI.screening.historyLink}</span>
@@ -321,16 +321,16 @@ export default function ScreeningPage() {
             <div className="astra-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#F3EFE9] text-[#4A6B5D] border border-[#E6E1D8]">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-surface-muted text-primary border border-border">
                     Thang PHQ-9
                   </span>
-                  <span className="text-xs text-[#646D67]">{COPY_VI.screening.phqMeta}</span>
+                  <span className="text-xs text-ink-muted">{COPY_VI.screening.phqMeta}</span>
                 </div>
-                <h3 className="text-base font-bold text-[#232925] mb-2">{questionnaires[0]?.title ?? "PHQ-9"}</h3>
-                <p className="text-xs text-[#646D67] leading-relaxed mb-4">
+                <h3 className="text-base font-bold text-ink mb-2">{questionnaires[0]?.title ?? "PHQ-9"}</h3>
+                <p className="text-xs text-ink-muted leading-relaxed mb-4">
                   {questionnaires[0]?.description ?? ""}
                 </p>
-                <div className="text-[11px] text-[#4A6B5D] bg-[#6B8CAE]/10 p-2.5 rounded-lg border border-[#4A6B5D] mb-4">
+                <div className="text-[11px] text-primary bg-primary/10 p-2.5 rounded-lg border border-primary mb-4">
                   {COPY_VI.screening.phqRec}
                 </div>
               </div>
@@ -347,16 +347,16 @@ export default function ScreeningPage() {
             <div className="astra-card p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#6B8CAE]/20 text-[#4A6B5D] border border-[#4A6B5D]">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/20 text-primary border border-primary">
                     Thang GAD-7
                   </span>
-                  <span className="text-xs text-[#646D67]">{COPY_VI.screening.gadMeta}</span>
+                  <span className="text-xs text-ink-muted">{COPY_VI.screening.gadMeta}</span>
                 </div>
-                <h3 className="text-base font-bold text-[#232925] mb-2">{questionnaires[1]?.title ?? "GAD-7"}</h3>
-                <p className="text-xs text-[#646D67] leading-relaxed mb-4">
+                <h3 className="text-base font-bold text-ink mb-2">{questionnaires[1]?.title ?? "GAD-7"}</h3>
+                <p className="text-xs text-ink-muted leading-relaxed mb-4">
                   {questionnaires[1]?.description ?? ""}
                 </p>
-                <div className="text-[11px] text-[#4A6B5D] bg-[#10B981]/10 p-2.5 rounded-lg border border-[#10B981]/20 mb-4">
+                <div className="text-[11px] text-primary bg-surface-muted/10 p-2.5 rounded-lg border border-border/20 mb-4">
                   {COPY_VI.screening.gadRec}
                 </div>
               </div>
@@ -378,13 +378,13 @@ export default function ScreeningPage() {
           {/* Progress Header */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-[#4A6B5D]">{selectedQuestionnaire.code}</span>
-              <span className="text-[#646D67]">
+              <span className="font-semibold text-primary">{selectedQuestionnaire.code}</span>
+              <span className="text-ink-muted">
                 {COPY_VI.screening.questionPrefix} {currentQuestionIndex + 1} / {selectedQuestionnaire.questions.length}
               </span>
             </div>
             {/* Progress Bar */}
-            <div className="w-full bg-[#FAF8F5] h-2 rounded-full overflow-hidden border border-[#E6E1D8]">
+            <div className="w-full bg-canvas h-2 rounded-full overflow-hidden border border-border">
               <div
                 className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full transition-all duration-300"
                 style={{
@@ -395,13 +395,13 @@ export default function ScreeningPage() {
           </div>
 
           {/* Question Text */}
-          <div className="py-4 border-y border-[#E6E1D8] space-y-2">
-            <p className="text-xs text-[#646D67]">{COPY_VI.screening.questionPrompt}</p>
-            <h2 className="text-base md:text-lg font-bold text-[#232925] leading-snug">
+          <div className="py-4 border-y border-border space-y-2">
+            <p className="text-xs text-ink-muted">{COPY_VI.screening.questionPrompt}</p>
+            <h2 className="text-base md:text-lg font-bold text-ink leading-snug">
               {currentQ.text}
             </h2>
             {currentQ.subText && (
-              <p className="text-xs text-[#646D67] italic">{currentQ.subText}</p>
+              <p className="text-xs text-ink-muted italic">{currentQ.subText}</p>
             )}
           </div>
 
@@ -416,14 +416,14 @@ export default function ScreeningPage() {
                   onClick={() => handleSelectOption(currentQ.id, opt.value)}
                   className={`w-full p-4 rounded-xl text-left text-xs font-medium border transition-all flex items-center justify-between ${
                     isSelected
-                      ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
-                      : "bg-[#FFFFFF] border-[#E6E1D8] text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
+                      ? "bg-surface-muted border-primary text-ink"
+                      : "bg-surface border-border text-ink-muted hover:bg-surface-muted hover:text-ink"
                   }`}
                 >
                   <span>{opt.label}</span>
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center ${
-                      isSelected ? "border-[#4A6B5D] bg-[#4A6B5D]" : "border-[#E6E1D8]"
+                      isSelected ? "border-primary bg-primary" : "border-border"
                     }`}
                   >
                     {isSelected && <span className="w-2 h-2 rounded-full bg-white" />}
@@ -434,12 +434,12 @@ export default function ScreeningPage() {
           </div>
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-4 border-t border-[#E6E1D8]">
+          <div className="flex items-center justify-between pt-4 border-t border-border">
             <button
               type="button"
               onClick={prevQuestion}
               disabled={currentQuestionIndex === 0}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] disabled:opacity-30 flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink-muted hover:text-ink hover:bg-surface-muted disabled:opacity-30 flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>{COPY_VI.screening.prevQuestion}</span>
@@ -472,18 +472,18 @@ export default function ScreeningPage() {
         <div className="space-y-6 animate-in fade-in duration-300">
           {/* Crisis signal warning if question 9 was positive */}
           {result.isCrisisSignal && (
-            <div className="p-5 rounded-2xl bg-[#F3EFE9] border-2 border-[#9A5D3F] space-y-3 shadow-lg">
-              <div className="flex items-center gap-2 text-[#9A5D3F] font-bold text-sm">
+            <div className="p-5 rounded-2xl bg-surface-muted border-2 border-accent space-y-3 shadow-lg">
+              <div className="flex items-center gap-2 text-accent font-bold text-sm">
                 <ShieldAlert className="w-6 h-6 animate-pulse" />
                 <span>{COPY_VI.screening.crisisTitle}</span>
               </div>
-              <p className="text-xs text-[#232925] leading-relaxed">
+              <p className="text-xs text-ink leading-relaxed">
                 {COPY_VI.screening.crisisBody}
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-                  className="px-4 py-2 rounded-xl bg-[#9A5D3F] text-white font-bold text-xs flex items-center gap-2 shadow-md hover:opacity-90"
+                  className="px-4 py-2 rounded-xl bg-accent text-white font-bold text-xs flex items-center gap-2 shadow-md hover:opacity-90"
                 >
                   <PhoneCall className="w-4 h-4" />
                   <span>{COPY_VI.screening.crisisCallPrefix} {CRISIS_HOTLINE_VI.phone} {COPY_VI.screening.crisisCallSuffix}</span>
@@ -494,54 +494,54 @@ export default function ScreeningPage() {
 
           {/* Main Result Card */}
           <div className="astra-card p-6 md:p-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-border gap-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-[#4A6B5D] uppercase tracking-wider">
+                  <span className="text-[11px] font-semibold text-primary uppercase tracking-wider">
                     {COPY_VI.screening.resultPrefix} {result.questionnaireCode}
                   </span>
                   {(result as any).is_mock && (
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-surface-muted/10 text-accent border border-accent">
                       {COPY_VI.screening.mockBadge}
                     </span>
                   )}
                 </div>
-                <h2 className="text-xl font-bold text-[#232925] mt-1">{result.questionnaireTitle}</h2>
+                <h2 className="text-xl font-bold text-ink mt-1">{result.questionnaireTitle}</h2>
               </div>
               <div className="text-right">
-                <span className="text-xs text-[#646D67]">{COPY_VI.screening.totalScoreLabel}</span>
-                <p className="text-3xl font-extrabold text-[#9A5D3F]">
-                  {result.score} <span className="text-sm font-normal text-[#646D67]">/ {result.maxScore}</span>
+                <span className="text-xs text-ink-muted">{COPY_VI.screening.totalScoreLabel}</span>
+                <p className="text-3xl font-extrabold text-accent">
+                  {result.score} <span className="text-sm font-normal text-ink-muted">/ {result.maxScore}</span>
                 </p>
               </div>
             </div>
 
             {/* Severity Pill */}
-            <div className="p-4 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between">
               <div>
-                <span className="text-xs text-[#646D67]">{COPY_VI.screening.severityLabel}</span>
-                <p className="text-sm font-bold text-[#232925] mt-0.5">{result.severityLabelVi}</p>
+                <span className="text-xs text-ink-muted">{COPY_VI.screening.severityLabel}</span>
+                <p className="text-sm font-bold text-ink mt-0.5">{result.severityLabelVi}</p>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFE9] text-[#4A6B5D] border border-[#4A6B5D]">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold bg-surface-muted text-primary border border-primary">
                 Rule-Based Clinical Standard
               </span>
             </div>
 
             {/* Clinical Interpretation */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">{COPY_VI.screening.detailHeading}</h4>
-              <p className="text-xs text-[#232925] leading-relaxed bg-[#F3EFE9] p-4 rounded-xl border border-[#E6E1D8]">
+              <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider">{COPY_VI.screening.detailHeading}</h4>
+              <p className="text-xs text-ink leading-relaxed bg-surface-muted p-4 rounded-xl border border-border">
                 {result.interpretationVi}
               </p>
             </div>
 
             {/* Recommendations */}
             <div className="space-y-2">
-              <h4 className="text-xs font-bold text-[#646D67] uppercase tracking-wider">{COPY_VI.screening.actionsHeading}</h4>
+              <h4 className="text-xs font-bold text-ink-muted uppercase tracking-wider">{COPY_VI.screening.actionsHeading}</h4>
               <div className="space-y-2">
                 {result.recommendationsVi.map((rec, idx) => (
-                  <div key={idx} className="flex items-start gap-2.5 text-xs text-[#232925]">
-                    <CheckCircle className="w-4 h-4 text-[#4A6B5D] flex-shrink-0 mt-0.5" />
+                  <div key={idx} className="flex items-start gap-2.5 text-xs text-ink">
+                    <CheckCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
                     <span>{rec}</span>
                   </div>
                 ))}
@@ -549,25 +549,25 @@ export default function ScreeningPage() {
             </div>
 
             {/* AI Supportive Insight (Clear Separation) */}
-            <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-[#4A6B5D]/40 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#4A6B5D]">
-                <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
+            <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-primary/40 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-primary">
+                <Sparkles className="w-4 h-4 text-accent" />
                 <span>{COPY_VI.screening.aiPerspectiveTitle}</span>
               </div>
-              <p className="text-xs text-[#646D67] leading-relaxed">
+              <p className="text-xs text-ink-muted leading-relaxed">
                 {COPY_VI.screening.aiPerspectiveQuote}
               </p>
             </div>
 
             {/* Actions */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#E6E1D8]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={() => {
                   setResult(null);
                   setInProgress(false);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#232925] hover:bg-[#F3EFE9] flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink hover:bg-surface-muted flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>{COPY_VI.screening.retryAnotherBtn}</span>
