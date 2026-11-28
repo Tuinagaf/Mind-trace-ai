@@ -425,6 +425,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/admin/knowledge/{slug}/publish"): (True, None),
         ("GET", "/api/v1/admin/reports"): (True, None),
         ("POST", "/api/v1/admin/reports/{report_id}/resolve"): (True, {"action": "dismiss"}),
+        ("GET", "/api/v1/admin/stats"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -484,6 +485,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/knowledge/{slug}/publish",
             "/api/v1/admin/reports",
             "/api/v1/admin/reports/{report_id}/resolve",
+            "/api/v1/admin/stats",
         }:
             assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
             body = res.json()
