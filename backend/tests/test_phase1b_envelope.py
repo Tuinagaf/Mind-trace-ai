@@ -409,6 +409,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/professionals/appointments/{appointment_id}/cancel"): (True, None),
         ("GET", "/api/v1/admin/me/roles"): (True, None),
         ("GET", "/api/v1/admin/audit-logs"): (True, None),
+        ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -433,6 +434,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{post_id}", "post-test-id")
             .replace("{device_id}", "dev-test-id")
             .replace("{professional_id}", "pro-test-id")
+            .replace("{expert_id}", "pro-test-id")
             .replace("{user_id}", user.id)
             .replace("{appointment_id}", "apt-test-id")
             .replace("{notification_id}", "notif-test-id")
@@ -461,6 +463,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appointments/{appointment_id}",
             "/api/v1/professionals/me/clients",
             "/api/v1/admin/audit-logs",
+            "/api/v1/admin/experts/{expert_id}/review",
         }:
             assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
             body = res.json()

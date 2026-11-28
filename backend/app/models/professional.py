@@ -34,7 +34,8 @@ class ProfessionalVerification(Base):
     license_number = Column(String(100), nullable=False)
     issuing_authority = Column(String(255), nullable=False)
     verification_status = Column(String(50), default="pending")
-    reviewed_by = Column(String(36), nullable=True)
+    review_reason = Column(Text, nullable=True)
+    reviewed_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
