@@ -9,7 +9,7 @@ from app.api.v1.ai import router as ai_router
 from app.api.v1.app import router as app_config_router
 from app.api.v1.devices import router as devices_router
 from app.api.v1.auth import router as auth_router
-from app.api.v1.chat_sessions import router as chat_sessions_router
+from app.api.v1.chat_sessions import mood_router as chat_mood_router, router as chat_sessions_router
 from app.api.v1.community import router as community_router
 from app.api.v1.consents import router as consents_router
 from app.api.v1.dashboard import router as dashboard_router
@@ -63,6 +63,7 @@ app.include_router(consents_router, prefix=settings.API_V1_STR)
 app.include_router(questionnaires_router, prefix=settings.API_V1_STR)
 app.include_router(ai_router, prefix=settings.API_V1_STR)
 app.include_router(chat_sessions_router, prefix=settings.API_V1_STR)
+app.include_router(chat_mood_router, prefix=settings.API_V1_STR)
 app.include_router(journals_router, prefix=settings.API_V1_STR)
 app.include_router(dashboard_router, prefix=settings.API_V1_STR)
 app.include_router(community_router, prefix=settings.API_V1_STR)

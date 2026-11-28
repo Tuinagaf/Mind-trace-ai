@@ -5,11 +5,14 @@ from typing import Tuple
 
 from sqlalchemy.orm import Session
 
+from app.core.database import SessionLocal
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.models.base import generate_uuid, utc_now
-from app.models.companion import ChatSession, Conversation, Message
+from app.models.companion import ChatSession, Conversation, Message, SessionInsight
+from app.services.mood_service import compute_daily_mood, to_utc_date
 from app.services.privacy_gateway import PrivacyGateway
+from app.services.session_analysis_service import analyze_session
 
 logger = logging.getLogger(__name__)
 
@@ -17,8 +20,13 @@ VALID_MODES: frozenset[str] = frozenset({"counsel", "screening"})
 
 
 def enqueue_session_analysis(session_id: str) -> None:
-    """Điểm mở rộng sau khi đóng phiên (no-op ở bước 1; bước sau sẽ triển khai chấm điểm)."""
+    """Kích hoạt đồng bộ phân tích phiên và tính lại daily_mood sau khi đóng phiên."""
     logger.info("enqueue_session_analysis session_id=%s", session_id)
+    analysis_db = SessionLocal()
+    try:
+        analyze_session(analysis_db, session_id)
+    finally:
+        analysis_db.close()
 
 
 def auto_title_from_message(text: str) -> str:
@@ -159,12 +167,18 @@ def send_session_message(
 
 
 def delete_session(db: Session, session: ChatSession) -> None:
-    """Xóa phiên và toàn bộ tin nhắn của phiên (chỉ khi người dùng chủ động xóa)."""
+    """Xóa phiên, tin nhắn, insight của phiên và tính lại daily_mood cho ngày đó."""
+    user_id = session.user_id
+    closed_day = to_utc_date(session.closed_at) if session.closed_at is not None else None
     conv = db.query(Conversation).filter(Conversation.id == session.id).first()
+    db.query(SessionInsight).filter(SessionInsight.session_id == session.id).delete(synchronize_session=False)
     db.query(Message).filter(Message.session_id == session.id).delete(synchronize_session=False)
     db.delete(session)
     if conv is not None:
         db.delete(conv)
+    db.flush()
+    if closed_day is not None:
+        compute_daily_mood(db, user_id, closed_day)
     db.commit()
 
 
