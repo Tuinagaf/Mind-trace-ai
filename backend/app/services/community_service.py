@@ -60,7 +60,11 @@ def _media_type_for_ext(filename: str) -> str:
     return "application/octet-stream"
 
 
-def _serialize_post(p: CommunityPost, current_user_id: Optional[str]) -> Optional[CommunityPostOut]:
+def _serialize_post(
+    p: CommunityPost,
+    current_user_id: Optional[str],
+    reaction_total: int = 0,
+) -> Optional[CommunityPostOut]:
     title_str = p.title or ""
     is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {p.content}")
     if is_crisis and p.author_id != current_user_id:
@@ -87,11 +91,24 @@ def _serialize_post(p: CommunityPost, current_user_id: Optional[str]) -> Optiona
         image_url=image_url,
         content=p.content,
         tags=tags,
-        likes_count=p.likes_count,
+        likes_count=reaction_total,
         comments_count=p.comments_count,
         created_at=p.created_at,
         content_warning=is_crisis,
     )
+
+
+def _reaction_totals_for_posts(db: Session, post_ids: List[str]) -> Dict[str, int]:
+    """Đếm tổng số phản ứng từ bảng community_reactions cho danh sách post_id (cùng nguồn với sort=popular)."""
+    if not post_ids:
+        return {}
+    rows = (
+        db.query(CommunityReaction.post_id, func.count(CommunityReaction.id))
+        .filter(CommunityReaction.post_id.in_(post_ids))
+        .group_by(CommunityReaction.post_id)
+        .all()
+    )
+    return {post_id: int(cnt) for post_id, cnt in rows}
 
 
 def _reaction_counts(db: Session, post_id: str) -> Dict[str, int]:
@@ -148,9 +165,14 @@ class CommunityService:
             else None
         )
 
+        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in page_rows])
         out: List[CommunityPostOut] = []
         for p in page_rows:
-            item = _serialize_post(p, current_user_id=current_user_id)
+            item = _serialize_post(
+                p,
+                current_user_id=current_user_id,
+                reaction_total=reaction_totals.get(p.id, 0),
+            )
             if item is not None:
                 out.append(item)
         return out, next_cursor
@@ -195,7 +217,7 @@ class CommunityService:
             image_url=None,
             content=post.content,
             tags=payload.tags,
-            likes_count=post.likes_count,
+            likes_count=0,
             comments_count=post.comments_count,
             created_at=post.created_at,
             content_warning=is_crisis,
@@ -368,12 +390,15 @@ class CommunityService:
             .limit(limit)
             .all()
         )
+        visible_posts = [sv.post for sv in saves if sv.post is not None and not sv.post.is_hidden and not sv.post.is_flagged]
+        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in visible_posts])
         out: List[CommunityPostOut] = []
-        for sv in saves:
-            p = sv.post
-            if p is None or p.is_hidden or p.is_flagged:
-                continue
-            item = _serialize_post(p, current_user_id=user_id)
+        for p in visible_posts:
+            item = _serialize_post(
+                p,
+                current_user_id=user_id,
+                reaction_total=reaction_totals.get(p.id, 0),
+            )
             if item is not None:
                 out.append(item)
         return out
