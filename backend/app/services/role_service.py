@@ -10,7 +10,7 @@ from app.models.admin_role import AdminAuditLog, UserRole
 from app.models.base import utc_now
 from app.models.user import User
 
-ALLOWED_AUDIT_DETAIL_KEYS: frozenset[str] = frozenset({"source", "role"})
+ALLOWED_AUDIT_DETAIL_KEYS: frozenset[str] = frozenset({"source", "role", "decision"})
 
 
 def validate_audit_detail(detail: Dict[str, Any]) -> Dict[str, Any]:
