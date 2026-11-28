@@ -4,21 +4,9 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, Sparkles } from "lucide-react";
-import {
-  LayoutDashboard,
-  ClipboardList,
-  BookOpen,
-  History,
-  Users,
-  UserCheck,
-  Calendar,
-  Layers,
-  Compass,
-  User,
-  Settings,
-  BotMessageSquare
-} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MENU_ITEMS } from "@/components/layout/menuItems";
+import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface MobileNavProps {
   isOpen: boolean;
@@ -30,41 +18,29 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
 
   if (!isOpen) return null;
 
-  const links = [
-    { name: "Tổng quan", href: "/", icon: LayoutDashboard },
-    { name: "Trợ lý AI Tâm sự", href: "/companion", icon: BotMessageSquare },
-    { name: "Kiểm tra tâm lý", href: "/screening", icon: ClipboardList },
-    { name: "Phân tích cảm xúc AI", href: "/ai-analysis", icon: Sparkles },
-    { name: "Nhật ký cảm xúc", href: "/journal", icon: BookOpen },
-    { name: "Lịch sử phân tích", href: "/history", icon: History },
-    { name: "Cộng đồng chia sẻ", href: "/community", icon: Users },
-    { name: "Tìm chuyên gia", href: "/experts", icon: UserCheck },
-    { name: "Lịch tư vấn", href: "/appointments", icon: Calendar },
-    { name: "Tarot chiêm nghiệm", href: "/tarot", icon: Layers },
-    { name: "Thần số học", href: "/numerology", icon: Compass },
-    { name: "Hồ sơ cá nhân", href: "/profile", icon: User },
-    { name: "Cài đặt", href: "/settings", icon: Settings },
-  ];
-
   return (
     <div className="fixed inset-0 z-50 lg:hidden flex">
       {/* Backdrop */}
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
       {/* Drawer content */}
-      <div className="relative w-72 bg-[#FFFFFF] border-r border-[#E6E1D8] h-full flex flex-col z-10 p-4">
-        <div className="flex items-center justify-between pb-4 border-b border-[#E6E1D8]">
+      <div className="relative w-72 bg-surface border-r border-border h-full flex flex-col z-10 p-4">
+        <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#9A5D3F]" />
-            <span className="font-bold text-sm tracking-wider text-[#232925]">MIND TRACE AI</span>
+            <Sparkles className="w-5 h-5 text-primary" />
+            <span className="font-bold text-sm tracking-wider text-ink">{COPY_VI.nav.brand}</span>
           </div>
-          <button onClick={onClose} className="p-1.5 text-[#646D67] hover:text-[#232925]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 text-ink-muted hover:text-ink"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 space-y-1">
-          {links.map((link) => {
+          {MENU_ITEMS.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;
             return (
@@ -75,11 +51,11 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
                 className={cn(
                   "flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-colors",
                   isActive
-                    ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]"
-                    : "text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
+                    ? "bg-surface-muted text-ink border border-primary"
+                    : "text-ink-muted hover:bg-surface-muted hover:text-ink"
                 )}
               >
-                <Icon className={cn("w-4 h-4", isActive ? "text-[#4A6B5D]" : "text-[#646D67]")} />
+                <Icon className={cn("w-4 h-4", isActive ? "text-primary" : "text-ink-muted")} />
                 <span>{link.name}</span>
               </Link>
             );
@@ -89,4 +65,3 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
     </div>
   );
 }
-

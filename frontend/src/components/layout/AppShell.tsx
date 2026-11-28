@@ -9,8 +9,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
-    <div className="relative min-h-screen bg-[#FAF8F5] text-[#232925] flex">
-      {/* Ambient cosmic glowing background */}
+    <div className="relative min-h-screen bg-canvas text-ink flex">
+      {/* Ambient background */}
       <div className="warm-daylight-bg" />
 
       {/* Desktop Fixed Sidebar */}
@@ -31,4 +31,3 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
-
