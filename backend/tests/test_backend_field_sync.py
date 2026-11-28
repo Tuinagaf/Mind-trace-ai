@@ -134,7 +134,9 @@ def test_cancel_user_appointment():
             pro = Professional(
                 id=str(uuid.uuid4()),
                 user_id=user.id,
-                specialization="Tâm lý học",
+                title="Chuyên gia kiểm thử",
+                hourly_rate="0",
+                specializations_json='["Tâm lý học"]',
                 bio="Chuyên gia kiểm thử",
                 is_verified=True,
             )
