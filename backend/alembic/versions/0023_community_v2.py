@@ -35,6 +35,9 @@ def upgrade() -> None:
     # 2. community_reactions: add kind column & UNIQUE(post_id, user_id, kind)
     react_cols = {c["name"] for c in inspector.get_columns("community_reactions")}
     react_uqs = {uq["name"] for uq in inspector.get_unique_constraints("community_reactions") if uq.get("name")}
+    react_idxs = {ix["name"] for ix in inspector.get_indexes("community_reactions") if ix.get("name")}
+    if "uq_community_reaction_post_user" in react_idxs and "uq_community_reaction_post_user" not in react_uqs:
+        op.drop_index("uq_community_reaction_post_user", table_name="community_reactions")
     with op.batch_alter_table("community_reactions") as batch_op:
         if "kind" not in react_cols:
             batch_op.add_column(
@@ -126,12 +129,16 @@ def downgrade() -> None:
         )
         react_cols = {c["name"] for c in inspector.get_columns("community_reactions")}
         react_uqs = {uq["name"] for uq in inspector.get_unique_constraints("community_reactions") if uq.get("name")}
+        react_idxs = {ix["name"] for ix in inspector.get_indexes("community_reactions") if ix.get("name")}
         with op.batch_alter_table("community_reactions") as batch_op:
             if "uq_community_reaction_post_user_kind" in react_uqs:
                 batch_op.drop_constraint("uq_community_reaction_post_user_kind", type_="unique")
             if "kind" in react_cols:
                 batch_op.drop_column("kind")
-            if "uq_community_reaction_post_user" not in react_uqs:
+            if (
+                "uq_community_reaction_post_user" not in react_uqs
+                and "uq_community_reaction_post_user" not in react_idxs
+            ):
                 batch_op.create_unique_constraint(
                     "uq_community_reaction_post_user",
                     ["post_id", "user_id"],
