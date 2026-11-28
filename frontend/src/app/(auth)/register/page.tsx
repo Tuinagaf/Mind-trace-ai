@@ -43,7 +43,7 @@ export default function RegisterPage() {
 
     const res = await register(email, fullName, password);
     if (res.ok) {
-      router.replace("/");
+      router.replace("/dashboard");
     } else {
       setError(res.message || COPY_VI.auth.registerFailed);
     }

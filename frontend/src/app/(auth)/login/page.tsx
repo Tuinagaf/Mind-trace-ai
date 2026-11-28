@@ -27,7 +27,7 @@ export default function LoginPage() {
     try {
       const res = await login(email, password);
       if (res.ok) {
-        router.replace("/");
+        router.replace("/dashboard");
       } else {
         setError(res.message || COPY_VI.auth.loginFailed);
       }
@@ -40,7 +40,7 @@ export default function LoginPage() {
     setError("");
     const res = await login("demo@mindtrace.ai", "MindTrace@2026");
     if (res.ok) {
-      router.replace("/");
+      router.replace("/dashboard");
     } else {
       setError(res.message || COPY_VI.auth.loginFailed);
     }
