@@ -20,9 +20,9 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
       aria-label="Hỗ trợ khủng hoảng khẩn cấp"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="max-w-md w-full rounded-2xl border border-red-500/60 bg-[#1B1224] p-6 text-[#232925] shadow-2xl space-y-4">
+      <div className="max-w-md w-full rounded-2xl border border-red-500/60 bg-surface p-6 text-ink shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-red-400">
+          <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
             <ShieldAlert className="w-6 h-6 shrink-0" />
             <h2 className="text-base font-bold">Bạn không đơn độc — Hãy liên hệ hỗ trợ ngay</h2>
           </div>
@@ -30,33 +30,33 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
             type="button"
             onClick={onClose}
             aria-label="Đóng hộp thoại"
-            className="text-[#646D67] hover:text-white"
+            className="text-ink-muted hover:text-ink"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-sm text-[#E2DCF5] leading-relaxed">
+        <p className="text-sm text-ink leading-relaxed">
           {message ||
             "Hệ thống nhận thấy dấu hiệu bạn đang trải qua giai đoạn rất khó khăn. Xin hãy liên hệ ngay với chuyên gia hoặc tổng đài hỗ trợ 24/7."}
         </p>
 
-        <div className="space-y-2 rounded-xl bg-red-950/40 border border-red-500/30 p-4 text-sm">
+        <div className="space-y-2 rounded-xl bg-surface-muted border border-red-500/30 p-4 text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-[#E2DCF5]">Tổng đài Hỗ trợ Tâm lý:</span>
+            <span className="text-ink">Tổng đài Hỗ trợ Tâm lý:</span>
             <a
               href={`tel:${CRISIS_HOTLINE_VI.phone.replace(/\s+/g, "")}`}
-              className="inline-flex items-center gap-1.5 font-bold text-red-300 hover:underline"
+              className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-300 hover:underline"
             >
               <PhoneCall className="w-4 h-4" />
               {CRISIS_HOTLINE_VI.phone}
             </a>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[#E2DCF5]">Cấp cứu Y tế:</span>
+            <span className="text-ink">Cấp cứu Y tế:</span>
             <a
               href={`tel:${CRISIS_HOTLINE_VI.emergencyPhone}`}
-              className="inline-flex items-center gap-1.5 font-bold text-red-300 hover:underline"
+              className="inline-flex items-center gap-1.5 font-bold text-red-700 dark:text-red-300 hover:underline"
             >
               <PhoneCall className="w-4 h-4" />
               {CRISIS_HOTLINE_VI.emergencyPhone}
