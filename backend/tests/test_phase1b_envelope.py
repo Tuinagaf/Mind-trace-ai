@@ -481,6 +481,20 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             {"item_code": "sleep", "option_code": "never"},
         ),
         ("GET", "/api/v1/chat/screening/sessions/{session_id}/result"): (True, None),
+        ("POST", "/api/v1/professionals/me/slots"): (True, {"starts_at": ["2099-01-01T09:00:00Z"]}),
+        ("GET", "/api/v1/professionals/me/slots"): (True, None),
+        ("DELETE", "/api/v1/professionals/me/slots/{slot_id}"): (True, None),
+        ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/accept"): (True, {"location_text": "P1"}),
+        ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/decline"): (True, {"reason": "Ban"}),
+        ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/complete"): (True, None),
+        ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/cancel"): (True, None),
+        ("GET", "/api/v1/experts"): (False, None),
+        ("POST", "/api/v1/appointments"): (True, {"slot_ids": ["slot-test-id"], "format": "online"}),
+        ("GET", "/api/v1/appointments"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/cancel"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/confirm-share"): (True, {"agreed": True}),
+        ("POST", "/api/v1/appointments/{appointment_id}/messages"): (True, {"content": "Xin chao"}),
+        ("GET", "/api/v1/appointments/{appointment_id}/messages"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -519,6 +533,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{notification_id}", "notif-test-id")
             .replace("{session_id}", "sess-test-id")
             .replace("{memory_id}", "mem-test-id")
+            .replace("{slot_id}", "slot-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -555,6 +570,12 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appointments",
             "/api/v1/professionals/me/appointments/{appointment_id}",
             "/api/v1/professionals/me/clients",
+            "/api/v1/professionals/me/slots",
+            "/api/v1/professionals/me/slots/{slot_id}",
+            "/api/v1/professionals/me/appointments/{appointment_id}/accept",
+            "/api/v1/professionals/me/appointments/{appointment_id}/decline",
+            "/api/v1/professionals/me/appointments/{appointment_id}/complete",
+            "/api/v1/professionals/me/appointments/{appointment_id}/cancel",
             "/api/v1/admin/audit-logs",
             "/api/v1/admin/experts/{expert_id}/review",
             "/api/v1/admin/knowledge/{slug}/publish",
@@ -577,6 +598,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appeal",
             "/api/v1/chat/screening/sessions/{session_id}/answer",
             "/api/v1/chat/screening/sessions/{session_id}/result",
+            "/api/v1/appointments",
+            "/api/v1/appointments/{appointment_id}/cancel",
+            "/api/v1/appointments/{appointment_id}/confirm-share",
+            "/api/v1/appointments/{appointment_id}/messages",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()
