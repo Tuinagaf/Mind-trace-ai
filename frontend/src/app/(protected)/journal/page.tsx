@@ -266,14 +266,14 @@ export default function JournalPage() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-[#E6E1D8] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="border-b border-border pb-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
             <BookOpen className="w-4 h-4" />
             <span>{COPY_VI.journal.eyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.journal.pageTitle}</h1>
-          <p className="text-xs text-[#646D67] mt-1">
+          <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.journal.pageTitle}</h1>
+          <p className="text-xs text-ink-muted mt-1">
             {COPY_VI.journal.pageSubtitle}
           </p>
         </div>
@@ -282,8 +282,8 @@ export default function JournalPage() {
           <span
             className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[#4A6B5D] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
+                ? "bg-surface-muted/15 text-primary border-border/30"
+                : "bg-surface-muted/10 text-accent border-accent"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -303,17 +303,17 @@ export default function JournalPage() {
 
       {/* Auth verification notice for private data */}
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-[#9A5D3F] flex-shrink-0" />
-            <div className="text-xs text-[#646D67]">
-              <span className="font-bold text-[#232925]">{COPY_VI.journal.guestBannerTitle}</span>
+            <Lock className="w-5 h-5 text-accent flex-shrink-0" />
+            <div className="text-xs text-ink-muted">
+              <span className="font-bold text-ink">{COPY_VI.journal.guestBannerTitle}</span>
               {COPY_VI.journal.guestBannerBody}
             </div>
           </div>
           <a
             href="/login"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4A6B5D] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-surface-muted transition-colors whitespace-nowrap"
           >
             {COPY_VI.journal.loginAction}
           </a>
@@ -322,7 +322,7 @@ export default function JournalPage() {
 
       {/* Feedback Message */}
       {feedbackMsg && (
-        <div className="p-3 rounded-xl bg-[#10B981]/15 border border-[#10B981]/30 text-xs text-[#4A6B5D] flex items-center gap-2 animate-in fade-in">
+        <div className="p-3 rounded-xl bg-surface-muted/15 border border-border/30 text-xs text-primary flex items-center gap-2 animate-in fade-in">
           <CheckCircle className="w-4 h-4" />
           <span>{feedbackMsg}</span>
         </div>
@@ -330,16 +330,16 @@ export default function JournalPage() {
 
       {/* Writing Form Modal/Drawer */}
       {isWriting && (
-        <div className="astra-card p-6 md:p-8 space-y-4 border-[#4A6B5D]/50 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
-            <h3 className="text-base font-bold text-[#232925] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#9A5D3F]" />
+        <div className="astra-card p-6 md:p-8 space-y-4 border-primary/50 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <h3 className="text-base font-bold text-ink flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
               <span>{editingId ? COPY_VI.journal.formTitleEdit : COPY_VI.journal.formTitleNew}</span>
             </h3>
             <button
               type="button"
               onClick={() => setIsWriting(false)}
-              className="p-1 text-[#646D67] hover:text-[#232925]"
+              className="p-1 text-ink-muted hover:text-ink"
             >
               <X className="w-4 h-4" />
             </button>
@@ -347,26 +347,26 @@ export default function JournalPage() {
 
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.journal.titleLabel}</label>
+              <label className="text-xs text-ink-muted font-semibold block mb-1">{COPY_VI.journal.titleLabel}</label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={COPY_VI.journal.titlePlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="text-xs text-[#646D67] font-semibold block mb-1">
+                <label className="text-xs text-ink-muted font-semibold block mb-1">
                   {COPY_VI.journal.moodLabel}
                 </label>
                 <select
                   value={moodTag}
                   onChange={(e) => setMoodTag(e.target.value)}
-                  className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] focus:outline-none focus:border-[#4A6B5D]"
+                  className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
                 >
                   <option value={COPY_VI.journal.moodOptions.calm}>{COPY_VI.journal.moodOptions.calmLabel}</option>
                   <option value={COPY_VI.journal.moodOptions.positive}>{COPY_VI.journal.moodOptions.positiveLabel}</option>
@@ -377,7 +377,7 @@ export default function JournalPage() {
               </div>
 
               <div>
-                <label className="text-xs text-[#646D67] font-semibold block mb-1">
+                <label className="text-xs text-ink-muted font-semibold block mb-1">
                   {COPY_VI.journal.energyLabel}
                 </label>
                 <div className="flex items-center gap-2 pt-1">
@@ -388,8 +388,8 @@ export default function JournalPage() {
                       onClick={() => setMoodScore(score)}
                       className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
                         moodScore === score
-                          ? "bg-[#4A6B5D] text-white border-[#4A6B5D]"
-                          : "bg-[#FFFFFF] text-[#646D67] border-[#E6E1D8] hover:border-[#4A6B5D] hover:text-[#232925]"
+                          ? "bg-primary text-white border-primary"
+                          : "bg-surface text-ink-muted border-border hover:border-primary hover:text-ink"
                       }`}
                     >
                       {score}★
@@ -400,19 +400,19 @@ export default function JournalPage() {
             </div>
 
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">{COPY_VI.journal.contentLabel}</label>
+              <label className="text-xs text-ink-muted font-semibold block mb-1">{COPY_VI.journal.contentLabel}</label>
               <textarea
                 rows={6}
                 required
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={COPY_VI.journal.contentPlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl p-4 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D] resize-none"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl p-4 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
               />
             </div>
 
             <div>
-              <label className="text-xs text-[#646D67] font-semibold block mb-1">
+              <label className="text-xs text-ink-muted font-semibold block mb-1">
                 {COPY_VI.journal.tagsLabel}
               </label>
               <input
@@ -420,20 +420,20 @@ export default function JournalPage() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder={COPY_VI.journal.tagsPlaceholder}
-                className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-4 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-2 border-t border-[#E6E1D8]">
-              <label className="flex items-center gap-2 cursor-pointer text-xs text-[#646D67]">
+            <div className="flex items-center justify-between pt-2 border-t border-border">
+              <label className="flex items-center gap-2 cursor-pointer text-xs text-ink-muted">
                 <input
                   type="checkbox"
                   checked={isPrivate}
                   onChange={(e) => setIsPrivate(e.target.checked)}
-                  className="rounded border-[var(--border-strong)] bg-[#FFFFFF] text-[#4A6B5D] focus:ring-0"
+                  className="rounded border-[var(--border-strong)] bg-surface text-primary focus:ring-0"
                 />
                 <span className="flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[#9A5D3F]" /> {COPY_VI.journal.privateLabel}
+                  <Lock className="w-3.5 h-3.5 text-accent" /> {COPY_VI.journal.privateLabel}
                 </span>
               </label>
 
@@ -441,7 +441,7 @@ export default function JournalPage() {
                 <button
                   type="button"
                   onClick={() => setIsWriting(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9]"
+                  className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink-muted hover:text-ink hover:bg-surface-muted"
                 >
                   {COPY_VI.journal.cancelBtn}
                 </button>
@@ -460,16 +460,16 @@ export default function JournalPage() {
       {/* Search Bar */}
       <div className="flex items-center gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#646D67] absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-3" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder={COPY_VI.journal.searchPlaceholder}
-            className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-surface border border-[var(--border-strong)] rounded-xl pl-10 pr-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
           />
         </div>
-        <span className="text-xs text-[#646D67] whitespace-nowrap">
+        <span className="text-xs text-ink-muted whitespace-nowrap">
           {filteredEntries.length} {COPY_VI.journal.entryCountSuffix}
         </span>
       </div>
@@ -477,12 +477,12 @@ export default function JournalPage() {
       {/* Journal Entries List or Empty State */}
       {filteredEntries.length === 0 ? (
         <div className="astra-card p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#4A6B5D]/15 border border-[#4A6B5D]/30 flex items-center justify-center mx-auto text-[#4A6B5D]">
+          <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mx-auto text-primary">
             <BookOpen className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-[#232925]">{COPY_VI.journal.emptyTitle}</h3>
-            <p className="text-xs text-[#646D67] max-w-sm mx-auto">
+            <h3 className="text-base font-bold text-ink">{COPY_VI.journal.emptyTitle}</h3>
+            <p className="text-xs text-ink-muted max-w-sm mx-auto">
               {searchTerm
                 ? COPY_VI.journal.emptySearch
                 : COPY_VI.journal.emptyDefault}
@@ -502,43 +502,43 @@ export default function JournalPage() {
           {filteredEntries.map((entry) => (
             <div
               key={entry.id}
-              className="astra-card p-5 space-y-3 flex flex-col justify-between hover:border-[#4A6B5D]/50 transition-colors"
+              className="astra-card p-5 space-y-3 flex flex-col justify-between hover:border-primary/50 transition-colors"
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-2">
-                    <span className="text-[#9A5D3F] font-semibold">{entry.moodScore}★</span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#4A6B5D] font-medium border border-[#E6E1D8]">
+                    <span className="text-accent font-semibold">{entry.moodScore}★</span>
+                    <span className="px-2 py-0.5 rounded-md bg-surface-muted text-primary font-medium border border-border">
                       {entry.moodTag}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5 text-[#646D67]">
+                  <div className="flex items-center gap-1.5 text-ink-muted">
                     <Calendar className="w-3 h-3" />
                     <span>{formatDateVi(entry.createdAt)}</span>
                   </div>
                 </div>
 
-                <h3 className="text-sm font-bold text-[#232925] leading-snug line-clamp-1">
+                <h3 className="text-sm font-bold text-ink leading-snug line-clamp-1">
                   {entry.title}
                 </h3>
-                <p className="text-xs text-[#646D67] line-clamp-3 leading-relaxed">
+                <p className="text-xs text-ink-muted line-clamp-3 leading-relaxed">
                   {entry.content}
                 </p>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-[#E6E1D8]">
+              <div className="space-y-3 pt-2 border-t border-border">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {entry.tags.map((t, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] px-2 py-0.5 rounded bg-[#F3EFE9] text-[#646D67] border border-[#E6E1D8]"
+                      className="text-[10px] px-2 py-0.5 rounded bg-surface-muted text-ink-muted border border-border"
                     >
                       #{t}
                     </span>
                   ))}
                   {entry.isPrivate && (
-                    <span className="text-[10px] text-[#646D67] flex items-center gap-1 ml-auto">
-                      <Lock className="w-3 h-3 text-[#9A5D3F]" /> {COPY_VI.journal.privateBadge}
+                    <span className="text-[10px] text-ink-muted flex items-center gap-1 ml-auto">
+                      <Lock className="w-3 h-3 text-accent" /> {COPY_VI.journal.privateBadge}
                     </span>
                   )}
                 </div>
@@ -547,7 +547,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleEdit(entry)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[#646D67] hover:text-[#232925] hover:bg-[#F3EFE9] transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
                     title={COPY_VI.journal.editTitle}
                   >
                     <Edit3 className="w-3.5 h-3.5" />
@@ -555,7 +555,7 @@ export default function JournalPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(entry.id)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-[#9A5D3F] hover:text-[#9A5D3F] hover:bg-[#F3EFE9] transition-colors"
+                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-1.5 rounded-lg text-accent hover:text-accent hover:bg-surface-muted transition-colors"
                     title={COPY_VI.journal.deleteTitle}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -572,7 +572,7 @@ export default function JournalPage() {
             type="button"
             onClick={handleLoadMore}
             disabled={isLoadingMore}
-            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#F3EFE9] border border-[var(--border-strong)] text-[#232925] hover:border-[#4A6B5D] disabled:opacity-50 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-surface-muted border border-[var(--border-strong)] text-ink hover:border-primary disabled:opacity-50 transition-colors"
           >
             {isLoadingMore ? COPY_VI.journal.loadingMore : COPY_VI.journal.loadMore}
           </button>
