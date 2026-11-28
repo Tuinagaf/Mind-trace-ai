@@ -9,7 +9,7 @@ const globalsCss = fs.readFileSync(
 
 function parseVars(block: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of block.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9A-Fa-f]{6})/g)) {
+  for (const m of Array.from(block.matchAll(/(--[a-z0-9-]+)\s*:\s*(#[0-9A-Fa-f]{6})/g))) {
     out[m[1]] = m[2].toUpperCase();
   }
   return out;
