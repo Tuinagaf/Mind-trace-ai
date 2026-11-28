@@ -118,6 +118,12 @@ def downgrade() -> None:
         op.drop_table("community_saves")
 
     if "community_reactions" in existing_tables:
+        op.execute(
+            sa.text(
+                "DELETE FROM community_reactions WHERE id NOT IN ("
+                "SELECT MIN(id) FROM community_reactions GROUP BY post_id, user_id)"
+            )
+        )
         react_cols = {c["name"] for c in inspector.get_columns("community_reactions")}
         react_uqs = {uq["name"] for uq in inspector.get_unique_constraints("community_reactions") if uq.get("name")}
         with op.batch_alter_table("community_reactions") as batch_op:
