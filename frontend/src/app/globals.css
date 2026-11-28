@@ -51,13 +51,14 @@
     --primary: #8FC3B3;
     --primary-hover: #7AB0A0;
     --primary-foreground: #1E2421;
+    --accent-gold: #DFA585;
     --text-primary: #E8E4DA;
     --foreground: #E8E4DA;
     --text-secondary: #B9C2B8;
     --text-muted: #B9C2B8;
-    --border: #4A554D;
-    --border-token: #4A554D;
-    --border-strong: #4A554D;
+    --border: #6F7E73;
+    --border-token: #6F7E73;
+    --border-strong: #6F7E73;
     --sage-600: var(--primary);
     --sage-800: #E8E4DA;
     --text-on-accent: var(--primary-foreground);
