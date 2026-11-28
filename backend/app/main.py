@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.middleware.envelope import EnvelopeAndRequestIDMiddleware
+from app.api.v1.admin import router as admin_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.app import router as app_config_router
 from app.api.v1.devices import router as devices_router
@@ -66,6 +67,7 @@ app.include_router(professionals_router, prefix=settings.API_V1_STR)
 app.include_router(tarot_router, prefix=settings.API_V1_STR)
 app.include_router(numerology_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)
+app.include_router(admin_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/health")
