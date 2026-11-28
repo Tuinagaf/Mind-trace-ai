@@ -1,7 +1,32 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
+
+
+class ChatSession(Base):
+    __tablename__ = "chat_sessions"
+    __table_args__ = (
+        Index("ix_chat_sessions_user_mode_status", "user_id", "mode", "status"),
+        Index(
+            "uq_chat_sessions_one_open_per_user_mode",
+            "user_id",
+            "mode",
+            unique=True,
+            sqlite_where=text("status = 'open'"),
+            postgresql_where=text("status = 'open'"),
+        ),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(60), nullable=False, default="", server_default="")
+    mode = Column(String(20), nullable=False)  # counsel | screening
+    status = Column(String(20), nullable=False, default="open", server_default="open")  # open | closed
+    started_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+    closed_at = Column(DateTime(timezone=True), nullable=True)
+
+    messages = relationship("Message", back_populates="session", cascade="all, delete-orphan")
 
 
 class Conversation(Base):
@@ -29,9 +54,11 @@ class Message(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     conversation_id = Column(String(36), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
+    session_id = Column(String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=True)
     sender_type = Column(String(20), nullable=False)  # "user" or "companion"
     content = Column(Text, nullable=False)
     is_crisis_flag = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     conversation = relationship("Conversation", back_populates="messages")
+    session = relationship("ChatSession", back_populates="messages")
