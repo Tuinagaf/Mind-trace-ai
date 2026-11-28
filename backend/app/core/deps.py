@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
 from app.core.database import SessionLocal
+from app.core.exceptions import AppException, ErrorCode
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -72,14 +73,38 @@ def get_current_user(
     return user
 
 
-def require_role(allowed_roles: List[str]):
-    def role_checker(current_user: User = Depends(get_current_user)) -> User:
-        if current_user.role not in allowed_roles:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Không có quyền thực hiện thao tác này.",
-            )
-        return current_user
+def require_role(*roles):
+    """Dependency kiểm tra quyền người dùng.
+
+    Hỗ trợ cả dạng cũ `require_role(["professional"])` và dạng mới `require_role("ops_admin")`
+    hoặc `require_role("moderator", "content_editor")` (kiểm qua bảng `user_roles`).
+    """
+    normalized: List[str] = []
+    for r in roles:
+        if isinstance(r, (list, tuple, set, frozenset)):
+            normalized.extend(r)
+        else:
+            normalized.append(r)
+
+    def role_checker(
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db),
+    ) -> User:
+        from app.core.roles import ROLES as ADMIN_ROLES
+        from app.services.role_service import has_role
+
+        for role in normalized:
+            if role in ADMIN_ROLES:
+                if has_role(db, current_user.id, role):
+                    return current_user
+            elif current_user.role == role:
+                return current_user
+
+        raise AppException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không có quyền thực hiện thao tác này.",
+        )
 
     return role_checker
 
