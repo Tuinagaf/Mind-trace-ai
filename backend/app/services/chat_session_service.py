@@ -10,6 +10,9 @@ from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.models.base import generate_uuid, utc_now
 from app.models.companion import ChatSession, Conversation, Message, SessionInsight, UserMemory
+from app.services import ai_provider
+from app.services.context_builder import build_context
+from app.services.crisis_service import CrisisService
 from app.services.mood_service import compute_daily_mood, to_utc_date
 from app.services.privacy_gateway import PrivacyGateway
 from app.services.session_analysis_service import analyze_session
@@ -130,12 +133,24 @@ def send_session_message(
     if not (session.title or "").strip():
         session.title = auto_title_from_message(content)
 
-    gateway_res = PrivacyGateway.process_chat(
-        db=db,
-        user_id=user_id,
-        message=content,
-        request_id=request_id,
-    )
+    if session.mode == "counsel":
+        is_crisis, _ = CrisisService.detect_crisis_signal(content)
+        ctx = build_context(db=db, user_id=user_id, session_id=session.id)
+        provider = ai_provider.get_ai_provider()
+        reply_text = provider.generate(
+            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+            context=ctx["text"],
+            user_message=content,
+        )
+    else:
+        gateway_res = PrivacyGateway.process_chat(
+            db=db,
+            user_id=user_id,
+            message=content,
+            request_id=request_id,
+        )
+        is_crisis = bool(gateway_res.is_crisis_signal)
+        reply_text = gateway_res.reply
 
     conv = db.query(Conversation).filter(Conversation.id == session.id).first()
     if conv is None:
@@ -148,14 +163,14 @@ def send_session_message(
         session_id=session.id,
         sender_type="user",
         content=encrypt_field(content),
-        is_crisis_flag=gateway_res.is_crisis_signal,
+        is_crisis_flag=is_crisis,
     )
     companion_msg = Message(
         conversation_id=conv.id,
         session_id=session.id,
         sender_type="companion",
-        content=encrypt_field(gateway_res.reply),
-        is_crisis_flag=gateway_res.is_crisis_signal,
+        content=encrypt_field(reply_text),
+        is_crisis_flag=is_crisis,
     )
     db.add(user_msg)
     db.add(companion_msg)
@@ -163,7 +178,7 @@ def send_session_message(
     db.refresh(session)
     db.refresh(user_msg)
     db.refresh(companion_msg)
-    return user_msg, companion_msg, bool(gateway_res.is_crisis_signal)
+    return user_msg, companion_msg, bool(is_crisis)
 
 
 def delete_session(db: Session, session: ChatSession) -> None:
