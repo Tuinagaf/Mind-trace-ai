@@ -2,7 +2,7 @@ import json
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,7 +13,7 @@ from app.core.encryption import decrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.models.privacy import ExpertConsent
-from app.models.professional import Appointment, Professional
+from app.models.professional import Appointment, Professional, ProfessionalVerification
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
 
@@ -305,3 +305,72 @@ def get_my_consented_clients(
         }
         for c in consents
     ])
+
+
+class ProfessionalRegisterRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+    bio: str = Field(..., min_length=1, max_length=2000)
+    hourly_rate: str = Field(..., min_length=1, max_length=100)
+    specializations: List[str] = Field(..., min_length=1, max_length=10)
+    license_number: str = Field(..., min_length=1, max_length=100)
+    issuing_authority: str = Field(..., min_length=1, max_length=255)
+
+    @field_validator("title", "bio", "hourly_rate", "license_number", "issuing_authority")
+    @classmethod
+    def _non_blank(cls, v: str) -> str:
+        s = v.strip()
+        if not s:
+            raise ValueError("Trường không được để trống.")
+        return s
+
+    @field_validator("specializations")
+    @classmethod
+    def _validate_specs(cls, v: List[str]) -> List[str]:
+        cleaned = []
+        for item in v:
+            s = item.strip()
+            if not s or len(s) > 100:
+                raise ValueError("Mỗi chuyên môn phải có độ dài 1–100 ký tự.")
+            cleaned.append(s)
+        return cleaned
+
+
+@router.post("/register", status_code=status.HTTP_201_CREATED)
+def register_professional(
+    payload: ProfessionalRegisterRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Đăng ký hồ sơ chuyên gia (trạng thái pending, chỉ có quyền nhận khách sau khi admin duyệt)."""
+    existing = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if existing:
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Bạn đã có hồ sơ chuyên gia.",
+        )
+
+    pro = Professional(
+        user_id=current_user.id,
+        title=payload.title,
+        bio=payload.bio,
+        hourly_rate=payload.hourly_rate,
+        specializations_json=json.dumps(payload.specializations, ensure_ascii=False),
+        is_verified=False,
+        is_demonstration_data=False,
+    )
+    db.add(pro)
+    db.flush()
+
+    ver = ProfessionalVerification(
+        professional_id=pro.id,
+        license_number=payload.license_number,
+        issuing_authority=payload.issuing_authority,
+        verification_status="pending",
+    )
+    db.add(ver)
+    db.commit()
+    db.refresh(pro)
+
+    return ok({"professional_id": pro.id, "status": "pending"})

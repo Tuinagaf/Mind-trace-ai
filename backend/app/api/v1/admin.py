@@ -17,6 +17,7 @@ from app.models.knowledge import KnowledgeArticle
 from app.models.professional import Professional, ProfessionalVerification
 from app.models.user import User
 from app.services.notification_service import create_notification_from_template
+from app.services.professional_service import sync_professional_verification_status
 from app.services.role_service import has_role, validate_audit_detail
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -144,7 +145,11 @@ def review_expert_verification(
     ver.review_reason = reason_clean if reason_clean else None
     ver.reviewed_by = reviewer.id
     ver.reviewed_at = now
-    pro.is_verified = payload.decision == "approved"
+    sync_professional_verification_status(
+        db,
+        pro,
+        is_verified=(payload.decision == "approved"),
+    )
 
     used_role = "expert_reviewer" if has_role(db, reviewer.id, "expert_reviewer") else "ops_admin"
     db.add(
