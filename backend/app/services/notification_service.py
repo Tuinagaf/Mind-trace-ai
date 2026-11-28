@@ -51,6 +51,11 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Chuyên gia không thể nhận lịch hẹn này. Bạn có thể chọn khung giờ khác.",
         "info",
     ),
+    "password_changed": (
+        "Bảo mật tài khoản",
+        "Mật khẩu của bạn vừa được thay đổi.",
+        "info",
+    ),
 }
 
 
