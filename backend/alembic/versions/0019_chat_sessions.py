@@ -52,9 +52,12 @@ def upgrade() -> None:
         )
 
     msg_cols = {c["name"] for c in inspector.get_columns("messages")}
-    if "session_id" not in msg_cols:
-        with op.batch_alter_table("messages") as batch_op:
+    msg_fks = {fk["name"] for fk in inspector.get_foreign_keys("messages") if fk.get("name")}
+    msg_idxs = {ix["name"] for ix in inspector.get_indexes("messages") if ix.get("name")}
+    with op.batch_alter_table("messages") as batch_op:
+        if "session_id" not in msg_cols:
             batch_op.add_column(sa.Column("session_id", sa.String(length=36), nullable=True))
+        if "fk_messages_session_id_chat_sessions" not in msg_fks:
             batch_op.create_foreign_key(
                 "fk_messages_session_id_chat_sessions",
                 "chat_sessions",
@@ -62,6 +65,7 @@ def upgrade() -> None:
                 ["id"],
                 ondelete="CASCADE",
             )
+        if "ix_messages_session_id" not in msg_idxs:
             batch_op.create_index("ix_messages_session_id", ["session_id"], unique=False)
 
 

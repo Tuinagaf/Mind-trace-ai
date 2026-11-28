@@ -54,7 +54,16 @@ class Message(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     conversation_id = Column(String(36), ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
-    session_id = Column(String(36), ForeignKey("chat_sessions.id", ondelete="CASCADE"), nullable=True)
+    session_id = Column(
+        String(36),
+        ForeignKey(
+            "chat_sessions.id",
+            ondelete="CASCADE",
+            name="fk_messages_session_id_chat_sessions",
+            use_alter=True,
+        ),
+        nullable=True,
+    )
     sender_type = Column(String(20), nullable=False)  # "user" or "companion"
     content = Column(Text, nullable=False)
     is_crisis_flag = Column(Boolean, default=False)
