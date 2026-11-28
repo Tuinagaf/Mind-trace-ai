@@ -3,10 +3,16 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.models.user import User
-from app.services.notification_service import list_notifications, mark_notification_read
+from app.services.notification_service import (
+    delete_notification,
+    list_notifications,
+    mark_all_notifications_read,
+    mark_notification_read,
+)
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -65,4 +71,39 @@ def read_notification(
     return {
         "success": True,
         "data": _serialize_notification(notif),
+    }
+
+
+@router.post("/read-all")
+def read_all_notifications(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Đánh dấu toàn bộ thông báo của người dùng hiện tại là đã đọc."""
+    updated = mark_all_notifications_read(db, user_id=current_user.id)
+    return {
+        "success": True,
+        "data": {"updated": updated},
+    }
+
+
+@router.delete("/{notification_id}")
+def remove_notification(
+    notification_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xóa một thông báo thuộc về người dùng hiện tại."""
+    deleted = delete_notification(
+        db,
+        user_id=current_user.id,
+        notification_id=notification_id,
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thông báo")
+    return {
+        "success": True,
+        "data": {"deleted": True},
     }

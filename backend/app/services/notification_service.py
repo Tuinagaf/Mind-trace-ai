@@ -86,3 +86,43 @@ def mark_notification_read(
         db.commit()
         db.refresh(notif)
     return notif
+
+
+def mark_all_notifications_read(
+    db: Session,
+    *,
+    user_id: str,
+) -> int:
+    """Đánh dấu tất cả thông báo chưa đọc của user hiện tại là đã đọc."""
+    updated = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == user_id,
+            Notification.is_read.is_(False),
+        )
+        .update({"is_read": True}, synchronize_session=False)
+    )
+    db.commit()
+    return int(updated)
+
+
+def delete_notification(
+    db: Session,
+    *,
+    user_id: str,
+    notification_id: str,
+) -> bool:
+    """Xóa một thông báo thuộc về user hiện tại."""
+    notif = (
+        db.query(Notification)
+        .filter(
+            Notification.id == notification_id,
+            Notification.user_id == user_id,
+        )
+        .first()
+    )
+    if not notif:
+        return False
+    db.delete(notif)
+    db.commit()
+    return True
