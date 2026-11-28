@@ -172,24 +172,24 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-12 flex flex-col h-[calc(100vh-8rem)]">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8]">
+      <div className="flex items-center justify-between pb-3 border-b border-border">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow flex items-center justify-center">
-            <div className="w-full h-full bg-[#FAF8F5] rounded-xl flex items-center justify-center">
-              <BotMessageSquare className="w-4 h-4 text-[#9A5D3F]" />
+            <div className="w-full h-full bg-canvas rounded-xl flex items-center justify-center">
+              <BotMessageSquare className="w-4 h-4 text-accent" />
             </div>
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-bold text-[#232925]">Trợ Lý AI Đồng Hành</h2>
-              <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
+              <h2 className="text-sm font-bold text-ink">Trợ Lý AI Đồng Hành</h2>
+              <span className="w-2 h-2 rounded-full bg-surface-muted animate-pulse" />
             </div>
-            <p className="text-[10px] text-[#646D67]">Hỗ trợ lắng nghe & điều hòa cảm xúc 24/7</p>
+            <p className="text-[10px] text-ink-muted">Hỗ trợ lắng nghe & điều hòa cảm xúc 24/7</p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-[#646D67] hidden sm:inline">
+          <span className="text-[10px] text-ink-muted hidden sm:inline">
             Không thay thế nhà trị liệu tâm lý
           </span>
         </div>
@@ -197,14 +197,14 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
 
       {/* Persistent Crisis Help Banner if triggered */}
       {hasCrisisTrigger && (
-        <div className="p-3 rounded-xl bg-[#F3EFE9] border-2 border-[#9A5D3F] flex items-center justify-between text-xs text-[#232925]">
+        <div className="p-3 rounded-xl bg-surface-muted border-2 border-accent flex items-center justify-between text-xs text-ink">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-[#9A5D3F] animate-bounce" />
+            <ShieldAlert className="w-4 h-4 text-accent animate-bounce" />
             <span>Bạn đang trong giai đoạn khó khăn? Đừng ngại liên hệ người giúp đỡ:</span>
           </div>
           <a
             href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-            className="px-3 py-1 rounded-lg bg-[#9A5D3F] text-white font-bold text-xs flex items-center gap-1"
+            className="px-3 py-1 rounded-lg bg-accent text-white font-bold text-xs flex items-center gap-1"
           >
             <PhoneCall className="w-3.5 h-3.5" />
             <span>{CRISIS_HOTLINE_VI.phone}</span>
@@ -224,8 +224,8 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
               <div
                 className={`w-7 h-7 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${
                   isUser
-                    ? "bg-[#4A6B5D] text-white"
-                    : "bg-[#F3EFE9] border border-[#4A6B5D]/50 text-[#9A5D3F]"
+                    ? "bg-primary text-white"
+                    : "bg-surface-muted border border-primary/50 text-accent"
                 }`}
               >
                 {isUser ? <User className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
@@ -234,10 +234,10 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
               <div
                 className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
                   msg.isCrisisAlert
-                    ? "bg-[#F3EFE9] border-2 border-[#9A5D3F] text-[#232925]"
+                    ? "bg-surface-muted border-2 border-accent text-ink"
                     : isUser
-                    ? "bg-[#4A6B5D] text-white rounded-tr-none"
-                    : "bg-[#FFFFFF] border border-[#E6E1D8] text-[#232925] rounded-tl-none"
+                    ? "bg-primary text-white rounded-tr-none"
+                    : "bg-surface border border-border text-ink rounded-tl-none"
                 }`}
               >
                 <p className="whitespace-pre-line">{msg.text}</p>
@@ -248,8 +248,8 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         })}
 
         {isTyping && (
-          <div className="flex items-center gap-2 text-xs text-[#646D67] pl-2">
-            <Sparkles className="w-3.5 h-3.5 animate-spin text-[#4A6B5D]" />
+          <div className="flex items-center gap-2 text-xs text-ink-muted pl-2">
+            <Sparkles className="w-3.5 h-3.5 animate-spin text-primary" />
             <span>Mind Trace AI đang lắng nghe và suy ngẫm...</span>
           </div>
         )}
@@ -263,7 +263,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Tâm sự cùng Mind Trace AI (Tiếng Việt)..."
-          className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-2xl pl-4 pr-12 py-3 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+          className="w-full bg-surface border border-[var(--border-strong)] rounded-2xl pl-4 pr-12 py-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
         />
         <button
           type="submit"
@@ -274,7 +274,7 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         </button>
       </form>
 
-      <p className="text-[9px] text-[#646D67] text-center">
+      <p className="text-[9px] text-ink-muted text-center">
         AI không kê đơn thuốc, không đưa ra chẩn đoán tâm thần chính thức. Mọi thông tin tuân thủ quy chuẩn bảo mật y tế.
       </p>
       {errorMsg && <p className="text-xs text-red-400 text-center">{errorMsg}</p>}
