@@ -55,7 +55,7 @@ export default function HistoryPage() {
       title: COPY_VI.history.s1,
       score: "6 / 27",
       result: COPY_VI.history.s2,
-      color: "text-[#9A5D3F]",
+      color: "text-accent",
       date: "2026-11-10T14:30:00Z",
       desc: COPY_VI.history.s3,
       isMock: true,
@@ -66,7 +66,7 @@ export default function HistoryPage() {
       title: COPY_VI.history.s4,
       score: "Sadness 82%, Anxiety 71%",
       result: COPY_VI.history.s5,
-      color: "text-[#9A5D3F]",
+      color: "text-accent",
       date: "2026-11-09T20:15:00Z",
       desc: COPY_VI.history.s6,
       isMock: true,
@@ -78,7 +78,7 @@ export default function HistoryPage() {
       title: COPY_VI.history.s7,
       score: "4 / 21",
       result: COPY_VI.history.s8,
-      color: "text-[#4A6B5D]",
+      color: "text-primary",
       date: "2026-11-04T09:00:00Z",
       desc: COPY_VI.history.s9,
       isMock: true,
@@ -105,7 +105,7 @@ export default function HistoryPage() {
             title: `${COPY_VI.history.screeningPrefix} ${d.questionnaire_code}`,
             score: `${d.score} / ${d.max_score}`,
             result: d.severity_label_vi || d.severity_level,
-            color: d.score >= 15 ? "text-[#9A5D3F]" : d.score >= 10 ? "text-[#9A5D3F]" : "text-[#4A6B5D]",
+            color: d.score >= 15 ? "text-accent" : d.score >= 10 ? "text-accent" : "text-primary",
             date: d.created_at,
             desc: d.interpretation_vi || COPY_VI.history.s10,
             isMock: false,
@@ -149,26 +149,26 @@ export default function HistoryPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#4A6B5D] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
             <History className="w-4 h-4" />
             <span>{COPY_VI.history.s11}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.history.s12}</h1>
-          <p className="text-xs text-[#646D67] mt-1">
+          <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.history.s12}</h1>
+          <p className="text-xs text-ink-muted mt-1">
             
             {COPY_VI.history.s13}
           </p>
         </div>
 
         {/* Filter chips */}
-        <div className="flex items-center gap-1.5 bg-[#FFFFFF] p-1 rounded-xl border border-[#E6E1D8] self-start sm:self-auto">
+        <div className="flex items-center gap-1.5 bg-surface-raised p-1 rounded-xl border border-border self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setFilter("all")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "all" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
+              filter === "all" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
             
@@ -178,7 +178,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("screening")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "screening" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
+              filter === "screening" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
             
@@ -188,7 +188,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setFilter("ai")}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-              filter === "ai" ? "bg-[#F3EFE9] text-[#232925] border border-[#4A6B5D]" : "text-[#646D67]"
+              filter === "ai" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
             
@@ -199,18 +199,18 @@ export default function HistoryPage() {
 
       {/* Private Data Banner if not logged in */}
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Lock className="w-5 h-5 text-[#9A5D3F] flex-shrink-0" />
-            <div className="text-xs text-[#646D67]">
-              <span className="font-bold text-[#232925]">{COPY_VI.history.s17} </span>
+            <Lock className="w-5 h-5 text-accent flex-shrink-0" />
+            <div className="text-xs text-ink-muted">
+              <span className="font-bold text-ink">{COPY_VI.history.s17} </span>
               
               {COPY_VI.history.s18}
             </div>
           </div>
           <a
             href="/login"
-            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#4A6B5D] text-white hover:bg-[#5244d4] transition-colors whitespace-nowrap"
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-primary text-white hover:bg-surface-muted transition-colors whitespace-nowrap"
           >
             
             {COPY_VI.history.s19}
@@ -219,14 +219,14 @@ export default function HistoryPage() {
       )}
 
       {/* Status indicator bar */}
-      <div className="flex items-center justify-between text-xs text-[#646D67] px-1">
+      <div className="flex items-center justify-between text-xs text-ink-muted px-1">
         <span>{COPY_VI.history.s20} {filtered.length}  {COPY_VI.history.s21}</span>
         <div className="flex items-center gap-2">
           <span
             className={`text-[10px] px-2 py-0.5 rounded border flex items-center gap-1 ${
               isUsingApi
-                ? "bg-[#10B981]/15 text-[var(--sage-800)] border-[#10B981]/30"
-                : "bg-[#C98A6B]/10 text-[#9A5D3F] border-[#9A5D3F]"
+                ? "bg-surface-muted/15 text-[var(--sage-800)] border-border/30"
+                : "bg-accent/10 text-accent border-accent"
             }`}
           >
             <Server className="w-3 h-3" />
@@ -238,12 +238,12 @@ export default function HistoryPage() {
       {/* History Items List */}
       {filtered.length === 0 ? (
         <div className="astra-card p-12 text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#4A6B5D]/15 border border-[#4A6B5D]/30 flex items-center justify-center mx-auto text-[#4A6B5D]">
+          <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center mx-auto text-primary">
             <History className="w-8 h-8" />
           </div>
           <div className="space-y-1">
-            <h3 className="text-base font-bold text-[#232925]">{COPY_VI.history.s24}</h3>
-            <p className="text-xs text-[#646D67]">
+            <h3 className="text-base font-bold text-ink">{COPY_VI.history.s24}</h3>
+            <p className="text-xs text-ink-muted">
               
               {COPY_VI.history.s25}
             </p>
@@ -263,40 +263,40 @@ export default function HistoryPage() {
           {filtered.map((item) => (
             <div
               key={item.id}
-              className="astra-card p-5 space-y-3 hover:border-[#4A6B5D]/50 transition-colors"
+              className="astra-card p-5 space-y-3 hover:border-primary/50 transition-colors"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   {item.type === "screening" ? (
-                    <span className="p-2 rounded-xl bg-[#6B8CAE]/20 text-[#4A6B5D]">
+                    <span className="p-2 rounded-xl bg-primary/20 text-primary">
                       <ClipboardCheck className="w-4 h-4" />
                     </span>
                   ) : (
-                    <span className="p-2 rounded-xl bg-[#4A6B5D]/20 text-[#9A5D3F]">
+                    <span className="p-2 rounded-xl bg-primary/20 text-accent">
                       <Sparkles className="w-4 h-4" />
                     </span>
                   )}
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-[#232925]">{item.title}</h3>
+                      <h3 className="text-sm font-bold text-ink">{item.title}</h3>
                       {item.isMock ? (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#C98A6B]/10 text-[#9A5D3F] border border-[#9A5D3F]">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent">
                           
                           {COPY_VI.history.s27}
                         </span>
                       ) : (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#10B981]/15 text-[var(--sage-800)] border border-[#10B981]/30">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-surface-muted/15 text-[var(--sage-800)] border border-border/30">
                           
                           {COPY_VI.history.s28}
                         </span>
                       )}
                       {item.isCrisis && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#F3EFE9] text-[#9A5D3F] border border-[#9A5D3F] font-bold flex items-center gap-1">
+                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-surface-muted text-accent border border-accent font-bold flex items-center gap-1">
                           <ShieldAlert className="w-3 h-3" />  {COPY_VI.history.s29}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-[#646D67] flex items-center gap-1 mt-0.5">
+                    <span className="text-[11px] text-ink-muted flex items-center gap-1 mt-0.5">
                       <Calendar className="w-3 h-3" />
                       {formatDateVi(item.date)}
                     </span>
@@ -305,11 +305,11 @@ export default function HistoryPage() {
 
                 <div className="text-left sm:text-right pl-10 sm:pl-0">
                   <span className={`text-xs font-bold ${item.color}`}>{item.score}</span>
-                  <p className="text-[11px] font-medium text-[#646D67]">{item.result}</p>
+                  <p className="text-[11px] font-medium text-ink-muted">{item.result}</p>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#FAF8F5] border border-[#E6E1D8] text-xs text-[#646D67] leading-relaxed">
+              <div className="p-3 rounded-xl bg-surface-muted border border-border text-xs text-ink-muted leading-relaxed">
                 {item.desc}
               </div>
             </div>
@@ -318,10 +318,10 @@ export default function HistoryPage() {
       )}
 
       {/* Quick Navigation Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#171329] via-[#211B38] to-[#120E22] border border-[#E6E1D8]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#171329] via-[#211B38] to-[#120E22] border border-border">
         <div className="space-y-1 text-center sm:text-left">
-          <h4 className="text-sm font-bold text-[#232925]">{COPY_VI.history.s30}</h4>
-          <p className="text-xs text-[#646D67]">
+          <h4 className="text-sm font-bold text-ink">{COPY_VI.history.s30}</h4>
+          <p className="text-xs text-ink-muted">
             
             {COPY_VI.history.s31}
           </p>
@@ -336,7 +336,7 @@ export default function HistoryPage() {
           </Link>
           <Link
             href="/ai-analysis"
-            className="px-4 py-2 rounded-xl text-xs font-medium bg-[#FAF8F5] text-[#232925] border border-[#E6E1D8] hover:border-[#4A6B5D] transition-colors"
+            className="px-4 py-2 rounded-xl text-xs font-medium bg-surface-muted text-ink border border-border hover:border-primary transition-colors"
           >
             
             {COPY_VI.history.s33}
