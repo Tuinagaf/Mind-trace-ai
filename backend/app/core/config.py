@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     # AI Service Settings
     AI_PROVIDER: str = "mock"  # "mock", "gemini"
     AI_API_KEY: str = ""
-    AI_MODEL_NAME: str = "gemini-1.5-flash"
+    AI_MODEL_NAME: str = "gemini-2.5-flash-lite"
     AI_STRESS_SCORING_ENABLED: bool = False
     GEMINI_ENABLED: bool = False
     LOCAL_SUMMARY_UPLOAD_ENABLED: bool = False
@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEYS: str = ""  # Comma-separated list of Gemini API keys for 429 rotation
     GEMINI_KEY_COOLDOWN_SECONDS: int = 60
     GEMINI_API_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta"
-    GEMINI_MODEL: str = "gemini-1.5-flash"
+    GEMINI_MODEL: str = "gemini-2.5-flash-lite"
     GEMINI_D04_APPROVED: bool = False
     GEMINI_CONNECT_TIMEOUT: float = 5.0
     GEMINI_READ_TIMEOUT: float = 20.0
