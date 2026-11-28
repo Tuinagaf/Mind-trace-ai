@@ -21,6 +21,11 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Bạn có một cập nhật mới trong ứng dụng.",
         "info",
     ),
+    "report_resolved": (
+        "Thông báo kiểm duyệt",
+        "Báo cáo của bạn đã được xử lý.",
+        "info",
+    ),
 }
 
 
