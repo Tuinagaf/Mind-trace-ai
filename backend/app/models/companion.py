@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -124,3 +124,40 @@ class UserMemory(Base):
     )
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class ScreeningAnswer(Base):
+    __tablename__ = "screening_answers"
+    __table_args__ = (
+        UniqueConstraint("session_id", "item_code", name="uq_screening_answers_session_item"),
+        Index("ix_screening_answers_session_id", "session_id"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    session_id = Column(
+        String(36),
+        ForeignKey("chat_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    item_code = Column(String(64), nullable=False)
+    option_code = Column(String(64), nullable=False)
+    score = Column(Integer, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class ScreeningSessionResult(Base):
+    __tablename__ = "screening_session_results"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    session_id = Column(
+        String(36),
+        ForeignKey("chat_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    total_score = Column(Integer, nullable=False)
+    level_code = Column(String(20), nullable=False)  # low | moderate | elevated
+    referral_recommended = Column(Boolean, nullable=False, default=False)
+    items_json = Column(JSON, nullable=False, default=dict)
+    scale_note = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
