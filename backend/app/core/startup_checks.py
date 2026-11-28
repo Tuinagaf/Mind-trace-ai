@@ -97,8 +97,17 @@ def validate_production_startup(
         )
 
 
-def validate_startup(settings_obj: Any) -> None:
+def validate_startup(settings_obj: Any = None) -> None:
     """Gọi kiểm tra khởi động từ đối tượng settings."""
+    if settings_obj is None:
+        from app.core.config import settings as default_settings
+        settings_obj = default_settings
+    env_val = (getattr(settings_obj, "ENV", "development") or "").strip().lower()
+    community_hmac_key = (getattr(settings_obj, "COMMUNITY_HMAC_KEY", "") or "").strip()
+    if env_val == "production" and not community_hmac_key:
+        raise RuntimeError("COMMUNITY_HMAC_KEY bắt buộc ở môi trường production.")
+    if env_val != "production" and not community_hmac_key:
+        logger.warning("COMMUNITY_HMAC_KEY chưa được cấu hình ở môi trường development.")
     validate_production_startup(
         env=getattr(settings_obj, "ENV", "development"),
         redis_url=getattr(settings_obj, "REDIS_URL", ""),

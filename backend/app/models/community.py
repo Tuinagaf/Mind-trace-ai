@@ -16,6 +16,8 @@ class CommunityPost(Base):
     content = Column(Text, nullable=False)
     tags_json = Column(Text, nullable=True)
     is_anonymous = Column(Boolean, default=True)
+    author_hash = Column(String(64), nullable=True)
+    anonymous_label = Column(String(64), nullable=True)
     likes_count = Column(Integer, default=0)
     comments_count = Column(Integer, default=0)
     is_flagged = Column(Boolean, default=False)

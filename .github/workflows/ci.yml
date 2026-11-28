@@ -21,6 +21,9 @@ jobs:
         run: python -c "from app.core.database import Base, engine; import app.models; Base.metadata.create_all(bind=engine)"
       - name: Run pytest
         working-directory: backend
+        env:
+          # Giá trị test cố định — chỉ dùng cho CI
+          COMMUNITY_HMAC_KEY: ci_test_community_hmac_key_only_for_ci
         run: pytest -q
 
   backend-postgres:
@@ -41,6 +44,8 @@ jobs:
     env:
       DATABASE_URL: postgresql+psycopg://postgres:ci_pg_test_password@127.0.0.1:5432/mind_trace_test
       DATABASE_URL_PG: postgresql+psycopg://postgres:ci_pg_test_password@127.0.0.1:5432/mind_trace_test
+      # Giá trị test cố định — chỉ dùng cho CI
+      COMMUNITY_HMAC_KEY: ci_test_community_hmac_key_only_for_ci
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

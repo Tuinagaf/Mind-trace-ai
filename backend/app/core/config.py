@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     ANALYTICS_SECRET: str = ""
     CURSOR_SIGNING_KEY: str = ""
     AUDIT_HASH_KEY: str = ""
+    COMMUNITY_HMAC_KEY: str = ""
 
     # Database
     DATABASE_URL: str = "sqlite:///./mind_trace.db"
