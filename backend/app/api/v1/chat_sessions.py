@@ -1,5 +1,6 @@
 """API routes for conversation sessions (/api/v1/chat/sessions)."""
 
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -10,11 +11,12 @@ from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
-from app.models.companion import ChatSession, Message
+from app.models.companion import ChatSession, DailyMood, Message
 from app.models.user import User
 from app.services import chat_session_service
 
 router = APIRouter(prefix="/chat/sessions", tags=["Chat Sessions"])
+mood_router = APIRouter(prefix="/chat", tags=["Chat Mood"])
 
 
 class ChatSessionCreateRequest(BaseModel):
@@ -170,3 +172,42 @@ def delete_chat_session(
     session = chat_session_service.get_user_session_or_404(db, current_user.id, session_id)
     chat_session_service.delete_session(db, session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@mood_router.get("/mood")
+def get_daily_mood_range(
+    from_date: date = Query(..., alias="from"),
+    to_date: date = Query(..., alias="to"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đọc điểm cảm xúc theo ngày của chính người dùng trong khoảng tối đa 366 ngày."""
+    if from_date > to_date or (to_date - from_date).days > 366:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Khoảng thời gian không hợp lệ (tối đa 366 ngày và from <= to).",
+        )
+
+    rows = (
+        db.query(DailyMood)
+        .filter(
+            DailyMood.user_id == current_user.id,
+            DailyMood.day >= from_date,
+            DailyMood.day <= to_date,
+        )
+        .order_by(DailyMood.day.asc())
+        .all()
+    )
+    return ok(
+        [
+            {
+                "day": row.day.isoformat(),
+                "score": float(row.score),
+                "label": int(row.label),
+                "topics": list(row.topics or []),
+                "session_count": int(row.session_count),
+            }
+            for row in rows
+        ]
+    )

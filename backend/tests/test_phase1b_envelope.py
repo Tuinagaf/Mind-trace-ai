@@ -455,6 +455,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/chat/sessions/{session_id}/messages"): (True, {"content": "Xin chào"}),
         ("POST", "/api/v1/chat/sessions/{session_id}/close"): (True, None),
         ("DELETE", "/api/v1/chat/sessions/{session_id}"): (True, None),
+        ("GET", "/api/v1/chat/mood"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -489,6 +490,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{notification_id}", "notif-test-id")
             .replace("{session_id}", "sess-test-id")
         )
+        if raw_path == "/api/v1/chat/mood":
+            url = f"{url}?from=2026-11-01&to=2026-11-28"
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
             req_headers["X-CSRF-Token"] = client.cookies.get("csrf_token")

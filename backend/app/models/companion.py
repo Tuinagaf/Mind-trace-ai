@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, text
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -71,3 +71,38 @@ class Message(Base):
 
     conversation = relationship("Conversation", back_populates="messages")
     session = relationship("ChatSession", back_populates="messages")
+
+
+class SessionInsight(Base):
+    __tablename__ = "session_insights"
+    __table_args__ = (
+        Index("ix_session_insights_user_created", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    session_id = Column(
+        String(36),
+        ForeignKey("chat_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    score = Column(Float, nullable=False)
+    label = Column(Integer, nullable=False)
+    topics = Column(JSON, nullable=False, default=list)
+    summary = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class DailyMood(Base):
+    __tablename__ = "daily_mood"
+    __table_args__ = (
+        Index("ix_daily_mood_user_id", "user_id"),
+    )
+
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    day = Column(Date, primary_key=True)
+    score = Column(Float, nullable=False)
+    label = Column(Integer, nullable=False)
+    session_count = Column(Integer, nullable=False, default=0)
+    topics = Column(JSON, nullable=False, default=list)
