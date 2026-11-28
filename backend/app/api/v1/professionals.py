@@ -164,6 +164,8 @@ def cancel_user_appointment(
     )
     if not apt:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn")
+    if apt.status in ("completed", "cancelled"):
+        raise HTTPException(status_code=409, detail="Lịch hẹn không thể hủy ở trạng thái hiện tại")
     apt.status = "cancelled"
     db.commit()
     db.refresh(apt)
