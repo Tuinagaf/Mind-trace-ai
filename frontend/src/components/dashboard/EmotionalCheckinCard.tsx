@@ -16,11 +16,11 @@ interface MoodOption {
 }
 
 const MOODS: MoodOption[] = [
-  { score: 1, label: COPY_VI.dashboard.checkinMood1, color: "hover:border-[#9A5D3F]" },
-  { score: 2, label: COPY_VI.dashboard.checkinMood2, color: "hover:border-[#4A6B5D]" },
-  { score: 3, label: COPY_VI.dashboard.checkinMood3, color: "hover:border-[#4A6B5D]" },
-  { score: 4, label: COPY_VI.dashboard.checkinMood4, color: "hover:border-[#9A5D3F]" },
-  { score: 5, label: COPY_VI.dashboard.checkinMood5, color: "hover:border-[#4A6B5D]" },
+  { score: 1, label: COPY_VI.dashboard.checkinMood1, color: "hover:border-accent" },
+  { score: 2, label: COPY_VI.dashboard.checkinMood2, color: "hover:border-primary" },
+  { score: 3, label: COPY_VI.dashboard.checkinMood3, color: "hover:border-primary" },
+  { score: 4, label: COPY_VI.dashboard.checkinMood4, color: "hover:border-accent" },
+  { score: 5, label: COPY_VI.dashboard.checkinMood5, color: "hover:border-primary" },
 ];
 
 export function EmotionalCheckinCard() {
@@ -103,23 +103,23 @@ export function EmotionalCheckinCard() {
   return (
     <Card className="p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-[#E6E1D8] mb-4">
+        <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-[#4A6B5D]/20 text-[#4A6B5D]">
+            <div className="p-1.5 rounded-lg bg-primary/20 text-primary">
               <Smile className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-[#232925]">{COPY_VI.dashboard.checkinTitle}</h3>
-              <p className="text-[11px] text-[#646D67]">{COPY_VI.dashboard.checkinSubtitle}</p>
+              <h3 className="text-sm font-bold text-ink">{COPY_VI.dashboard.checkinTitle}</h3>
+              <p className="text-[11px] text-ink-muted">{COPY_VI.dashboard.checkinSubtitle}</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#10B981]/20 text-[#4A6B5D] border border-[#10B981]/40">
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted/20 text-primary border border-border/40">
             {COPY_VI.dashboard.checkinDailyBadge}
           </span>
         </div>
 
         {/* 5 Mood Emojis */}
-        <p className="text-xs text-[#646D67] mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
+        <p className="text-xs text-ink-muted mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
         <div className="grid grid-cols-5 gap-2 mb-4">
           {MOODS.map((m) => {
             const isSelected = selectedMood === m.score;
@@ -131,8 +131,8 @@ export function EmotionalCheckinCard() {
                 className={cn(
                   "flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all text-center",
                   isSelected
-                    ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925] scale-105"
-                    : "bg-[#FFFFFF] border-[var(--border-strong)] text-[#646D67] hover:bg-[#F3EFE9] hover:text-[#232925]"
+                    ? "bg-surface-muted border-primary text-ink scale-105"
+                    : "bg-surface-raised border-[var(--border-strong)] text-ink-muted hover:bg-surface-muted hover:text-ink"
                 )}
               >
                 <span className="mb-1 flex items-center justify-center">
@@ -148,12 +148,12 @@ export function EmotionalCheckinCard() {
 
         {/* Energy Level Slider */}
         <div className="mb-4">
-          <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
+          <div className="flex items-center justify-between text-xs text-ink-muted mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-[#9A5D3F]" />
+              <Flame className="w-3.5 h-3.5 text-accent" />
               {COPY_VI.dashboard.checkinStep2}
             </span>
-            <span className="text-[#9A5D3F] font-bold">{energyLevel} / 5</span>
+            <span className="text-accent font-bold">{energyLevel} / 5</span>
           </div>
           <input
             type="range"
@@ -161,9 +161,9 @@ export function EmotionalCheckinCard() {
             max="5"
             value={energyLevel}
             onChange={(e) => handleEnergyChange(Number(e.target.value))}
-            className="w-full accent-[#4A6B5D] bg-[#F3EFE9] h-1.5 rounded-lg cursor-pointer"
+            className="w-full accent-[#4A6B5D] bg-surface-muted h-1.5 rounded-lg cursor-pointer"
           />
-          <div className="flex justify-between text-[9px] text-[#646D67] mt-1">
+          <div className="flex justify-between text-[9px] text-ink-muted mt-1">
             <span>{COPY_VI.dashboard.checkinEnergyLow}</span>
             <span>{COPY_VI.dashboard.checkinEnergyMid}</span>
             <span>{COPY_VI.dashboard.checkinEnergyHigh}</span>
@@ -172,12 +172,12 @@ export function EmotionalCheckinCard() {
 
         {/* Self-reported Stress Level (1-5, optional) */}
         <div className="mb-4">
-          <div className="flex items-center justify-between text-xs text-[#646D67] mb-1.5 font-medium">
+          <div className="flex items-center justify-between text-xs text-ink-muted mb-1.5 font-medium">
             <span className="flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-[#9A5D3F]" />
+              <Activity className="w-3.5 h-3.5 text-accent" />
               {COPY_VI.dashboard.checkinStep3}
             </span>
-            <span className="text-[#4A6B5D] font-bold">
+            <span className="text-primary font-bold">
               {stressLevel !== null ? `${stressLevel} / 5` : COPY_VI.dashboard.checkinSkip}
             </span>
           </div>
@@ -191,8 +191,8 @@ export function EmotionalCheckinCard() {
                 className={cn(
                   "min-h-[44px] py-1.5 rounded-lg text-xs font-medium border transition-colors",
                   stressLevel === lvl
-                    ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
-                    : "bg-[#FFFFFF] border-[var(--border-strong)] text-[#646D67] hover:bg-[#F3EFE9]"
+                    ? "bg-surface-muted border-primary text-ink"
+                    : "bg-surface-raised border-[var(--border-strong)] text-ink-muted hover:bg-surface-muted"
                 )}
               >
                 {lvl}
@@ -204,8 +204,8 @@ export function EmotionalCheckinCard() {
               className={cn(
                 "min-h-[44px] py-1.5 rounded-lg text-[10px] font-medium border transition-colors",
                 stressLevel === null
-                  ? "bg-[#F3EFE9] border-[#4A6B5D] text-[#232925]"
-                  : "bg-[#FFFFFF] border-[var(--border-strong)] text-[#646D67] hover:bg-[#F3EFE9]"
+                  ? "bg-surface-muted border-primary text-ink"
+                  : "bg-surface-raised border-[var(--border-strong)] text-ink-muted hover:bg-surface-muted"
               )}
             >
               {COPY_VI.dashboard.checkinNone}
@@ -220,7 +220,7 @@ export function EmotionalCheckinCard() {
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
             placeholder={COPY_VI.dashboard.checkinNotePlaceholder}
-            className="w-full bg-[#FFFFFF] border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[#4A6B5D]"
+            className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
           />
         </div>
       </div>
@@ -237,7 +237,7 @@ export function EmotionalCheckinCard() {
           disabled={isSaving || isSaved}
           className={cn(
             "w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all",
-            isSaved ? "bg-[#10B981] text-white" : "gradient-btn-primary"
+            isSaved ? "bg-surface-muted text-white" : "gradient-btn-primary"
           )}
         >
           {isSaved ? (
