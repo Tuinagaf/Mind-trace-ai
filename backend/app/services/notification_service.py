@@ -26,6 +26,11 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Báo cáo của bạn đã được xử lý.",
         "info",
     ),
+    "expert_suspended": (
+        "Thông báo trạng thái hồ sơ",
+        "Hồ sơ chuyên gia của bạn đang tạm ngưng. Bạn có thể gửi kháng nghị trong thời hạn quy định.",
+        "warning",
+    ),
 }
 
 
