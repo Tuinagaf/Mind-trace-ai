@@ -355,6 +355,11 @@ export const COPY_VI = {
     featureCompanionDesc: "Lắng nghe và gợi ý thực hành thư giãn an toàn, không phán xét.",
     crisisNote: "Nếu bạn đang gặp khủng hoảng, gọi 115.",
   },
+  theme: {
+    toggleLabel: "Chuyển giao diện sáng/tối",
+    light: "Sáng",
+    dark: "Tối",
+  },
   experts: {
     s1: "DANH BẠ CHUYÊN GIA TÂM LÝ & SỨC KHỎE TINH THẦN",
     s2: "Tìm Chuyên gia Tham vấn",
