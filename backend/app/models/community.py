@@ -12,7 +12,10 @@ class CommunityPost(Base):
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     author_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    title = Column(String(255), nullable=False)
+    title = Column(String(120), nullable=True)
+    topic_code = Column(String(32), nullable=True)
+    reply_intent = Column(String(32), nullable=True)
+    image_path = Column(String(255), nullable=True)
     content = Column(Text, nullable=False)
     tags_json = Column(Text, nullable=True)
     is_anonymous = Column(Boolean, default=True)
@@ -28,6 +31,7 @@ class CommunityPost(Base):
     author = relationship("User", back_populates="community_posts")
     comments = relationship("CommunityComment", back_populates="post", cascade="all, delete-orphan")
     reactions = relationship("CommunityReaction", back_populates="post", cascade="all, delete-orphan")
+    saves = relationship("CommunitySave", back_populates="post", cascade="all, delete-orphan")
     reports = relationship("CommunityReport", back_populates="post", cascade="all, delete-orphan")
 
 
@@ -40,6 +44,17 @@ class CommunityComment(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     post_id = Column(String(36), ForeignKey("community_posts.id", ondelete="CASCADE"), nullable=False)
     author_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    parent_id = Column(
+        String(36),
+        ForeignKey(
+            "community_comments.id",
+            ondelete="CASCADE",
+            name="fk_community_comments_parent_id",
+            use_alter=True,
+        ),
+        nullable=True,
+    )
+    depth = Column(Integer, nullable=False, default=0, server_default="0")
     content = Column(Text, nullable=False)
     is_anonymous = Column(Boolean, default=False)
     likes_count = Column(Integer, default=0)
@@ -51,16 +66,32 @@ class CommunityComment(Base):
 class CommunityReaction(Base):
     __tablename__ = "community_reactions"
     __table_args__ = (
-        UniqueConstraint("post_id", "user_id", name="uq_community_reaction_post_user"),
+        UniqueConstraint("post_id", "user_id", "kind", name="uq_community_reaction_post_user_kind"),
     )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     post_id = Column(String(36), ForeignKey("community_posts.id", ondelete="CASCADE"), nullable=False)
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    reaction_type = Column(String(20), default="heart")
+    reaction_type = Column(String(20), default="empathy")
+    kind = Column(String(20), nullable=False, default="empathy", server_default="empathy")
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     post = relationship("CommunityPost", back_populates="reactions")
+
+
+class CommunitySave(Base):
+    __tablename__ = "community_saves"
+    __table_args__ = (
+        UniqueConstraint("post_id", "user_id", name="uq_community_saves_post_user"),
+        Index("ix_community_saves_user_created", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    post_id = Column(String(36), ForeignKey("community_posts.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    post = relationship("CommunityPost", back_populates="saves")
 
 
 class CommunityReport(Base):

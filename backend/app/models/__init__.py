@@ -12,6 +12,7 @@ from app.models.community import (
     CommunityPost,
     CommunityReaction,
     CommunityReport,
+    CommunitySave,
 )
 from app.models.companion import (
     ChatSession,
@@ -63,6 +64,7 @@ __all__ = [
     "CommunityComment",
     "CommunityReaction",
     "CommunityReport",
+    "CommunitySave",
     "Professional",
     "ProfessionalVerification",
     "Appointment",

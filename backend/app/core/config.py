@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     CURSOR_SIGNING_KEY: str = ""
     AUDIT_HASH_KEY: str = ""
     COMMUNITY_HMAC_KEY: str = ""
+    COMMUNITY_UPLOAD_DIR: str = "/tmp/mind_trace_community_uploads"
 
     # Database
     DATABASE_URL: str = "sqlite:///./mind_trace.db"
