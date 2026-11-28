@@ -184,6 +184,7 @@ class GeminiProvider(AIProvider):
                     return _SAFE_FALLBACK_REPLY
 
                 self._pool.mark_success(idx)
+                logger.info("provider=gemini key_index=%d status=200", idx + 1)
                 data = resp.json()
                 candidates_out = data.get("candidates") or []
                 if candidates_out:
@@ -208,12 +209,13 @@ def get_ai_provider() -> AIProvider:
     """Chọn GeminiProvider chỉ khi đủ cả 3 điều kiện; thiếu bất kỳ điều kiện nào thì fallback MockProvider."""
     global _CACHED_PROVIDER_SIGNATURE, _CACHED_GEMINI_PROVIDER
 
+    provider_is_gemini = (settings.AI_PROVIDER or "").strip().lower() == "gemini"
     enabled = bool(settings.GEMINI_ENABLED)
     d04_approved = bool(settings.GEMINI_D04_APPROVED)
     keys = settings.get_gemini_api_keys()
     has_key = len(keys) > 0
 
-    if enabled and d04_approved and has_key:
+    if provider_is_gemini and enabled and d04_approved and has_key:
         sig = (
             tuple(keys),
             settings.GEMINI_MODEL,
@@ -232,9 +234,10 @@ def get_ai_provider() -> AIProvider:
             _CACHED_PROVIDER_SIGNATURE = sig
         return _CACHED_GEMINI_PROVIDER
 
-    if enabled or (settings.AI_PROVIDER or "").lower() == "gemini":
+    if provider_is_gemini or enabled:
         logger.warning(
-            "GeminiProvider not selected (enabled=%s, d04_approved=%s, key_count=%d); using MockProvider.",
+            "GeminiProvider not selected (provider_is_gemini=%s, enabled=%s, d04_approved=%s, key_count=%d); using MockProvider.",
+            provider_is_gemini,
             enabled,
             d04_approved,
             len(keys),
