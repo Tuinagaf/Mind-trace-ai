@@ -146,6 +146,30 @@ def get_user_appointments(
     return ok(out, meta={"next_cursor": next_cursor})
 
 
+@router.post("/appointments/{appointment_id}/cancel")
+def cancel_user_appointment(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Hủy lịch hẹn thuộc về người dùng hiện tại."""
+    apt = (
+        db.query(Appointment)
+        .filter(
+            Appointment.id == appointment_id,
+            Appointment.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not apt:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn")
+    apt.status = "cancelled"
+    db.commit()
+    db.refresh(apt)
+    return ok({"id": apt.id, "status": apt.status})
+
+
 @router.get("/me/clients/{user_id}/summary")
 def get_client_summary_for_professional(
     user_id: str,
