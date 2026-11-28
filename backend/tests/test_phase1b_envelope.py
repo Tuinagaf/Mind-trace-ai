@@ -320,6 +320,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
     )
     from app.models.system import Notification
     from app.models.models import Appointment
+    from app.models.companion import ChatSession, Conversation
     db.add(
         Notification(
             id="notif-test-id",
@@ -327,6 +328,22 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             title="Cập nhật hệ thống",
             message="Bạn có một cập nhật mới trong ứng dụng.",
             notification_type="info",
+        )
+    )
+    db.add(
+        ChatSession(
+            id="sess-test-id",
+            user_id=user.id,
+            title="Phiên mẫu",
+            mode="screening",
+            status="open",
+        )
+    )
+    db.add(
+        Conversation(
+            id="sess-test-id",
+            user_id=user.id,
+            title="Phiên mẫu",
         )
     )
     db.add(
@@ -431,12 +448,21 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/admin/experts/{expert_id}/suspend"): (True, {"reason": "Vi phạm kiểm thử"}),
         ("POST", "/api/v1/admin/experts/{expert_id}/appeal-decision"): (True, {"decision": "upheld"}),
         ("POST", "/api/v1/professionals/me/appeal"): (True, {"text": "Nội dung kháng nghị kiểm thử"}),
+        ("POST", "/api/v1/chat/sessions"): (True, {"mode": "counsel"}),
+        ("GET", "/api/v1/chat/sessions"): (True, None),
+        ("GET", "/api/v1/chat/sessions/{session_id}"): (True, None),
+        ("PATCH", "/api/v1/chat/sessions/{session_id}"): (True, {"title": "Tiêu đề mới"}),
+        ("POST", "/api/v1/chat/sessions/{session_id}/messages"): (True, {"content": "Xin chào"}),
+        ("POST", "/api/v1/chat/sessions/{session_id}/close"): (True, None),
+        ("DELETE", "/api/v1/chat/sessions/{session_id}"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
 
-    # Chạy DELETE /journals/{journal_id}, expert-consents và DELETE /auth/account cuối cùng
+    # Chạy DELETE /journals/{journal_id}, expert-consents, chat/sessions close+delete và DELETE /auth/account cuối cùng
     tail_routes = (
+        ("POST", "/api/v1/chat/sessions/{session_id}/close"),
+        ("DELETE", "/api/v1/chat/sessions/{session_id}"),
         ("DELETE", "/api/v1/notifications/{notification_id}"),
         ("DELETE", "/api/v1/journals/{journal_id}"),
         ("DELETE", "/api/v1/community/posts/{post_id}"),
@@ -461,6 +487,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{user_id}", user.id)
             .replace("{appointment_id}", "apt-test-id")
             .replace("{notification_id}", "notif-test-id")
+            .replace("{session_id}", "sess-test-id")
         )
         req_headers = dict(headers) if need_auth else {}
         if client.cookies.get("csrf_token"):
