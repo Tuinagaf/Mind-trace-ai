@@ -55,7 +55,7 @@ def test_anonymous_post_sets_non_empty_author_hash(monkeypatch):
     res = client.post(
         "/api/v1/community/posts",
         headers=headers,
-        json={"title": "Test HMAC", "content": "Nội dung kiểm tra HMAC.", "tags": [], "is_anonymous": True},
+        json={"title": "Test HMAC", "topic_code": "talk", "content": "Nội dung kiểm tra HMAC.", "tags": [], "is_anonymous": True},
     )
     assert res.status_code == 201, res.text
     post_id = res.json()["data"]["id"]
@@ -100,7 +100,7 @@ def test_empty_community_hmac_key_rejects_anonymous_post(monkeypatch):
     res = client.post(
         "/api/v1/community/posts",
         headers=headers,
-        json={"title": "Should Fail", "content": "Nội dung.", "tags": [], "is_anonymous": True},
+        json={"title": "Should Fail", "topic_code": "talk", "content": "Nội dung.", "tags": [], "is_anonymous": True},
     )
     assert res.status_code >= 400
     assert res.json()["success"] is False

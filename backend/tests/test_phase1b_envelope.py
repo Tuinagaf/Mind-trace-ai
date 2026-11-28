@@ -404,7 +404,14 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/dashboard/overview"): (True, None),
         ("POST", "/api/v1/dashboard/checkin"): (True, {"mood_score": 4, "mood_label": "Bình yên", "energy_level": 4}),
         ("GET", "/api/v1/community/posts"): (False, None),
-        ("POST", "/api/v1/community/posts"): (True, {"title": "P", "content": "C", "is_anonymous": True}),
+        ("POST", "/api/v1/community/posts"): (True, {"title": "P", "topic_code": "talk", "content": "C", "is_anonymous": True}),
+        ("POST", "/api/v1/community/posts/{post_id}/image"): (True, None),
+        ("GET", "/api/v1/community/posts/{post_id}/image"): (False, None),
+        ("POST", "/api/v1/community/posts/{post_id}/reactions"): (True, {"kind": "empathy"}),
+        ("GET", "/api/v1/community/posts/{post_id}/reactions"): (False, None),
+        ("POST", "/api/v1/community/posts/{post_id}/save"): (True, None),
+        ("DELETE", "/api/v1/community/posts/{post_id}/save"): (True, None),
+        ("GET", "/api/v1/community/saved"): (True, None),
         ("POST", "/api/v1/community/posts/{post_id}/comments"): (True, {"content": "Cmt", "is_anonymous": True}),
         ("POST", "/api/v1/community/posts/{post_id}/report"): (True, {"reason": "spam"}),
         ("DELETE", "/api/v1/community/posts/{post_id}"): (True, None),
@@ -487,6 +494,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/chat/screening/sessions"),
         ("DELETE", "/api/v1/notifications/{notification_id}"),
         ("DELETE", "/api/v1/journals/{journal_id}"),
+        ("GET", "/api/v1/community/posts/{post_id}/image"),
         ("DELETE", "/api/v1/community/posts/{post_id}"),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"),
@@ -532,7 +540,15 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             rt = login_r.json()["data"]["refresh_token"]
             req_headers["X-Client-Platform"] = "ios"
             payload = {"refresh_token": rt}
-        res = client.request(method, url, headers=req_headers, json=payload)
+        if method == "POST" and raw_path == "/api/v1/community/posts/{post_id}/image":
+            res = client.request(
+                method,
+                url,
+                headers=req_headers,
+                files={"file": ("ok.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "image/png")},
+            )
+        else:
+            res = client.request(method, url, headers=req_headers, json=payload)
         if raw_path in {
             "/api/v1/professionals/me/clients/{user_id}/summary",
             "/api/v1/professionals/me/profile",
@@ -567,7 +583,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             assert "success" in body, f"{method} {url} missing success"
         else:
             assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
-            if res.status_code == 204:
+            if res.status_code == 204 or (method == "GET" and raw_path == "/api/v1/community/posts/{post_id}/image"):
                 continue
             body = res.json()
             assert body["success"] is True, f"{method} {url} missing success=true"

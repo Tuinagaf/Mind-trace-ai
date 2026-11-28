@@ -29,6 +29,7 @@ def test_anonymous_post_hides_identity_and_has_stable_label():
         headers=h1,
         json={
             "title": "Chia sẻ ẩn danh",
+            "topic_code": "talk",
             "content": "Hôm nay mình cảm thấy hơi áp lực công việc.",
             "tags": ["chia-se"],
             "is_anonymous": True,
@@ -54,7 +55,7 @@ def test_anonymous_post_delete_by_author_only():
     res = client.post(
         "/api/v1/community/posts",
         headers=h1,
-        json={"title": "Bài để xóa", "content": "Nội dung bình thường.", "tags": [], "is_anonymous": True},
+        json={"title": "Bài để xóa", "topic_code": "talk", "content": "Nội dung bình thường.", "tags": [], "is_anonymous": True},
     )
     assert res.status_code == 201, res.text
     post_id = res.json().get("data", res.json())["id"]
@@ -77,6 +78,7 @@ def test_crisis_post_filtered_from_public_and_returns_115_support():
         headers=h1,
         json={
             "title": "Mình rất bế tắc",
+            "topic_code": "talk",
             "content": "Đôi khi mình nghĩ đến việc tự tử.",
             "tags": ["tam-su"],
             "is_anonymous": True,
