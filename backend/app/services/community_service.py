@@ -17,7 +17,7 @@ from app.services.crisis_service import CrisisService
 
 
 def _compute_author_hash(user_id: str) -> str:
-    key = (settings.BLIND_INDEX_KEY or settings.JWT_SECRET_KEY or "community-anon").encode("utf-8")
+    key = (settings.BLIND_INDEX_KEY or settings.COMMUNITY_HMAC_KEY or "community-anon").encode("utf-8")
     return hmac.new(key, user_id.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
