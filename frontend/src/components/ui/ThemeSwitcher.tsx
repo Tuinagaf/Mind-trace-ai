@@ -4,14 +4,19 @@ import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
+function readThemeFromCookie(): "light" | "dark" {
+  if (typeof document === "undefined") return "light";
+  const match = document.cookie.split(";").find((c) => c.trim().startsWith("mt_theme="));
+  const saved = match?.split("=")[1]?.trim();
+  return saved === "dark" ? "dark" : "light";
+}
+
 export function ThemeSwitcher() {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [theme, setTheme] = useState<"light" | "dark">(readThemeFromCookie);
 
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const match = document.cookie.split(";").find((c) => c.trim().startsWith("mt_theme="));
-    const saved = match?.split("=")[1]?.trim();
-    const initial = saved === "dark" ? "dark" : "light";
+    const initial = readThemeFromCookie();
     setTheme(initial);
     document.documentElement.setAttribute("data-theme", initial);
   }, []);

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AuthProvider } from "@/features/auth/AuthContext";
@@ -49,8 +50,16 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = cookies();
+  const theme = cookieStore.get("mt_theme")?.value === "dark" ? "dark" : "light";
+
   return (
-    <html lang="vi" className={`${quicksandSans.variable} ${quicksandHeading.variable}`}>
+    <html
+      lang="vi"
+      data-theme={theme}
+      suppressHydrationWarning
+      className={`${quicksandSans.variable} ${quicksandHeading.variable}`}
+    >
       <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white font-sans">
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
