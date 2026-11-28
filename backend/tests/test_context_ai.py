@@ -173,6 +173,63 @@ def test_ai_provider_selection_and_no_key_in_logs(monkeypatch, caplog):
     assert isinstance(provider_real, GeminiProvider)
 
 
+def test_gemini_key_rotation_on_429_and_no_key_in_logs(monkeypatch, caplog):
+    import httpx
+    from app.services.ai_provider import GeminiProvider, get_ai_provider
+
+    keys = ["FAKE_KEY_ONE_111", "FAKE_KEY_TWO_222", "FAKE_KEY_THREE_333"]
+    monkeypatch.setattr(settings, "GEMINI_ENABLED", True)
+    monkeypatch.setattr(settings, "GEMINI_D04_APPROVED", True)
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEYS", ",".join(keys))
+
+    provider = get_ai_provider()
+    assert isinstance(provider, GeminiProvider)
+
+    used_keys = []
+
+    class _FakeResp:
+        def __init__(self, status_code: int, text: str = ""):
+            self.status_code = status_code
+            self._text = text
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": self._text}]}}]}
+
+    def _fake_post(self, url, headers=None, json=None):
+        k = (headers or {}).get("x-goog-api-key")
+        used_keys.append(k)
+        if k == "FAKE_KEY_ONE_111":
+            return _FakeResp(429)
+        return _FakeResp(200, "Phản hồi thành công từ khóa thứ hai.")
+
+    monkeypatch.setattr(httpx.Client, "post", _fake_post)
+
+    with caplog.at_level(logging.WARNING):
+        reply1 = provider.generate("system", "context", "Mình hơi mệt hôm nay.")
+    assert reply1 == "Phản hồi thành công từ khóa thứ hai."
+    assert used_keys == ["FAKE_KEY_ONE_111", "FAKE_KEY_TWO_222"]
+    for k in keys:
+        assert k not in caplog.text
+
+    # Second call should skip key 1 (in cooldown) and use an available key directly
+    used_keys.clear()
+    reply2 = provider.generate("system", "context", "Cảm ơn bạn.")
+    assert reply2 == "Phản hồi thành công từ khóa thứ hai."
+    assert "FAKE_KEY_ONE_111" not in used_keys
+
+    # All keys 429 -> safe fallback, no exception, no keys in logs
+    def _all_429(self, url, headers=None, json=None):
+        return _FakeResp(429)
+
+    monkeypatch.setattr(httpx.Client, "post", _all_429)
+    with caplog.at_level(logging.WARNING):
+        reply3 = provider.generate("system", "context", "Lượt thứ ba.")
+    assert "an toàn" in reply3.lower() or "lắng nghe" in reply3.lower()
+    for k in keys:
+        assert k not in caplog.text
+
+
 def test_counsel_chat_uses_context_and_provider_and_saves_messages(monkeypatch):
     from app.services import ai_provider
 
