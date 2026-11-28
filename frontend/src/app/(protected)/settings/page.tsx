@@ -68,54 +68,54 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-3xl mx-auto pb-12">
       <div className="border-b border-[var(--border-strong)] pb-4">
-        <h1 className="text-2xl font-extrabold text-[#232925]">{s.title}</h1>
-        <p className="text-xs text-[#646D67] mt-1">{s.subtitle}</p>
+        <h1 className="text-2xl font-extrabold text-ink">{s.title}</h1>
+        <p className="text-xs text-ink-muted mt-1">{s.subtitle}</p>
       </div>
 
       {/* Privacy & Consent Section */}
       <Card className="p-6 space-y-5">
-        <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
-          <Shield className="w-4 h-4 text-[#4A6B5D]" />
+        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+          <Shield className="w-4 h-4 text-primary" />
           {s.consentTitle}
         </h3>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">{s.dataConsentLabel}</p>
-              <p className="text-[11px] text-[#646D67]">{s.dataConsentDesc}</p>
+              <p className="text-xs font-semibold text-ink">{s.dataConsentLabel}</p>
+              <p className="text-[11px] text-ink-muted">{s.dataConsentDesc}</p>
             </div>
             <input
               type="checkbox"
               checked={dataConsent}
               onChange={(e) => setDataConsent(e.target.checked)}
-              className="accent-[#4A6B5D] w-4 h-4"
+              className="accent-primary w-4 h-4"
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">{s.anonymizeLabel}</p>
-              <p className="text-[11px] text-[#646D67]">{s.anonymizeDesc}</p>
+              <p className="text-xs font-semibold text-ink">{s.anonymizeLabel}</p>
+              <p className="text-[11px] text-ink-muted">{s.anonymizeDesc}</p>
             </div>
             <input
               type="checkbox"
               checked={anonymizeCommunity}
               onChange={(e) => setAnonymizeCommunity(e.target.checked)}
-              className="accent-[#4A6B5D] w-4 h-4"
+              className="accent-primary w-4 h-4"
             />
           </div>
 
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
+          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
             <div>
-              <p className="text-xs font-semibold text-[#232925]">{s.analyticsLabel}</p>
-              <p className="text-[11px] text-[#646D67]">{s.analyticsDesc}</p>
+              <p className="text-xs font-semibold text-ink">{s.analyticsLabel}</p>
+              <p className="text-[11px] text-ink-muted">{s.analyticsDesc}</p>
             </div>
             <input
               type="checkbox"
               checked={analyticsConsent}
               onChange={(e) => setAnalyticsConsent(e.target.checked)}
-              className="accent-[#4A6B5D] w-4 h-4"
+              className="accent-primary w-4 h-4"
             />
           </div>
         </div>
@@ -123,15 +123,15 @@ export default function SettingsPage() {
 
       {/* Data Export & Deletion Controls */}
       <Card className="p-6 space-y-4">
-        <h3 className="text-sm font-bold text-[#232925] flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#9A5D3F]" />
+        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+          <Lock className="w-4 h-4 text-accent" />
           {s.dataControlTitle}
         </h3>
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF8F5] border border-[var(--border-strong)]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
           <div>
-            <p className="text-xs font-semibold text-[#232925]">{s.exportTitle}</p>
-            <p className="text-[11px] text-[#646D67]">{s.exportDesc}</p>
+            <p className="text-xs font-semibold text-ink">{s.exportTitle}</p>
+            <p className="text-[11px] text-ink-muted">{s.exportDesc}</p>
           </div>
           <Button
             variant="secondary"
@@ -145,13 +145,13 @@ export default function SettingsPage() {
 
         {showExportConfirm && (
           <Alert variant="warning" className="space-y-3">
-            <p className="text-xs text-[#232925]">{s.exportPiiWarning}</p>
-            <label className="flex items-center gap-2 text-xs text-[#232925] cursor-pointer">
+            <p className="text-xs text-ink">{s.exportPiiWarning}</p>
+            <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
               <input
                 type="checkbox"
                 checked={exportPiiConfirmed}
                 onChange={(e) => setExportPiiConfirmed(e.target.checked)}
-                className="accent-[#4A6B5D] w-4 h-4"
+                className="accent-primary w-4 h-4"
               />
               <span>{s.exportPiiCheckbox}</span>
             </label>
@@ -179,15 +179,15 @@ export default function SettingsPage() {
         )}
 
         {/* Delete Account */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-[#F3EFE9] border border-[#9A5D3F]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-muted border border-accent">
           <div>
-            <p className="text-xs font-semibold text-[#9A5D3F]">{s.deleteTitle}</p>
-            <p className="text-[11px] text-[#646D67]">{s.deleteDesc}</p>
+            <p className="text-xs font-semibold text-accent">{s.deleteTitle}</p>
+            <p className="text-[11px] text-ink-muted">{s.deleteDesc}</p>
           </div>
           <Button
             variant="danger"
             onClick={() => setShowDeleteConfirm(true)}
-            className="min-h-[44px] bg-[#9A5D3F] text-white flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
+            className="min-h-[44px] bg-accent text-white flex items-center gap-2 flex-shrink-0 border-[var(--border-strong)]"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{s.deleteButton}</span>
@@ -196,8 +196,8 @@ export default function SettingsPage() {
 
         {showDeleteConfirm && (
           <Alert variant="crisis" className="space-y-3">
-            <p className="text-xs text-[#232925]">{s.deleteWarning}</p>
-            <p className="text-xs font-semibold text-[#232925]">{s.deleteConfirmLabel}</p>
+            <p className="text-xs text-ink">{s.deleteWarning}</p>
+            <p className="text-xs font-semibold text-ink">{s.deleteConfirmLabel}</p>
             <Input
               value={deleteConfirmText}
               onChange={(e) => setDeleteConfirmText(e.target.value)}
@@ -209,7 +209,7 @@ export default function SettingsPage() {
                 variant="danger"
                 disabled={deleteConfirmText !== s.deleteConfirmPhrase || isDeleting}
                 onClick={handleDeleteAccount}
-                className="bg-[#9A5D3F] text-white border-[var(--border-strong)]"
+                className="bg-accent text-white border-[var(--border-strong)]"
               >
                 {s.deleteConfirmButton}
               </Button>
