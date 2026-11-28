@@ -319,6 +319,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         approved_by="test",
     )
     from app.models.system import Notification
+    from app.models.models import Appointment
     db.add(
         Notification(
             id="notif-test-id",
@@ -326,6 +327,16 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             title="Cập nhật hệ thống",
             message="Bạn có một cập nhật mới trong ứng dụng.",
             notification_type="info",
+        )
+    )
+    db.add(
+        Appointment(
+            id="apt-test-id",
+            user_id=user.id,
+            professional_id="pro-test-id",
+            scheduled_time="2026-11-25 09:00",
+            format="online",
+            status="pending",
         )
     )
     db.commit()
@@ -392,12 +403,17 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
         ("GET", "/api/v1/notifications"): (True, None),
         ("PATCH", "/api/v1/notifications/{notification_id}/read"): (True, None),
+        ("POST", "/api/v1/notifications/read-all"): (True, None),
+        ("DELETE", "/api/v1/notifications/{notification_id}"): (True, None),
+        ("GET", "/api/v1/ai/user/results"): (True, None),
+        ("POST", "/api/v1/professionals/appointments/{appointment_id}/cancel"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
 
     # Chạy DELETE /journals/{journal_id}, expert-consents và DELETE /auth/account cuối cùng
     tail_routes = (
+        ("DELETE", "/api/v1/notifications/{notification_id}"),
         ("DELETE", "/api/v1/journals/{journal_id}"),
         ("DELETE", "/api/v1/community/posts/{post_id}"),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"),
@@ -447,7 +463,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             body = res.json()
             assert body["success"] is False, f"{method} {url} missing success=false"
             assert "error" in body, f"{method} {url} missing error"
-        elif raw_path == "/api/v1/notifications/{notification_id}/read":
+        elif raw_path in {
+            "/api/v1/notifications/{notification_id}/read",
+            "/api/v1/notifications/{notification_id}",
+        }:
             assert res.status_code in (200, 404), f"{method} {url} expected 200/404, got {res.status_code}: {res.text}"
             body = res.json()
             assert "success" in body, f"{method} {url} missing success"
