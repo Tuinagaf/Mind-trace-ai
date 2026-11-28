@@ -48,8 +48,8 @@ export default function TarotPage() {
           <Sparkles className="w-4 h-4 text-[var(--sage-800)]" />
           <span>{COPY_VI.tarot.s6}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.tarot.s7}</h1>
-        <p className="text-xs text-[#646D67] mt-1">
+        <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.tarot.s7}</h1>
+        <p className="text-xs text-ink-muted mt-1">
           
           {COPY_VI.tarot.s8}
         </p>
@@ -83,12 +83,12 @@ export default function TarotPage() {
                 }}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-[#F3EFE9] border-[var(--border-strong)] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
-                    : "bg-[#FAF8F5] border-[var(--border-strong)] text-[#646D67] hover:bg-[#FFFFFF]"
+                    ? "bg-surface-muted border-[var(--border-strong)] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
+                    : "bg-surface-muted border-[var(--border-strong)] text-ink-muted hover:bg-surface-raised"
                 }`}
               >
-                <p className="text-xs font-bold text-[#232925] mb-0.5">{m.label}</p>
-                <p className="text-[10px] text-[#646D67]">{m.desc}</p>
+                <p className="text-xs font-bold text-ink mb-0.5">{m.label}</p>
+                <p className="text-[10px] text-ink-muted">{m.desc}</p>
               </button>
             );
           })}
@@ -96,7 +96,7 @@ export default function TarotPage() {
 
         {mode !== "daily" && (
           <div>
-            <label className="text-xs text-[#646D67] font-semibold block mb-1">
+            <label className="text-xs text-ink-muted font-semibold block mb-1">
               
               {COPY_VI.tarot.s19}
             </label>
@@ -105,7 +105,7 @@ export default function TarotPage() {
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder={COPY_VI.tarot.s20}
-              className="w-full bg-[#FAF8F5] border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-[#232925] placeholder-[#646D67] focus:outline-none focus:border-[var(--border-strong)]"
+              className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-[var(--border-strong)]"
             />
           </div>
         )}
@@ -157,27 +157,27 @@ export default function TarotPage() {
                     <EmptyState title={COPY_VI.tarot.s1} />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-[#232925]">{item.card?.nameEn ?? ""}</span>
+                    <span className="text-xs font-bold text-ink">{item.card?.nameEn ?? ""}</span>
                   </div>
                 </div>
 
                 <div>
-                  <h3 className="text-sm font-bold text-[#232925]">{item.card?.nameVi ?? ""}</h3>
-                  <p className="text-[10px] text-[#4A6B5D] mt-0.5">{COPY_VI.tarot.s23} {item.card?.element ?? ""}</p>
+                  <h3 className="text-sm font-bold text-ink">{item.card?.nameVi ?? ""}</h3>
+                  <p className="text-[10px] text-primary mt-0.5">{COPY_VI.tarot.s23} {item.card?.element ?? ""}</p>
                 </div>
 
                 {/* Keywords */}
                 <div className="flex flex-wrap justify-center gap-1">
                   {(item.card?.keywords ?? []).map((kw, i) => (
-                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-[#F3EFE9] text-[#646D67] border border-[var(--border-strong)]">
+                    <span key={i} className="text-[9px] px-2 py-0.5 rounded-md bg-surface-muted text-ink-muted border border-[var(--border-strong)]">
                       {kw}
                     </span>
                   ))}
                 </div>
 
                 {/* Interpretation */}
-                <div className="text-left w-full space-y-2 bg-[#FAF8F5] p-3.5 rounded-xl border border-[var(--border-strong)]">
-                  <p className="text-[11px] text-[#232925] leading-relaxed">
+                <div className="text-left w-full space-y-2 bg-surface-muted p-3.5 rounded-xl border border-[var(--border-strong)]">
+                  <p className="text-[11px] text-ink leading-relaxed">
                     <strong>{COPY_VI.tarot.s24}</strong> {item.card?.meaningUpright ?? ""}
                   </p>
                   <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[var(--sage-800)] leading-relaxed">
@@ -189,7 +189,7 @@ export default function TarotPage() {
           </div>
 
           {/* Reflection summary */}
-          <div className="p-4 rounded-xl bg-[#F3EFE9] border border-[#4A6B5D]/40 text-xs text-[#646D67] leading-relaxed text-center">
+          <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 text-xs text-ink-muted leading-relaxed text-center">
             
             {COPY_VI.tarot.s26}
           </div>
