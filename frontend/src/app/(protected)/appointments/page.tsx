@@ -36,14 +36,14 @@ export default function AppointmentsPage() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E6E1D8] gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[#9A5D3F] text-xs font-semibold mb-1">
+          <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-1">
             <Calendar className="w-4 h-4" />
             <span>{COPY_VI.appointments.s9}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-[#232925]">{COPY_VI.appointments.s10}</h1>
-          <p className="text-xs text-[#646D67] mt-1">
+          <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.appointments.s10}</h1>
+          <p className="text-xs text-ink-muted mt-1">
             
             {COPY_VI.appointments.s11}
           </p>
@@ -62,19 +62,19 @@ export default function AppointmentsPage() {
       <div className="space-y-4">
         {appointments.map((apt) => (
           <div key={apt.id} className="astra-card p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E6E1D8]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
               <div>
-                <h3 className="text-sm font-bold text-[#232925]">{apt.professionalName}</h3>
-                <p className="text-xs text-[#646D67]">{apt.professionalTitle}</p>
+                <h3 className="text-sm font-bold text-ink">{apt.professionalName}</h3>
+                <p className="text-xs text-ink-muted">{apt.professionalTitle}</p>
               </div>
 
               <span
                 className={`px-3 py-1 rounded-full text-[11px] font-semibold w-fit border ${
                   apt.status === "confirmed"
-                    ? "bg-[#10B981]/20 text-[var(--sage-800)] border-[#10B981]/40"
+                    ? "bg-surface-muted/20 text-[var(--sage-800)] border-border/40"
                     : apt.status === "pending"
-                    ? "bg-[#C98A6B]/20 text-[#9A5D3F] border-[#C98A6B]/40"
-                    : "bg-[#716A8E]/20 text-[var(--sage-800)] border-[#716A8E]/40"
+                    ? "bg-accent/20 text-accent border-accent/40"
+                    : "bg-surface-muted/20 text-[var(--sage-800)] border-border/40"
                 }`}
               >
                 {apt.status === "confirmed"
@@ -86,13 +86,13 @@ export default function AppointmentsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="flex items-center gap-2 text-[#232925] bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E1D8]">
-                <Clock className="w-4 h-4 text-[#9A5D3F] flex-shrink-0" />
+              <div className="flex items-center gap-2 text-ink bg-surface-muted p-3 rounded-xl border border-border">
+                <Clock className="w-4 h-4 text-accent flex-shrink-0" />
                 <span>{apt.scheduledTime}</span>
               </div>
 
-              <div className="flex items-center gap-2 text-[#232925] bg-[#FAF8F5] p-3 rounded-xl border border-[#E6E1D8]">
-                <Video className="w-4 h-4 text-[#4A6B5D] flex-shrink-0" />
+              <div className="flex items-center gap-2 text-ink bg-surface-muted p-3 rounded-xl border border-border">
+                <Video className="w-4 h-4 text-primary flex-shrink-0" />
                 <span>
                   
                   {COPY_VI.appointments.s16} {apt.format === "online_video" ? COPY_VI.appointments.s17 : COPY_VI.appointments.s18}
@@ -101,7 +101,7 @@ export default function AppointmentsPage() {
             </div>
 
             {apt.notes && (
-              <p className="text-xs text-[#646D67] bg-[#F3EFE9] p-3 rounded-xl border border-[#E6E1D8]">
+              <p className="text-xs text-ink-muted bg-surface-muted p-3 rounded-xl border border-border">
                 <strong>{COPY_VI.appointments.s19}</strong> {apt.notes}
               </p>
             )}
@@ -110,9 +110,9 @@ export default function AppointmentsPage() {
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   disabled
-                  className="px-4 py-2 rounded-xl bg-[#4A6B5D]/30 border border-[#4A6B5D]/50 text-xs text-[var(--sage-800)] flex items-center gap-2 opacity-80"
+                  className="px-4 py-2 rounded-xl bg-primary/30 border border-primary/50 text-xs text-[var(--sage-800)] flex items-center gap-2 opacity-80"
                 >
-                  <Video className="w-3.5 h-3.5 text-[#4A6B5D]" />
+                  <Video className="w-3.5 h-3.5 text-primary" />
                   <span>{COPY_VI.appointments.s20}</span>
                 </button>
               </div>
