@@ -427,6 +427,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/admin/reports/{report_id}/resolve"): (True, {"action": "dismiss"}),
         ("GET", "/api/v1/admin/stats"): (True, None),
         ("GET", "/api/v1/admin/experts/suspended"): (True, None),
+        ("GET", "/api/v1/admin/experts/{expert_id}/suspension"): (True, None),
         ("POST", "/api/v1/admin/experts/{expert_id}/suspend"): (True, {"reason": "Vi phạm kiểm thử"}),
         ("POST", "/api/v1/admin/experts/{expert_id}/appeal-decision"): (True, {"decision": "upheld"}),
         ("POST", "/api/v1/professionals/me/appeal"): (True, {"text": "Nội dung kháng nghị kiểm thử"}),
@@ -491,6 +492,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/reports/{report_id}/resolve",
             "/api/v1/admin/stats",
             "/api/v1/admin/experts/suspended",
+            "/api/v1/admin/experts/{expert_id}/suspension",
             "/api/v1/admin/experts/{expert_id}/suspend",
             "/api/v1/admin/experts/{expert_id}/appeal-decision",
         }:
