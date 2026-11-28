@@ -407,6 +407,17 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/notifications/{notification_id}"): (True, None),
         ("GET", "/api/v1/ai/user/results"): (True, None),
         ("POST", "/api/v1/professionals/appointments/{appointment_id}/cancel"): (True, None),
+        ("POST", "/api/v1/professionals/register"): (
+            True,
+            {
+                "title": "ThS Tâm lý",
+                "bio": "Bio test",
+                "hourly_rate": "500k",
+                "specializations": ["Lo âu"],
+                "license_number": "LIC-ENV-1",
+                "issuing_authority": "Sở Y Tế",
+            },
+        ),
         ("GET", "/api/v1/admin/me/roles"): (True, None),
         ("GET", "/api/v1/admin/audit-logs"): (True, None),
         ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
@@ -481,8 +492,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         elif raw_path in {
             "/api/v1/notifications/{notification_id}/read",
             "/api/v1/notifications/{notification_id}",
+            "/api/v1/professionals/register",
         }:
-            assert res.status_code in (200, 404), f"{method} {url} expected 200/404, got {res.status_code}: {res.text}"
+            assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()
             assert "success" in body, f"{method} {url} missing success"
         else:
