@@ -17,7 +17,13 @@ from app.services.crisis_service import CrisisService
 
 
 def _compute_author_hash(user_id: str) -> str:
-    key = (settings.BLIND_INDEX_KEY or settings.COMMUNITY_HMAC_KEY or "community-anon").encode("utf-8")
+    raw_key = (settings.COMMUNITY_HMAC_KEY or "").strip()
+    if not raw_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="COMMUNITY_HMAC_KEY chưa được cấu hình.",
+        )
+    key = raw_key.encode("utf-8")
     return hmac.new(key, user_id.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
@@ -69,6 +75,11 @@ class CommunityService:
 
     @staticmethod
     def create_post(db: Session, user_id: str, full_name: str, payload: CommunityPostCreate) -> CommunityPostOut:
+        label = None
+        ahash = None
+        if payload.is_anonymous:
+            ahash = _compute_author_hash(user_id)
+            label = f"Người ẩn danh #{ahash[:4].upper()}"
         post = CommunityRepository.create_post(
             db=db,
             author_id=user_id,
@@ -77,10 +88,7 @@ class CommunityService:
             tags=payload.tags,
             is_anonymous=payload.is_anonymous,
         )
-        label = None
-        if payload.is_anonymous:
-            ahash = _compute_author_hash(user_id)
-            label = f"Người ẩn danh #{ahash[:4].upper()}"
+        if payload.is_anonymous and ahash and label:
             post.author_hash = ahash
             post.anonymous_label = label
         db.commit()
