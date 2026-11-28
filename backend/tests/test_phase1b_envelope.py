@@ -391,6 +391,15 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/auth/me"): (True, None),
         ("GET", "/api/v1/me/consents"): (True, None),
         ("PUT", "/api/v1/me/consents"): (True, {"analytics": {"accepted": True}}),
+        ("PATCH", "/api/v1/me/profile"): (True, {"full_name": "Env Profile", "gender": "prefer_not_say"}),
+        ("POST", "/api/v1/auth/change-password"): (
+            True,
+            {
+                "current_password": "SyntheticStrongPass@2026",
+                "new_password": "SyntheticNewPass@2027",
+                "confirm_password": "SyntheticNewPass@2027",
+            },
+        ),
         ("GET", "/api/v1/questionnaires"): (False, None),
         ("GET", "/api/v1/questionnaires/{q_id}"): (False, None),
         ("POST", "/api/v1/questionnaires/{q_id}/submit"): (True, {"answers": {f"phq9_{i}": 0 for i in range(1, 10)}}),
@@ -512,6 +521,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/community/posts/{post_id}"),
         ("POST", "/api/v1/me/expert-consents/{professional_id}"),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"),
+        ("POST", "/api/v1/auth/change-password"),
         ("DELETE", "/api/v1/auth/account"),
     )
     ordered = [item for item in discovered if item not in tail_routes]
@@ -555,6 +565,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             rt = login_r.json()["data"]["refresh_token"]
             req_headers["X-Client-Platform"] = "ios"
             payload = {"refresh_token": rt}
+        elif method == "POST" and raw_path == "/api/v1/auth/change-password":
+            from app.core.rate_limit import get_rate_limiter
+
+            rl = get_rate_limiter()
+            if hasattr(rl, "_buckets"):
+                rl._buckets.clear()
+            req_headers["X-Client-Platform"] = "ios"
         if method == "POST" and raw_path == "/api/v1/community/posts/{post_id}/image":
             res = client.request(
                 method,

@@ -12,7 +12,7 @@ from app.core.security import (
     get_password_hash,
     verify_password,
 )
-from app.models.user import User
+from app.models.user import RefreshToken, User
 from app.repositories.consent_repository import ConsentRepository
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.repositories.user_repository import UserRepository
@@ -26,6 +26,7 @@ from app.schemas.schemas import (
     UserOut,
 )
 from app.services.auth_service import AuthService
+from app.services.notification_service import create_notification_from_template
 
 def rate_limit_auth_ip(request: Request) -> None:
     ip = get_client_ip(request)
@@ -257,6 +258,75 @@ from pydantic import BaseModel
 
 class DeleteAccountIn(BaseModel):
     confirm: Literal["XÓA TÀI KHOẢN"]
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: str
+
+
+@router.post("/change-password")
+def change_password(
+    request: Request,
+    response: Response,
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Đổi mật khẩu tài khoản hiện tại, thu hồi toàn bộ refresh token và gửi thông báo cố định."""
+    if not verify_password(payload.current_password, current_user.hashed_password):
+        raise AppException(
+            status_code=401,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
+            message="Mật khẩu hiện tại không chính xác.",
+        )
+
+    if payload.new_password != payload.confirm_password:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Xác nhận mật khẩu mới không khớp.",
+        )
+
+    if payload.new_password == payload.current_password:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Mật khẩu mới phải khác mật khẩu hiện tại.",
+        )
+
+    pw = payload.new_password
+    if (
+        len(pw) < 8
+        or len(pw) > 128
+        or not any(ch.isalpha() for ch in pw)
+        or not any(ch.isdigit() for ch in pw)
+    ):
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Mật khẩu mới phải dài 8–128 ký tự và chứa cả chữ cái lẫn chữ số.",
+        )
+
+    current_user.hashed_password = get_password_hash(pw)
+    db.query(RefreshToken).filter(
+        RefreshToken.user_id == current_user.id,
+        RefreshToken.is_revoked.is_(False),
+    ).update({"is_revoked": True}, synchronize_session=False)
+
+    create_notification_from_template(
+        db,
+        user_id=current_user.id,
+        template_key="password_changed",
+    )
+    db.commit()
+
+    if _get_platform(request) == "web":
+        _clear_web_auth_cookies(response)
+
+    return {"message": "Mật khẩu đã được thay đổi. Vui lòng đăng nhập lại."}
 
 
 @router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
