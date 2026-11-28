@@ -22,6 +22,7 @@ def _create_user(db, prefix: str):
         full_name="CLI Test User",
         is_verified=True,
     )
+    db.commit()
     return user, email
 
 
