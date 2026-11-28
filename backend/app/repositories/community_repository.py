@@ -21,7 +21,7 @@ class CommunityRepository:
         q = (
             db.query(CommunityPost)
             .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
-            .filter(CommunityPost.is_flagged == False)  # noqa: E712
+            .filter(CommunityPost.is_flagged == False, CommunityPost.is_hidden == False)  # noqa: E712
         )
         if cursor is not None:
             cursor_t, cursor_i = cursor
