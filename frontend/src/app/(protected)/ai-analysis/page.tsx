@@ -197,7 +197,7 @@ export default function AIAnalysisPage() {
             type="button"
             onClick={handleAnalyze}
             disabled={isLoading || !inputText.trim()}
-            className="px-6 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-40"
+            className="px-6 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-40 transition-opacity"
           >
             {isLoading ? (
               <>
