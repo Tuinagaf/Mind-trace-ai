@@ -388,7 +388,12 @@
 - Ghi chú CSRF cho Web: mọi request ghi (`POST`, `PUT`, `PATCH`, `DELETE`) từ Web (`X-Client-Platform` khác `ios`/`android`) khi có phiên cookie (`refresh_token`, `csrf_token` hoặc `session_hint`) đều bắt buộc header `X-CSRF-Token` khớp cookie `csrf_token` (ngoại trừ `/auth/login`, `/auth/register`; Mobile `ios`/`android` dùng `Authorization: Bearer`, không áp dụng CSRF); thiếu hoặc sai trả **`403 AUTH_FORBIDDEN`**. *(Lưu ý: do cookie `refresh_token` có `Path=/api/v1/auth`, trình duyệt chỉ gửi `csrf_token` và `session_hint` (`Path=/`) tới các endpoint ngoài `/auth/*`, nên điều kiện phiên cookie bao gồm cả `csrf_token` / `session_hint`.)*
 - Response `200`: `{ "success": true, "data": { "message": "Đăng xuất thành công." } }`
 
-### 3.6. Đăng xuất mọi thiết bị `[Đề xuất]`
+### 3.6. Xóa tài khoản `[Đang có]`
+
+- `DELETE /api/v1/auth/account`, cần xác thực (và CSRF đối với Web). Body xác nhận `{ "confirm": "XÓA TÀI KHOẢN" }`.
+- Trả `204 No Content`. Xóa/vô hiệu hóa tài khoản và thu hồi phiên.
+
+### 3.7. Đăng xuất mọi thiết bị `[Đề xuất]`
 
 - `POST /api/v1/auth/logout-all`, cần xác thực. Thu hồi tất cả refresh token của người dùng.
 
@@ -430,10 +435,15 @@
 - `service` không thu hồi được qua endpoint này. Muốn xóa tài khoản, dùng mục 4.4.
 - Khi rút consent, server dừng xử lý mới ngay. Dữ liệu tổng hợp đã ẩn danh được giữ theo chính sách lưu trữ (RULE mục 12).
 
-### 4.3. Xuất dữ liệu cá nhân `[Đề xuất]`
+### 4.3. Xuất dữ liệu cá nhân `[Đang có]`
 
-- `POST /api/v1/me/data-export`, cần xác thực. Trả `202 Accepted` kèm `job_id`.
-- `GET /api/v1/me/data-export/{job_id}`: trả `status` (`pending`, `ready`, `failed`). Khi `ready`, trả `download_url` có hiệu lực 15 phút.
+- `GET /api/v1/me/export`, cần xác thực. Trả file JSON (`Content-Disposition: attachment; filename="mindtrace-export.json"`) gồm `user` (`id`, `email`, `full_name`, `role`) đã giải mã và `consents` (không chứa hash mật khẩu hay nội dung audit).
+- `[Đề xuất]` Luồng bất đồng bộ: `POST /api/v1/me/data-export` (`202 Accepted` kèm `job_id`) và `GET /api/v1/me/data-export/{job_id}` (`pending` | `ready` | `failed`).
+
+### 4.3A. Cấp / Thu hồi quyền chia sẻ cho chuyên gia `[Đang có]`
+
+- `POST /api/v1/me/expert-consents/{professional_id}`, cần xác thực (và CSRF đối với Web). Idempotent; trả `200` `{ "success": true, "data": { "professional_id": "uuid", "granted": true } }`.
+- `DELETE /api/v1/me/expert-consents/{professional_id}`, cần xác thực (và CSRF đối với Web). Thu hồi mọi consent đang hiệu lực với chuyên gia đó và gửi thông báo mẫu `consent_revoked` cho chuyên gia; trả `200` `{ "success": true, "data": { "professional_id": "uuid", "revoked": true } }`.
 
 ### 4.4. Xóa tài khoản `[Đề xuất]`
 
@@ -691,6 +701,10 @@
 - Khi `is_crisis_signal` là `true`: `reply` là câu trả lời an toàn do hệ thống chọn sẵn (không do mô hình sinh ra), và `crisis_hotlines` chứa danh sách số đường dây nóng. Client hiển thị hộp thoại khủng hoảng.
 - Bộ lọc khủng hoảng chạy **trước** khi gọi Gemini.
 
+### 8.3. Lịch sử phân tích cảm xúc AI của người dùng `[Đang có]`
+
+- `GET /api/v1/ai/user/results`, cần xác thực. Trả danh sách các bản ghi phân tích cảm xúc của chính người dùng hiện tại.
+
 ---
 
 ## 9. Nhóm Cộng Đồng (`/api/v1/community`)
@@ -701,6 +715,7 @@
 | `POST /api/v1/community/posts`                    | Đăng bài. Cần `Idempotency-Key`       | Bắt buộc | `[Đang có]`                     |
 | `POST /api/v1/community/posts/{post_id}/comments` | Bình luận. Cần `Idempotency-Key`      | Bắt buộc | `[Đang có]`                     |
 | `POST /api/v1/community/posts/{post_id}/report`   | Báo cáo bài viết                      | Bắt buộc | `[Đang có]`                     |
+| `DELETE /api/v1/community/posts/{post_id}`        | Xóa bài viết thuộc về người dùng      | Bắt buộc | `[Đang có]`                     |
 
 **Payload đăng bài:**
 
@@ -723,7 +738,14 @@
 | --------------------------------------------- | --------------------------------------------- | -------- | ------------------------------------------ |
 | `GET /api/v1/professionals`                   | Danh bạ chuyên gia đã xác minh. Hỗ trợ `ETag` | Public   | `[Đang có]`                                |
 | `POST /api/v1/professionals/appointments`     | Đặt lịch. Cần `Idempotency-Key`               | Bắt buộc | `[Đang có — đổi sang scheduled_at ở v1.1]` |
-| `GET /api/v1/professionals/user/appointments` | Lịch hẹn của người dùng, `cursor`, `limit`    | Bắt buộc | `[Đang có]`                                |
+| `GET /api/v1/professionals/user/appointments`                      | Lịch hẹn của người dùng, `cursor`, `limit`                                                    | Bắt buộc                            | `[Đang có]`                                |
+| `POST /api/v1/professionals/appointments/{appointment_id}/cancel`  | Người dùng hủy lịch hẹn của chính mình (`404` nếu không thuộc user, `409` nếu đã hoàn tất/hủy) | Bắt buộc (+ CSRF Web)               | `[Đang có]`                                |
+| `POST /api/v1/professionals/register`                              | Tự đăng ký hồ sơ chuyên gia (`pending`, `is_verified=false`, `409` nếu trùng)                 | Bắt buộc (+ CSRF Web)               | `[Đang có]`                                |
+| `GET /api/v1/professionals/me/profile`                             | Hồ sơ của chính chuyên gia (dùng được khi `pending`, không lộ `license_number`/`issuing_authority`) | `require_role("professional")`      | `[Đang có]`                                |
+| `GET /api/v1/professionals/me/appointments`                        | Danh sách lịch hẹn của chuyên gia (chỉ khi `is_verified=true`, ngược lại `403 AUTH_FORBIDDEN`) | `require_role("professional")` + verified | `[Đang có]`                           |
+| `PATCH /api/v1/professionals/me/appointments/{appointment_id}`     | Chuyên gia cập nhật trạng thái lịch hẹn (`confirmed` \| `cancelled`)                          | `require_role("professional")` + verified | `[Đang có]`                           |
+| `GET /api/v1/professionals/me/clients`                             | Danh sách khách hàng đang cấp `ExpertConsent` cho chuyên gia                                  | `require_role("professional")` + verified | `[Đang có]`                           |
+| `GET /api/v1/professionals/me/clients/{user_id}/summary`           | Tóm tắt dữ liệu của khách hàng đã cấp `ExpertConsent` (`require_expert_access`)               | `require_expert_access`             | `[Đang có]`                                |
 
 **Payload đặt lịch `[v1.1]`:**
 
@@ -765,6 +787,17 @@
   - Ngày sinh và họ tên là dữ liệu định danh. Backend xử lý trong bộ nhớ, **không lưu vào database**, **không ghi log**.
   - Client hiển thị thông báo xin đồng ý trước khi gửi, theo consent mục 4.
   - Response chỉ trả kết quả tính toán, không trả lại `full_name` hay `birth_date`.
+
+---
+
+## 11A. Nhóm Thông Báo Trong Ứng Dụng (`/api/v1/notifications`) `[Đang có]`
+
+| Method và Path                                       | Mô tả                                                                   | Auth                  | Trạng thái  |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- | --------------------- | ----------- |
+| `GET /api/v1/notifications`                          | Danh sách thông báo của người dùng (`limit` 1–100, `offset`), kèm `total`, `unread_count` | Bắt buộc              | `[Đang có]` |
+| `PATCH /api/v1/notifications/{notification_id}/read` | Đánh dấu một thông báo là đã đọc (`404` nếu không tồn tại/khác user)    | Bắt buộc              | `[Đang có]` |
+| `POST /api/v1/notifications/read-all`                | Đánh dấu tất cả thông báo của người dùng là đã đọc (`{ updated }`)      | Bắt buộc (+ CSRF Web) | `[Đang có]` |
+| `DELETE /api/v1/notifications/{notification_id}`     | Xóa một thông báo của người dùng (`404` nếu không tồn tại/khác user)    | Bắt buộc (+ CSRF Web) | `[Đang có]` |
 
 ---
 
@@ -833,3 +866,4 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-28 | `v1.1-admin-a5` | Backend Team  | **Knowledge Publish & Community Moderation (`A5`):** migration `0017_knowledge_and_moderation` tạo bảng `knowledge_articles` (`slug` unique, `status` `draft\|published`, `reviewed_by`, `published_at`) và thêm `community_posts.is_hidden`. Thêm `GET /api/v1/knowledge` (công khai, chỉ trả `published`), `POST /api/v1/admin/knowledge/{slug}/publish` (`content_editor`\|`ops_admin`, `404`/`409`, audit `knowledge_publish`), `GET /api/v1/admin/reports` (`moderator`\|`ops_admin`, `limit` `1–100`, không lộ PII/user_id người báo cáo), `POST /api/v1/admin/reports/{report_id}/resolve` (`moderator`\|`ops_admin`, `{action: "hide_post"\|"dismiss"}`, `404`/`409`, ẩn bài khỏi `GET /community/posts`, audit `report_resolve`, gửi thông báo cố định `"Báo cáo của bạn đã được xử lý."`). Seed `scripts/seed_placeholder_knowledge.py` tạo idempotent 10 bài `draft` `[DEMO – CHƯA DUYỆT]`. |
 | 2026-11-28 | `v1.1-professional-register` | Backend Team  | **Professional Self-Service Registration:** thêm `POST /api/v1/professionals/register` (yêu cầu đăng nhập; body: `title` `1–255`, `bio` `1–2000`, `hourly_rate` `1–100`, `specializations` `1–10` chuỗi `1–100`, `license_number` `1–100`, `issuing_authority` `1–255`). Tạo `professionals` (`is_verified=false`, `is_demonstration_data=false`) và `professional_verifications` (`verification_status="pending"`), trả `201` `{professional_id, status: "pending"}` (không lộ `license_number`/`issuing_authority`, không tạo `admin_audit_logs`). Đã có hồ sơ → `409`; sai body → `422`; chưa đăng nhập → `401`. **Quyền nhận khách (`/me/clients`, `/me/appointments`) chỉ được kích hoạt sau khi `expert_reviewer`/`ops_admin` duyệt `approved` qua route A4.** |
 | 2026-11-28 | `v1.1-professional-role-sync` | Backend Team  | **Professional Role Sync & Pending Profile Access:** `GET /api/v1/professionals/me/profile` giữ nguyên `require_role("professional")` (không gắn `_require_verified_professional`) để chuyên gia `pending` xem hồ sơ của chính mình (`200`, không lộ `license_number`/`issuing_authority`); mọi route `require_role("professional")` còn lại (`/me/clients`, `/me/appointments`, `PATCH /me/appointments/{id}`) đều bắt buộc `_require_verified_professional` (quyền nhận khách chỉ khi `approved`). `users.role` được đồng bộ với `professionals.is_verified` trong cùng transaction qua `professional_service.sync_professional_verification_status`: khi `is_verified=true` nâng lên `"professional"`, khi `is_verified=false` (bao gồm `rejected` từ `review_expert_verification` hoặc khi thu hồi duyệt) hạ về `"user"`. |
+| 2026-11-28 | `v1.1-contract-audit` | Backend Team  | **API Contract Audit vs Frontend Calls:** đối chiếu toàn bộ lời gọi API thực tế từ `frontend/src` (29 endpoint duy nhất) với 57 route OpenAPI của backend: **29/29 đã có trên backend (0 thiếu, 0 nợ mới)**. Bổ sung mô tả 14 route backend đã triển khai nhưng chưa ghi đầy đủ `METHOD /api/v1/...` trong contract (`DELETE /auth/account`, `GET /me/export`, `POST/DELETE /me/expert-consents/{professional_id}`, `GET /ai/user/results`, `DELETE /community/posts/{post_id}`, `POST /professionals/appointments/{appointment_id}/cancel`, `GET /professionals/me/appointments`, `PATCH /professionals/me/appointments/{appointment_id}`, `GET /professionals/me/clients`, `GET /professionals/me/clients/{user_id}/summary`, `PATCH /notifications/{notification_id}/read`, `POST /notifications/read-all`, `DELETE /notifications/{notification_id}`). |
