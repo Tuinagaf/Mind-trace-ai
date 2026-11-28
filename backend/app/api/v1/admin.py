@@ -1,6 +1,6 @@
 """Admin routes (A3-A4): /me/roles, /audit-logs, and /experts/{expert_id}/review."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -399,5 +399,208 @@ def get_admin_stats(
             "open_reports": int(open_reports),
             "professionals_by_status": professionals_by_status,
             "reports_by_reason": reports_by_reason,
+        }
+    )
+
+
+def _is_past_deadline(deadline: Optional[datetime], now: datetime) -> bool:
+    if deadline is None:
+        return True
+    dl = deadline.replace(tzinfo=timezone.utc) if deadline.tzinfo is None else deadline
+    n = now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now
+    return n > dl
+
+
+class ExpertSuspendRequest(BaseModel):
+    reason: str
+
+
+class ExpertAppealDecisionRequest(BaseModel):
+    decision: Literal["upheld", "overturned"]
+
+
+@router.get("/experts/suspended")
+def list_suspended_experts(
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Liệt kê chuyên gia đang suspended (chỉ ops_admin; không tự động gỡ khóa khi quá hạn)."""
+    now = utc_now()
+    rows = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.verification_status == "suspended")
+        .order_by(ProfessionalVerification.suspended_at.desc())
+        .all()
+    )
+    items = [
+        {
+            "expert_id": row.professional_id,
+            "status": row.verification_status,
+            "suspended_at": row.suspended_at.isoformat() if row.suspended_at else None,
+            "appeal_status": row.appeal_status,
+            "appeal_deadline": row.appeal_deadline.isoformat() if row.appeal_deadline else None,
+            "is_appeal_overdue": (
+                row.appeal_status == "open" and _is_past_deadline(row.appeal_deadline, now)
+            ),
+            "suspension_reason": row.suspension_reason,
+            "appeal_text": row.appeal_text,
+        }
+        for row in rows
+    ]
+    return ok(items)
+
+
+@router.post("/experts/{expert_id}/suspend")
+def suspend_expert(
+    expert_id: str,
+    payload: ExpertSuspendRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tạm ngưng hồ sơ chuyên gia vi phạm (chỉ ops_admin), mở kháng nghị 7 ngày."""
+    reason_clean = (payload.reason or "").strip()
+    if not reason_clean or len(reason_clean) > 1000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Lý do tạm ngưng bắt buộc có độ dài từ 1 đến 1000 ký tự.",
+        )
+
+    pro = db.query(Professional).filter(Professional.id == expert_id).first()
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+
+    ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == pro.id)
+        .first()
+    )
+    if ver is not None and ver.verification_status == "suspended":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Hồ sơ chuyên gia đã ở trạng thái tạm ngưng.",
+        )
+    if ver is None:
+        ver = ProfessionalVerification(
+            professional_id=pro.id,
+            license_number="N/A",
+            issuing_authority="N/A",
+            verification_status="pending",
+        )
+        db.add(ver)
+
+    now = utc_now()
+    sync_professional_verification_status(db, pro, is_verified=False)
+    ver.verification_status = "suspended"
+    ver.suspension_reason = reason_clean
+    ver.suspended_by = admin_user.id
+    ver.suspended_at = now
+    ver.appeal_status = "open"
+    ver.appeal_text = None
+    ver.appeal_deadline = now + timedelta(days=7)
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="expert_suspend",
+            target_user_id=pro.user_id,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "service", "role": "ops_admin"}),
+            created_at=now,
+        )
+    )
+    create_notification_from_template(
+        db,
+        user_id=pro.user_id,
+        template_key="expert_suspended",
+    )
+    db.commit()
+    db.refresh(ver)
+    return ok(
+        {
+            "expert_id": pro.id,
+            "status": ver.verification_status,
+            "appeal_status": ver.appeal_status,
+            "appeal_deadline": ver.appeal_deadline.isoformat() if ver.appeal_deadline else None,
+        }
+    )
+
+
+@router.post("/experts/{expert_id}/appeal-decision")
+def decide_expert_appeal(
+    expert_id: str,
+    payload: ExpertAppealDecisionRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Ra quyết định kháng nghị (upheld | overturned), yêu cầu ops_admin khác người ký suspend."""
+    pro = db.query(Professional).filter(Professional.id == expert_id).first()
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+
+    ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == pro.id)
+        .first()
+    )
+    now = utc_now()
+    if (
+        ver is None
+        or ver.verification_status != "suspended"
+        or ver.appeal_status != "open"
+        or _is_past_deadline(ver.appeal_deadline, now)
+    ):
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Hồ sơ không có kháng nghị đang mở trong thời hạn.",
+        )
+
+    if ver.suspended_by is not None and ver.suspended_by == admin_user.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Người ra quyết định kháng nghị phải khác người đã tạm ngưng hồ sơ.",
+        )
+
+    if payload.decision == "upheld":
+        ver.verification_status = "suspended"
+        ver.appeal_status = "upheld"
+        sync_professional_verification_status(db, pro, is_verified=False)
+    else:
+        ver.verification_status = "approved"
+        ver.appeal_status = "overturned"
+        sync_professional_verification_status(db, pro, is_verified=True)
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="expert_appeal_decision",
+            target_user_id=pro.user_id,
+            role="ops_admin",
+            detail=validate_audit_detail(
+                {"source": "service", "role": "ops_admin", "decision": payload.decision}
+            ),
+            created_at=now,
+        )
+    )
+    db.commit()
+    db.refresh(ver)
+    return ok(
+        {
+            "expert_id": pro.id,
+            "status": ver.verification_status,
+            "appeal_status": ver.appeal_status,
         }
     )
