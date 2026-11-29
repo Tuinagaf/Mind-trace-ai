@@ -122,3 +122,20 @@ class ExpertAppointmentMessage(Base):
     sender_role = Column(String(20), nullable=False)  # user | professional
     content = Column(Text, nullable=False)  # encrypted via encrypt_field
     created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class ExpertAppointmentNote(Base):
+    __tablename__ = "expert_appointment_notes"
+    __table_args__ = (
+        UniqueConstraint("appointment_id", name="uq_expert_apt_notes_appointment_id"),
+        Index("ix_expert_apt_notes_pro_created", "professional_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    summary_shareable = Column(Text, nullable=True)
+    private_notes = Column(Text, nullable=True)  # encrypted via encrypt_field
+    follow_up_plan = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

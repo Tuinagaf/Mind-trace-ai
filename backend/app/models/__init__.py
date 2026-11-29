@@ -31,6 +31,7 @@ from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import (
     Appointment,
     ExpertAppointmentMessage,
+    ExpertAppointmentNote,
     ExpertSlot,
     Professional,
     ProfessionalVerification,
@@ -76,6 +77,7 @@ __all__ = [
     "Appointment",
     "ExpertSlot",
     "ExpertAppointmentMessage",
+    "ExpertAppointmentNote",
     "ChatSession",
     "Conversation",
     "DailyMood",
