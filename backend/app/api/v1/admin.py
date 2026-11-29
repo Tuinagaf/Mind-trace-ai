@@ -702,3 +702,90 @@ def decide_expert_appeal(
             "appeal_status": ver.appeal_status,
         }
     )
+
+
+@router.get("/stats/traffic")
+def get_admin_traffic_stats(
+    from_date: Optional[str] = Query(None, alias="from"),
+    to_date: Optional[str] = Query(None, alias="to"),
+    granularity: str = Query("day"),
+    _admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Thống kê lưu lượng ẩn danh DAU/WAU/MAU từ activity_events (chỉ ops_admin)."""
+    from datetime import date as _date
+    from app.services.activity_service import get_traffic_stats
+
+    parsed_from: Optional[_date] = None
+    parsed_to: Optional[_date] = None
+    try:
+        if from_date:
+            parsed_from = _date.fromisoformat(from_date)
+        if to_date:
+            parsed_to = _date.fromisoformat(to_date)
+    except ValueError:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tham số from/to phải có định dạng YYYY-MM-DD.",
+        )
+
+    return ok(
+        get_traffic_stats(
+            db,
+            from_date=parsed_from,
+            to_date=parsed_to,
+            granularity=granularity,
+        )
+    )
+
+
+@router.get("/stats/retention")
+def get_admin_retention_stats(
+    _admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Thống kê retention D1/D7/D30 theo cohort ngày đăng ký (small-cell < 10 che null; tổng không che)."""
+    from app.services.activity_service import get_retention_stats
+
+    return ok(get_retention_stats(db))
+
+
+@router.get("/appeals")
+def list_admin_appeals(
+    status: Optional[str] = Query(None),
+    _admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách kháng cáo chuyên gia (chỉ đọc, lọc theo status=open|upheld|overturned, không trả email/họ tên)."""
+    allowed = {"open", "upheld", "overturned"}
+    if status is not None and status != "" and status not in allowed:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tham số status chỉ chấp nhận 'open', 'upheld' hoặc 'overturned'.",
+        )
+
+    q = db.query(ProfessionalVerification)
+    if status:
+        q = q.filter(ProfessionalVerification.appeal_status == status)
+    else:
+        q = q.filter(ProfessionalVerification.appeal_status.in_(list(allowed)))
+
+    rows = q.order_by(ProfessionalVerification.created_at.desc()).all()
+    return ok(
+        [
+            {
+                "expert_id": v.professional_id,
+                "appeal_status": v.appeal_status,
+                "appeal_deadline": v.appeal_deadline.isoformat() if v.appeal_deadline else None,
+                "appeal_text": (v.appeal_text[:2000] if v.appeal_text else None),
+                "submitted_at": (
+                    v.submitted_at.isoformat()
+                    if v.submitted_at
+                    else (v.suspended_at.isoformat() if v.suspended_at else None)
+                ),
+            }
+            for v in rows
+        ]
+    )
