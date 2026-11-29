@@ -524,6 +524,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/appointments/{appointment_id}/confirm-share"): (True, {"agreed": True}),
         ("POST", "/api/v1/appointments/{appointment_id}/messages"): (True, {"content": "Xin chao"}),
         ("GET", "/api/v1/appointments/{appointment_id}/messages"): (True, None),
+        ("PUT", "/api/v1/me/consents/{key}"): (True, {"granted": True}),
+        ("POST", "/api/v1/ai/deep-questions"): (True, {"context": "Xin chào kiểm thử"}),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -557,6 +559,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{professional_id}", "pro-test-id")
             .replace("{expert_id}", "pro-test-id")
             .replace("{slug}", "demo-placeholder-01")
+            .replace("{key}", "ai_deep_questions")
             .replace("{report_id}", "rep-test-id")
             .replace("{user_id}", user.id)
             .replace("{appointment_id}", "apt-test-id")

@@ -182,12 +182,16 @@ def get_daily_mood_range(
     db: Session = Depends(get_db),
 ):
     """Đọc điểm cảm xúc theo ngày của chính người dùng trong khoảng tối đa 366 ngày."""
+    from app.services.consent_service import ConsentService
+
     if from_date > to_date or (to_date - from_date).days > 366:
         raise AppException(
             status_code=422,
             code=ErrorCode.VALIDATION_ERROR,
             message="Khoảng thời gian không hợp lệ (tối đa 366 ngày và from <= to).",
         )
+
+    ConsentService.ensure_personal_mood_enabled_on_use(db, current_user.id)
 
     rows = (
         db.query(DailyMood)

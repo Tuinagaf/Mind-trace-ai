@@ -301,3 +301,42 @@ def chat_companion(
         is_crisis_signal=gateway_res.is_crisis_signal,
         emergency_contacts=gateway_res.emergency_contacts,
     )
+
+
+@router.post("/deep-questions")
+def generate_deep_questions(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Sinh câu hỏi gợi mở sâu (chỉ chạy khi người dùng đã bật đồng ý ai_deep_questions)."""
+    from app.core.responses import ok
+    from app.services.consent_service import ConsentService
+
+    if not ConsentService.is_granted(db, current_user.id, "ai_deep_questions"):
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Bạn cần bật đồng ý 'Câu hỏi gợi mở sâu từ AI' trong Cài đặt quyền riêng tư để sử dụng tính năng này.",
+        )
+
+    context_text = str((payload or {}).get("context") or "").strip()
+    if not context_text or len(context_text) > 2000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Nội dung ngữ cảnh phải có độ dài từ 1 đến 2000 ký tự.",
+        )
+
+    questions = [
+        "Điều gì trong tình huống này đang khiến bạn tốn nhiều năng lượng tinh thần nhất?",
+        "Nếu có thể thay đổi một yếu tố nhỏ trong tuần này để nhẹ lòng hơn, bạn muốn thử điều gì?",
+        "Ai hoặc thói quen nào từng giúp bạn cảm thấy vững tâm hơn trong những lúc tương tự?",
+    ]
+    return ok(
+        {
+            "questions": questions,
+            "disclaimer": "Mô phỏng hỗ trợ, không phải chẩn đoán y khoa.",
+        }
+    )

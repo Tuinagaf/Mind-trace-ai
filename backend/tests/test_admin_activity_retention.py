@@ -62,9 +62,16 @@ def test_auth_401_and_non_admin_403():
 
 
 def test_auth_me_records_idempotent_app_open_and_no_raw_user_id_in_db():
-    """Gọi /auth/me ghi app_open; gọi nhiều lần cùng ngày chỉ 1 bản ghi; DB activity_events không có cột/giá trị user_id thô."""
+    """Khi người dùng bật anonymous_analytics, gọi /auth/me ghi app_open; gọi nhiều lần cùng ngày chỉ 1 bản ghi; DB không có user_id thô."""
     _reset_rl()
     uid, _email, user_h = _make_user("act_me")
+
+    r_opt = client.put(
+        "/api/v1/me/consents/anonymous_analytics",
+        headers=user_h,
+        json={"granted": True},
+    )
+    assert r_opt.status_code == 200, r_opt.text
 
     r1 = client.get("/api/v1/auth/me", headers=user_h)
     assert r1.status_code == 200, r1.text
