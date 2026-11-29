@@ -808,4 +808,14 @@ export const COPY_VI = {
     emptyTitle: "Chưa có thông báo",
     emptyDescription: "Các cập nhật hệ thống sẽ hiển thị tại đây.",
   },
+  space: {
+    switcherAriaLabel: "Chuyển không gian làm việc",
+    userLabel: "Không gian người dùng",
+    expertLabel: "Không gian chuyên gia",
+    adminLabel: "Không gian quản trị",
+    sectionExpert: "Cổng Chuyên gia",
+    sectionAdmin: "Cổng Quản trị",
+    inDevelopmentTitle: "Đang phát triển",
+    inDevelopmentDesc: "Các màn hình cho không gian này đang được hoàn thiện và sẽ sớm ra mắt.",
+  },
 } as const;

@@ -94,6 +94,21 @@ export function filterMenuItemsByRole(
   });
 }
 
+export function getMenuItemsForSpace(
+  space: "user" | "expert" | "admin",
+  ctx: RoleNavContext,
+  items: MenuItem[] = MENU_ITEMS
+): MenuItem[] {
+  const roleAllowed = filterMenuItemsByRole(items, ctx);
+  if (space === "expert") {
+    return roleAllowed.filter((item) => item.roleScope === "professional");
+  }
+  if (space === "admin") {
+    return roleAllowed.filter((item) => item.roleScope === "admin");
+  }
+  return roleAllowed.filter((item) => (item.roleScope ?? "user") === "user");
+}
+
 export const MENU_ITEMS: MenuItem[] = [
   { name: COPY_VI.nav.dashboard, href: "/dashboard", icon: LayoutDashboard, section: COPY_VI.nav.sectionOverview },
   { name: COPY_VI.nav.companion, href: "/companion", icon: BotMessageSquare, section: COPY_VI.nav.sectionOverview, badge: "AI" },
