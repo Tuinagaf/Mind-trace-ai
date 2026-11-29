@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Tuple
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
@@ -12,11 +12,16 @@ from app.core.config import settings
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db, require_expert_access, require_role
-from app.core.encryption import decrypt_field
+from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.models.privacy import ExpertConsent
-from app.models.professional import Appointment, Professional, ProfessionalVerification
+from app.models.professional import (
+    Appointment,
+    ExpertAppointmentNote,
+    Professional,
+    ProfessionalVerification,
+)
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
 from app.services.expert_slot_service import ExpertSlotService, _serialize_appointment_for_pro
@@ -183,6 +188,249 @@ def get_client_summary_for_professional(
     _pro_user=Depends(require_expert_access),
 ):
     return ok({"user_id": user_id, "summary": {}})
+
+
+@router.get("/me/clients/{user_id}")
+def get_my_client_detail(
+    user_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """Chi tiết khách cho chuyên gia đã duyệt: chỉ trả khi có lịch và user đã confirm-share (agreed_share=true)."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    apts = (
+        db.query(Appointment)
+        .filter(Appointment.professional_id == pro.id, Appointment.user_id == user_id)
+        .order_by(Appointment.created_at.desc())
+        .all()
+    )
+    if not apts or not any(bool(a.agreed_share) for a in apts):
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy thông tin khách hàng.",
+        )
+
+    client_user = (
+        db.query(User)
+        .options(joinedload(User.identity_vault))
+        .filter(User.id == user_id)
+        .first()
+    )
+    if not client_user:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy thông tin khách hàng.",
+        )
+
+    display_name = "Người dùng"
+    if client_user.identity_vault and client_user.identity_vault.full_name_encrypted:
+        display_name = decrypt_field(client_user.identity_vault.full_name_encrypted) or "Người dùng"
+
+    apt_ids = [a.id for a in apts]
+    notes_rows = (
+        db.query(ExpertAppointmentNote)
+        .filter(
+            ExpertAppointmentNote.appointment_id.in_(apt_ids),
+            ExpertAppointmentNote.professional_id == pro.id,
+        )
+        .all()
+    )
+    shareable_by_apt = {n.appointment_id: n.summary_shareable for n in notes_rows}
+    completed_sessions = sum(1 for a in apts if a.status == "completed")
+
+    return ok(
+        {
+            "display_name": display_name,
+            "joined_at": client_user.created_at.isoformat() if client_user.created_at else None,
+            "completed_sessions": completed_sessions,
+            "appointments": [
+                {
+                    "id": a.id,
+                    "scheduled_at": a.scheduled_at.isoformat() if a.scheduled_at else None,
+                    "scheduled_time": a.scheduled_time,
+                    "status": a.status,
+                    "format": a.format,
+                    "summary_shareable": shareable_by_apt.get(a.id),
+                }
+                for a in apts
+            ],
+        }
+    )
+
+
+class AppointmentNotesUpsertRequest(BaseModel):
+    summary_shareable: Optional[str] = None
+    private_notes: Optional[str] = None
+    follow_up_plan: Optional[str] = None
+
+
+def _serialize_appointment_note(note: ExpertAppointmentNote) -> dict:
+    return {
+        "id": note.id,
+        "appointment_id": note.appointment_id,
+        "summary_shareable": note.summary_shareable,
+        "private_notes": decrypt_field(note.private_notes) if note.private_notes else None,
+        "follow_up_plan": note.follow_up_plan,
+        "created_at": note.created_at.isoformat() if note.created_at else None,
+        "updated_at": note.updated_at.isoformat() if note.updated_at else None,
+    }
+
+
+@router.post("/me/appointments/{appointment_id}/notes")
+def upsert_my_appointment_notes(
+    appointment_id: str,
+    payload: AppointmentNotesUpsertRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Upsert ghi chú buổi hẹn (private_notes mã hóa encrypt_field, không ghi audit/thông báo)."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    apt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+        .first()
+    )
+    if not apt:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy lịch hẹn.",
+        )
+
+    if payload.summary_shareable is not None and len(payload.summary_shareable) > 1000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="summary_shareable tối đa 1000 ký tự.",
+        )
+    if payload.private_notes is not None and len(payload.private_notes) > 2000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="private_notes tối đa 2000 ký tự.",
+        )
+    if payload.follow_up_plan is not None and len(payload.follow_up_plan) > 500:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="follow_up_plan tối đa 500 ký tự.",
+        )
+
+    now = datetime.now(timezone.utc)
+    note = (
+        db.query(ExpertAppointmentNote)
+        .filter(
+            ExpertAppointmentNote.appointment_id == apt.id,
+            ExpertAppointmentNote.professional_id == pro.id,
+        )
+        .first()
+    )
+    if note is None:
+        note = ExpertAppointmentNote(
+            appointment_id=apt.id,
+            professional_id=pro.id,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(note)
+
+    if payload.summary_shareable is not None:
+        note.summary_shareable = payload.summary_shareable
+    if payload.private_notes is not None:
+        note.private_notes = encrypt_field(payload.private_notes) if payload.private_notes else None
+    if payload.follow_up_plan is not None:
+        note.follow_up_plan = payload.follow_up_plan
+    note.updated_at = now
+
+    db.commit()
+    db.refresh(note)
+    return ok(_serialize_appointment_note(note))
+
+
+@router.get("/me/appointments/{appointment_id}/notes")
+def get_my_appointment_notes(
+    appointment_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """Đọc ghi chú buổi hẹn thuộc chính chuyên gia (private_notes đã giải mã)."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    apt = (
+        db.query(Appointment)
+        .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
+        .first()
+    )
+    if not apt:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy lịch hẹn.",
+        )
+    note = (
+        db.query(ExpertAppointmentNote)
+        .filter(
+            ExpertAppointmentNote.appointment_id == apt.id,
+            ExpertAppointmentNote.professional_id == pro.id,
+        )
+        .first()
+    )
+    if not note:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy ghi chú buổi hẹn.",
+        )
+    return ok(_serialize_appointment_note(note))
+
+
+@router.get("/me/stats")
+def get_my_professional_stats(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """Thống kê tổng hợp của chính chuyên gia (không trả danh tính khách)."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    apts = db.query(Appointment).filter(Appointment.professional_id == pro.id).all()
+
+    now = datetime.now(timezone.utc)
+    cutoff_30d = now - timedelta(days=30)
+
+    first_seen_by_client: dict[str, datetime] = {}
+    status_counts: dict[str, int] = {
+        "requested": 0,
+        "accepted": 0,
+        "declined": 0,
+        "completed": 0,
+        "cancelled": 0,
+    }
+    for a in apts:
+        status_counts[a.status] = status_counts.get(a.status, 0) + 1
+        if a.created_at is not None:
+            dt = a.created_at.replace(tzinfo=timezone.utc) if a.created_at.tzinfo is None else a.created_at.astimezone(timezone.utc)
+            prev = first_seen_by_client.get(a.user_id)
+            if prev is None or dt < prev:
+                first_seen_by_client[a.user_id] = dt
+        elif a.user_id not in first_seen_by_client:
+            first_seen_by_client[a.user_id] = now
+
+    total_clients = len(first_seen_by_client)
+    new_clients_30d = sum(1 for dt in first_seen_by_client.values() if dt >= cutoff_30d)
+    completed = status_counts.get("completed", 0)
+    cancelled = status_counts.get("cancelled", 0)
+    denom = completed + cancelled
+    completion_rate = round(completed / denom, 4) if denom > 0 else 0.0
+
+    return ok(
+        {
+            "total_clients": total_clients,
+            "new_clients_30d": new_clients_30d,
+            "appointments_by_status": status_counts,
+            "completion_rate": completion_rate,
+        }
+    )
 
 
 def _get_current_professional(db: Session, pro_user: User) -> Professional:
