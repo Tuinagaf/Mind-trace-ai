@@ -380,6 +380,49 @@ export class ApiClient {
   public delete<T>(path: string, options?: ApiRequestOptions) {
     return this.apiRequest<T>(path, { ...options, method: "DELETE" });
   }
+
+  public async getBlob(path: string, options: ApiRequestOptions = {}): Promise<Blob> {
+    const url = buildUrl(path);
+    const headers = this.buildHeaders({ ...options, method: "GET" }) as Record<string, string>;
+    delete headers["Content-Type"];
+    const { body: _ignoredBody, accessToken: _t, idempotencyKey: _k, _isRetry: _r, ...fetchOpts } = options;
+
+    const response = await fetch(url, {
+      ...fetchOpts,
+      method: "GET",
+      credentials: "include",
+      headers,
+    });
+
+    if (response.status === 401 && !options._isRetry) {
+      const hasActiveSession =
+        Boolean(this.inMemoryAccessToken) ||
+        Boolean(options.accessToken) ||
+        this.platform.readCookie("session_hint") === "1";
+      if (hasActiveSession) {
+        const freshToken = await this.performRefresh();
+        if (freshToken) {
+          return this.getBlob(path, {
+            ...options,
+            accessToken: freshToken,
+            _isRetry: true,
+          });
+        }
+      }
+    }
+
+    if (!response.ok) {
+      throw new ApiError(response.status, {
+        code: response.status === 404 ? "RESOURCE_NOT_FOUND" : "INTERNAL_ERROR",
+        message: "Không thể tải tệp từ máy chủ.",
+        request_id: response.headers.get("X-Request-ID") || "",
+        details: null,
+        is_crisis_signal: false,
+      });
+    }
+
+    return response.blob();
+  }
 }
 
 export function createApiClient(): ApiClient {

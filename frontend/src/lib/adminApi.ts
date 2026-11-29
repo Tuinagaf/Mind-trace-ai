@@ -1,0 +1,182 @@
+import { apiClient } from "@/lib/apiClient";
+
+export interface SuppressedCount {
+  count: number | null;
+  suppressed: boolean;
+}
+
+export interface AdminStatsResponse {
+  total_users: number;
+  active_users_30d: number;
+  checkins_30d: number;
+  community_posts: number;
+  open_reports: number;
+  professionals_by_status: Record<string, SuppressedCount>;
+  reports_by_reason: Record<string, SuppressedCount>;
+}
+
+export type TrafficGranularity = "day" | "week" | "month";
+
+export interface TrafficPoint {
+  period_start: string;
+  active_users: number;
+  app_opens: number;
+  consented_n: number;
+}
+
+export interface RetentionCohort {
+  cohort_day: string;
+  cohort_size: number | null;
+  suppressed: boolean;
+  d1_rate: number | null;
+  d7_rate: number | null;
+  d30_rate: number | null;
+}
+
+export interface RetentionStatsResponse {
+  consented_n: number;
+  overall: {
+    total_users: number;
+    consented_n: number;
+    d1_rate: number;
+    d7_rate: number;
+    d30_rate: number;
+  };
+  cohorts: RetentionCohort[];
+}
+
+export type AppealStatus = "open" | "upheld" | "overturned";
+
+export interface AdminAppealItem {
+  expert_id: string;
+  appeal_status: AppealStatus | string;
+  appeal_deadline: string | null;
+  appeal_text: string | null;
+  submitted_at: string | null;
+}
+
+export interface AdminReportItem {
+  id: string;
+  post_id: string;
+  reason_code: string;
+  status: string;
+  created_at: string | null;
+}
+
+export const ADMIN_PAGE_SIZE = 10;
+export const MAX_TRAFFIC_DAYS = 366;
+export const MAX_REVIEW_REASON_LENGTH = 1000;
+
+function unwrapData<T>(value: T | { data: T }): T {
+  if (value && typeof value === "object" && "data" in value) {
+    return (value as { data: T }).data;
+  }
+  return value as T;
+}
+
+export function formatPercent(rate: number | null | undefined): string {
+  if (rate === null || rate === undefined || Number.isNaN(rate)) return "";
+  return `${Math.round(rate * 1000) / 10}%`;
+}
+
+export function validateTrafficDateRange(fromStr: string, toStr: string): boolean {
+  if (!fromStr || !toStr) return true;
+  const fromMs = Date.parse(`${fromStr}T00:00:00Z`);
+  const toMs = Date.parse(`${toStr}T00:00:00Z`);
+  if (Number.isNaN(fromMs) || Number.isNaN(toMs)) return false;
+  if (fromMs > toMs) return false;
+  const spanDays = Math.floor((toMs - fromMs) / (24 * 60 * 60 * 1000)) + 1;
+  return spanDays <= MAX_TRAFFIC_DAYS;
+}
+
+export async function getAdminStats(): Promise<AdminStatsResponse> {
+  const res = await apiClient.get<AdminStatsResponse | { data: AdminStatsResponse }>(
+    "/api/v1/admin/stats"
+  );
+  return unwrapData(res);
+}
+
+export async function getAdminTraffic(params: {
+  from?: string;
+  to?: string;
+  granularity: TrafficGranularity;
+}): Promise<TrafficPoint[]> {
+  const qs = new URLSearchParams({ granularity: params.granularity });
+  if (params.from) qs.set("from", params.from);
+  if (params.to) qs.set("to", params.to);
+  const res = await apiClient.get<TrafficPoint[] | { data: TrafficPoint[] }>(
+    `/api/v1/admin/stats/traffic?${qs.toString()}`
+  );
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function getAdminRetention(): Promise<RetentionStatsResponse> {
+  const res = await apiClient.get<RetentionStatsResponse | { data: RetentionStatsResponse }>(
+    "/api/v1/admin/stats/retention"
+  );
+  return unwrapData(res);
+}
+
+export async function listAdminAppeals(status?: AppealStatus | ""): Promise<AdminAppealItem[]> {
+  const qs = new URLSearchParams();
+  if (status) qs.set("status", status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  const res = await apiClient.get<AdminAppealItem[] | { data: AdminAppealItem[] }>(
+    `/api/v1/admin/appeals${suffix}`
+  );
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function decideExpertAppeal(
+  expertId: string,
+  decision: "upheld" | "overturned"
+): Promise<{ expert_id: string; status: string; appeal_status: string }> {
+  const res = await apiClient.post<
+    | { expert_id: string; status: string; appeal_status: string }
+    | { data: { expert_id: string; status: string; appeal_status: string } }
+  >(`/api/v1/admin/experts/${expertId}/appeal-decision`, { decision });
+  return unwrapData(res);
+}
+
+export async function reviewExpert(
+  expertId: string,
+  payload: { decision: "approved" | "rejected"; reason?: string }
+): Promise<{ expert_id: string; status: string; reviewed_at: string | null }> {
+  const res = await apiClient.post<
+    | { expert_id: string; status: string; reviewed_at: string | null }
+    | { data: { expert_id: string; status: string; reviewed_at: string | null } }
+  >(`/api/v1/admin/experts/${expertId}/review`, payload);
+  return unwrapData(res);
+}
+
+export async function getExpertEvidenceBlob(expertId: string): Promise<Blob> {
+  return apiClient.getBlob(`/api/v1/admin/experts/${expertId}/evidence`);
+}
+
+export async function listAdminReports(
+  offset = 0,
+  limit = ADMIN_PAGE_SIZE
+): Promise<AdminReportItem[]> {
+  const qs = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const res = await apiClient.get<AdminReportItem[] | { data: AdminReportItem[] }>(
+    `/api/v1/admin/reports?${qs.toString()}`
+  );
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function resolveAdminReport(
+  reportId: string,
+  action: "hide_post" | "dismiss"
+): Promise<{ id: string; status: string; action: string }> {
+  const res = await apiClient.post<
+    | { id: string; status: string; action: string }
+    | { data: { id: string; status: string; action: string } }
+  >(`/api/v1/admin/reports/${reportId}/resolve`, { action });
+  return unwrapData(res);
+}
