@@ -882,3 +882,30 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 | 2026-11-29 | `v1.1-expert-client-detail` | Backend Team  | **Expert Client Detail (Consent Gate), Encrypted Appointment Notes & Stats:** migration `0026_expert_appointment_notes` tạo bảng `expert_appointment_notes` (`id`, `appointment_id` UNIQUE FK `appointments` CASCADE, `professional_id` FK `professionals` CASCADE, `summary_shareable` ≤ `1000`, `private_notes` mã hóa `encrypt_field` ≤ `2000`, `follow_up_plan` ≤ `500`, `created_at`, `updated_at`; index `(professional_id, created_at)`). Tất cả 4 route yêu cầu vai trò `professional` và `_require_verified_professional` (`pending`/`suspended` trả `403`): `GET /api/v1/professionals/me/clients/{user_id}` (chỉ trả `200` khi có lịch giữa chuyên gia & khách và có lịch `agreed_share=true`; ngược lại `404`; chỉ trả `display_name`, `joined_at`, `completed_sessions`, danh sách lịch và `summary_shareable` — không trả `email`, `user_id`, `private_notes`, nhật ký, sàng lọc, bộ nhớ, cảm xúc), `POST`/`GET /api/v1/professionals/me/appointments/{appointment_id}/notes` (chỉ chuyên gia của lịch đó, khác trả `404`; `private_notes` mã hóa trong DB và không đi vào AI/thông báo/API user hay admin), và `GET /api/v1/professionals/me/stats` (`total_clients`, `new_clients_30d`, `appointments_by_status`, `completion_rate = completed / (completed + cancelled)`, không chứa danh tính khách). Không ghi `admin_audit_logs`. |
 | 2026-11-29 | `v1.1-admin-activity-retention` | Backend Team  | **Anonymous Activity Events, Traffic, Retention & Appeals List:** migration `0027_activity_events` tạo bảng `activity_events` (`id`, `user_id_hash` String 64 HMAC-SHA256 bằng khóa server, `day` Date, `kind` ∈ `{app_open}`, `created_at`; `UNIQUE(user_id_hash, day, kind)`, index `(day)` — tuyệt đối không có cột `user_id`). Gọi `GET /api/v1/auth/me` ghi 1 sự kiện `app_open` idempotent cho ngày UTC hiện tại (bỏ qua nếu thiếu khóa hash). Thêm 3 route chỉ đọc cho `ops_admin` (`401` chưa đăng nhập, `403` vai trò khác): `GET /api/v1/admin/stats/traffic?from=&to=&granularity=day\|week\|month` (tối đa `366` ngày, sai trả `422`; trả `[{period_start, active_users, app_opens}]`), `GET /api/v1/admin/stats/retention` (30 ngày cohort gần nhất theo `users.created_at`; tính `D1/D7/D30`; cohort `< 10` bị che `suppressed: true`, `cohort_size: null`, `d1/d7/d30_rate: null`; `overall` toàn hệ thống không che), và `GET /api/v1/admin/appeals?status=open\|upheld\|overturned` (danh sách kháng cáo `{expert_id, appeal_status, appeal_deadline, appeal_text, submitted_at}`, không trả `email`/họ tên thô; quyết định vẫn dùng `POST /api/v1/admin/experts/{expert_id}/appeal-decision`). |
 | 2026-11-29 | `v1.1-community-read-cloudinary` | Backend Team  | **Community Read Endpoints, Search & Cloudinary Image Storage (không cần migration):** thêm `GET /api/v1/community/posts/{post_id}` (cùng schema danh sách, `likes_count` động từ `community_reactions`, ẩn danh & lọc khủng hoảng: bài crisis chỉ tác giả thấy, bài ẩn/flagged trả `404`), `GET /api/v1/community/posts/{post_id}/comments` (danh sách phẳng có `parent_id`, `depth` `0–2`, sắp theo `created_at`, không lộ `author_id`/tên thật khi ẩn danh, bài ẩn/flagged trả `404`), và tham số `search` trên `GET /api/v1/community/posts?search=` (tìm không phân biệt hoa thường trên `title` và `content`, escape `%`/`_`/`\`, tối đa `100` ký tự — vượt trả `422`, không tìm theo tác giả). Tách lưu trữ ảnh qua `app/services/image_storage.py` (`LocalImageStorage` mặc định dùng `COMMUNITY_UPLOAD_DIR`, `CloudinaryImageStorage` chỉ bật khi `IMAGE_STORAGE=cloudinary` VÀ đủ 3 biến `.env`: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`; thiếu biến tự fallback local và ghi log cảnh báo không chứa giá trị khóa). DB chỉ lưu `ref` (`cld:<public_id><ext>` hoặc tên file cục bộ), không lưu URL chứa khóa; `GET /api/v1/community/posts/{post_id}/image` tải bytes phía server từ secure URL (không redirect lộ URL Cloudinary cho client). |
+
+
+---
+
+## 16. Quyền riêng tư & Đồng ý theo từng mục (Privacy Consent v2)
+
+### 16.1 `GET /api/v1/me/consents`
+- Yêu cầu đăng nhập.
+- Trả về `data` giữ tương thích ngược (`service`, `analytics`, `ai_sharing`) và bổ sung mảng `items`:
+  - `personal_mood_view`: mặc định `false`, tự động bật lần đầu khi người dùng dùng tính năng cảm xúc (trừ khi đã chủ động tắt).
+  - `ai_deep_questions`: mặc định `false`, cổng chặn cho `POST /api/v1/ai/deep-questions`.
+  - `anonymous_analytics`: mặc định `false`, cổng chặn cho ghi nhận sự kiện ẩn danh `activity_events`.
+  - `community_profile_public`: mặc định `false`.
+  - `share_with_expert_<professional_id>`: mặc định `false`, đồng bộ trực tiếp với bảng `expert_consents`.
+
+### 16.2 `PUT /api/v1/me/consents/{key}`
+- Yêu cầu đăng nhập + CSRF (web).
+- Body: `{"granted": true|false, "version"?: "2026-11-29"}`.
+- Lưu vào `consent_settings` (`UNIQUE(user_id, key)`) và ghi lịch sử vào `consent_history` (không chứa nội dung, không ghi `admin_audit_logs`).
+
+### 16.3 `POST /api/v1/ai/deep-questions`
+- Yêu cầu đăng nhập + CSRF (web).
+- Nếu chưa bật `ai_deep_questions`: trả `403` error envelope (`code = "AUTH_FORBIDDEN"`).
+- Nếu đã bật: trả `200` gồm danh sách câu hỏi gợi mở và nhãn `"Mô phỏng hỗ trợ, không phải chẩn đoán y khoa."`.
+
+### 16.4 `consented_n` trên thống kê Admin
+- `GET /api/v1/admin/stats/traffic` và `GET /api/v1/admin/stats/retention` trả thêm `consented_n` (số người dùng hiện đang đồng ý `anonymous_analytics`).

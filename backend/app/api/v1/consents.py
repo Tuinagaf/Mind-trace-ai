@@ -16,7 +16,7 @@ from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.models.user import UserProfile
 from app.repositories.identity_vault_repository import IdentityVaultRepository
-from app.schemas.consents import ConsentsEnvelopeOut, ConsentsUpdateIn
+from app.schemas.consents import ConsentsEnvelopeOut, ConsentSettingUpdateIn, ConsentsUpdateIn
 from app.services.consent_service import ConsentService
 
 ALLOWED_GENDERS = frozenset({"male", "female", "non_binary", "other", "prefer_not_say"})
@@ -58,6 +58,25 @@ def update_my_consents(
 ):
     data = ConsentService.update_consents(db, user_id=current_user.id, payload=payload)
     return ConsentsEnvelopeOut(success=True, data=data)
+
+
+@router.put("/consents/{key}")
+def update_my_consent_key(
+    key: str,
+    payload: ConsentSettingUpdateIn,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Bật hoặc rút lại đồng ý cho từng mục cụ thể; ghi vào consent_history, không ghi admin audit."""
+    item = ConsentService.set_consent_key(
+        db=db,
+        user_id=current_user.id,
+        key=key,
+        granted=payload.granted,
+        version=payload.version,
+    )
+    return ok(item.model_dump())
 
 
 @router.get("/export")

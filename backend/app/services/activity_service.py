@@ -14,7 +14,9 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.exceptions import AppException, ErrorCode
 from app.models.admin_role import ActivityEvent
+from app.models.privacy import ConsentSetting
 from app.models.user import User
+from app.services.consent_service import ConsentService
 
 SMALL_CELL_THRESHOLD = 10
 MAX_TRAFFIC_DAYS = 366
@@ -30,8 +32,23 @@ def compute_activity_user_hash(user_id: str) -> Optional[str]:
     return hmac.new(raw_key.encode("utf-8"), user_id.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+def count_consented_analytics_users(db: Session) -> int:
+    """Đếm số người dùng hiện đang đồng ý mục anonymous_analytics."""
+    return int(
+        db.query(ConsentSetting.id)
+        .filter(
+            ConsentSetting.key == "anonymous_analytics",
+            ConsentSetting.granted.is_(True),
+        )
+        .count()
+    )
+
+
 def record_app_open(db: Session, user_id: str, day: Optional[date] = None) -> bool:
-    """Ghi một sự kiện app_open ẩn danh cho ngày UTC hiện tại (idempotent theo UNIQUE)."""
+    """Ghi một sự kiện app_open ẩn danh nếu người dùng đã bật anonymous_analytics (idempotent theo UNIQUE)."""
+    if not ConsentService.is_granted(db, user_id, "anonymous_analytics"):
+        return False
+
     u_hash = compute_activity_user_hash(user_id)
     if not u_hash:
         return False
@@ -123,11 +140,13 @@ def get_traffic_stats(
         users_by_period[p_start].add(u_hash)
         opens_by_period[p_start] += 1
 
+    consented_n = count_consented_analytics_users(db)
     return [
         {
             "period_start": p_start.isoformat(),
             "active_users": len(users_by_period[p_start]),
             "app_opens": opens_by_period[p_start],
+            "consented_n": consented_n,
         }
         for p_start in sorted(opens_by_period.keys())
     ]
@@ -157,11 +176,14 @@ def get_retention_stats(db: Session) -> dict:
         if u_hash:
             cohorts_map[c_day].append(u_hash)
 
+    consented_n = count_consented_analytics_users(db)
     recent_days = sorted(cohorts_map.keys(), reverse=True)[:MAX_RETENTION_COHORTS]
     if not recent_days:
         return {
+            "consented_n": consented_n,
             "overall": {
                 "total_users": 0,
+                "consented_n": consented_n,
                 "d1_rate": 0.0,
                 "d7_rate": 0.0,
                 "d30_rate": 0.0,
@@ -228,8 +250,10 @@ def get_retention_stats(db: Session) -> dict:
             )
 
     return {
+        "consented_n": consented_n,
         "overall": {
             "total_users": total_users,
+            "consented_n": consented_n,
             "d1_rate": round(total_d1 / total_users, 4) if total_users > 0 else 0.0,
             "d7_rate": round(total_d7 / total_users, 4) if total_users > 0 else 0.0,
             "d30_rate": round(total_d30 / total_users, 4) if total_users > 0 else 0.0,

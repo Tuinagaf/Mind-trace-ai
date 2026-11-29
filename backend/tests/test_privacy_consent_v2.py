@@ -244,6 +244,8 @@ def test_share_with_expert_key_reuses_expert_consents():
             user_id=pro_uid,
             title="Chuyên gia tâm lý",
             bio="Kinh nghiệm tham vấn tâm lý.",
+            hourly_rate=500000,
+            specializations_json="[]",
             is_verified=True,
         )
         db.add(pro)
