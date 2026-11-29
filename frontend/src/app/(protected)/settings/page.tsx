@@ -106,23 +106,37 @@ export default function SettingsPage() {
   };
 
   const getItemCopy = (key: string) => {
-    const known = s.consentItems as Record<
-      string,
-      { title?: string; benefit: string; offConsequence: string }
-    >;
-    if (known[key]) {
-      return {
-        title: known[key].title || key,
-        benefit: known[key].benefit,
-        offConsequence: known[key].offConsequence,
-      };
+    const map: Record<string, { title: string; benefit: string; offConsequence: string }> = {
+      personal_mood_view: {
+        title: s.consentPersonalMoodTitle,
+        benefit: s.consentPersonalMoodBenefit,
+        offConsequence: s.consentPersonalMoodOff,
+      },
+      ai_deep_questions: {
+        title: s.consentAiDeepTitle,
+        benefit: s.consentAiDeepBenefit,
+        offConsequence: s.consentAiDeepOff,
+      },
+      anonymous_analytics: {
+        title: s.consentAnalyticsTitle,
+        benefit: s.consentAnalyticsBenefit,
+        offConsequence: s.consentAnalyticsOff,
+      },
+      community_profile_public: {
+        title: s.consentCommunityPublicTitle,
+        benefit: s.consentCommunityPublicBenefit,
+        offConsequence: s.consentCommunityPublicOff,
+      },
+    };
+    if (map[key]) {
+      return map[key];
     }
     if (key.startsWith("share_with_expert_")) {
       const proId = key.slice("share_with_expert_".length);
       return {
         title: `${s.consentExpertPrefix} (#${proId.slice(0, 6)})`,
-        benefit: s.consentItems.share_with_expert_default.benefit,
-        offConsequence: s.consentItems.share_with_expert_default.offConsequence,
+        benefit: s.consentExpertBenefit,
+        offConsequence: s.consentExpertOff,
       };
     }
     return {
