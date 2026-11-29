@@ -20,6 +20,7 @@ class CommunityRepository:
         topic: Optional[str] = None,
         sort: str = "new",
         offset: int = 0,
+        search: Optional[str] = None,
     ) -> List[CommunityPost]:
         q = (
             db.query(CommunityPost)
@@ -28,6 +29,20 @@ class CommunityRepository:
         )
         if topic:
             q = q.filter(CommunityPost.topic_code == topic)
+        if search:
+            escaped = (
+                search.lower()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pattern = f"%{escaped}%"
+            q = q.filter(
+                or_(
+                    func.lower(func.coalesce(CommunityPost.title, "")).like(pattern, escape="\\"),
+                    func.lower(func.coalesce(CommunityPost.content, "")).like(pattern, escape="\\"),
+                )
+            )
 
         if sort == "popular":
             react_counts = (
@@ -66,7 +81,21 @@ class CommunityRepository:
 
     @staticmethod
     def get_post(db: Session, post_id: str) -> Optional[CommunityPost]:
-        return db.query(CommunityPost).filter(CommunityPost.id == post_id).first()
+        return (
+            db.query(CommunityPost)
+            .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
+            .filter(CommunityPost.id == post_id)
+            .first()
+        )
+
+    @staticmethod
+    def list_comments(db: Session, post_id: str) -> List[CommunityComment]:
+        return (
+            db.query(CommunityComment)
+            .filter(CommunityComment.post_id == post_id)
+            .order_by(CommunityComment.created_at.asc(), CommunityComment.id.asc())
+            .all()
+        )
 
     @staticmethod
     def create_post(

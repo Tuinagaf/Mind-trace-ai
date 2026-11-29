@@ -106,6 +106,15 @@ class CloudinaryImageStorage(ImageStorage):
             return resp.content
 
 
+def _is_configured_value(raw: str | None) -> bool:
+    val = (raw or "").strip()
+    if not val:
+        return False
+    if val.startswith("<") and val.endswith(">"):
+        return False
+    return True
+
+
 def get_image_storage() -> ImageStorage:
     """Trả CloudinaryImageStorage chỉ khi IMAGE_STORAGE=cloudinary VÀ đủ 3 biến cấu hình; ngược lại fallback local."""
     mode = (settings.IMAGE_STORAGE or "local").strip().lower()
@@ -113,7 +122,11 @@ def get_image_storage() -> ImageStorage:
         cloud_name = (settings.CLOUDINARY_CLOUD_NAME or "").strip()
         api_key = (settings.CLOUDINARY_API_KEY or "").strip()
         api_secret = (settings.CLOUDINARY_API_SECRET or "").strip()
-        if cloud_name and api_key and api_secret:
+        if (
+            _is_configured_value(cloud_name)
+            and _is_configured_value(api_key)
+            and _is_configured_value(api_secret)
+        ):
             return CloudinaryImageStorage(
                 cloud_name=cloud_name,
                 api_key=api_key,
