@@ -160,7 +160,7 @@ def test_dashboard_overview_matches_golden_json(golden_client, user_key, tz_name
 def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatch):
     """Check-in lúc 2026-03-07 23:30 và 2026-03-08 00:30 America/New_York phải rơi vào 2 ngày local_day khác nhau (07/03 và 08/03)."""
     t_before = datetime(2026, 3, 8, 4, 30, 0, tzinfo=timezone.utc)  # 2026-03-07 23:30 EST (UTC-5)
-    t_after = datetime(2026, 3, 8, 5, 30, 0, tzinfo=timezone.utc)   # 2026-03-08 00:30 EST (DST starts 02:00)
+    t_after = datetime(2026, 3, 8, 12, 30, 0, tzinfo=timezone.utc)  # 2026-03-08 08:30 EDT (cách 8h, cùng ngày UTC 03-08)
     t_read = datetime(2026, 3, 9, 12, 0, 0, tzinfo=timezone.utc)
 
     engine = create_engine(
@@ -211,18 +211,19 @@ def test_dst_new_york_midnight_boundary_preserves_recorded_local_days(monkeypatc
         headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York", "Idempotency-Key": "dst-test-1"},
         json={"mood_score": 2, "mood_label": "anxious", "energy_level": 2},
     )
-    assert r1.status_code == 200
+    assert r1.status_code == 201
     c1 = db.query(EmotionCheckin).filter(EmotionCheckin.id == r1.json()["data"]["id"]).first()
     c1.created_at = t_before.replace(tzinfo=None)
+    db.commit()
 
-    # Record check-in 2 at 2026-03-08 00:30 America/New_York
+    # Record check-in 2 at 2026-03-08 08:30 America/New_York
     monkeypatch.setattr(dashboard_service_module, "datetime", _make_frozen_dt(t_after))
     r2 = client.post(
         "/api/v1/dashboard/checkin",
         headers={"Authorization": f"Bearer {token}", "X-Timezone": "America/New_York", "Idempotency-Key": "dst-test-2"},
         json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
     )
-    assert r2.status_code == 200
+    assert r2.status_code == 201
     c2 = db.query(EmotionCheckin).filter(EmotionCheckin.id == r2.json()["data"]["id"]).first()
     c2.created_at = t_after.replace(tzinfo=None)
     db.commit()

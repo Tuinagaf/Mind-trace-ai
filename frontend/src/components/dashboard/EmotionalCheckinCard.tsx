@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Smile, CheckCircle, Flame, Activity } from "lucide-react";
+import { Smile, CheckCircle, Flame, Activity, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { apiClient } from "@/lib/apiClient";
@@ -15,6 +15,20 @@ interface MoodOption {
   color: string;
 }
 
+interface TodayCheckinItem {
+  id: string;
+  mood_score: number;
+  mood_label: string;
+  slot_label?: "morning" | "evening" | "other" | string;
+  created_at?: string;
+}
+
+interface TodayCheckinStatus {
+  checkins_today: TodayCheckinItem[];
+  next_allowed_at: string | null;
+  can_checkin: boolean;
+}
+
 const MOODS: MoodOption[] = [
   { score: 1, label: COPY_VI.dashboard.checkinMood1, color: "hover:border-accent" },
   { score: 2, label: COPY_VI.dashboard.checkinMood2, color: "hover:border-primary" },
@@ -22,6 +36,15 @@ const MOODS: MoodOption[] = [
   { score: 4, label: COPY_VI.dashboard.checkinMood4, color: "hover:border-accent" },
   { score: 5, label: COPY_VI.dashboard.checkinMood5, color: "hover:border-primary" },
 ];
+
+function extractHHmm(iso: string | null): string | null {
+  if (!iso) return null;
+  const m = iso.match(/T(\d{2}:\d{2})/);
+  if (m) return m[1];
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", hour12: false });
+}
 
 export function EmotionalCheckinCard() {
   const queryClient = useQueryClient();
@@ -32,11 +55,31 @@ export function EmotionalCheckinCard() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [todayCheckins, setTodayCheckins] = useState<TodayCheckinItem[]>([]);
+  const [canCheckin, setCanCheckin] = useState<boolean>(true);
+  const [nextAllowedAt, setNextAllowedAt] = useState<string | null>(null);
   const inFlightRef = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
 
+  const loadTodayStatus = useCallback(async () => {
+    try {
+      const res = await apiClient.get<TodayCheckinStatus>("/dashboard/checkin/today");
+      if (res && typeof res.can_checkin === "boolean") {
+        setTodayCheckins(Array.isArray(res.checkins_today) ? res.checkins_today : []);
+        setCanCheckin(res.can_checkin);
+        setNextAllowedAt(res.next_allowed_at ?? null);
+      }
+    } catch {
+      // Giữ trạng thái mặc định cho phép check-in nếu chưa đăng nhập hoặc lỗi mạng tạm thời
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTodayStatus();
+  }, [loadTodayStatus]);
+
   const handleSave = async () => {
-    if (inFlightRef.current || isSaving || isSaved) return;
+    if (inFlightRef.current || isSaving || isSaved || !canCheckin) return;
     inFlightRef.current = true;
     setIsSaving(true);
     setErrorMsg(null);
@@ -68,6 +111,7 @@ export function EmotionalCheckinCard() {
       setIsSaved(true);
       setNote("");
       await queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      void loadTodayStatus();
       setTimeout(() => {
         setIsSaved(false);
       }, 3500);
@@ -100,6 +144,14 @@ export function EmotionalCheckinCard() {
     setNote(value);
   };
 
+  const nextHHmm = extractHHmm(nextAllowedAt);
+
+  const slotBadgeLabel = (slot?: string): string => {
+    if (slot === "morning") return COPY_VI.dashboard.checkinSlotMorningDone;
+    if (slot === "evening") return COPY_VI.dashboard.checkinSlotEveningDone;
+    return COPY_VI.dashboard.checkinSlotOtherDone;
+  };
+
   return (
     <Card className="p-6 flex flex-col justify-between">
       <div>
@@ -118,7 +170,22 @@ export function EmotionalCheckinCard() {
           </span>
         </div>
 
-        {/* 5 Mood Emojis */}
+        {/* Today's recorded check-in slots */}
+        {todayCheckins.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 mb-3">
+            {todayCheckins.map((item) => (
+              <span
+                key={item.id}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-muted border border-border text-[11px] font-semibold text-primary"
+              >
+                <CheckCircle className="w-3 h-3" />
+                <span>{slotBadgeLabel(item.slot_label)}</span>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* 5 Mood Icons */}
         <p className="text-xs text-ink-muted mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
         <div className="grid grid-cols-5 gap-2 mb-4">
           {MOODS.map((m) => {
@@ -161,7 +228,7 @@ export function EmotionalCheckinCard() {
             max="5"
             value={energyLevel}
             onChange={(e) => handleEnergyChange(Number(e.target.value))}
-            className="w-full accent-[#4A6B5D] bg-surface-muted h-1.5 rounded-lg cursor-pointer"
+            className="w-full accent-primary bg-surface-muted h-1.5 rounded-lg cursor-pointer"
           />
           <div className="flex justify-between text-[9px] text-ink-muted mt-1">
             <span>{COPY_VI.dashboard.checkinEnergyLow}</span>
@@ -220,24 +287,34 @@ export function EmotionalCheckinCard() {
             value={note}
             onChange={(e) => handleNoteChange(e.target.value)}
             placeholder={COPY_VI.dashboard.checkinNotePlaceholder}
-            className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+            className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary"
           />
         </div>
       </div>
 
-      <div>
+      <div className="space-y-2">
+        {!canCheckin && (
+          <div className="flex items-center justify-center gap-1.5 text-xs text-ink-muted bg-surface-muted border border-border rounded-xl px-3 py-2">
+            <Clock className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span>
+              {nextHHmm
+                ? `${COPY_VI.dashboard.checkinNextAllowedPrefix} ${nextHHmm}`
+                : COPY_VI.dashboard.checkinDailyLimitReached}
+            </span>
+          </div>
+        )}
         {errorMsg && (
-          <p role="alert" className="text-xs text-red-400 mb-2 text-center">
+          <p role="alert" className="text-xs text-accent mb-2 text-center">
             {errorMsg}
           </p>
         )}
         <button
           type="button"
           onClick={handleSave}
-          disabled={isSaving || isSaved}
+          disabled={isSaving || isSaved || !canCheckin}
           className={cn(
-            "w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all",
-            isSaved ? "bg-surface-muted text-white" : "gradient-btn-primary"
+            "w-full min-h-[44px] py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all disabled:opacity-50",
+            isSaved ? "bg-surface-muted text-ink" : "gradient-btn-primary"
           )}
         >
           {isSaved ? (

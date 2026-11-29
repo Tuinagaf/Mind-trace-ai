@@ -15,20 +15,31 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
   });
 
   it("EmotionalCheckinCard posts to /dashboard/checkin with Idempotency-Key and invalidates overview", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      status: 200,
-      json: async () => ({
-        success: true,
-        data: {
-          id: "chk-1",
-          mood_score: 5,
-          mood_label: "tuyệt vời",
-          energy_level: 4,
-          stress_level: 2,
-          note: null,
-          created_at: "2026-11-20T12:00:00Z",
-        },
-      }),
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return {
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        };
+      }
+      return {
+        status: 201,
+        json: async () => ({
+          success: true,
+          data: {
+            id: "chk-1",
+            mood_score: 5,
+            mood_label: "tuyệt vời",
+            energy_level: 4,
+            stress_level: 2,
+            note: null,
+            created_at: "2026-11-20T12:00:00Z",
+          },
+        }),
+      };
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -47,11 +58,16 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.click(screen.getByLabelText("Căng thẳng mức 2"));
     fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
 
+    const getPostCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+      );
+
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(getPostCalls()).toHaveLength(1);
     });
 
-    const [url, init] = fetchMock.mock.calls[0];
+    const [url, init] = getPostCalls()[0];
     expect(url).toBe("/api/v1/dashboard/checkin");
     expect(init.method).toBe("POST");
     expect(init.headers["Idempotency-Key"]).toBeTruthy();
@@ -71,12 +87,20 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
   it("EmotionalCheckinCard blocks double-click while saving (only 1 request)", async () => {
     let resolveFetch!: (val: any) => void;
-    const fetchMock = vi.fn().mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveFetch = resolve;
-        })
-    );
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return Promise.resolve({
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        });
+      }
+      return new Promise((resolve) => {
+        resolveFetch = resolve;
+      });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient();
@@ -90,10 +114,13 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.click(saveBtn);
     fireEvent.click(saveBtn);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const postCalls = fetchMock.mock.calls.filter(
+      ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+    );
+    expect(postCalls).toHaveLength(1);
 
     resolveFetch({
-      status: 200,
+      status: 201,
       json: async () => ({ success: true, data: { id: "chk-2" } }),
     });
     await waitFor(() => {
@@ -102,25 +129,38 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
   });
 
   it("EmotionalCheckinCard reuses same Idempotency-Key when user retries after 500 error without editing", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        status: 500,
-        json: async () => ({
-          success: false,
-          error: {
-            code: "INTERNAL_ERROR",
-            message: "Server error",
-            request_id: "req-500",
-            details: null,
-            is_crisis_signal: false,
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
-        status: 200,
+    let postAttempt = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return {
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        };
+      }
+      postAttempt += 1;
+      if (postAttempt === 1) {
+        return {
+          status: 500,
+          json: async () => ({
+            success: false,
+            error: {
+              code: "INTERNAL_ERROR",
+              message: "Server error",
+              request_id: "req-500",
+              details: null,
+              is_crisis_signal: false,
+            },
+          }),
+        };
+      }
+      return {
+        status: 201,
         json: async () => ({ success: true, data: { id: "chk-retry" } }),
-      });
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient();
@@ -142,24 +182,42 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
 
+    const getPostCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+      );
+
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getPostCalls()).toHaveLength(2);
     });
 
-    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
-    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    const key1 = getPostCalls()[0][1].headers["Idempotency-Key"];
+    const key2 = getPostCalls()[1][1].headers["Idempotency-Key"];
     expect(key1).toBeTruthy();
     expect(key2).toBe(key1);
   });
 
   it("EmotionalCheckinCard reuses same Idempotency-Key on retry after network error then succeeds", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValueOnce({
+    let postAttempt = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return {
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        };
+      }
+      postAttempt += 1;
+      if (postAttempt === 1) {
+        throw new TypeError("Failed to fetch");
+      }
+      return {
         status: 201,
         json: async () => ({ success: true, data: { id: "chk-net-ok" } }),
-      });
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient();
@@ -178,21 +236,37 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
     fireEvent.click(saveBtn);
 
+    const getPostCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+      );
+
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getPostCalls()).toHaveLength(2);
       expect(screen.getByText(COPY_VI.dashboard.checkinSuccess)).toBeTruthy();
     });
 
-    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
-    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    const key1 = getPostCalls()[0][1].headers["Idempotency-Key"];
+    const key2 = getPostCalls()[1][1].headers["Idempotency-Key"];
     expect(key1).toBeTruthy();
     expect(key2).toBe(key1);
   });
 
   it("EmotionalCheckinCard locks save button after 201 and does not send extra request on click", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      status: 201,
-      json: async () => ({ success: true, data: { id: "chk-201" } }),
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return {
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        };
+      }
+      return {
+        status: 201,
+        json: async () => ({ success: true, data: { id: "chk-201" } }),
+      };
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -212,17 +286,33 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
     expect((saveBtn as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(saveBtn);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const postCalls = fetchMock.mock.calls.filter(
+      ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+    );
+    expect(postCalls).toHaveLength(1);
   });
 
   it("EmotionalCheckinCard generates a new Idempotency-Key when mood changes after network error", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("Network error"))
-      .mockResolvedValueOnce({
+    let postAttempt = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("/dashboard/checkin/today")) {
+        return {
+          status: 200,
+          json: async () => ({
+            success: true,
+            data: { checkins_today: [], next_allowed_at: null, can_checkin: true },
+          }),
+        };
+      }
+      postAttempt += 1;
+      if (postAttempt === 1) {
+        throw new TypeError("Network error");
+      }
+      return {
         status: 201,
         json: async () => ({ success: true, data: { id: "chk-mood-changed" } }),
-      });
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient();
@@ -241,12 +331,17 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.click(screen.getByText("tuyệt vời"));
     fireEvent.click(screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }));
 
+    const getPostCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([u, i]) => String(u) === "/api/v1/dashboard/checkin" && i?.method === "POST"
+      );
+
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(getPostCalls()).toHaveLength(2);
     });
 
-    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
-    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    const key1 = getPostCalls()[0][1].headers["Idempotency-Key"];
+    const key2 = getPostCalls()[1][1].headers["Idempotency-Key"];
     expect(key1).toBeTruthy();
     expect(key2).toBeTruthy();
     expect(key2).not.toBe(key1);

@@ -909,3 +909,19 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 
 ### 16.4 `consented_n` trên thống kê Admin
 - `GET /api/v1/admin/stats/traffic` và `GET /api/v1/admin/stats/retention` trả thêm `consented_n` (số người dùng hiện đang đồng ý `anonymous_analytics`).
+
+
+---
+
+## 17. Check-in cảm xúc 2 lần/ngày (`v1.1-checkin-limit`)
+
+### 17.1 `POST /api/v1/dashboard/checkin`
+- Trả `201 Created` kèm `slot_label` (`morning` trước 12:00, `evening` từ 17:00, `other` còn lại theo `Asia/Ho_Chi_Minh`).
+- Tối đa 2 lần/ngày theo `Asia/Ho_Chi_Minh`; lần 2 cách lần 1 ít nhất 8 giờ; không hỗ trợ check-in bù ngày cũ. Vi phạm trả `409 Conflict` error envelope.
+
+### 17.2 `GET /api/v1/dashboard/checkin/today`
+- Yêu cầu đăng nhập.
+- Trả `data`:
+  - `checkins_today`: danh sách check-in hôm nay (giờ VN) kèm `slot_label`.
+  - `next_allowed_at`: chuỗi ISO 8601 (`+07:00`) cho thời điểm được phép tiếp theo, hoặc `null` nếu được check-in ngay.
+  - `can_checkin`: `boolean`.

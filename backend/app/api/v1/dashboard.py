@@ -1,11 +1,12 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.core.exceptions import AppException, ErrorCode
+from app.core.responses import ok
 from app.models.models import User
 from app.schemas.schemas import EmotionCheckinCreate, EmotionCheckinOut
 from app.services.dashboard_service import DashboardService
@@ -45,7 +46,16 @@ def get_overview(
     return DashboardService.get_overview(db, current_user.id, x_timezone=x_timezone)
 
 
-@router.post("/checkin", response_model=EmotionCheckinOut)
+@router.get("/checkin/today")
+def get_today_checkin_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Trạng thái check-in hôm nay theo múi giờ Asia/Ho_Chi_Minh (tối đa 2 lần, cách >=8h)."""
+    return ok(DashboardService.get_today_checkins(db, current_user.id))
+
+
+@router.post("/checkin", response_model=EmotionCheckinOut, status_code=status.HTTP_201_CREATED)
 def record_checkin(
     checkin_in: EmotionCheckinCreate,
     db: Session = Depends(get_db),
