@@ -219,7 +219,7 @@ export const COPY_VI = {
     pageTitle: "Trợ Lý AI Đồng Hành",
     pageSubtitle: "Hỗ trợ lắng nghe & điều hòa cảm xúc theo phiên",
     disclaimerBanner: "Mô phỏng hỗ trợ, không phải chẩn đoán y khoa.",
-    disclaimerFooter: "Mô phỏng hỗ trợ, không phải chẩn đoán y khoa. Không thay thế chuyên gia tâm lý hoặc can thiệp y tế khẩn cấp.",
+    disclaimerFooter: "Không thay thế chuyên gia tâm lý hoặc can thiệp y tế khẩn cấp. Mọi thông tin tuân thủ quy chuẩn bảo mật.",
     tabs: {
       chat: "Tâm sự",
       memory: "Bộ nhớ",
