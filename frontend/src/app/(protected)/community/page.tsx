@@ -45,6 +45,14 @@ export default function CommunityPage() {
   const [sortBy, setSortBy] = useState<"new" | "popular">("new");
   const [selectedTopic, setSelectedTopic] = useState<CommunityTopicCode | "">("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const [posts, setPosts] = useState<ApiCommunityPost[]>([]);
   const [offset, setOffset] = useState(0);
@@ -98,7 +106,7 @@ export default function CommunityPage() {
           params.set("limit", String(PAGE_SIZE));
           params.set("offset", String(nextOffset));
           if (selectedTopic) params.set("topic", selectedTopic);
-          // Lưu ý: backend hiện chưa có tham số search trên GET /community/posts -> lọc client-side.
+          if (debouncedSearch) params.set("search", debouncedSearch);
           data = await apiRequest<ApiCommunityPost[]>(`/api/v1/community/posts?${params.toString()}`);
         }
         const safe = Array.isArray(data) ? data : [];
@@ -113,7 +121,7 @@ export default function CommunityPage() {
         setIsLoadingMore(false);
       }
     },
-    [activeTab, sortBy, selectedTopic]
+    [activeTab, sortBy, selectedTopic, debouncedSearch]
   );
 
   useEffect(() => {
@@ -121,6 +129,7 @@ export default function CommunityPage() {
   }, [loadPosts]);
 
   const filteredPosts = useMemo(() => {
+    if (activeTab === "feed") return posts;
     const q = searchQuery.trim().toLowerCase();
     if (!q) return posts;
     return posts.filter(
@@ -128,7 +137,7 @@ export default function CommunityPage() {
         (p.title || "").toLowerCase().includes(q) ||
         (p.content || "").toLowerCase().includes(q)
     );
-  }, [posts, searchQuery]);
+  }, [activeTab, posts, searchQuery]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
