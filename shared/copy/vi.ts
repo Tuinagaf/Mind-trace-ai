@@ -323,6 +323,21 @@ export const COPY_VI = {
       noExpertsHint: "Bạn có thể khám phá danh sách chuyên gia đã xác thực để đặt lịch trao đổi.",
       scaleNotePrefix: "Ghi chú thang đo:",
     },
+    deepQuestions: {
+      title: "Hỏi sâu làm rõ cảm xúc cùng AI",
+      disclaimer: "Mô phỏng sàng lọc, không phải chẩn đoán",
+      consentRequiredDesc:
+        "Tính năng hỏi sâu bằng AI hiện đang tắt để bảo vệ quyền riêng tư. Bạn có thể bật đồng ý từng mục bất cứ lúc nào.",
+      enableConsentBtn: "Cho phép AI hỏi sâu",
+      inputPlaceholder: "Chia sẻ ngắn điều khiến bạn bận tâm hôm nay...",
+      startBtn: "Bắt đầu hỏi sâu",
+      startingBtn: "Đang tạo câu hỏi...",
+      roundPrefix: "Vòng",
+      submittingBtn: "Đang ghi nhận...",
+      restartBtn: "Thực hiện lượt hỏi sâu mới",
+      resultTitle: "Gợi ý sàng lọc sau lượt hỏi sâu",
+      viewExpertsBtn: "Xem chuyên gia",
+    },
   },
   screening: {
     sourceDefault: "Dữ liệu chuẩn hóa (Local Rule-based)",
