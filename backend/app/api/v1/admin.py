@@ -85,6 +85,63 @@ def list_admin_audit_logs(
     return ok(items)
 
 
+@router.get("/experts")
+def list_expert_applications(
+    status: str = Query("pending"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    _reviewer: User = Depends(require_role("expert_reviewer", "ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Liệt kê hồ sơ đăng ký chuyên gia theo trạng thái (chỉ đọc, không ghi audit, không lộ PII/chứng chỉ)."""
+    allowed = {"pending", "approved", "rejected", "cancelled"}
+    if status not in allowed:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tham số status chỉ chấp nhận 'pending', 'approved', 'rejected' hoặc 'cancelled'.",
+        )
+
+    order_expr = func.coalesce(
+        ProfessionalVerification.submitted_at,
+        ProfessionalVerification.created_at,
+    )
+    q = (
+        db.query(ProfessionalVerification, Professional)
+        .join(Professional, Professional.id == ProfessionalVerification.professional_id)
+        .filter(ProfessionalVerification.verification_status == status)
+    )
+    if status == "pending":
+        q = q.order_by(
+            order_expr.asc(),
+            ProfessionalVerification.created_at.asc(),
+            ProfessionalVerification.id.asc(),
+        )
+    else:
+        q = q.order_by(
+            order_expr.desc(),
+            ProfessionalVerification.created_at.desc(),
+            ProfessionalVerification.id.desc(),
+        )
+
+    rows = q.offset(offset).limit(limit).all()
+    items = [
+        {
+            "expert_id": pro.id,
+            "verification_status": ver.verification_status,
+            "submitted_at": ver.submitted_at.isoformat() if ver.submitted_at else None,
+            "created_at": ver.created_at.isoformat() if ver.created_at else None,
+            "specialization_text": pro.specialization_text,
+            "education": pro.education,
+            "experience_years": pro.experience_years,
+            "workplace": pro.workplace,
+            "has_evidence": bool(ver.evidence_path),
+        }
+        for ver, pro in rows
+    ]
+    return ok(items)
+
+
 @router.post("/experts/{expert_id}/review")
 def review_expert_verification(
     expert_id: str,
