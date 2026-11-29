@@ -58,10 +58,9 @@ export default function CommunityPostDetailPage() {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      // Backend hiện chưa có GET /community/posts/{postId} và GET /community/posts/{postId}/comments;
-      // tạm tìm bài từ danh sách và tải reaction counts từ GET /community/posts/{postId}/reactions.
-      const [listRes, savedRes, rxRes] = await Promise.allSettled([
-        apiRequest<ApiCommunityPost[]>("/api/v1/community/posts?limit=50&offset=0"),
+      const [detailRes, commentsRes, savedRes, rxRes] = await Promise.allSettled([
+        apiRequest<ApiCommunityPost>(`/api/v1/community/posts/${postId}`),
+        apiRequest<CommunityCommentNode[]>(`/api/v1/community/posts/${postId}/comments`),
         apiRequest<ApiCommunityPost[]>("/api/v1/community/saved?limit=50&offset=0"),
         apiRequest<{ post_id: string; counts: ReactionCounts }>(
           `/api/v1/community/posts/${postId}/reactions`
@@ -69,8 +68,8 @@ export default function CommunityPostDetailPage() {
       ]);
 
       let found: ApiCommunityPost | null = null;
-      if (listRes.status === "fulfilled" && Array.isArray(listRes.value)) {
-        found = listRes.value.find((p) => p.id === postId) || null;
+      if (detailRes.status === "fulfilled" && detailRes.value?.id) {
+        found = detailRes.value;
       }
       if (savedRes.status === "fulfilled" && Array.isArray(savedRes.value)) {
         const inSaved = savedRes.value.find((p) => p.id === postId);
@@ -78,6 +77,9 @@ export default function CommunityPostDetailPage() {
           setIsSaved(true);
           if (!found) found = inSaved;
         }
+      }
+      if (commentsRes.status === "fulfilled" && Array.isArray(commentsRes.value)) {
+        setComments(commentsRes.value);
       }
       if (rxRes.status === "fulfilled" && rxRes.value?.counts) {
         setCounts(rxRes.value.counts);
