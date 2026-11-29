@@ -11,6 +11,7 @@ from app.api.v1.devices import router as devices_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.chat_sessions import mood_router as chat_mood_router, router as chat_sessions_router
 from app.api.v1.screening_sessions import router as screening_sessions_router
+from app.api.v1.deep_questions import router as deep_questions_router
 from app.api.v1.user_memory import router as user_memory_router
 from app.api.v1.community import router as community_router
 from app.api.v1.consents import router as consents_router
@@ -68,6 +69,7 @@ app.include_router(ai_router, prefix=settings.API_V1_STR)
 app.include_router(chat_sessions_router, prefix=settings.API_V1_STR)
 app.include_router(chat_mood_router, prefix=settings.API_V1_STR)
 app.include_router(screening_sessions_router, prefix=settings.API_V1_STR)
+app.include_router(deep_questions_router, prefix=settings.API_V1_STR)
 app.include_router(user_memory_router, prefix=settings.API_V1_STR)
 app.include_router(journals_router, prefix=settings.API_V1_STR)
 app.include_router(dashboard_router, prefix=settings.API_V1_STR)

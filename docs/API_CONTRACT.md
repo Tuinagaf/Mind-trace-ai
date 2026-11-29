@@ -909,3 +909,18 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 
 ### 16.4 `consented_n` trên thống kê Admin
 - `GET /api/v1/admin/stats/traffic` và `GET /api/v1/admin/stats/retention` trả thêm `consented_n` (số người dùng hiện đang đồng ý `anonymous_analytics`).
+
+
+---
+
+## 17. Hỏi sâu bằng AI có cổng đồng ý (`v1.1-ai-deep-questions`)
+
+### 17.1 Bảo vệ dữ liệu bắt buộc
+- Chỉ chạy khi `consent_settings.key = "ai_deep_questions"` có `granted = true`. Thiếu đồng ý trả `403` error envelope (`code = "AUTH_FORBIDDEN"`).
+- Trước khi gửi AI provider: loại bỏ email, số điện thoại, địa chỉ, tên (`scrub_pii`).
+- Prompt hệ thống cố định cấm chẩn đoán và gọi tên bệnh; đầu ra bị lọc theo danh sách từ cấm và yêu cầu tối thiểu 5 lựa chọn (vi phạm thay bằng câu mặc định an toàn).
+
+### 17.2 Endpoints
+- `POST /api/v1/chat/deep-questions/start`: body `{"statement": "..."}` -> `201 Created`, trả `session_id`, `round`, `max_rounds` (`8`), `disclaimer`, `question` (`>= 5` lựa chọn).
+- `POST /api/v1/chat/deep-questions/{id}/answer`: body `{"option_code": "..."}` -> trả câu hỏi tiếp theo hoặc `completed: true` + `result` (tối đa 8 vòng; lưu `chat_sessions(mode='screening')`, `screening_session_results`, `session_insights`).
+- `GET /api/v1/chat/deep-questions/{id}/result`: trả kết luận gợi ý sàng lọc (không gắn tên bệnh).
