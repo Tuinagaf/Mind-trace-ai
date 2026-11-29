@@ -140,6 +140,24 @@ class DashboardRepository:
         )
 
     @staticmethod
+    def list_checkins_in_utc_range(
+        db: Session,
+        user_id: str,
+        start_utc_naive: datetime,
+        end_utc_naive: datetime,
+    ) -> List[EmotionCheckin]:
+        return (
+            db.query(EmotionCheckin)
+            .filter(
+                EmotionCheckin.user_id == user_id,
+                EmotionCheckin.created_at >= start_utc_naive,
+                EmotionCheckin.created_at < end_utc_naive,
+            )
+            .order_by(EmotionCheckin.created_at.asc(), EmotionCheckin.id.asc())
+            .all()
+        )
+
+    @staticmethod
     def create_checkin(
         db: Session,
         *,
@@ -152,6 +170,7 @@ class DashboardRepository:
         tz_name: Optional[str] = None,
         local_day: Optional[str] = None,
         tz_source: str = "unknown",
+        slot_label: str = "other",
         created_at: Optional[datetime] = None,
         commit: bool = True,
     ) -> EmotionCheckin:
@@ -165,6 +184,7 @@ class DashboardRepository:
             tz_name=tz_name,
             local_day=local_day,
             tz_source=tz_source,
+            slot_label=slot_label,
             **({"created_at": created_at} if created_at is not None else {}),
         )
         db.add(checkin)

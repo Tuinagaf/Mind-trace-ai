@@ -28,6 +28,7 @@ class EmotionCheckin(Base):
     tz_name = Column(String(64), nullable=True)
     local_day = Column(String(10), nullable=True)  # YYYY-MM-DD
     tz_source = Column(String(24), nullable=False, default="unknown")
+    slot_label = Column(String(10), nullable=False, default="other")
     note = Column(Text, nullable=True)
     tags_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)

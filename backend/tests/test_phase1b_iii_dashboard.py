@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+from datetime import timedelta
 import pytest
 
 from app.core.database import Base
@@ -67,7 +68,7 @@ def test_checkin_without_stress_level_is_valid(dash_client):
         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": "dash-test-1"},
         json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
     )
-    assert res.status_code == 200
+    assert res.status_code == 201
     body = res.json()
     assert body["success"] is True
     assert body["data"]["stress_level"] is None
@@ -113,9 +114,19 @@ def test_overview_empty_and_self_reported_stress_avg(dash_client):
 
     # One checkin without stress_level, two with stress_level=2 and 5 -> avg=3.5
     tz_headers = {**headers, "X-Timezone": "Asia/Ho_Chi_Minh"}
-    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-1"}, json={"mood_score": 4, "mood_label": "calm"})
-    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-2"}, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
-    client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-3"}, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
+    r_c1 = client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-1"}, json={"mood_score": 4, "mood_label": "calm"})
+    assert r_c1.status_code == 201
+    # Lùi created_at 2 ngày (giữ nguyên local_day hôm nay) để seed đủ 3 bản ghi tính trung bình trong ngày
+    c1 = _db.query(EmotionCheckin).filter(EmotionCheckin.id == r_c1.json()["data"]["id"]).first()
+    c1.created_at = c1.created_at - timedelta(days=2)
+    _db.commit()
+    r_c2 = client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-2"}, json={"mood_score": 3, "mood_label": "calm", "stress_level": 2})
+    assert r_c2.status_code == 201
+    c2 = _db.query(EmotionCheckin).filter(EmotionCheckin.id == r_c2.json()["data"]["id"]).first()
+    c2.created_at = c2.created_at - timedelta(days=1)
+    _db.commit()
+    r_c3 = client.post("/api/v1/dashboard/checkin", headers={**tz_headers, "Idempotency-Key": "dash-avg-3"}, json={"mood_score": 5, "mood_label": "happy", "stress_level": 5})
+    assert r_c3.status_code == 201
 
     res = client.get("/api/v1/dashboard/overview", headers=headers)
     assert res.status_code == 200
@@ -187,11 +198,13 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
         headers={**headers, "X-Timezone": "America/New_York", "Idempotency-Key": "tz-test-1"},
         json={"mood_score": 4, "mood_label": "calm"},
     )
-    assert r_valid.status_code == 200
+    assert r_valid.status_code == 201
     c_valid = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_valid.json()["data"]["id"]).first()
     assert c_valid.tz_source == "recorded"
     assert c_valid.tz_name == "America/New_York"
     assert c_valid.local_day is not None and len(c_valid.local_day) == 10
+    c_valid.created_at = c_valid.created_at - timedelta(days=3)
+    db.commit()
 
     # 2. Missing X-Timezone -> tz_source='unknown', tz_name=None, local_day=None
     r_missing = client.post(
@@ -199,11 +212,13 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
         headers={**headers, "Idempotency-Key": "tz-test-2"},
         json={"mood_score": 3, "mood_label": "neutral"},
     )
-    assert r_missing.status_code == 200
+    assert r_missing.status_code == 201
     c_missing = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_missing.json()["data"]["id"]).first()
     assert c_missing.tz_source == "unknown"
     assert c_missing.tz_name is None
     assert c_missing.local_day is None
+    c_missing.created_at = c_missing.created_at - timedelta(days=2)
+    db.commit()
 
     # 3. Invalid X-Timezone -> tz_source='unknown', tz_name=None, local_day=None (no guessing)
     r_invalid = client.post(
@@ -211,11 +226,13 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
         headers={**headers, "X-Timezone": "Mars/Olympus", "Idempotency-Key": "tz-test-3"},
         json={"mood_score": 2, "mood_label": "tired"},
     )
-    assert r_invalid.status_code == 200
+    assert r_invalid.status_code == 201
     c_invalid = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_invalid.json()["data"]["id"]).first()
     assert c_invalid.tz_source == "unknown"
     assert c_invalid.tz_name is None
     assert c_invalid.local_day is None
+    c_invalid.created_at = c_invalid.created_at - timedelta(days=1)
+    db.commit()
 
     # 4. Alias X-Timezone: Asia/Saigon -> canonical Asia/Ho_Chi_Minh
     r_alias = client.post(
@@ -223,7 +240,7 @@ def test_checkin_records_tz_source_recorded_missing_and_invalid(dash_client):
         headers={**headers, "X-Timezone": "Asia/Saigon", "Idempotency-Key": "tz-test-4"},
         json={"mood_score": 5, "mood_label": "happy"},
     )
-    assert r_alias.status_code == 200
+    assert r_alias.status_code == 201
     c_alias = db.query(EmotionCheckin).filter(EmotionCheckin.id == r_alias.json()["data"]["id"]).first()
     assert c_alias.tz_source == "recorded"
     assert c_alias.tz_name == "Asia/Ho_Chi_Minh"

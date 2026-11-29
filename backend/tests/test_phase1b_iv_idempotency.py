@@ -92,7 +92,7 @@ def test_checkin_same_key_same_body_returns_cached_and_single_row(idemp_client):
     }
 
     res1 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
-    assert res1.status_code == 200
+    assert res1.status_code == 201
     res2 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
     assert res2.status_code == res1.status_code
     assert res2.json()["data"] == res1.json()["data"]
@@ -113,7 +113,7 @@ def test_checkin_same_key_different_body_returns_409(idemp_client):
         headers=headers,
         json={"mood_score": 4, "mood_label": "calm", "energy_level": 4},
     )
-    assert res1.status_code == 200
+    assert res1.status_code == 201
 
     res2 = client.post(
         "/api/v1/dashboard/checkin",
@@ -139,7 +139,7 @@ def test_checkin_same_key_same_body_different_timezone_returns_cached(idemp_clie
         },
         json=payload,
     )
-    assert res1.status_code == 200
+    assert res1.status_code == 201
 
     res2 = client.post(
         "/api/v1/dashboard/checkin",
@@ -169,16 +169,16 @@ def test_idempotency_table_stores_only_checkin_id_and_status_no_note(idemp_clien
     }
 
     res1 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
-    assert res1.status_code == 200
+    assert res1.status_code == 201
     checkin_id = res1.json()["data"]["id"]
 
     idemp_row = db.query(IdempotencyKey).filter(IdempotencyKey.key == key).first()
     assert idemp_row is not None
     assert secret_note not in idemp_row.response_json
-    assert json.loads(idemp_row.response_json) == {"checkin_id": checkin_id, "status_code": 200}
+    assert json.loads(idemp_row.response_json) == {"checkin_id": checkin_id, "status_code": 201}
 
     res2 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
-    assert res2.status_code == 200
+    assert res2.status_code == 201
     assert res2.json()["data"] == res1.json()["data"]
     assert res2.json()["data"]["note"] == secret_note
 
@@ -194,15 +194,17 @@ def test_expired_idempotency_key_treated_as_new_key(idemp_client):
     }
 
     res1 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
-    assert res1.status_code == 200
+    assert res1.status_code == 201
 
     idemp_row = db.query(IdempotencyKey).filter(IdempotencyKey.key == key).first()
     assert idemp_row is not None
     idemp_row.expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+    first_chk = db.query(EmotionCheckin).filter(EmotionCheckin.id == res1.json()["data"]["id"]).first()
+    first_chk.created_at = first_chk.created_at - timedelta(hours=25)
     db.commit()
 
     res2 = client.post("/api/v1/dashboard/checkin", headers=headers, json=payload)
-    assert res2.status_code == 200
+    assert res2.status_code == 201
     assert res2.json()["data"]["id"] != res1.json()["data"]["id"]
     assert db.query(EmotionCheckin).count() == 2
 
@@ -285,8 +287,8 @@ def test_concurrent_same_idempotency_key_creates_single_row_no_500(tmp_path, mon
             r1 = f1.result(timeout=10)
             r2 = f2.result(timeout=10)
 
-        assert r1.status_code == 200
-        assert r2.status_code == 200
+        assert r1.status_code == 201
+        assert r2.status_code == 201
         assert r1.json()["data"]["id"] == r2.json()["data"]["id"]
 
         verify_db = TestingSessionLocal()
