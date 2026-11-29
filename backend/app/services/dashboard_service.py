@@ -16,8 +16,39 @@ from app.repositories.dashboard_repository import DashboardRepository
 from app.schemas.schemas import EmotionCheckinCreate, EmotionCheckinOut
 
 DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh"
+VN_TZ = ZoneInfo(DEFAULT_TIMEZONE)
 CHECKIN_IDEMPOTENCY_ROUTE = "POST:/api/v1/dashboard/checkin"
 IDEMPOTENCY_TTL_HOURS = 24
+CHECKIN_DAILY_LIMIT = 2
+CHECKIN_MIN_GAP_HOURS = 8
+
+
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _slot_label_for_vn(dt_utc: datetime) -> str:
+    vn_dt = dt_utc.astimezone(VN_TZ)
+    if vn_dt.hour < 12:
+        return "morning"
+    if vn_dt.hour >= 17:
+        return "evening"
+    return "other"
+
+
+def _vn_day_utc_bounds(now_utc: datetime) -> Tuple[datetime, datetime, datetime]:
+    vn_dt = now_utc.astimezone(VN_TZ)
+    vn_day_start = datetime(vn_dt.year, vn_dt.month, vn_dt.day, 0, 0, 0, tzinfo=VN_TZ)
+    vn_next_day_start = vn_day_start + timedelta(days=1)
+    start_utc_naive = vn_day_start.astimezone(timezone.utc).replace(tzinfo=None)
+    end_utc_naive = vn_next_day_start.astimezone(timezone.utc).replace(tzinfo=None)
+    return start_utc_naive, end_utc_naive, vn_next_day_start
+
+
+def _as_utc_aware(dt: datetime) -> datetime:
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _build_checkin_out(checkin: Any) -> EmotionCheckinOut:
@@ -27,6 +58,7 @@ def _build_checkin_out(checkin: Any) -> EmotionCheckinOut:
         mood_label=checkin.mood_label,
         energy_level=checkin.energy_level,
         stress_level=checkin.stress_level,
+        slot_label=getattr(checkin, "slot_label", None) or "other",
         note=checkin.note,
         created_at=checkin.created_at,
     )
@@ -250,6 +282,37 @@ class DashboardService:
         }
 
     @staticmethod
+    def get_today_checkins(db: Session, user_id: str) -> dict:
+        now_utc = _now_utc()
+        start_utc_naive, end_utc_naive, vn_next_day_start = _vn_day_utc_bounds(now_utc)
+        today_rows = DashboardRepository.list_checkins_in_utc_range(
+            db, user_id, start_utc_naive, end_utc_naive
+        )
+
+        items = [_build_checkin_out(row).model_dump() for row in today_rows]
+        if len(today_rows) == 0:
+            can_checkin = True
+            next_allowed_at: Optional[str] = None
+        elif len(today_rows) == 1:
+            first_utc = _as_utc_aware(today_rows[0].created_at)
+            next_utc = first_utc + timedelta(hours=CHECKIN_MIN_GAP_HOURS)
+            if now_utc >= next_utc:
+                can_checkin = True
+                next_allowed_at = None
+            else:
+                can_checkin = False
+                next_allowed_at = next_utc.astimezone(VN_TZ).isoformat()
+        else:
+            can_checkin = False
+            next_allowed_at = vn_next_day_start.isoformat()
+
+        return {
+            "checkins_today": items,
+            "next_allowed_at": next_allowed_at,
+            "can_checkin": can_checkin,
+        }
+
+    @staticmethod
     def record_checkin(
         db: Session,
         user_id: str,
@@ -257,7 +320,7 @@ class DashboardService:
         x_timezone: Optional[str] = None,
         idempotency_key: Optional[str] = None,
     ) -> EmotionCheckinOut:
-        now_utc = datetime.now(timezone.utc)
+        now_utc = _now_utc()
         now_naive = now_utc.replace(tzinfo=None)
         request_hash = _compute_checkin_request_hash(checkin_in)
         if idempotency_key:
@@ -272,6 +335,30 @@ class DashboardService:
                         message="Idempotency-Key đã được sử dụng với nội dung yêu cầu khác.",
                     )
                 return _replay_idempotency_record(db, user_id, existing)
+
+        # Kiểm giới hạn 2 lần/ngày theo Asia/Ho_Chi_Minh và cách lần trước >= 8 giờ
+        start_utc_naive, end_utc_naive, _vn_next = _vn_day_utc_bounds(now_utc)
+        today_rows = DashboardRepository.list_checkins_in_utc_range(
+            db, user_id, start_utc_naive, end_utc_naive
+        )
+        if len(today_rows) >= CHECKIN_DAILY_LIMIT:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Bạn đã ghi nhận đủ 2 lần check-in trong hôm nay. Hẹn gặp bạn vào ngày mai.",
+            )
+        if len(today_rows) == 1:
+            first_utc = _as_utc_aware(today_rows[0].created_at)
+            next_utc = first_utc + timedelta(hours=CHECKIN_MIN_GAP_HOURS)
+            if now_utc < next_utc:
+                next_vn = next_utc.astimezone(VN_TZ)
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message=f"Lần check-in tiếp theo cách lần trước ít nhất 8 giờ (sau {next_vn.strftime('%H:%M')}).",
+                )
+
+        slot_label = _slot_label_for_vn(now_utc)
 
         tz_raw = (x_timezone or "").strip()
         tz_name: Optional[str] = None
@@ -302,6 +389,7 @@ class DashboardService:
             tz_name=tz_name,
             local_day=local_day,
             tz_source=tz_source,
+            slot_label=slot_label,
             created_at=now_naive,
             commit=(idempotency_key is None),
         )
@@ -315,8 +403,8 @@ class DashboardService:
                 route=CHECKIN_IDEMPOTENCY_ROUTE,
                 key=idempotency_key,
                 request_hash=request_hash,
-                response_json=json.dumps({"checkin_id": checkin.id, "status_code": 200}),
-                status_code=200,
+                response_json=json.dumps({"checkin_id": checkin.id, "status_code": 201}),
+                status_code=201,
                 created_at=now_naive,
                 expires_at=now_naive + timedelta(hours=IDEMPOTENCY_TTL_HOURS),
             )
