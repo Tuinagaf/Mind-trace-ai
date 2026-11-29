@@ -435,6 +435,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/auth/account"): (True, {"confirm": "XÓA TÀI KHOẢN"}),
         ("GET", "/api/v1/me/export"): (True, None),
         ("GET", "/api/v1/professionals/me/clients/{user_id}/summary"): (True, None),
+        ("GET", "/api/v1/professionals/me/clients/{user_id}"): (True, None),
+        ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/notes"): (
+            True,
+            {"summary_shareable": "Tom tat"},
+        ),
+        ("GET", "/api/v1/professionals/me/appointments/{appointment_id}/notes"): (True, None),
+        ("GET", "/api/v1/professionals/me/stats"): (True, None),
         ("GET", "/api/v1/professionals/me/profile"): (True, None),
         ("GET", "/api/v1/professionals/me/appointments"): (True, None),
         ("PATCH", "/api/v1/professionals/me/appointments/{appointment_id}"): (True, {"status": "confirmed"}),
@@ -598,6 +605,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             res = client.request(method, url, headers=req_headers, json=payload)
         if raw_path in {
             "/api/v1/professionals/me/clients/{user_id}/summary",
+            "/api/v1/professionals/me/clients/{user_id}",
+            "/api/v1/professionals/me/appointments/{appointment_id}/notes",
+            "/api/v1/professionals/me/stats",
             "/api/v1/professionals/me/profile",
             "/api/v1/professionals/me/appointments",
             "/api/v1/professionals/me/appointments/{appointment_id}",
