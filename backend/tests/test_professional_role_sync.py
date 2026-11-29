@@ -111,6 +111,10 @@ def test_approve_grants_professional_role_and_reject_or_unverify_demotes_to_user
             "specializations": ["Lo âu"],
             "license_number": "LIC-SYNC-001",
             "issuing_authority": "Sở Y Tế",
+            "specialization_text": "Tâm lý lâm sàng",
+            "education": "Thạc sĩ Tâm lý học",
+            "experience_years": 4,
+            "introduction": "Giới thiệu chuyên môn đồng hành tâm lý.",
         },
     )
     assert res_reg.status_code == 201

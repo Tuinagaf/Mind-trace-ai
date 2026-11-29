@@ -456,8 +456,16 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
                 "specializations": ["Lo âu"],
                 "license_number": "LIC-ENV-1",
                 "issuing_authority": "Sở Y Tế",
+                "specialization_text": "Tâm lý lâm sàng",
+                "education": "Thạc sĩ Tâm lý",
+                "experience_years": 5,
+                "introduction": "Giới thiệu chuyên môn kiểm thử.",
             },
         ),
+        ("POST", "/api/v1/professionals/me/evidence"): (True, None),
+        ("POST", "/api/v1/professionals/me/cancel"): (True, None),
+        ("GET", "/api/v1/professionals/me/application"): (True, None),
+        ("GET", "/api/v1/admin/experts/{expert_id}/evidence"): (True, None),
         ("GET", "/api/v1/admin/me/roles"): (True, None),
         ("GET", "/api/v1/admin/audit-logs"): (True, None),
         ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
@@ -579,6 +587,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
                 headers=req_headers,
                 files={"file": ("ok.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "image/png")},
             )
+        elif method == "POST" and raw_path == "/api/v1/professionals/me/evidence":
+            res = client.request(
+                method,
+                url,
+                headers=req_headers,
+                files={"file": ("doc.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")},
+            )
         else:
             res = client.request(method, url, headers=req_headers, json=payload)
         if raw_path in {
@@ -595,6 +610,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appointments/{appointment_id}/cancel",
             "/api/v1/admin/audit-logs",
             "/api/v1/admin/experts/{expert_id}/review",
+            "/api/v1/admin/experts/{expert_id}/evidence",
             "/api/v1/admin/knowledge/{slug}/publish",
             "/api/v1/admin/reports",
             "/api/v1/admin/reports/{report_id}/resolve",
@@ -612,6 +628,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/notifications/{notification_id}/read",
             "/api/v1/notifications/{notification_id}",
             "/api/v1/professionals/register",
+            "/api/v1/professionals/me/evidence",
+            "/api/v1/professionals/me/cancel",
+            "/api/v1/professionals/me/application",
             "/api/v1/professionals/me/appeal",
             "/api/v1/chat/screening/sessions/{session_id}/answer",
             "/api/v1/chat/screening/sessions/{session_id}/result",

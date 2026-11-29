@@ -43,6 +43,11 @@ def _valid_payload():
         "specializations": ["Lo âu", "Căng thẳng"],
         "license_number": "LIC-PRIVATE-888999",
         "issuing_authority": "Sở Y Tế TP.HCM",
+        "specialization_text": "Tâm lý lâm sàng",
+        "education": "Thạc sĩ Tâm lý học",
+        "experience_years": 5,
+        "workplace": "Phòng khám Tâm lý",
+        "introduction": "Giới thiệu chuyên môn tham vấn cá nhân.",
     }
 
 

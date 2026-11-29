@@ -120,6 +120,7 @@ def review_expert_verification(
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
         .first()
     )
     if ver is not None and ver.verification_status != "pending":
@@ -175,6 +176,65 @@ def review_expert_verification(
             "status": ver.verification_status,
             "reviewed_at": ver.reviewed_at.isoformat() if ver.reviewed_at else None,
         }
+    )
+
+
+@router.get("/experts/{expert_id}/evidence")
+def get_expert_evidence_file(
+    expert_id: str,
+    reviewer: User = Depends(require_role("expert_reviewer", "ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Admin (expert_reviewer hoặc ops_admin) xem tệp minh chứng hồ sơ chuyên gia; ghi audit không chứa đường dẫn."""
+    from pathlib import Path
+    from fastapi.responses import Response
+    from app.core.config import settings
+
+    pro = db.query(Professional).filter(Professional.id == expert_id).first()
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
+        .first()
+    )
+    if not ver or not ver.evidence_path:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy tệp minh chứng.",
+        )
+
+    evidence_dir = Path(settings.EXPERT_EVIDENCE_DIR).resolve()
+    file_path = (evidence_dir / Path(ver.evidence_path).name).resolve()
+    if not file_path.is_file() or not str(file_path).startswith(str(evidence_dir)):
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy tệp minh chứng.",
+        )
+
+    used_role = "expert_reviewer" if has_role(db, reviewer.id, "expert_reviewer") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=reviewer.id,
+            action="expert_evidence_view",
+            target_user_id=pro.user_id,
+            role=used_role,
+            detail=validate_audit_detail({"source": "service", "role": used_role}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+
+    return Response(
+        content=file_path.read_bytes(),
+        media_type=ver.evidence_mime or "application/octet-stream",
     )
 
 
@@ -514,6 +574,7 @@ def suspend_expert(
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
         .first()
     )
     if ver is not None and ver.verification_status == "suspended":
@@ -588,6 +649,7 @@ def decide_expert_appeal(
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
         .first()
     )
     now = utc_now()

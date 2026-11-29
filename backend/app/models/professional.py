@@ -13,7 +13,11 @@ class Professional(Base):
     bio = Column(Text, nullable=False)
     hourly_rate = Column(String(100), nullable=False)
     specializations_json = Column(Text, nullable=False)
+    specialization_text = Column(String(255), nullable=True)
+    education = Column(String(255), nullable=True)
     experience_years = Column(Integer, default=5)
+    workplace = Column(String(255), nullable=True)
+    introduction = Column(Text, nullable=True)
     rating = Column(Float, default=5.0)
     reviews_count = Column(Integer, default=0)
     is_verified = Column(Boolean, default=False)
@@ -28,12 +32,19 @@ class Professional(Base):
 
 class ProfessionalVerification(Base):
     __tablename__ = "professional_verifications"
+    __table_args__ = (
+        Index("ix_prof_verifications_pro_created", "professional_id", "created_at"),
+    )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
-    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False, unique=True)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
     license_number = Column(String(100), nullable=False)
     issuing_authority = Column(String(255), nullable=False)
-    verification_status = Column(String(50), default="pending")
+    verification_status = Column(String(50), default="pending")  # pending, approved, rejected, cancelled, suspended
+    evidence_path = Column(String(255), nullable=True)
+    evidence_mime = Column(String(20), nullable=True)
+    submitted_at = Column(DateTime(timezone=True), nullable=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
     review_reason = Column(Text, nullable=True)
     reviewed_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     reviewed_at = Column(DateTime(timezone=True), nullable=True)
