@@ -1,20 +1,43 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Shield, Lock, Download, Trash2, CheckCircle2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { Input } from "@/components/ui/Input";
-import { apiClient } from "@/lib/apiClient";
+import { LoadingSkeleton } from "@/components/ui/EmptyState";
+import { apiClient, ApiError } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../../shared/copy/vi";
+
+interface ConsentSettingItem {
+  key: string;
+  granted: boolean;
+  granted_at: string | null;
+  revoked_at: string | null;
+  version: string;
+}
+
+interface ConsentsApiResponse {
+  items?: ConsentSettingItem[];
+}
+
+const DEFAULT_CONSENT_KEYS = [
+  "personal_mood_view",
+  "ai_deep_questions",
+  "anonymous_analytics",
+  "community_profile_public",
+] as const;
 
 export default function SettingsPage() {
   const router = useRouter();
-  const [dataConsent, setDataConsent] = useState(true);
-  const [analyticsConsent, setAnalyticsConsent] = useState(true);
-  const [anonymizeCommunity, setAnonymizeCommunity] = useState(true);
+  const s = COPY_VI.settings;
+
+  const [consentItems, setConsentItems] = useState<ConsentSettingItem[]>([]);
+  const [loadingConsents, setLoadingConsents] = useState(true);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [consentError, setConsentError] = useState<string | null>(null);
 
   const [showExportConfirm, setShowExportConfirm] = useState(false);
   const [exportPiiConfirmed, setExportPiiConfirmed] = useState(false);
@@ -25,7 +48,89 @@ export default function SettingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const s = COPY_VI.settings;
+  const loadConsents = useCallback(async () => {
+    setLoadingConsents(true);
+    setConsentError(null);
+    try {
+      const data = await apiClient.get<ConsentsApiResponse>("/me/consents");
+      if (Array.isArray(data?.items) && data.items.length > 0) {
+        setConsentItems(data.items);
+      } else {
+        setConsentItems(
+          DEFAULT_CONSENT_KEYS.map((key) => ({
+            key,
+            granted: false,
+            granted_at: null,
+            revoked_at: null,
+            version: "2026-11-29",
+          }))
+        );
+      }
+    } catch (err) {
+      setConsentError(err instanceof ApiError ? err.message : s.consentLoadError);
+      setConsentItems(
+        DEFAULT_CONSENT_KEYS.map((key) => ({
+          key,
+          granted: false,
+          granted_at: null,
+          revoked_at: null,
+          version: "2026-11-29",
+        }))
+      );
+    } finally {
+      setLoadingConsents(false);
+    }
+  }, [s.consentLoadError]);
+
+  useEffect(() => {
+    void loadConsents();
+  }, [loadConsents]);
+
+  const handleToggleConsent = async (key: string, nextGranted: boolean) => {
+    if (savingKey) return;
+    setSavingKey(key);
+    setConsentError(null);
+    try {
+      const updated = await apiClient.put<ConsentSettingItem>(
+        `/me/consents/${encodeURIComponent(key)}`,
+        { granted: nextGranted }
+      );
+      setConsentItems((prev) =>
+        prev.map((item) => (item.key === key ? { ...item, ...updated } : item))
+      );
+    } catch (err) {
+      setConsentError(err instanceof ApiError ? err.message : s.consentSaveError);
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  const getItemCopy = (key: string) => {
+    const known = s.consentItems as Record<
+      string,
+      { title?: string; benefit: string; offConsequence: string }
+    >;
+    if (known[key]) {
+      return {
+        title: known[key].title || key,
+        benefit: known[key].benefit,
+        offConsequence: known[key].offConsequence,
+      };
+    }
+    if (key.startsWith("share_with_expert_")) {
+      const proId = key.slice("share_with_expert_".length);
+      return {
+        title: `${s.consentExpertPrefix} (#${proId.slice(0, 6)})`,
+        benefit: s.consentItems.share_with_expert_default.benefit,
+        offConsequence: s.consentItems.share_with_expert_default.offConsequence,
+      };
+    }
+    return {
+      title: key,
+      benefit: s.dataConsentDesc,
+      offConsequence: s.consentOffConsequencePrefix,
+    };
+  };
 
   const handleExportData = async () => {
     if (!exportPiiConfirmed) return;
@@ -72,53 +177,77 @@ export default function SettingsPage() {
         <p className="text-xs text-ink-muted mt-1">{s.subtitle}</p>
       </div>
 
-      {/* Privacy & Consent Section */}
-      <Card className="p-6 space-y-5">
-        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
-          <Shield className="w-4 h-4 text-primary" />
-          {s.consentTitle}
-        </h3>
-
-        <div className="space-y-4">
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
-            <div>
-              <p className="text-xs font-semibold text-ink">{s.dataConsentLabel}</p>
-              <p className="text-[11px] text-ink-muted">{s.dataConsentDesc}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={dataConsent}
-              onChange={(e) => setDataConsent(e.target.checked)}
-              className="accent-primary w-4 h-4"
-            />
-          </div>
-
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
-            <div>
-              <p className="text-xs font-semibold text-ink">{s.anonymizeLabel}</p>
-              <p className="text-[11px] text-ink-muted">{s.anonymizeDesc}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={anonymizeCommunity}
-              onChange={(e) => setAnonymizeCommunity(e.target.checked)}
-              className="accent-primary w-4 h-4"
-            />
-          </div>
-
-          <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-muted border border-[var(--border-strong)]">
-            <div>
-              <p className="text-xs font-semibold text-ink">{s.analyticsLabel}</p>
-              <p className="text-[11px] text-ink-muted">{s.analyticsDesc}</p>
-            </div>
-            <input
-              type="checkbox"
-              checked={analyticsConsent}
-              onChange={(e) => setAnalyticsConsent(e.target.checked)}
-              className="accent-primary w-4 h-4"
-            />
-          </div>
+      {/* Granular Privacy & Consent v2 Section */}
+      <Card className="p-6 space-y-4">
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+            <Shield className="w-4 h-4 text-primary" />
+            {s.consentTitle}
+          </h3>
+          <p className="text-xs text-ink-muted">{s.consentV2Intro}</p>
         </div>
+
+        {consentError && <Alert variant="warning">{consentError}</Alert>}
+
+        {loadingConsents ? (
+          <LoadingSkeleton lines={4} />
+        ) : (
+          <div className="space-y-3">
+            {consentItems.map((item) => {
+              const info = getItemCopy(item.key);
+              const isBusy = savingKey === item.key;
+              return (
+                <div
+                  key={item.key}
+                  className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 p-4 rounded-xl bg-surface-muted border border-[var(--border-strong)]"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-bold text-ink">{info.title}</p>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          item.granted
+                            ? "border-primary text-primary bg-surface"
+                            : "border-border text-ink-muted bg-canvas"
+                        }`}
+                      >
+                        {item.granted ? s.consentStatusOn : s.consentStatusOff}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-ink leading-relaxed">
+                      <span className="font-semibold">{s.consentBenefitPrefix}</span> {info.benefit}
+                    </p>
+                    <p className="text-[11px] text-ink-muted leading-relaxed">
+                      <span className="font-semibold">{s.consentOffConsequencePrefix}</span>{" "}
+                      {info.offConsequence}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={item.granted}
+                    aria-label={info.title}
+                    data-testid={`consent-switch-${item.key}`}
+                    disabled={isBusy}
+                    onClick={() => void handleToggleConsent(item.key, !item.granted)}
+                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 ${
+                      item.granted
+                        ? "bg-primary border-primary"
+                        : "bg-canvas border-border"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-surface border border-border transition-transform motion-reduce:transition-none ${
+                        item.granted ? "translate-x-6" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
 
       {/* Data Export & Deletion Controls */}

@@ -741,6 +741,41 @@ export const COPY_VI = {
     deleteConfirmPhrase: "XÓA TÀI KHOẢN",
     deleteConfirmButton: "Xác nhận xóa vĩnh viễn",
     cancelButton: "Hủy",
+    consentV2Intro:
+      "Mọi mục chia sẻ, thống kê ẩn danh hoặc AI nâng cao đều mặc định TẮT. Bạn có thể bật hoặc rút lại từng mục bất cứ lúc nào.",
+    consentStatusOn: "Đang bật",
+    consentStatusOff: "Đang tắt",
+    consentBenefitPrefix: "Lợi ích:",
+    consentOffConsequencePrefix: "Khi tắt:",
+    consentLoadError: "Không thể tải danh sách cài đặt quyền riêng tư lúc này.",
+    consentSaveError: "Không thể cập nhật cài đặt quyền riêng tư. Vui lòng thử lại.",
+    consentExpertPrefix: "Chia sẻ tóm tắt với chuyên gia",
+    consentItems: {
+      personal_mood_view: {
+        title: "Biểu đồ cảm xúc & Nhật ký cá nhân",
+        benefit: "Hiển thị xu hướng cảm xúc theo ngày và nhật ký riêng của chính bạn. Mục này tự động bật khi bạn bắt đầu dùng tính năng cảm xúc.",
+        offConsequence: "Biểu đồ tổng hợp cảm xúc cá nhân sẽ không tự kích hoạt cho tới khi bạn bật lại.",
+      },
+      ai_deep_questions: {
+        title: "Câu hỏi gợi mở sâu từ AI",
+        benefit: "Cho phép AI đặt thêm câu hỏi phản chiếu sâu hơn dựa trên ngữ cảnh tâm sự của bạn.",
+        offConsequence: "Tính năng câu hỏi gợi mở sâu từ AI bị khóa (chỉ giữ mức lắng nghe cơ bản).",
+      },
+      anonymous_analytics: {
+        title: "Thống kê sử dụng ẩn danh",
+        benefit: "Ghi nhận lượt mở ứng dụng bằng mã băm ẩn danh (không chứa email/tên/nội dung) giúp cải thiện độ ổn định hệ thống.",
+        offConsequence: "Hệ thống không ghi nhận bất kỳ sự kiện hoạt động nào từ tài khoản của bạn.",
+      },
+      community_profile_public: {
+        title: "Hiển thị tên hồ sơ trên Cộng đồng",
+        benefit: "Cho phép hiển thị tên công khai khi bạn chọn đăng bài không ẩn danh trong cộng đồng.",
+        offConsequence: "Hồ sơ của bạn luôn giữ chế độ riêng tư và mặc định ẩn danh trên cộng đồng.",
+      },
+      share_with_expert_default: {
+        benefit: "Cho phép chuyên gia cụ thể này xem bản tóm tắt theo phạm vi bạn đã xác nhận.",
+        offConsequence: "Chuyên gia không thể xem tóm tắt của bạn; quyền truy cập bị thu hồi ngay lập tức.",
+      },
+    },
   },
   professional: {
     pageTitle: "Cổng Chuyên gia",
