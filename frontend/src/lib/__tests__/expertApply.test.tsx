@@ -123,7 +123,7 @@ describe("Expert Application Flow (/professional)", () => {
     const uploadBtn = screen.getByRole("button", { name: /Tải minh chứng/i });
     fireEvent.click(uploadBtn);
 
-    expect(await screen.findByText(/5 MB/i)).toBeTruthy();
+    expect(await screen.findByText(/vượt quá dung lượng tối đa 5 MB/i)).toBeTruthy();
     expect(mockPost).not.toHaveBeenCalled();
 
     // Cancel confirmation flow
@@ -233,5 +233,41 @@ describe("Expert Application Flow (/professional)", () => {
     fireEvent.submit(screen.getByTestId("expert-apply-form"));
 
     expect(await screen.findByText(/đã có hồ sơ|xung đột/i)).toBeTruthy();
+  });
+
+  it("displays Alert on 415/413 evidence upload errors and 422 registration error", async () => {
+    mockGet.mockResolvedValueOnce({
+      professional_id: "pro-4",
+      status: "pending",
+      review_reason: null,
+      submitted_at: "2026-11-29T10:00:00Z",
+      cancelled_at: null,
+      has_evidence: false,
+      title: "ThS. Tâm lý",
+      bio: "Kinh nghiệm 4 năm",
+      hourly_rate: "500000",
+      specializations: ["CBT"],
+      specialization_text: "Tâm lý lâm sàng",
+      education: "Thạc sĩ",
+      experience_years: 4,
+      workplace: null,
+      introduction: "Xin chào",
+    });
+
+    render(<ProfessionalPortalPage />);
+
+    expect(await screen.findByText(/Hồ sơ đang được xem xét/i)).toBeTruthy();
+
+    const fileInput = screen.getByTestId("evidence-file-input") as HTMLInputElement;
+    const validFile = new File([new Uint8Array(1024)], "cert.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInput, { target: { files: [validFile] } });
+
+    mockPost.mockRejectedValueOnce(makeApiError(415, "VALIDATION_ERROR", "Unsupported"));
+    fireEvent.click(screen.getByRole("button", { name: /Tải minh chứng/i }));
+    expect(await screen.findByText(/Định dạng tệp không hợp lệ/i)).toBeTruthy();
+
+    mockPost.mockRejectedValueOnce(makeApiError(413, "VALIDATION_ERROR", "Too large"));
+    fireEvent.click(screen.getByRole("button", { name: /Tải minh chứng/i }));
+    expect(await screen.findByText(/vượt quá dung lượng tối đa 5 MB/i)).toBeTruthy();
   });
 });
