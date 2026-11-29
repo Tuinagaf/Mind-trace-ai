@@ -1,4 +1,4 @@
-from app.models.admin_role import AdminAuditLog, UserRole
+from app.models.admin_role import ActivityEvent, AdminAuditLog, UserRole
 from app.models.base import Base, generate_uuid, utc_now
 from app.models.knowledge import KnowledgeArticle
 from app.models.clinical import (
@@ -94,5 +94,6 @@ __all__ = [
     "AIGatewayAudit",
     "UserRole",
     "AdminAuditLog",
+    "ActivityEvent",
     "KnowledgeArticle",
 ]
