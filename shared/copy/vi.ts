@@ -534,6 +534,9 @@ export const COPY_VI = {
   profile: {
     pageTitle: "Hồ sơ Cá nhân",
     pageSubtitle: "Thông tin tài khoản và mục tiêu chăm sóc tinh thần.",
+    applyExpertTitle: "Bạn là chuyên gia tâm lý?",
+    applyExpertDesc: "Gửi hồ sơ thẩm định chứng chỉ để mở cổng nhận lịch và đồng hành cùng người dùng.",
+    applyExpertBtn: "Đăng ký trở thành chuyên gia",
   },
   appointments: {
     s1: "ThS. Tâm lý học Lê Thanh Hà",

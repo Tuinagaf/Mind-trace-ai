@@ -17,12 +17,81 @@ import {
 import type React from "react";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
+export type MenuRoleScope = "user" | "professional" | "admin";
+
+export type ExpertApplicationStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "cancelled"
+  | "suspended"
+  | null;
+
+export interface RoleNavContext {
+  adminRoles: string[];
+  expertApplicationStatus: ExpertApplicationStatus | undefined;
+  userRole?: string | null;
+}
+
 export interface MenuItem {
   name: string;
   href: string;
   icon: React.ElementType;
   section: string;
   badge?: string;
+  roleScope?: MenuRoleScope;
+}
+
+const ADMIN_ROLE_SET = new Set([
+  "ops_admin",
+  "moderator",
+  "content_editor",
+  "expert_reviewer",
+]);
+
+export function hasAdminRole(adminRoles: string[] | undefined | null): boolean {
+  if (!adminRoles || adminRoles.length === 0) return false;
+  return adminRoles.some((r) => ADMIN_ROLE_SET.has(r));
+}
+
+export function isApprovedProfessional(
+  expertApplicationStatus?: ExpertApplicationStatus,
+  userRole?: string | null
+): boolean {
+  if (expertApplicationStatus === "approved") return true;
+  if (
+    expertApplicationStatus === "pending" ||
+    expertApplicationStatus === "rejected" ||
+    expertApplicationStatus === "cancelled" ||
+    expertApplicationStatus === "suspended"
+  ) {
+    return false;
+  }
+  return (userRole || "").toLowerCase() === "professional";
+}
+
+export function canShowApplyExpertButton(
+  expertApplicationStatus?: ExpertApplicationStatus
+): boolean {
+  return (
+    !expertApplicationStatus ||
+    expertApplicationStatus === "cancelled" ||
+    expertApplicationStatus === "rejected"
+  );
+}
+
+export function filterMenuItemsByRole(
+  items: MenuItem[],
+  ctx: RoleNavContext
+): MenuItem[] {
+  const showPro = isApprovedProfessional(ctx.expertApplicationStatus, ctx.userRole);
+  const showAdmin = hasAdminRole(ctx.adminRoles);
+  return items.filter((item) => {
+    const scope = item.roleScope ?? "user";
+    if (scope === "professional") return showPro;
+    if (scope === "admin") return showAdmin;
+    return true;
+  });
 }
 
 export const MENU_ITEMS: MenuItem[] = [
@@ -35,7 +104,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { name: COPY_VI.nav.community, href: "/community", icon: Users, section: COPY_VI.nav.sectionCommunityExperts },
   { name: COPY_VI.nav.experts, href: "/experts", icon: UserCheck, section: COPY_VI.nav.sectionCommunityExperts },
   { name: COPY_VI.nav.appointments, href: "/appointments", icon: Calendar, section: COPY_VI.nav.sectionCommunityExperts },
-  { name: COPY_VI.nav.professional, href: "/professional", icon: HeartHandshake, section: COPY_VI.nav.sectionCommunityExperts },
+  { name: COPY_VI.nav.professional, href: "/professional", icon: HeartHandshake, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
   { name: COPY_VI.nav.tarot, href: "/tarot", icon: Layers, section: COPY_VI.nav.sectionExploreAccount },
   { name: COPY_VI.nav.numerology, href: "/numerology", icon: Compass, section: COPY_VI.nav.sectionExploreAccount },
   { name: COPY_VI.nav.profile, href: "/profile", icon: User, section: COPY_VI.nav.sectionExploreAccount },

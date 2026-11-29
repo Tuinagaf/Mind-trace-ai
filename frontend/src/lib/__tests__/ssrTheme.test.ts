@@ -20,4 +20,13 @@ describe("SSR theme attribute from mt_theme cookie", () => {
     expect(switcherSrc).not.toContain('useState<"light" | "dark">("light")');
     expect(switcherSrc).toContain("mt_theme=");
   });
+
+  it("exports parseThemeCookie helper that parses mt_theme consistently for SSR and client", async () => {
+    const mod = await import("../../components/ui/ThemeSwitcher");
+    expect(typeof mod.parseThemeCookie).toBe("function");
+    expect(mod.parseThemeCookie("foo=1; mt_theme=dark; bar=2")).toBe("dark");
+    expect(mod.parseThemeCookie("mt_theme=light")).toBe("light");
+    expect(mod.parseThemeCookie("")).toBe("light");
+    expect(mod.parseThemeCookie(undefined)).toBe("light");
+  });
 });

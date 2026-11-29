@@ -9,6 +9,10 @@ import {
   setInMemoryAccessToken,
 } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
+import {
+  canShowApplyExpertButton,
+  type ExpertApplicationStatus,
+} from "@/components/layout/menuItems";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -23,6 +27,9 @@ interface AuthContextType {
   status: AuthStatus;
   isAuthenticated: boolean;
   isLoading: boolean;
+  adminRoles: string[];
+  expertApplicationStatus: ExpertApplicationStatus;
+  canApplyAsExpert: boolean;
   login: (email: string, password: string) => Promise<AuthActionResult>;
   register: (email: string, fullName: string, password: string) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
@@ -48,12 +55,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [adminRoles, setAdminRoles] = useState<string[]>([]);
+  const [expertApplicationStatus, setExpertApplicationStatus] =
+    useState<ExpertApplicationStatus>(null);
 
   useEffect(() => {
     const handleForcedLogout = () => {
       setInMemoryAccessToken(null);
       setUser(null);
       setAccessToken(null);
+      setAdminRoles([]);
+      setExpertApplicationStatus(null);
       setStatus("unauthenticated");
     };
     window.addEventListener(AUTH_LOGOUT_EVENT, handleForcedLogout);
@@ -106,6 +118,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (status !== "authenticated" || !accessToken) {
+      setAdminRoles([]);
+      setExpertApplicationStatus(null);
+      return () => {
+        active = false;
+      };
+    }
+
+    async function fetchRoleAndApplication() {
+      const [rolesRes, appRes] = await Promise.allSettled([
+        apiClient.get<Array<{ role: string }>>("/admin/me/roles", { accessToken }),
+        apiClient.get<{ status?: ExpertApplicationStatus }>("/professionals/me/application", {
+          accessToken,
+        }),
+      ]);
+      if (!active) return;
+
+      if (rolesRes.status === "fulfilled" && Array.isArray(rolesRes.value)) {
+        setAdminRoles(rolesRes.value.map((item) => item.role).filter(Boolean));
+      } else {
+        setAdminRoles([]);
+      }
+
+      if (appRes.status === "fulfilled" && appRes.value && appRes.value.status) {
+        setExpertApplicationStatus(appRes.value.status);
+      } else {
+        setExpertApplicationStatus(null);
+      }
+    }
+
+    fetchRoleAndApplication();
+    return () => {
+      active = false;
+    };
+  }, [status, accessToken]);
 
   const login = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
     setIsSubmitting(true);
@@ -160,6 +210,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setInMemoryAccessToken(null);
       setUser(null);
       setAccessToken(null);
+      setAdminRoles([]);
+      setExpertApplicationStatus(null);
       setStatus("unauthenticated");
     }
   }, [accessToken]);
@@ -176,6 +228,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         status,
         isAuthenticated: status === "authenticated",
         isLoading: status === "loading" || isSubmitting,
+        adminRoles,
+        expertApplicationStatus,
+        canApplyAsExpert: canShowApplyExpertButton(expertApplicationStatus),
         login,
         register,
         logout,

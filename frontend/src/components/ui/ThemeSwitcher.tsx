@@ -4,11 +4,16 @@ import React, { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
-function readThemeFromCookie(): "light" | "dark" {
-  if (typeof document === "undefined") return "light";
-  const match = document.cookie.split(";").find((c) => c.trim().startsWith("mt_theme="));
+export function parseThemeCookie(cookieHeader?: string): "light" | "dark" {
+  if (!cookieHeader) return "light";
+  const match = cookieHeader.split(";").find((c) => c.trim().startsWith("mt_theme="));
   const saved = match?.split("=")[1]?.trim();
   return saved === "dark" ? "dark" : "light";
+}
+
+function readThemeFromCookie(): "light" | "dark" {
+  if (typeof document === "undefined") return "light";
+  return parseThemeCookie(document.cookie);
 }
 
 export function ThemeSwitcher() {
