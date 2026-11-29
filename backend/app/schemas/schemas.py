@@ -162,6 +162,7 @@ class EmotionCheckinOut(BaseModel):
     mood_label: str
     energy_level: int
     stress_level: Optional[int] = None
+    slot_label: str = "other"
     note: Optional[str] = None
     created_at: datetime
 
