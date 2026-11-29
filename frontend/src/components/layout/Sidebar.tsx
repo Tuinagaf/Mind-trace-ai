@@ -6,18 +6,23 @@ import { usePathname } from "next/navigation";
 import { LogOut, Sparkles } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
-import { filterMenuItemsByRole, MENU_ITEMS } from "@/components/layout/menuItems";
+import { filterMenuItemsByRole, getMenuItemsForSpace, MENU_ITEMS } from "@/components/layout/menuItems";
+import { useSpace } from "@/components/layout/SpaceContext";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function Sidebar() {
   const pathname = usePathname();
   const { user, adminRoles, expertApplicationStatus, logout } = useAuth();
+  const { activeSpace } = useSpace();
 
-  const visibleItems = filterMenuItemsByRole(MENU_ITEMS, {
+  const roleCtx = {
     adminRoles,
     expertApplicationStatus,
     userRole: user?.role,
-  });
+  };
+  const roleAllowedItems = filterMenuItemsByRole(MENU_ITEMS, roleCtx);
+  const visibleItems = getMenuItemsForSpace(activeSpace, roleCtx, roleAllowedItems);
 
   const sectionOrder = [
     COPY_VI.nav.sectionOverview,
@@ -38,50 +43,58 @@ export function Sidebar() {
 
       {/* Navigation Sections */}
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
-        {sectionOrder.map((sectionTitle) => {
-          const items = visibleItems.filter((item) => item.section === sectionTitle);
-          if (items.length === 0) return null;
-          return (
-            <div key={sectionTitle} className="space-y-1">
-              <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">
-                {sectionTitle}
-              </p>
-              <div className="space-y-0.5">
-                {items.map((item) => {
-                  const isActive = pathname === item.href;
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all group",
-                        isActive
-                          ? "bg-surface-muted text-ink border border-primary"
-                          : "text-ink-muted hover:bg-surface-muted hover:text-ink"
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <Icon
-                          className={cn(
-                            "w-4 h-4 transition-colors",
-                            isActive ? "text-primary" : "text-ink-muted group-hover:text-ink"
-                          )}
-                        />
-                        <span>{item.name}</span>
-                      </div>
-                      {item.badge && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-primary text-white">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
+        {visibleItems.length === 0 ? (
+          <EmptyState
+            title={COPY_VI.space.inDevelopmentTitle}
+            description={COPY_VI.space.inDevelopmentDesc}
+            className="p-4"
+          />
+        ) : (
+          sectionOrder.map((sectionTitle) => {
+            const items = visibleItems.filter((item) => item.section === sectionTitle);
+            if (items.length === 0) return null;
+            return (
+              <div key={sectionTitle} className="space-y-1">
+                <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">
+                  {sectionTitle}
+                </p>
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    const isActive = pathname === item.href;
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={cn(
+                          "flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all motion-reduce:transition-none group",
+                          isActive
+                            ? "bg-surface-muted text-ink border border-primary"
+                            : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                        )}
+                      >
+                        <div className="flex items-center gap-3">
+                          <Icon
+                            className={cn(
+                              "w-4 h-4 transition-colors motion-reduce:transition-none",
+                              isActive ? "text-primary" : "text-ink-muted group-hover:text-ink"
+                            )}
+                          />
+                          <span>{item.name}</span>
+                        </div>
+                        {item.badge && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-primary text-white">
+                            {item.badge}
+                          </span>
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
 
       {/* User Profile Footer */}
