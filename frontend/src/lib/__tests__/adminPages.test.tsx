@@ -159,7 +159,8 @@ describe("Admin Dashboard & Moderation Pages (/admin)", () => {
     render(<AdminPage />);
 
     expect(await screen.findByTestId("admin-overview-section")).toBeTruthy();
-    expect(await screen.findByText("42")).toBeTruthy();
+    const totalUserNodes = await screen.findAllByText("42");
+    expect(totalUserNodes.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("120")).toBeTruthy();
 
     // Small-cell suppressed shows "Chưa đủ dữ liệu"
@@ -205,7 +206,7 @@ describe("Admin Dashboard & Moderation Pages (/admin)", () => {
 
     render(<AdminPage />);
 
-    expect(await screen.findByText(/rep-1/i)).toBeTruthy();
+    expect(await screen.findByText(/\brep-1\b/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Tải thêm/i })).toBeTruthy();
 
     mockPost.mockResolvedValueOnce({ id: "rep-1", status: "resolved", action: "hide_post" });
