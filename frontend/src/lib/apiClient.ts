@@ -385,9 +385,10 @@ export class ApiClient {
     const url = buildUrl(path);
     const headers = this.buildHeaders({ ...options, method: "GET" }) as Record<string, string>;
     delete headers["Content-Type"];
+    const { body: _ignoredBody, accessToken: _t, idempotencyKey: _k, _isRetry: _r, ...fetchOpts } = options;
 
     const response = await fetch(url, {
-      ...options,
+      ...fetchOpts,
       method: "GET",
       credentials: "include",
       headers,
