@@ -209,3 +209,64 @@ export function getScreeningSessionResult(sessionId: string): Promise<ScreeningS
     `/chat/screening/sessions/${encodeURIComponent(sessionId)}/result`
   );
 }
+
+export interface ConsentSettingSummary {
+  key: string;
+  granted: boolean;
+}
+
+export interface MyConsentsResponse {
+  items?: ConsentSettingSummary[];
+}
+
+export interface DeepQuestionStartResponse {
+  session_id: string;
+  round: number;
+  max_rounds: number;
+  disclaimer?: string;
+  question: ScreeningQuestion;
+}
+
+export interface DeepQuestionResult {
+  session_id: string;
+  level_code: "low" | "moderate" | "elevated" | string;
+  referral_recommended: boolean;
+  message: string;
+  disclaimer: string;
+  rounds_completed: number;
+  suggested_professionals?: SuggestedProfessional[];
+}
+
+export interface DeepQuestionAnswerResponse {
+  completed: boolean;
+  session_id: string;
+  round: number;
+  max_rounds: number;
+  disclaimer?: string;
+  question?: ScreeningQuestion | null;
+  result?: DeepQuestionResult;
+}
+
+export function getMyConsents(): Promise<MyConsentsResponse> {
+  return apiClient.get<MyConsentsResponse>("/me/consents");
+}
+
+export function startDeepQuestions(statement: string): Promise<DeepQuestionStartResponse> {
+  return apiClient.post<DeepQuestionStartResponse>("/chat/deep-questions/start", { statement });
+}
+
+export function answerDeepQuestion(
+  sessionId: string,
+  optionCode: string
+): Promise<DeepQuestionAnswerResponse> {
+  return apiClient.post<DeepQuestionAnswerResponse>(
+    `/chat/deep-questions/${encodeURIComponent(sessionId)}/answer`,
+    { option_code: optionCode }
+  );
+}
+
+export function getDeepQuestionsResult(sessionId: string): Promise<DeepQuestionResult> {
+  return apiClient.get<DeepQuestionResult>(
+    `/chat/deep-questions/${encodeURIComponent(sessionId)}/result`
+  );
+}

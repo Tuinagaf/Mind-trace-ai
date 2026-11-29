@@ -5,6 +5,7 @@ import { ApiError } from "@/lib/apiClient";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import { DailyMoodPoint, getDailyMoodRange } from "./companionApi";
+import { DeepQuestionsSection } from "./DeepQuestionsSection";
 
 function toIsoDate(d: Date): string {
   const y = d.getFullYear();
@@ -278,6 +279,8 @@ export function MoodChartPanel() {
           </div>
         )}
       </div>
+
+      <DeepQuestionsSection />
 
       <p className="text-[11px] text-ink-muted">{copy.nonDiagnosisNote}</p>
     </div>
