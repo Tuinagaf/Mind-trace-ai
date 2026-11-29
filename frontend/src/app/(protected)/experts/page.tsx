@@ -1,267 +1,456 @@
 "use client";
 
-import { Card } from "@/components/ui/Card";
-import { COPY_VI } from "../../../../../shared/copy/vi";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Calendar, Clock, UserCheck, X } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { ApiError } from "@/lib/apiClient";
 import {
-  UserCheck,
-  Star,
-  Calendar,
-  Clock,
-  ShieldCheck,
-  Video,
-  Phone,
-  MessageCircle,
-  Filter,
-  CheckCircle2,
-  X,
-  AlertCircle
-} from "lucide-react";
-import { Professional, Appointment } from "@/types";
+  areSlotsConsecutive,
+  bookAppointment,
+  computeBookingSummary,
+  formatDateTimeVi,
+  formatVnd,
+  listExperts,
+  MAX_CONSECUTIVE_SLOTS,
+  type AppointmentFormat,
+  type ExpertDirectoryItem,
+} from "@/lib/appointmentsApi";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function ExpertsPage() {
-  const [professionals] = useState<Professional[]>([]);
-  const [selectedPro, setSelectedPro] = useState<Professional | null>(null);
-  const [bookingTime, setBookingTime] = useState("");
-  const [bookingFormat, setBookingFormat] = useState<"online_video" | "voice_call" | "chat">("online_video");
-  const [notes, setNotes] = useState("");
+  const router = useRouter();
+  const [experts, setExperts] = useState<ExpertDirectoryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [topic, setTopic] = useState("");
+  const [formatFilter, setFormatFilter] = useState<string>("");
+  const [sort, setSort] = useState<"fit" | "price">("fit");
+
+  const [selectedExpert, setSelectedExpert] = useState<ExpertDirectoryItem | null>(null);
+  const [bookingFormat, setBookingFormat] = useState<AppointmentFormat>("online");
+  const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [reasonTopic, setReasonTopic] = useState("");
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleOpenBooking = (pro: Professional) => {
-    setSelectedPro(pro);
-    setBookingTime(pro.availableSlots[0] || "");
-    setBookingSuccess(false);
-  };
+  const fetchExperts = useCallback(
+    async (opts?: { topic?: string; format?: string; sort?: "fit" | "price" }) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await listExperts({
+          topic: opts?.topic ?? topic,
+          format: opts?.format ?? formatFilter,
+          sort: opts?.sort ?? sort,
+        });
+        setExperts(data);
+      } catch {
+        setLoadError(COPY_VI.appointmentsFlow.loadExpertsError);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [topic, formatFilter, sort]
+  );
 
-  const handleConfirmBooking = (e: React.FormEvent) => {
+  useEffect(() => {
+    fetchExperts({ topic: "", format: "", sort: "fit" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function handleFilterSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setBookingSuccess(true);
-    setTimeout(() => {
-      setBookingSuccess(false);
-      setSelectedPro(null);
-    }, 2500);
-  };
+    fetchExperts({ topic, format: formatFilter, sort });
+  }
+
+  function handleOpenBooking(expert: ExpertDirectoryItem) {
+    setSelectedExpert(expert);
+    setBookingFormat(expert.formats.includes("online") ? "online" : "offline");
+    setSelectedSlotIds([]);
+    setReasonTopic("");
+    setBookingError(null);
+    setBookingSuccess(false);
+  }
+
+  function handleToggleSlot(slotId: string) {
+    setBookingError(null);
+    if (selectedSlotIds.includes(slotId)) {
+      setSelectedSlotIds((prev) => prev.filter((id) => id !== slotId));
+      return;
+    }
+    if (selectedSlotIds.length >= MAX_CONSECUTIVE_SLOTS) {
+      setBookingError(COPY_VI.appointmentsFlow.errorMaxSlots);
+      return;
+    }
+    setSelectedSlotIds((prev) => [...prev, slotId]);
+  }
+
+  const selectedSlots = useMemo(() => {
+    if (!selectedExpert) return [];
+    const byId = new Map(selectedExpert.open_slots.map((s) => [s.id, s]));
+    return selectedSlotIds
+      .map((id) => byId.get(id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+  }, [selectedExpert, selectedSlotIds]);
+
+  const bookingSummary = useMemo(() => {
+    if (!selectedExpert) return null;
+    return computeBookingSummary(selectedSlots, selectedExpert.hourly_rate_vnd);
+  }, [selectedExpert, selectedSlots]);
+
+  async function handleSubmitBooking(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setBookingError(null);
+
+    if (selectedSlots.length === 0) {
+      setBookingError(COPY_VI.appointmentsFlow.errorNoSlotSelected);
+      return;
+    }
+    if (selectedSlots.length > MAX_CONSECUTIVE_SLOTS) {
+      setBookingError(COPY_VI.appointmentsFlow.errorMaxSlots);
+      return;
+    }
+    if (!areSlotsConsecutive(selectedSlots)) {
+      setBookingError(COPY_VI.appointmentsFlow.errorNonConsecutive);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await bookAppointment({
+        slot_ids: selectedSlots.map((s) => s.id),
+        format: bookingFormat,
+        reason_topic: reasonTopic.trim() || undefined,
+      });
+      setBookingSuccess(true);
+      router.push("/appointments");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
+          setBookingError(COPY_VI.appointmentsFlow.errorSlotConflict);
+        } else if (err.status === 422) {
+          setBookingError(COPY_VI.appointmentsFlow.errorBookingValidation);
+        } else {
+          setBookingError(err.message || COPY_VI.appointmentsFlow.errorBookingGeneric);
+        }
+      } else {
+        setBookingError(COPY_VI.appointmentsFlow.errorBookingGeneric);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12">
-      {/* Header */}
-      <div className="border-b border-[var(--border-strong)] pb-4">
-        <div className="flex items-center gap-2 text-[var(--sage-800)] text-xs font-semibold mb-1">
-          <UserCheck className="w-4 h-4" />
-          <span>{COPY_VI.experts.s1}</span>
+    <div className="mx-auto max-w-5xl space-y-6 pb-12">
+      <header className="border-b border-strong pb-4">
+        <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-ink">
+          <UserCheck className="h-4 w-4 text-primary" />
+          <span>{COPY_VI.appointmentsFlow.searchPageEyebrow}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.experts.s2}</h1>
-        <p className="text-xs text-ink-muted mt-1">
-          
-          {COPY_VI.experts.s3}
-        </p>
-      </div>
+        <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.appointmentsFlow.searchPageTitle}</h1>
+        <p className="mt-1 text-xs text-ink-muted">{COPY_VI.appointmentsFlow.searchPageSubtitle}</p>
+      </header>
 
-      {/* Demonstration Banner */}
-      <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-accent/40 flex items-start gap-3">
-        <AlertCircle className="w-5 h-5 text-[var(--sage-800)] flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-[var(--sage-800)] leading-relaxed">
-          <p className="font-semibold text-[var(--sage-800)] mb-0.5">{COPY_VI.experts.s4}</p>
-          
-          {COPY_VI.experts.s5}
-        </div>
-      </div>
+      <Card className="p-4">
+        <form
+          onSubmit={handleFilterSubmit}
+          className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end"
+        >
+          <div className="space-y-1">
+            <label htmlFor="expert-filter-topic" className="block text-xs font-semibold text-ink">
+              {COPY_VI.appointmentsFlow.filterTopicLabel}
+            </label>
+            <input
+              id="expert-filter-topic"
+              type="text"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder={COPY_VI.appointmentsFlow.filterTopicPlaceholder}
+              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
 
-      {/* Directory Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {professionals.map((pro) => (
-          <div key={pro.id} className="astra-card p-6 flex flex-col justify-between space-y-4">
-            <div>
-              {/* Header with Avatar & Rating */}
-              <div className="flex items-start gap-3 mb-3">
-                <div className="w-14 h-14 rounded-2xl overflow-hidden border-2 border-primary/50 flex-shrink-0">
-                  <img src={pro.avatarUrl} alt={pro.fullName} className="w-full h-full object-cover" />
-                </div>
+          <div className="space-y-1">
+            <label htmlFor="expert-filter-format" className="block text-xs font-semibold text-ink">
+              {COPY_VI.appointmentsFlow.filterFormatLabel}
+            </label>
+            <select
+              id="expert-filter-format"
+              value={formatFilter}
+              onChange={(e) => setFormatFilter(e.target.value)}
+              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="">{COPY_VI.appointmentsFlow.filterFormatAll}</option>
+              <option value="online">{COPY_VI.appointmentsFlow.filterFormatOnline}</option>
+              <option value="offline">{COPY_VI.appointmentsFlow.filterFormatOffline}</option>
+            </select>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="expert-filter-sort" className="block text-xs font-semibold text-ink">
+              {COPY_VI.appointmentsFlow.filterSortLabel}
+            </label>
+            <select
+              id="expert-filter-sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value === "price" ? "price" : "fit")}
+              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="fit">{COPY_VI.appointmentsFlow.filterSortFit}</option>
+              <option value="price">{COPY_VI.appointmentsFlow.filterSortPrice}</option>
+            </select>
+          </div>
+
+          <Button type="submit" variant="primary" className="motion-reduce:transition-none">
+            {COPY_VI.appointmentsFlow.searchBtn}
+          </Button>
+        </form>
+      </Card>
+
+      {loadError && <Alert variant="warning">{loadError}</Alert>}
+
+      {loading ? (
+        <Card className="p-6">
+          <LoadingSkeleton lines={4} />
+        </Card>
+      ) : experts.length === 0 ? (
+        <EmptyState
+          title={COPY_VI.appointmentsFlow.emptyExpertsTitle}
+          description={COPY_VI.appointmentsFlow.emptyExpertsDesc}
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {experts.map((expert) => (
+            <Card key={expert.id} className="flex flex-col justify-between space-y-4 p-5">
+              <div className="space-y-3">
                 <div>
-                  <div className="flex items-center gap-1.5">
-                    <h3 className="text-sm font-bold text-ink">{pro.fullName}</h3>
-                    <ShieldCheck className="w-4 h-4 text-primary flex-shrink-0" />
-                  </div>
-                  <p className="text-[11px] text-ink-muted line-clamp-1">{pro.title}</p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="flex items-center text-xs text-[var(--sage-800)] font-bold">
-                      <Star className="w-3.5 h-3.5 fill-[#C98A6B] mr-0.5" />
-                      {pro.rating}
-                    </span>
-                    <span className="text-[10px] text-ink-muted">({pro.reviewsCount}  {COPY_VI.experts.s6}</span>
-                    <span className="text-[10px] text-primary">{pro.experienceYears}  {COPY_VI.experts.s7}</span>
-                  </div>
+                  <h2 className="text-base font-bold text-ink">{expert.title}</h2>
+                  <p className="text-xs text-ink-muted">
+                    {expert.experience_years} {COPY_VI.appointmentsFlow.experienceSuffix}
+                  </p>
                 </div>
-              </div>
 
-              {/* Bio summary */}
-              <p className="text-xs text-ink-muted line-clamp-3 leading-relaxed mb-3">
-                {pro.bio}
-              </p>
+                {expert.bio && (
+                  <p className="line-clamp-3 text-xs leading-relaxed text-ink-muted">{expert.bio}</p>
+                )}
 
-              {/* Specializations */}
-              <div className="space-y-1.5 mb-3">
-                <span className="text-[10px] text-ink-muted font-semibold block">{COPY_VI.experts.s8}</span>
-                <div className="flex flex-wrap gap-1">
-                  {pro.specializations.map((spec, idx) => (
-                    <span key={idx} className="text-[10px] px-2 py-0.5 rounded-md bg-surface-muted text-ink border border-[var(--border-strong)]">
+                <div className="flex flex-wrap gap-1.5">
+                  {expert.specializations.map((spec) => (
+                    <span
+                      key={spec}
+                      className="rounded-md border border-strong bg-surface-muted px-2 py-0.5 text-xs text-ink"
+                    >
                       {spec}
                     </span>
                   ))}
                 </div>
+
+                <div className="space-y-1 text-xs text-ink">
+                  <p>
+                    <span className="text-ink-muted">{COPY_VI.appointmentsFlow.formatsLabel} </span>
+                    {expert.formats
+                      .map((f) =>
+                        f === "online"
+                          ? COPY_VI.appointmentsFlow.formatOnline
+                          : COPY_VI.appointmentsFlow.formatOffline
+                      )
+                      .join(" • ")}
+                  </p>
+                  <p className="font-semibold">
+                    <span className="font-normal text-ink-muted">
+                      {COPY_VI.appointmentsFlow.hourlyRateLabel}{" "}
+                    </span>
+                    {expert.hourly_rate_vnd > 0
+                      ? formatVnd(expert.hourly_rate_vnd)
+                      : expert.hourly_rate}
+                  </p>
+                  <p className="text-ink-muted">
+                    {COPY_VI.appointmentsFlow.openSlotsLabel}{" "}
+                    {expert.open_slots.length > 0
+                      ? `${expert.open_slots.length} ${COPY_VI.appointmentsFlow.openSlotsCountSuffix}`
+                      : COPY_VI.appointmentsFlow.noOpenSlots}
+                  </p>
+                </div>
               </div>
 
-              {/* Credentials preview */}
-              <div className="p-2.5 rounded-xl bg-surface-muted border border-[var(--border-strong)] text-[10px] text-ink-muted space-y-1 mb-2">
-                {pro.credentials.slice(0, 2).map((c, idx) => (
-                  <p key={idx} className="truncate">• {c}</p>
-                ))}
-              </div>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={expert.open_slots.length === 0}
+                onClick={() => handleOpenBooking(expert)}
+                className="w-full motion-reduce:transition-none"
+              >
+                <Calendar className="h-4 w-4" />
+                <span>{COPY_VI.appointmentsFlow.chooseScheduleBtn}</span>
+              </Button>
+            </Card>
+          ))}
+        </div>
+      )}
 
-              <div className="text-xs font-semibold text-[var(--sage-800)]">
-                {pro.hourlyRate}
-              </div>
-            </div>
-
+      {selectedExpert && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={COPY_VI.appointmentsFlow.bookingModalEyebrow}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+        >
+          <Card className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto p-6">
             <button
-              onClick={() => handleOpenBooking(pro)}
-              className="w-full py-2.5 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-semibold flex items-center justify-center gap-2"
+              type="button"
+              aria-label={COPY_VI.appointmentsFlow.bookingCancelBtn}
+              onClick={() => setSelectedExpert(null)}
+              className="absolute right-4 top-4 text-ink-muted hover:text-ink"
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>{COPY_VI.experts.s9}</span>
-            </button>
-          </div>
-        ))}
-      </div>
-
-      {/* Booking Modal */}
-      {selectedPro && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-surface-raised border border-primary/50 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-            <button
-              onClick={() => setSelectedPro(null)}
-              className="absolute top-4 right-4 text-ink-muted hover:text-ink"
-            >
-              <X className="w-5 h-5" />
+              <X className="h-5 w-5" />
             </button>
 
             {bookingSuccess ? (
-              <div className="text-center py-6 space-y-3">
-                <CheckCircle2 className="w-12 h-12 text-primary mx-auto animate-bounce" />
-                <h3 className="text-base font-bold text-ink">{COPY_VI.experts.s10}</h3>
-                <p className="text-xs text-ink-muted">
-                  
-                  {COPY_VI.experts.s11} <strong className="text-[var(--sage-800)]">{selectedPro.fullName}</strong>  {COPY_VI.experts.s12}
-                </p>
-                <div className="pt-2">
-                  <Link
-                    href="/appointments"
-                    className="gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-block"
-                  >
-                    
-                    {COPY_VI.experts.s13}
-                  </Link>
-                </div>
+              <div className="space-y-4 py-4">
+                <Alert variant="info" className="space-y-1">
+                  <p className="font-semibold">{COPY_VI.appointmentsFlow.bookingSuccessTitle}</p>
+                  <p className="text-xs">{COPY_VI.appointmentsFlow.bookingSuccessDesc}</p>
+                </Alert>
+                <Link
+                  href="/appointments"
+                  className="inline-flex rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white"
+                >
+                  {COPY_VI.appointmentsFlow.goToMyAppointmentsBtn}
+                </Link>
               </div>
             ) : (
-              <form onSubmit={handleConfirmBooking} className="space-y-4">
-                <div className="pb-3 border-b border-[var(--border-strong)]">
-                  <span className="text-[10px] text-[var(--sage-800)] font-semibold uppercase">{COPY_VI.experts.s14}</span>
-                  <h3 className="text-sm font-bold text-ink mt-0.5">{selectedPro.fullName}</h3>
-                  <p className="text-xs text-ink-muted">{selectedPro.title}</p>
+              <form onSubmit={handleSubmitBooking} className="space-y-4">
+                <div className="border-b border-border pb-3">
+                  <p className="text-xs font-semibold text-ink-muted">
+                    {COPY_VI.appointmentsFlow.bookingModalEyebrow}
+                  </p>
+                  <h2 className="text-base font-bold text-ink">{selectedExpert.title}</h2>
                 </div>
 
-                {/* Slot Selection */}
-                <div>
-                  <label className="text-xs text-ink-muted font-semibold block mb-1.5">
-                    
-                    {COPY_VI.experts.s15}
-                  </label>
-                  <select
-                    value={bookingTime}
-                    onChange={(e) => setBookingTime(e.target.value)}
-                    className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink outline-none"
-                  >
-                    {selectedPro.availableSlots.map((slot, idx) => (
-                      <option key={idx} value={slot}>
-                        {slot}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {bookingError && <Alert variant="warning">{bookingError}</Alert>}
 
-                {/* Format Selection */}
-                <div>
-                  <label className="text-xs text-ink-muted font-semibold block mb-1.5">
-                    
-                    {COPY_VI.experts.s16}
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "online_video", label: "Video Call", icon: Video },
-                      { id: "voice_call", label: COPY_VI.experts.s17, icon: Phone },
-                      { id: "chat", label: COPY_VI.experts.s18, icon: MessageCircle },
-                    ].map((fmt) => {
-                      const Icon = fmt.icon;
-                      const isSelected = bookingFormat === fmt.id;
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-ink">
+                    {COPY_VI.appointmentsFlow.bookingFormatLabel}
+                  </span>
+                  <div className="flex gap-2">
+                    {(["online", "offline"] as const).map((fmt) => {
+                      const active = bookingFormat === fmt;
                       return (
                         <button
-                          key={fmt.id}
+                          key={fmt}
                           type="button"
-                          onClick={() => setBookingFormat(fmt.id as any)}
-                          className={`p-2 rounded-xl border text-center flex flex-col items-center gap-1 text-[11px] font-medium transition-all ${
-                            isSelected
-                              ? "bg-surface-muted border-primary text-ink"
-                              : "bg-surface-muted border-[var(--border-strong)] text-ink-muted"
+                          onClick={() => setBookingFormat(fmt)}
+                          className={`flex-1 rounded-xl border px-3 py-2 text-xs font-semibold motion-reduce:transition-none ${
+                            active
+                              ? "border-primary bg-surface-muted text-ink"
+                              : "border-strong bg-surface text-ink-muted"
                           }`}
                         >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{fmt.label}</span>
+                          {fmt === "online"
+                            ? COPY_VI.appointmentsFlow.formatOnline
+                            : COPY_VI.appointmentsFlow.formatOffline}
                         </button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Notes */}
-                <div>
-                  <label className="text-xs text-ink-muted font-semibold block mb-1">
-                    
-                    {COPY_VI.experts.s19}
+                <div className="space-y-2">
+                  <span className="block text-xs font-semibold text-ink">
+                    {COPY_VI.appointmentsFlow.bookingSlotsLabel}
+                  </span>
+                  <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                    {selectedExpert.open_slots.map((slot) => {
+                      const isSelected = selectedSlotIds.includes(slot.id);
+                      return (
+                        <button
+                          key={slot.id}
+                          type="button"
+                          data-testid={`slot-btn-${slot.id}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleToggleSlot(slot.id)}
+                          className={`flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium motion-reduce:transition-none ${
+                            isSelected
+                              ? "border-primary bg-surface-muted font-semibold text-ink"
+                              : "border-strong bg-surface text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          <span>{formatDateTimeVi(slot.starts_at)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {bookingSummary && (
+                  <div className="space-y-1 rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink">
+                    <p>
+                      <span className="text-ink-muted">{COPY_VI.appointmentsFlow.bookingStartLabel} </span>
+                      <strong>{formatDateTimeVi(bookingSummary.startIso)}</strong>
+                    </p>
+                    <p>
+                      <span className="text-ink-muted">{COPY_VI.appointmentsFlow.bookingEndLabel} </span>
+                      <strong>{formatDateTimeVi(bookingSummary.endIso)}</strong>
+                    </p>
+                    <p>
+                      <span className="text-ink-muted">
+                        {COPY_VI.appointmentsFlow.bookingTotalPriceLabel}{" "}
+                      </span>
+                      <strong>{formatVnd(bookingSummary.totalVnd)}</strong>
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label htmlFor="booking-reason-topic" className="block text-xs font-semibold text-ink">
+                    {COPY_VI.appointmentsFlow.bookingReasonLabel}
                   </label>
                   <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder={COPY_VI.experts.s20}
-                    className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
+                    id="booking-reason-topic"
+                    rows={2}
+                    maxLength={500}
+                    value={reasonTopic}
+                    onChange={(e) => setReasonTopic(e.target.value)}
+                    placeholder={COPY_VI.appointmentsFlow.bookingReasonPlaceholder}
+                    className="w-full rounded-xl border border-strong bg-surface p-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-strong)]">
-                  <button
+                <div className="flex justify-end gap-2 border-t border-border pt-3">
+                  <Button
                     type="button"
-                    onClick={() => setSelectedPro(null)}
-                    className="px-4 py-2 rounded-xl text-xs text-ink-muted"
+                    variant="secondary"
+                    onClick={() => setSelectedExpert(null)}
+                    className="border border-strong motion-reduce:transition-none"
                   >
-                    
-                    {COPY_VI.experts.s21}
-                  </button>
-                  <button
+                    {COPY_VI.appointmentsFlow.bookingCancelBtn}
+                  </Button>
+                  <Button
                     type="submit"
-                    className="gradient-btn-gold border-[var(--border-strong)] px-5 py-2 rounded-xl text-xs font-semibold"
+                    variant="primary"
+                    disabled={submitting}
+                    className="motion-reduce:transition-none"
                   >
-                    
-                    {COPY_VI.experts.s22}
-                  </button>
+                    {submitting
+                      ? COPY_VI.appointmentsFlow.bookingSubmittingBtn
+                      : COPY_VI.appointmentsFlow.bookingSubmitBtn}
+                  </Button>
                 </div>
               </form>
             )}
-          </div>
+          </Card>
         </div>
       )}
     </div>
   );
 }
-

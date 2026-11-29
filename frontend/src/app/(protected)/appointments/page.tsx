@@ -1,126 +1,312 @@
 "use client";
 
-import { Card } from "@/components/ui/Card";
-import { COPY_VI } from "../../../../../shared/copy/vi";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Calendar, Video, Clock, CheckCircle, AlertCircle, Phone, MessageSquare, ArrowRight } from "lucide-react";
-import { Appointment } from "@/types";
+import { ArrowRight, Calendar, Clock, MapPin, MessageSquare } from "lucide-react";
+import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { ApiError } from "@/lib/apiClient";
+import {
+  cancelMyAppointment,
+  confirmAppointmentShare,
+  formatDateTimeVi,
+  formatVnd,
+  listMyAppointments,
+  type UserAppointmentItem,
+} from "@/lib/appointmentsApi";
+import { COPY_VI } from "../../../../../shared/copy/vi";
+
+function getStatusLabel(status: string): string {
+  switch (status) {
+    case "requested":
+      return COPY_VI.appointmentsFlow.statusRequested;
+    case "accepted":
+      return COPY_VI.appointmentsFlow.statusAccepted;
+    case "declined":
+      return COPY_VI.appointmentsFlow.statusDeclined;
+    case "completed":
+      return COPY_VI.appointmentsFlow.statusCompleted;
+    case "cancelled":
+      return COPY_VI.appointmentsFlow.statusCancelled;
+    default:
+      return status;
+  }
+}
 
 export default function AppointmentsPage() {
-  const [appointments, setAppointments] = useState<Appointment[]>([
-    {
-      id: "apt_01",
-      professionalId: "pro_01",
-      professionalName: COPY_VI.appointments.s1,
-      professionalTitle: COPY_VI.appointments.s2,
-      scheduledTime: COPY_VI.appointments.s3,
-      format: "online_video",
-      status: "confirmed",
-      notes: COPY_VI.appointments.s4,
-      createdAt: "2026-11-10T15:00:00Z",
-    },
-    {
-      id: "apt_02",
-      professionalId: "pro_03",
-      professionalName: COPY_VI.appointments.s5,
-      professionalTitle: COPY_VI.appointments.s6,
-      scheduledTime: COPY_VI.appointments.s7,
-      format: "voice_call",
-      status: "completed",
-      notes: COPY_VI.appointments.s8,
-      createdAt: "2026-10-20T11:00:00Z",
-    },
-  ]);
+  const [appointments, setAppointments] = useState<UserAppointmentItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [openMessagesId, setOpenMessagesId] = useState<string | null>(null);
+
+  const loadAppointments = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const data = await listMyAppointments();
+      setAppointments(data);
+    } catch {
+      setErrorMsg(COPY_VI.appointmentsFlow.loadAppointmentsError);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAppointments();
+  }, [loadAppointments]);
+
+  async function handleConfirmCancel(appointmentId: string) {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setBusyId(appointmentId);
+    try {
+      await cancelMyAppointment(appointmentId);
+      setConfirmCancelId(null);
+      setNoticeMsg(COPY_VI.appointmentsFlow.cancelSuccess);
+      await loadAppointments();
+    } catch (err) {
+      if (err instanceof ApiError && err.message) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg(COPY_VI.appointmentsFlow.actionErrorGeneric);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleShareChoice(appointmentId: string, agreed: boolean) {
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    setBusyId(appointmentId);
+    try {
+      await confirmAppointmentShare(appointmentId, agreed);
+      setNoticeMsg(COPY_VI.appointmentsFlow.shareSuccess);
+      await loadAppointments();
+    } catch (err) {
+      if (err instanceof ApiError && err.message) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg(COPY_VI.appointmentsFlow.actionErrorGeneric);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-4">
+    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+      <header className="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-center">
         <div>
-          <div className="flex items-center gap-2 text-accent text-xs font-semibold mb-1">
-            <Calendar className="w-4 h-4" />
-            <span>{COPY_VI.appointments.s9}</span>
+          <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-accent">
+            <Calendar className="h-4 w-4" />
+            <span>{COPY_VI.appointmentsFlow.myAppointmentsEyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.appointments.s10}</h1>
-          <p className="text-xs text-ink-muted mt-1">
-            
-            {COPY_VI.appointments.s11}
+          <h1 className="text-2xl font-extrabold text-ink">
+            {COPY_VI.appointmentsFlow.myAppointmentsTitle}
+          </h1>
+          <p className="mt-1 text-xs text-ink-muted">
+            {COPY_VI.appointmentsFlow.myAppointmentsSubtitle}
           </p>
         </div>
 
         <Link
           href="/experts"
-          className="gradient-btn-gold px-4 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 self-start sm:self-auto"
+          className="gradient-btn-gold inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold sm:self-auto"
         >
-          <span>{COPY_VI.appointments.s12}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
+          <span>{COPY_VI.appointmentsFlow.bookNewBtn}</span>
+          <ArrowRight className="h-3.5 w-3.5" />
         </Link>
-      </div>
+      </header>
 
-      {/* Appointments List */}
-      <div className="space-y-4">
-        {appointments.map((apt) => (
-          <div key={apt.id} className="astra-card p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
-              <div>
-                <h3 className="text-sm font-bold text-ink">{apt.professionalName}</h3>
-                <p className="text-xs text-ink-muted">{apt.professionalTitle}</p>
-              </div>
+      {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
+      {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
 
-              <span
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold w-fit border ${
-                  apt.status === "confirmed"
-                    ? "bg-surface-muted/20 text-[var(--sage-800)] border-border/40"
-                    : apt.status === "pending"
-                    ? "bg-accent/20 text-accent border-accent/40"
-                    : "bg-surface-muted/20 text-[var(--sage-800)] border-border/40"
-                }`}
-              >
-                {apt.status === "confirmed"
-                  ? COPY_VI.appointments.s13
-                  : apt.status === "pending"
-                  ? COPY_VI.appointments.s14
-                  : COPY_VI.appointments.s15}
-              </span>
-            </div>
+      {loading ? (
+        <Card className="p-6">
+          <LoadingSkeleton lines={4} />
+        </Card>
+      ) : appointments.length === 0 ? (
+        <EmptyState
+          title={COPY_VI.appointmentsFlow.emptyAppointmentsTitle}
+          description={COPY_VI.appointmentsFlow.emptyAppointmentsDesc}
+        />
+      ) : (
+        <div className="space-y-4">
+          {appointments.map((apt) => {
+            const canCancel = apt.status === "requested" || apt.status === "accepted";
+            const canMessage = apt.status === "requested" || apt.status === "accepted";
+            const isAccepted = apt.status === "accepted";
+            const isMessagesOpen = openMessagesId === apt.id;
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="flex items-center gap-2 text-ink bg-surface-muted p-3 rounded-xl border border-border">
-                <Clock className="w-4 h-4 text-accent flex-shrink-0" />
-                <span>{apt.scheduledTime}</span>
-              </div>
+            return (
+              <Card key={apt.id} className="space-y-4 p-6">
+                <div className="flex flex-col justify-between gap-2 border-b border-border pb-3 sm:flex-row sm:items-center">
+                  <div>
+                    <h2 className="text-sm font-bold text-ink">{apt.professional_title}</h2>
+                    <p className="text-xs text-ink-muted">
+                      {apt.format === "offline"
+                        ? COPY_VI.appointmentsFlow.formatOffline
+                        : COPY_VI.appointmentsFlow.formatOnline}
+                    </p>
+                  </div>
 
-              <div className="flex items-center gap-2 text-ink bg-surface-muted p-3 rounded-xl border border-border">
-                <Video className="w-4 h-4 text-primary flex-shrink-0" />
-                <span>
-                  
-                  {COPY_VI.appointments.s16} {apt.format === "online_video" ? COPY_VI.appointments.s17 : COPY_VI.appointments.s18}
-                </span>
-              </div>
-            </div>
+                  <span className="w-fit rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-ink">
+                    {getStatusLabel(apt.status)}
+                  </span>
+                </div>
 
-            {apt.notes && (
-              <p className="text-xs text-ink-muted bg-surface-muted p-3 rounded-xl border border-border">
-                <strong>{COPY_VI.appointments.s19}</strong> {apt.notes}
-              </p>
-            )}
+                <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-muted p-3 text-ink">
+                    <Clock className="h-4 w-4 shrink-0 text-primary" />
+                    <span>{formatDateTimeVi(apt.scheduled_at || apt.scheduled_time)}</span>
+                  </div>
 
-            {apt.status === "confirmed" && (
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  disabled
-                  className="px-4 py-2 rounded-xl bg-primary/30 border border-primary/50 text-xs text-[var(--sage-800)] flex items-center gap-2 opacity-80"
-                >
-                  <Video className="w-3.5 h-3.5 text-primary" />
-                  <span>{COPY_VI.appointments.s20}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+                  <div className="rounded-xl border border-border bg-surface-muted p-3 text-ink">
+                    <span className="text-ink-muted">{COPY_VI.appointmentsFlow.priceTotalLabel} </span>
+                    <strong>{formatVnd(apt.price_total)}</strong>
+                  </div>
+                </div>
+
+                {apt.location_text && (
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink">
+                    <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                    <span>
+                      <strong>{COPY_VI.appointmentsFlow.locationLabel}</strong> {apt.location_text}
+                    </span>
+                  </div>
+                )}
+
+                {apt.notes && (
+                  <p className="rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink-muted">
+                    <strong>{COPY_VI.appointmentsFlow.reasonLabel}</strong> {apt.notes}
+                  </p>
+                )}
+
+                {apt.status === "declined" && (apt.decline_reason || apt.proposed_alt_time) && (
+                  <Alert variant="warning" className="space-y-1 text-xs">
+                    {apt.decline_reason && (
+                      <p>
+                        <strong>{COPY_VI.appointmentsFlow.declineReasonLabel}</strong>{" "}
+                        {apt.decline_reason}
+                      </p>
+                    )}
+                    {apt.proposed_alt_time && (
+                      <p>
+                        <strong>{COPY_VI.appointmentsFlow.proposedAltTimeLabel}</strong>{" "}
+                        {formatDateTimeVi(apt.proposed_alt_time)}
+                      </p>
+                    )}
+                  </Alert>
+                )}
+
+                {isAccepted && (
+                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-4">
+                    <p className="text-xs font-semibold text-ink">
+                      {COPY_VI.appointmentsFlow.shareSectionLabel}{" "}
+                      <span className="font-normal text-ink-muted">
+                        {apt.agreed_share
+                          ? COPY_VI.appointmentsFlow.shareAgreedBadge
+                          : COPY_VI.appointmentsFlow.shareNotAgreedBadge}
+                      </span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busyId === apt.id}
+                        onClick={() => handleShareChoice(apt.id, true)}
+                        className="motion-reduce:transition-none"
+                      >
+                        {COPY_VI.appointmentsFlow.agreeShareBtn}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busyId === apt.id}
+                        onClick={() => handleShareChoice(apt.id, false)}
+                        className="border border-strong motion-reduce:transition-none"
+                      >
+                        {COPY_VI.appointmentsFlow.rejectShareBtn}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  {canMessage ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setOpenMessagesId(isMessagesOpen ? null : apt.id)}
+                      className="border border-strong motion-reduce:transition-none"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      <span>
+                        {isMessagesOpen
+                          ? COPY_VI.appointmentsFlow.messagesToggleClose
+                          : COPY_VI.appointmentsFlow.messagesToggleOpen}
+                      </span>
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+
+                  {canCancel && confirmCancelId !== apt.id && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busyId === apt.id}
+                      onClick={() => setConfirmCancelId(apt.id)}
+                      className="border border-strong motion-reduce:transition-none"
+                    >
+                      {COPY_VI.appointmentsFlow.cancelAppointmentBtn}
+                    </Button>
+                  )}
+                </div>
+
+                {canCancel && confirmCancelId === apt.id && (
+                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-4">
+                    <p className="text-xs text-ink">{COPY_VI.appointmentsFlow.cancelConfirmPrompt}</p>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busyId === apt.id}
+                        onClick={() => handleConfirmCancel(apt.id)}
+                        className="motion-reduce:transition-none"
+                      >
+                        {COPY_VI.appointmentsFlow.cancelConfirmBtn}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busyId === apt.id}
+                        onClick={() => setConfirmCancelId(null)}
+                        className="border border-strong motion-reduce:transition-none"
+                      >
+                        {COPY_VI.appointmentsFlow.cancelKeepBtn}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {canMessage && isMessagesOpen && (
+                  <AppointmentMessagesPanel appointmentId={apt.id} />
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
-
