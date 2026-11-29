@@ -166,24 +166,43 @@ export default function CompanionPage() {
     void loadSessionDetail(sessionId);
   };
 
+  const syncSessionsList = useCallback(
+    async (preferredActiveId?: string | null): Promise<ChatSessionItem[]> => {
+      const limit = Math.max(SESSION_PAGE_SIZE, sessions.length);
+      const res = await listCounselSessions(limit, 0);
+      const counselOnly = (Array.isArray(res.items) ? res.items : []).filter(
+        (item) => item.mode === "counsel"
+      );
+      setSessionsTotal(typeof res.total === "number" ? res.total : counselOnly.length);
+      setSessions(counselOnly);
+      if (preferredActiveId !== undefined) {
+        const matched = preferredActiveId
+          ? counselOnly.find((s) => s.id === preferredActiveId)
+          : null;
+        if (matched) {
+          setActiveSessionId(matched.id);
+        } else if (counselOnly.length > 0) {
+          setActiveSessionId(counselOnly[0].id);
+        } else {
+          setActiveSessionId(null);
+          setMessages([]);
+        }
+      }
+      return counselOnly;
+    },
+    [sessions.length]
+  );
+
   const handleCreateSession = async (): Promise<ChatSessionItem | null> => {
     if (creatingSession) return null;
     setCreatingSession(true);
     setErrorMsg(null);
     try {
       const created = await createCounselSession();
-      setSessions((prev) => [
-        created,
-        ...prev.map((s) =>
-          s.mode === "counsel" && s.status === "open"
-            ? { ...s, status: "closed" as const }
-            : s
-        ),
-      ]);
-      setSessionsTotal((prev) => prev + 1);
       setActiveSessionId(created.id);
       setMessages([]);
       setActiveTab("chat");
+      await syncSessionsList(created.id);
       return created;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -207,10 +226,10 @@ export default function CompanionPage() {
     if (!cleaned || cleaned.length > 60) return;
     setErrorMsg(null);
     try {
-      const updated = await renameChatSession(sessionId, cleaned);
-      setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
+      await renameChatSession(sessionId, cleaned);
       setRenamingId(null);
       setRenameValue("");
+      await syncSessionsList(activeSessionId);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
     }
@@ -219,8 +238,8 @@ export default function CompanionPage() {
   const handleCloseSession = async (sessionId: string) => {
     setErrorMsg(null);
     try {
-      const closed = await closeChatSession(sessionId);
-      setSessions((prev) => prev.map((s) => (s.id === sessionId ? closed : s)));
+      await closeChatSession(sessionId);
+      await syncSessionsList(activeSessionId);
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
     }
@@ -230,18 +249,11 @@ export default function CompanionPage() {
     setErrorMsg(null);
     try {
       await deleteChatSession(sessionId);
-      const remaining = sessions.filter((s) => s.id !== sessionId);
-      setSessions(remaining);
-      setSessionsTotal((prev) => Math.max(0, prev - 1));
       setConfirmDeleteId(null);
-      if (activeSessionId === sessionId) {
-        if (remaining.length > 0) {
-          setActiveSessionId(remaining[0].id);
-          void loadSessionDetail(remaining[0].id);
-        } else {
-          setActiveSessionId(null);
-          setMessages([]);
-        }
+      const wasActive = activeSessionId === sessionId;
+      const synced = await syncSessionsList(wasActive ? null : activeSessionId);
+      if (wasActive && synced.length > 0) {
+        void loadSessionDetail(synced[0].id);
       }
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
@@ -273,10 +285,9 @@ export default function CompanionPage() {
       let targetSessionId = activeSessionId;
       if (!targetSessionId) {
         const created = await createCounselSession();
-        setSessions((prev) => [created, ...prev]);
-        setSessionsTotal((prev) => prev + 1);
         setActiveSessionId(created.id);
         targetSessionId = created.id;
+        await syncSessionsList(created.id);
       }
 
       setMessages((prev) => [...prev, optimisticMsg]);
