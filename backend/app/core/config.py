@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     COMMUNITY_HMAC_KEY: str = ""
     COMMUNITY_UPLOAD_DIR: str = "/tmp/mind_trace_community_uploads"
     EXPERT_EVIDENCE_DIR: str = "/tmp/mind_trace_expert_evidence"
+    IMAGE_STORAGE: str = "local"
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
 
     # Database
     DATABASE_URL: str = "sqlite:///./mind_trace.db"

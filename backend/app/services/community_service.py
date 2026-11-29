@@ -21,10 +21,12 @@ from app.models.user import User
 from app.repositories.community_repository import CommunityRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
 from app.services.crisis_service import CrisisService
+from app.services.image_storage import get_image_storage
 from app.services.notification_service import create_notification_from_template
 
 MAX_IMAGE_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_COMMENT_DEPTH = 2
+MAX_SEARCH_LEN = 100
 
 
 def _compute_author_hash(user_id: str) -> str:
@@ -135,6 +137,7 @@ class CommunityService:
         topic: Optional[str] = None,
         sort: str = "new",
         offset: int = 0,
+        search: Optional[str] = None,
     ) -> Tuple[List[CommunityPostOut], Optional[str]]:
         if sort not in ("new", "popular"):
             raise AppException(
@@ -148,6 +151,17 @@ class CommunityService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Mã chủ đề không hợp lệ.",
             )
+        search_clean: Optional[str] = None
+        if search is not None:
+            if len(search) > MAX_SEARCH_LEN:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message=f"Từ khóa tìm kiếm tối đa {MAX_SEARCH_LEN} ký tự.",
+                )
+            stripped = search.strip()
+            if stripped:
+                search_clean = stripped
         parsed_cursor = decode_cursor(cursor) if (cursor and sort == "new") else None
         rows = CommunityRepository.list_posts(
             db,
@@ -156,6 +170,7 @@ class CommunityService:
             topic=topic or None,
             sort=sort,
             offset=offset,
+            search=search_clean,
         )
         has_more = len(rows) > limit
         page_rows = rows[:limit]
@@ -176,6 +191,90 @@ class CommunityService:
             if item is not None:
                 out.append(item)
         return out, next_cursor
+
+    @staticmethod
+    def get_post_detail(
+        db: Session,
+        post_id: str,
+        current_user_id: Optional[str] = None,
+    ) -> CommunityPostOut:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden or post.is_flagged:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        reaction_totals = _reaction_totals_for_posts(db, [post.id])
+        item = _serialize_post(
+            post,
+            current_user_id=current_user_id,
+            reaction_total=reaction_totals.get(post.id, 0),
+        )
+        if item is None:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        return item
+
+    @staticmethod
+    def list_post_comments(
+        db: Session,
+        post_id: str,
+        current_user_id: Optional[str] = None,
+    ) -> List[dict]:
+        post = CommunityRepository.get_post(db, post_id)
+        if not post or post.is_hidden or post.is_flagged:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        title_str = post.title or ""
+        is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {post.content}")
+        if is_crisis and post.author_id != current_user_id:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+
+        rows = CommunityRepository.list_comments(db, post.id)
+        non_anon_uids = {c.author_id for c in rows if not c.is_anonymous}
+        names_by_uid: Dict[str, str] = {}
+        if non_anon_uids:
+            from app.models.user import IdentityVault
+
+            vaults = (
+                db.query(IdentityVault)
+                .filter(IdentityVault.user_id.in_(list(non_anon_uids)))
+                .all()
+            )
+            for v in vaults:
+                if v.full_name_encrypted:
+                    names_by_uid[v.user_id] = decrypt_field(v.full_name_encrypted) or "Thành viên"
+
+        out: List[dict] = []
+        for c in rows:
+            if c.is_anonymous:
+                author_label = f"Người ẩn danh #{_compute_author_hash(c.author_id)[:4].upper()}"
+            else:
+                author_label = names_by_uid.get(c.author_id, "Thành viên")
+            out.append(
+                {
+                    "id": c.id,
+                    "post_id": c.post_id,
+                    "parent_id": c.parent_id,
+                    "depth": int(c.depth or 0),
+                    "author_label": author_label,
+                    "is_anonymous": bool(c.is_anonymous),
+                    "content": c.content,
+                    "created_at": c.created_at.isoformat() if c.created_at else None,
+                }
+            )
+        return out
 
     @staticmethod
     def create_post(db: Session, user_id: str, full_name: str, payload: CommunityPostCreate) -> CommunityPostOut:
@@ -253,13 +352,10 @@ class CommunityService:
                 message="Định dạng ảnh không hợp lệ (chỉ chấp nhận jpg, png, webp).",
             )
         ext, _media_type = detected
-        upload_dir = Path(settings.COMMUNITY_UPLOAD_DIR)
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        safe_name = f"{uuid.uuid4().hex}{ext}"
-        dest = upload_dir / safe_name
-        dest.write_bytes(data)
+        storage = get_image_storage()
+        ref = storage.save(data, ext)
 
-        post.image_path = safe_name
+        post.image_path = ref
         db.commit()
         return {
             "post_id": post.id,
@@ -275,15 +371,16 @@ class CommunityService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy ảnh bài viết.",
             )
-        upload_dir = Path(settings.COMMUNITY_UPLOAD_DIR)
-        file_path = (upload_dir / Path(post.image_path).name).resolve()
-        if not file_path.is_file() or not str(file_path).startswith(str(upload_dir.resolve())):
+        storage = get_image_storage()
+        try:
+            content = storage.read(post.image_path)
+        except FileNotFoundError:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy ảnh bài viết.",
             )
-        return file_path.read_bytes(), _media_type_for_ext(file_path.name)
+        return content, _media_type_for_ext(post.image_path)
 
     @staticmethod
     def toggle_reaction(db: Session, post_id: str, user_id: str, kind: str) -> dict:

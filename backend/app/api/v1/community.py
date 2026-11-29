@@ -20,22 +20,27 @@ from app.services.community_service import MAX_IMAGE_BYTES, CommunityService
 router = APIRouter(prefix="/community", tags=["Social Community"])
 
 
+def _extract_optional_user_id(request: Request) -> Optional[str]:
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        payload = decode_access_token(auth_header[7:].strip())
+        if payload:
+            return payload.get("sub")
+    return None
+
+
 @router.get("/posts")
 def get_posts(
     request: Request,
     cursor: Optional[str] = Query(None),
     topic: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     sort: str = Query("new"),
     limit: int = Query(20, ge=1, le=50),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    current_user_id: Optional[str] = None
-    auth_header = request.headers.get("Authorization", "")
-    if auth_header.startswith("Bearer "):
-        payload = decode_access_token(auth_header[7:].strip())
-        if payload:
-            current_user_id = payload.get("sub")
+    current_user_id = _extract_optional_user_id(request)
     data, next_cursor = CommunityService.list_posts(
         db,
         limit=limit,
@@ -44,8 +49,19 @@ def get_posts(
         topic=topic,
         sort=sort,
         offset=offset,
+        search=search,
     )
     return ok(data, meta={"next_cursor": next_cursor})
+
+
+@router.get("/posts/{post_id}")
+def get_post_detail(
+    post_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    current_user_id = _extract_optional_user_id(request)
+    return ok(CommunityService.get_post_detail(db, post_id=post_id, current_user_id=current_user_id))
 
 
 @router.post("/posts", response_model=CommunityPostOut, status_code=status.HTTP_201_CREATED)
@@ -128,6 +144,16 @@ def get_saved_posts(
     current_user=Depends(get_current_user),
 ):
     return ok(CommunityService.list_saved_posts(db, user_id=current_user.id, limit=limit, offset=offset))
+
+
+@router.get("/posts/{post_id}/comments")
+def list_comments(
+    post_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    current_user_id = _extract_optional_user_id(request)
+    return ok(CommunityService.list_post_comments(db, post_id=post_id, current_user_id=current_user_id))
 
 
 @router.post("/posts/{post_id}/comments")
