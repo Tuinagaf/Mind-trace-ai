@@ -1,11 +1,14 @@
 import json
+import uuid
 from datetime import datetime, timezone
-from typing import List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pathlib import Path
+from typing import List, Optional, Tuple
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db, require_expert_access, require_role
@@ -406,6 +409,29 @@ def get_my_consented_clients(
     ])
 
 
+MAX_EVIDENCE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def _detect_evidence_magic(data: bytes) -> Optional[Tuple[str, str]]:
+    """Kiểm magic bytes thực tế (chỉ chấp nhận pdf/jpg/png)."""
+    if data.startswith(b"%PDF"):
+        return ".pdf", "application/pdf"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    return None
+
+
+def _get_latest_verification(db: Session, professional_id: str) -> Optional[ProfessionalVerification]:
+    return (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == professional_id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
+        .first()
+    )
+
+
 class ProfessionalRegisterRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     bio: str = Field(..., min_length=1, max_length=2000)
@@ -413,14 +439,36 @@ class ProfessionalRegisterRequest(BaseModel):
     specializations: List[str] = Field(..., min_length=1, max_length=10)
     license_number: str = Field(..., min_length=1, max_length=100)
     issuing_authority: str = Field(..., min_length=1, max_length=255)
+    specialization_text: str = Field(..., min_length=1, max_length=255)
+    education: str = Field(..., min_length=1, max_length=255)
+    experience_years: int = Field(..., ge=0, le=80)
+    workplace: Optional[str] = Field(None, max_length=255)
+    introduction: str = Field(..., min_length=1, max_length=1000)
 
-    @field_validator("title", "bio", "hourly_rate", "license_number", "issuing_authority")
+    @field_validator(
+        "title",
+        "bio",
+        "hourly_rate",
+        "license_number",
+        "issuing_authority",
+        "specialization_text",
+        "education",
+        "introduction",
+    )
     @classmethod
     def _non_blank(cls, v: str) -> str:
         s = v.strip()
         if not s:
             raise ValueError("Trường không được để trống.")
         return s
+
+    @field_validator("workplace")
+    @classmethod
+    def _clean_workplace(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        return s or None
 
     @field_validator("specializations")
     @classmethod
@@ -441,38 +489,202 @@ def register_professional(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Đăng ký hồ sơ chuyên gia (trạng thái pending, chỉ có quyền nhận khách sau khi admin duyệt)."""
+    """Đăng ký hồ sơ chuyên gia (trạng thái pending; cho phép đăng ký lại khi bản cũ cancelled/rejected)."""
+    now = datetime.now(timezone.utc)
     existing = db.query(Professional).filter(Professional.user_id == current_user.id).first()
     if existing:
-        raise AppException(
-            status_code=status.HTTP_409_CONFLICT,
-            code=ErrorCode.IDEMPOTENCY_CONFLICT,
-            message="Bạn đã có hồ sơ chuyên gia.",
+        latest_ver = _get_latest_verification(db, existing.id)
+        if latest_ver is None or latest_ver.verification_status not in ("cancelled", "rejected"):
+            raise AppException(
+                status_code=status.HTTP_409_CONFLICT,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Bạn đã có hồ sơ chuyên gia.",
+            )
+        # Đăng ký lại: cập nhật hồ sơ và tạo bản ghi verification mới (giữ nguyên bản cũ cancelled/rejected)
+        existing.title = payload.title
+        existing.bio = payload.bio
+        existing.hourly_rate = payload.hourly_rate
+        existing.specializations_json = json.dumps(payload.specializations, ensure_ascii=False)
+        existing.specialization_text = payload.specialization_text
+        existing.education = payload.education
+        existing.experience_years = payload.experience_years
+        existing.workplace = payload.workplace
+        existing.introduction = payload.introduction
+        existing.is_verified = False
+        pro = existing
+    else:
+        pro = Professional(
+            user_id=current_user.id,
+            title=payload.title,
+            bio=payload.bio,
+            hourly_rate=payload.hourly_rate,
+            specializations_json=json.dumps(payload.specializations, ensure_ascii=False),
+            specialization_text=payload.specialization_text,
+            education=payload.education,
+            experience_years=payload.experience_years,
+            workplace=payload.workplace,
+            introduction=payload.introduction,
+            is_verified=False,
+            is_demonstration_data=False,
         )
-
-    pro = Professional(
-        user_id=current_user.id,
-        title=payload.title,
-        bio=payload.bio,
-        hourly_rate=payload.hourly_rate,
-        specializations_json=json.dumps(payload.specializations, ensure_ascii=False),
-        is_verified=False,
-        is_demonstration_data=False,
-    )
-    db.add(pro)
-    db.flush()
+        db.add(pro)
+        db.flush()
 
     ver = ProfessionalVerification(
         professional_id=pro.id,
         license_number=payload.license_number,
         issuing_authority=payload.issuing_authority,
         verification_status="pending",
+        submitted_at=now,
     )
     db.add(ver)
     db.commit()
     db.refresh(pro)
 
     return ok({"professional_id": pro.id, "status": "pending"})
+
+
+@router.post("/me/evidence", status_code=status.HTTP_201_CREATED)
+async def upload_my_evidence(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tải file minh chứng (pdf/jpg/png, <= 5 MB) cho hồ sơ đang ở trạng thái pending."""
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    latest_ver = _get_latest_verification(db, pro.id)
+    if not latest_ver:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy đơn đăng ký chuyên gia.",
+        )
+    if latest_ver.verification_status != "pending":
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Chỉ có thể tải minh chứng khi hồ sơ đang chờ duyệt (pending).",
+        )
+
+    data = await file.read()
+    if len(data) > MAX_EVIDENCE_BYTES:
+        raise AppException(
+            status_code=413,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tệp minh chứng vượt quá dung lượng tối đa 5 MB.",
+        )
+    detected = _detect_evidence_magic(data)
+    if detected is None:
+        raise AppException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Định dạng tệp không hợp lệ (chỉ chấp nhận pdf, jpg, png).",
+        )
+
+    ext, mime = detected
+    evidence_dir = Path(settings.EXPERT_EVIDENCE_DIR)
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = f"{uuid.uuid4().hex}{ext}"
+    (evidence_dir / safe_name).write_bytes(data)
+
+    latest_ver.evidence_path = safe_name
+    latest_ver.evidence_mime = mime
+    db.commit()
+
+    return ok(
+        {
+            "professional_id": pro.id,
+            "status": latest_ver.verification_status,
+            "evidence_uploaded": True,
+            "evidence_mime": mime,
+        }
+    )
+
+
+@router.post("/me/cancel")
+def cancel_my_application(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Hủy đơn đăng ký chuyên gia đang pending -> cancelled."""
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    latest_ver = _get_latest_verification(db, pro.id)
+    if not latest_ver or latest_ver.verification_status != "pending":
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Chỉ có thể hủy đơn đăng ký đang ở trạng thái pending.",
+        )
+
+    now = datetime.now(timezone.utc)
+    latest_ver.verification_status = "cancelled"
+    latest_ver.cancelled_at = now
+    db.commit()
+    db.refresh(latest_ver)
+
+    return ok(
+        {
+            "professional_id": pro.id,
+            "status": latest_ver.verification_status,
+            "cancelled_at": latest_ver.cancelled_at.isoformat() if latest_ver.cancelled_at else None,
+        }
+    )
+
+
+@router.get("/me/application")
+def get_my_application(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Xem trạng thái đơn đăng ký chuyên gia của chính mình (không trả evidence_path)."""
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    latest_ver = _get_latest_verification(db, pro.id)
+    if not latest_ver:
+        raise AppException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy đơn đăng ký chuyên gia.",
+        )
+
+    return ok(
+        {
+            "professional_id": pro.id,
+            "status": latest_ver.verification_status,
+            "review_reason": latest_ver.review_reason if latest_ver.verification_status == "rejected" else None,
+            "submitted_at": latest_ver.submitted_at.isoformat() if latest_ver.submitted_at else None,
+            "cancelled_at": latest_ver.cancelled_at.isoformat() if latest_ver.cancelled_at else None,
+            "has_evidence": bool(latest_ver.evidence_path),
+            "title": pro.title,
+            "bio": pro.bio,
+            "hourly_rate": pro.hourly_rate,
+            "specializations": json.loads(pro.specializations_json) if pro.specializations_json else [],
+            "specialization_text": pro.specialization_text,
+            "education": pro.education,
+            "experience_years": pro.experience_years,
+            "workplace": pro.workplace,
+            "introduction": pro.introduction,
+        }
+    )
 
 
 class ExpertAppealRequest(BaseModel):

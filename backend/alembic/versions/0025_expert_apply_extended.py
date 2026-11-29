@@ -42,6 +42,10 @@ def upgrade() -> None:
         for uq in ver_uqs
         if uq.get("name") and uq.get("column_names") == ["professional_id"]
     ]
+    has_unnamed_pro_uq = any(
+        uq.get("name") is None and uq.get("column_names") == ["professional_id"]
+        for uq in ver_uqs
+    )
     uq_idx_names_to_drop = [
         ix["name"]
         for ix in ver_idxs
@@ -53,9 +57,13 @@ def upgrade() -> None:
     for ix_name in uq_idx_names_to_drop:
         op.drop_index(ix_name, table_name="professional_verifications")
 
-    with op.batch_alter_table("professional_verifications") as batch_op:
+    naming_conv = {"uq": "uq_%(table_name)s_%(column_0_name)s"} if has_unnamed_pro_uq else None
+    batch_kwargs = {"recreate": "always", "naming_convention": naming_conv} if has_unnamed_pro_uq else {}
+    with op.batch_alter_table("professional_verifications", **batch_kwargs) as batch_op:
         for uq_name in uq_names_to_drop:
             batch_op.drop_constraint(uq_name, type_="unique")
+        if has_unnamed_pro_uq:
+            batch_op.drop_constraint("uq_professional_verifications_professional_id", type_="unique")
         if "evidence_path" not in ver_cols:
             batch_op.add_column(sa.Column("evidence_path", sa.String(length=255), nullable=True))
         if "evidence_mime" not in ver_cols:
