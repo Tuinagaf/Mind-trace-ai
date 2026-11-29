@@ -1,0 +1,334 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import {
+  ArrowLeft,
+  Bookmark,
+  Ear,
+  Heart,
+  MessageSquare,
+  Send,
+  Sparkles,
+} from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { CommentTree } from "@/components/community/CommentTree";
+import {
+  REACTION_OPTIONS,
+  buildCommunityImageUrl,
+  getTopicLabel,
+  type ApiCommunityPost,
+  type CommunityCommentNode,
+  type CommunityReactionKind,
+  type ReactionCounts,
+} from "@/components/community/communityUtils";
+import { ApiError, apiRequest } from "@/lib/apiClient";
+import { cn, formatDateVi } from "@/lib/utils";
+import { COPY_VI } from "../../../../../../shared/copy/vi";
+
+interface CommentCreateResponse {
+  comment_id: string;
+  post_id: string;
+  parent_id: string | null;
+  depth: number;
+  comments_count: number;
+}
+
+export default function CommunityPostDetailPage() {
+  const params = useParams<{ postId: string }>();
+  const postId = typeof params?.postId === "string" ? params.postId : "";
+
+  const [post, setPost] = useState<ApiCommunityPost | null>(null);
+  const [counts, setCounts] = useState<ReactionCounts>({ empathy: 0, listen: 0, encourage: 0 });
+  const [isSaved, setIsSaved] = useState(false);
+  const [comments, setComments] = useState<CommunityCommentNode[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isHiddenPost, setIsHiddenPost] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [rootComment, setRootComment] = useState("");
+  const [isAnonymous, setIsAnonymous] = useState(true);
+  const [isSending, setIsSending] = useState(false);
+
+  const loadDetail = useCallback(async () => {
+    if (!postId) return;
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      // Backend hiện chưa có GET /community/posts/{postId} và GET /community/posts/{postId}/comments;
+      // tạm tìm bài từ danh sách và tải reaction counts từ GET /community/posts/{postId}/reactions.
+      const [listRes, savedRes, rxRes] = await Promise.allSettled([
+        apiRequest<ApiCommunityPost[]>("/api/v1/community/posts?limit=50&offset=0"),
+        apiRequest<ApiCommunityPost[]>("/api/v1/community/saved?limit=50&offset=0"),
+        apiRequest<{ post_id: string; counts: ReactionCounts }>(
+          `/api/v1/community/posts/${postId}/reactions`
+        ),
+      ]);
+
+      let found: ApiCommunityPost | null = null;
+      if (listRes.status === "fulfilled" && Array.isArray(listRes.value)) {
+        found = listRes.value.find((p) => p.id === postId) || null;
+      }
+      if (savedRes.status === "fulfilled" && Array.isArray(savedRes.value)) {
+        const inSaved = savedRes.value.find((p) => p.id === postId);
+        if (inSaved) {
+          setIsSaved(true);
+          if (!found) found = inSaved;
+        }
+      }
+      if (rxRes.status === "fulfilled" && rxRes.value?.counts) {
+        setCounts(rxRes.value.counts);
+      }
+      setPost(found);
+    } catch {
+      setPost(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [postId]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const handleToggleReaction = async (kind: CommunityReactionKind) => {
+    if (!postId) return;
+    try {
+      const res = await apiRequest<{ post_id: string; counts: ReactionCounts }>(
+        `/api/v1/community/posts/${postId}/reactions`,
+        {
+          method: "POST",
+          body: { kind },
+        }
+      );
+      if (res?.counts) {
+        setCounts(res.counts);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        setIsHiddenPost(true);
+      }
+    }
+  };
+
+  const handleToggleSave = async () => {
+    if (!postId) return;
+    try {
+      await apiRequest(`/api/v1/community/posts/${postId}/save`, {
+        method: isSaved ? "DELETE" : "POST",
+      });
+      setIsSaved((prev) => !prev);
+    } catch {
+      // Bỏ qua lỗi tạm thời
+    }
+  };
+
+  const postComment = async (contentText: string, parentId: string | null) => {
+    if (!postId || !contentText.trim()) return;
+    setErrorMsg(null);
+    try {
+      const created = await apiRequest<CommentCreateResponse>(
+        `/api/v1/community/posts/${postId}/comments`,
+        {
+          method: "POST",
+          body: {
+            content: contentText.trim(),
+            is_anonymous: isAnonymous,
+            parent_id: parentId,
+          },
+        }
+      );
+      const newNode: CommunityCommentNode = {
+        id: created.comment_id,
+        parent_id: created.parent_id ?? parentId,
+        depth: created.depth ?? 0,
+        author_label: isAnonymous ? COPY_VI.community.s2 : COPY_VI.community.s4,
+        content: contentText.trim(),
+        created_at: new Date().toISOString(),
+      };
+      setComments((prev) => [...prev, newNode]);
+      setPost((prev) =>
+        prev ? { ...prev, comments_count: created.comments_count ?? prev.comments_count + 1 } : prev
+      );
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.status === 409) {
+          setIsHiddenPost(true);
+          setErrorMsg(COPY_VI.community.hiddenPostNotice);
+        } else {
+          setErrorMsg(err.message || COPY_VI.community.submitError);
+        }
+      } else {
+        setErrorMsg(COPY_VI.community.submitError);
+      }
+    }
+  };
+
+  const handleSubmitRootComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rootComment.trim() || isSending) return;
+    setIsSending(true);
+    try {
+      await postComment(rootComment, null);
+      setRootComment("");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const renderReactionIcon = (kind: CommunityReactionKind) => {
+    if (kind === "empathy") return <Heart className="w-3.5 h-3.5" />;
+    if (kind === "listen") return <Ear className="w-3.5 h-3.5" />;
+    return <Sparkles className="w-3.5 h-3.5" />;
+  };
+
+  return (
+    <div className="space-y-5 max-w-3xl mx-auto pb-12">
+      <div>
+        <Link
+          href="/community"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-primary transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>{COPY_VI.community.backToFeedBtn}</span>
+        </Link>
+      </div>
+
+      {isHiddenPost && (
+        <Alert variant="warning">{COPY_VI.community.hiddenPostNotice}</Alert>
+      )}
+      {errorMsg && !isHiddenPost && <Alert variant="warning">{errorMsg}</Alert>}
+
+      {isLoading ? (
+        <Card className="p-6 motion-safe:animate-pulse">
+          <div className="h-5 w-1/2 bg-surface-muted rounded mb-3" />
+          <div className="h-3 w-full bg-surface-muted rounded mb-2" />
+          <div className="h-3 w-3/4 bg-surface-muted rounded" />
+        </Card>
+      ) : !post ? (
+        <Card className="p-6">
+          <EmptyState
+            title={COPY_VI.community.postNotFoundTitle}
+            description={COPY_VI.community.postNotFoundDesc}
+          />
+        </Card>
+      ) : (
+        <>
+          <Card className="p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-semibold text-ink">
+                    {post.anonymous_label || post.author_name}
+                  </span>
+                  {post.topic_code && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-muted text-primary border border-border">
+                      {getTopicLabel(post.topic_code)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-ink-muted">{formatDateVi(post.created_at)}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleToggleSave()}
+                className={cn(
+                  "inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface-muted transition-colors",
+                  isSaved ? "text-primary border-primary" : "text-ink-muted hover:text-ink"
+                )}
+              >
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>{isSaved ? COPY_VI.community.savedBtn : COPY_VI.community.saveBtn}</span>
+              </button>
+            </div>
+
+            <h1 className="text-xl font-extrabold text-ink">{post.title}</h1>
+            <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">{post.content}</p>
+
+            {post.image_url && (
+              <div className="rounded-xl overflow-hidden border border-border bg-surface-muted">
+                <img
+                  src={buildCommunityImageUrl(post.id)}
+                  alt={post.title}
+                  className="w-full max-h-[28rem] object-contain"
+                />
+              </div>
+            )}
+
+            <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {REACTION_OPTIONS.map((rx) => (
+                  <button
+                    key={rx.kind}
+                    type="button"
+                    onClick={() => void handleToggleReaction(rx.kind)}
+                    className="px-3 py-1.5 rounded-lg bg-surface-muted hover:bg-canvas border border-border text-xs font-medium text-ink inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    {renderReactionIcon(rx.kind)}
+                    <span>{rx.label}</span>
+                    <span className="font-bold text-primary">{counts[rx.kind] || 0}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="inline-flex items-center gap-1 text-xs text-ink-muted">
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>
+                  {post.comments_count} {COPY_VI.community.s24}
+                </span>
+              </div>
+            </div>
+          </Card>
+
+          {/* Comments Section */}
+          <Card className="p-6 space-y-4">
+            <h2 className="text-sm font-bold text-ink">
+              {COPY_VI.community.s24.toUpperCase()} ({post.comments_count})
+            </h2>
+
+            {!isHiddenPost && (
+              <form onSubmit={handleSubmitRootComment} className="space-y-2.5">
+                <textarea
+                  value={rootComment}
+                  onChange={(e) => setRootComment(e.target.value)}
+                  placeholder={COPY_VI.community.s26}
+                  rows={3}
+                  className="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:border-primary resize-none"
+                  required
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isAnonymous}
+                      onChange={(e) => setIsAnonymous(e.target.checked)}
+                    />
+                    <span>{COPY_VI.community.anonymousCheckbox}</span>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={isSending || !rootComment.trim()}
+                    className="px-4 py-2 rounded-xl gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{COPY_VI.community.s27}</span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <CommentTree
+              comments={comments}
+              disabled={isHiddenPost}
+              onReply={(parentId, text) => postComment(text, parentId)}
+            />
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

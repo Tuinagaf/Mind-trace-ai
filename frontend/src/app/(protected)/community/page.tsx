@@ -424,7 +424,7 @@ export default function CommunityPage() {
             </button>
           </div>
 
-          {formError && <Alert variant="danger" title={formError} />}
+          {formError && <Alert variant="warning">{formError}</Alert>}
 
           <form onSubmit={handleCreatePost} className="space-y-3">
             <div>

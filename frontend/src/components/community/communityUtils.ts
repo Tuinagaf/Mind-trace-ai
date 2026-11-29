@@ -41,28 +41,28 @@ export const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/we
 export const MAX_COMMENT_DEPTH = 2;
 
 export const COMMUNITY_TOPIC_OPTIONS: Array<{ code: CommunityTopicCode; label: string }> = [
-  { code: "talk", label: COPY_VI.community.topics.talk },
-  { code: "study_work", label: COPY_VI.community.topics.study_work },
-  { code: "love_family", label: COPY_VI.community.topics.love_family },
-  { code: "healing", label: COPY_VI.community.topics.healing },
+  { code: "talk", label: COPY_VI.community.topicTalk },
+  { code: "study_work", label: COPY_VI.community.topicStudyWork },
+  { code: "love_family", label: COPY_VI.community.topicLoveFamily },
+  { code: "healing", label: COPY_VI.community.topicHealing },
 ];
 
 export const REPLY_INTENT_OPTIONS: Array<{ code: CommunityReplyIntent | ""; label: string }> = [
-  { code: "", label: COPY_VI.community.replyIntents.none },
-  { code: "listen", label: COPY_VI.community.replyIntents.listen },
-  { code: "encourage", label: COPY_VI.community.replyIntents.encourage },
-  { code: "advice", label: COPY_VI.community.replyIntents.advice },
-  { code: "experiences", label: COPY_VI.community.replyIntents.experiences },
+  { code: "", label: COPY_VI.community.replyIntentNone },
+  { code: "listen", label: COPY_VI.community.replyIntentListen },
+  { code: "encourage", label: COPY_VI.community.replyIntentEncourage },
+  { code: "advice", label: COPY_VI.community.replyIntentAdvice },
+  { code: "experiences", label: COPY_VI.community.replyIntentExperiences },
 ];
 
 export const REACTION_OPTIONS: Array<{ kind: CommunityReactionKind; label: string }> = [
-  { kind: "empathy", label: COPY_VI.community.reactions.empathy },
-  { kind: "listen", label: COPY_VI.community.reactions.listen },
-  { kind: "encourage", label: COPY_VI.community.reactions.encourage },
+  { kind: "empathy", label: COPY_VI.community.reactionEmpathy },
+  { kind: "listen", label: COPY_VI.community.reactionListen },
+  { kind: "encourage", label: COPY_VI.community.reactionEncourage },
 ];
 
 export function getTopicLabel(code?: string | null): string {
-  if (!code) return COPY_VI.community.topics.talk;
+  if (!code) return COPY_VI.community.topicTalk;
   const found = COMMUNITY_TOPIC_OPTIONS.find((item) => item.code === code);
   return found ? found.label : code;
 }
