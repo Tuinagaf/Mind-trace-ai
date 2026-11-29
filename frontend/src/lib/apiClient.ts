@@ -136,8 +136,9 @@ export class ApiClient {
   }
 
   private buildHeaders(options: ApiRequestOptions): HeadersInit {
+    const isFormData =
+      typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers: Record<string, string> = {
-      "Content-Type": "application/json",
       "Accept-Language": "vi",
       "X-Client-Platform": "web",
       "X-Client-Version": CLIENT_VERSION,
@@ -146,6 +147,9 @@ export class ApiClient {
           ? Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh"
           : "Asia/Ho_Chi_Minh",
     };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
 
     const token = options.accessToken !== undefined ? options.accessToken : this.inMemoryAccessToken;
     if (token) {
@@ -270,11 +274,18 @@ export class ApiClient {
 
     const url = buildUrl(path);
 
+    const isFormData =
+      typeof FormData !== "undefined" && options.body instanceof FormData;
     const response = await fetch(url, {
       ...options,
       credentials: "include",
       headers: this.buildHeaders(options),
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body:
+        options.body === undefined
+          ? undefined
+          : isFormData
+          ? (options.body as FormData)
+          : JSON.stringify(options.body),
     });
 
     if (response.status === 204) {
