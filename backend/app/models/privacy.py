@@ -58,3 +58,38 @@ class ExpertConsent(Base):
     scope = Column(String(64), default="summary_12", nullable=False)
     granted_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     revoked_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class ConsentSetting(Base):
+    """Đồng ý cụ thể theo từng mục (Privacy Consent v2), mặc định tắt cho mọi mục chia sẻ/AI/analytics."""
+
+    __tablename__ = "consent_settings"
+    __table_args__ = (
+        UniqueConstraint("user_id", "key", name="uq_consent_settings_user_key"),
+        Index("ix_consent_settings_user_id", "user_id"),
+        Index("ix_consent_settings_key", "key"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key = Column(String(100), nullable=False)
+    granted = Column(Boolean, default=False, nullable=False)
+    granted_at = Column(DateTime(timezone=True), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    version = Column(String(32), default="2026-11-29", nullable=False)
+
+
+class ConsentHistory(Base):
+    """Lịch sử thay đổi đồng ý (không chứa nội dung nhạy cảm, không ghi admin audit)."""
+
+    __tablename__ = "consent_history"
+    __table_args__ = (
+        Index("ix_consent_history_user_changed", "user_id", "changed_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    key = Column(String(100), nullable=False)
+    granted = Column(Boolean, nullable=False)
+    version = Column(String(32), default="2026-11-29", nullable=False)
+    changed_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
