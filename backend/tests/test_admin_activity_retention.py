@@ -115,10 +115,8 @@ def test_traffic_retention_appeals_and_no_sensitive_admin_fields():
     from app.models.admin_role import ActivityEvent
     from app.services.activity_service import compute_activity_user_hash
 
-    # Tạo 1 cohort đủ lớn (>= 10 người) tại ngày D_big và 1 cohort nhỏ (< 10 người) tại ngày D_small
+    # Chọn 2 ngày hoàn toàn chưa có user trong DB để test luôn deterministic kể cả sau downgrade/upgrade
     today_utc = datetime.now(timezone.utc).date()
-    d_big = today_utc - timedelta(days=12)
-    # Chọn ngày D_small chưa có user nào (hoặc < 9 user) trong 28 ngày gần nhất
     db = SessionLocal()
     try:
         existing_counts = {}
@@ -129,14 +127,13 @@ def test_traffic_retention_appeals_and_no_sensitive_admin_fields():
     finally:
         db.close()
 
-    d_small = None
-    for offset in range(15, 29):
-        cand = today_utc - timedelta(days=offset)
-        if cand != d_big and existing_counts.get(cand, 0) == 0:
-            d_small = cand
-            break
-    if d_small is None:
-        d_small = today_utc - timedelta(days=15)
+    empty_days = [
+        today_utc - timedelta(days=offset)
+        for offset in range(2, 60)
+        if existing_counts.get(today_utc - timedelta(days=offset), 0) == 0
+    ]
+    d_big = empty_days[0]
+    d_small = empty_days[1]
 
     dt_big = datetime(d_big.year, d_big.month, d_big.day, 10, 0, tzinfo=timezone.utc)
     dt_small = datetime(d_small.year, d_small.month, d_small.day, 10, 0, tzinfo=timezone.utc)
