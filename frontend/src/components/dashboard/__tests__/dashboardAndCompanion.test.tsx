@@ -285,35 +285,97 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
   it("CompanionPage sends two identical messages with distinct Idempotency-Keys", async () => {
     Element.prototype.scrollIntoView = vi.fn();
-    const fetchMock = vi.fn().mockResolvedValue({
-      status: 200,
-      json: async () => ({
-        success: true,
-        data: {
-          reply: "Mình đang lắng nghe bạn đây.",
-          conversation_id: "conv_active",
-          is_crisis_signal: false,
-        },
-      }),
+    const openSession = {
+      id: "sess_active",
+      title: "Phiên tâm sự",
+      mode: "counsel",
+      status: "open",
+      started_at: "2026-11-29T09:00:00Z",
+      closed_at: null,
+    };
+    let msgCounter = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.includes("/chat/sessions/sess_active/messages") && method === "POST") {
+        msgCounter += 1;
+        return {
+          status: 201,
+          headers: new Headers(),
+          json: async () => ({
+            success: true,
+            data: {
+              session_id: "sess_active",
+              title: "Phiên tâm sự",
+              user_message: {
+                id: `u_${msgCounter}`,
+                sender_type: "user",
+                content: "Tin nhắn giống nhau",
+                is_crisis_flag: false,
+                created_at: "2026-11-29T09:01:00Z",
+              },
+              companion_message: {
+                id: `c_${msgCounter}`,
+                sender_type: "companion",
+                content: "Mình đang lắng nghe bạn đây.",
+                is_crisis_flag: false,
+                created_at: "2026-11-29T09:01:01Z",
+              },
+              is_crisis_signal: false,
+            },
+          }),
+        };
+      }
+      if (url.includes("/chat/sessions/sess_active") && method === "GET") {
+        return {
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ success: true, data: { ...openSession, messages: [] } }),
+        };
+      }
+      return {
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({
+          success: true,
+          data: { items: [openSession], total: 1, limit: 20, offset: 0 },
+        }),
+      };
     });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CompanionPage />);
+
+    await waitFor(() => expect(screen.getByText("Phiên tâm sự")).toBeTruthy());
 
     const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
     const form = input.closest("form")!;
 
     fireEvent.change(input, { target: { value: "Tin nhắn giống nhau" } });
     fireEvent.submit(form);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([u, o]) =>
+          String(u).includes("/messages") && (o?.method || "GET") === "POST"
+        )
+      ).toHaveLength(1)
+    );
 
     fireEvent.change(input, { target: { value: "Tin nhắn giống nhau" } });
     fireEvent.submit(form);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(([u, o]) =>
+          String(u).includes("/messages") && (o?.method || "GET") === "POST"
+        )
+      ).toHaveLength(2)
+    );
 
-    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
-    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/ai/chat");
+    const postCalls = fetchMock.mock.calls.filter(
+      ([u, o]) => String(u).includes("/messages") && (o?.method || "GET") === "POST"
+    );
+    const key1 = postCalls[0][1].headers["Idempotency-Key"];
+    const key2 = postCalls[1][1].headers["Idempotency-Key"];
+    expect(postCalls[0][0]).toBe("/api/v1/chat/sessions/sess_active/messages");
     expect(key1).toBeTruthy();
     expect(key2).toBeTruthy();
     expect(key1).not.toBe(key2);
@@ -321,16 +383,42 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
   it("CompanionPage blocks double-submit while isTyping (only 1 request)", async () => {
     Element.prototype.scrollIntoView = vi.fn();
-    let resolveFetch!: (val: any) => void;
-    const fetchMock = vi.fn().mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveFetch = resolve;
-        })
-    );
+    const openSession = {
+      id: "sess_active",
+      title: "Phiên tâm sự",
+      mode: "counsel",
+      status: "open",
+      started_at: "2026-11-29T09:00:00Z",
+      closed_at: null,
+    };
+    let resolveMessage!: (val: any) => void;
+    const fetchMock = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.includes("/chat/sessions/sess_active/messages") && method === "POST") {
+        return new Promise((resolve) => {
+          resolveMessage = resolve;
+        });
+      }
+      if (url.includes("/chat/sessions/sess_active") && method === "GET") {
+        return Promise.resolve({
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ success: true, data: { ...openSession, messages: [] } }),
+        });
+      }
+      return Promise.resolve({
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({
+          success: true,
+          data: { items: [openSession], total: 1, limit: 20, offset: 0 },
+        }),
+      });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CompanionPage />);
+    await waitFor(() => expect(screen.getByText("Phiên tâm sự")).toBeTruthy());
 
     const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
     const form = input.closest("form")!;
@@ -339,13 +427,35 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const postCalls = fetchMock.mock.calls.filter(
+      ([u, o]) => String(u).includes("/messages") && (o?.method || "GET") === "POST"
+    );
+    expect(postCalls).toHaveLength(1);
 
-    resolveFetch({
-      status: 200,
+    resolveMessage({
+      status: 201,
+      headers: new Headers(),
       json: async () => ({
         success: true,
-        data: { reply: "Xong", conversation_id: "conv_active", is_crisis_signal: false },
+        data: {
+          session_id: "sess_active",
+          title: "Phiên tâm sự",
+          user_message: {
+            id: "u1",
+            sender_type: "user",
+            content: "Đang gửi lần 1",
+            is_crisis_flag: false,
+            created_at: "2026-11-29T09:01:00Z",
+          },
+          companion_message: {
+            id: "c1",
+            sender_type: "companion",
+            content: "Xong",
+            is_crisis_flag: false,
+            created_at: "2026-11-29T09:01:01Z",
+          },
+          is_crisis_signal: false,
+        },
       }),
     });
     await waitFor(() => {
@@ -355,31 +465,82 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
 
   it("CompanionPage resets inFlightRef and isTyping in finally after 500 error so next message can be sent", async () => {
     Element.prototype.scrollIntoView = vi.fn();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce({
-        status: 500,
-        json: async () => ({
-          success: false,
-          error: {
-            code: "INTERNAL_ERROR",
-            message: "Lỗi máy chủ",
-            request_id: "req-ai-500",
-            details: null,
-            is_crisis_signal: false,
-          },
-        }),
-      })
-      .mockResolvedValueOnce({
+    const openSession = {
+      id: "sess_active",
+      title: "Phiên tâm sự",
+      mode: "counsel",
+      status: "open",
+      started_at: "2026-11-29T09:00:00Z",
+      closed_at: null,
+    };
+    let postAttempt = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      const method = (init?.method || "GET").toUpperCase();
+      if (url.includes("/chat/sessions/sess_active/messages") && method === "POST") {
+        postAttempt += 1;
+        if (postAttempt === 1) {
+          return {
+            status: 500,
+            headers: new Headers(),
+            json: async () => ({
+              success: false,
+              error: {
+                code: "INTERNAL_ERROR",
+                message: "Lỗi máy chủ",
+                request_id: "req-ai-500",
+                details: null,
+                is_crisis_signal: false,
+              },
+            }),
+          };
+        }
+        return {
+          status: 201,
+          headers: new Headers(),
+          json: async () => ({
+            success: true,
+            data: {
+              session_id: "sess_active",
+              title: "Phiên tâm sự",
+              user_message: {
+                id: "u2",
+                sender_type: "user",
+                content: "Tin nhắn tiếp theo",
+                is_crisis_flag: false,
+                created_at: "2026-11-29T09:02:00Z",
+              },
+              companion_message: {
+                id: "c2",
+                sender_type: "companion",
+                content: "Đã gửi được tin nhắn tiếp theo",
+                is_crisis_flag: false,
+                created_at: "2026-11-29T09:02:01Z",
+              },
+              is_crisis_signal: false,
+            },
+          }),
+        };
+      }
+      if (url.includes("/chat/sessions/sess_active") && method === "GET") {
+        return {
+          status: 200,
+          headers: new Headers(),
+          json: async () => ({ success: true, data: { ...openSession, messages: [] } }),
+        };
+      }
+      return {
         status: 200,
+        headers: new Headers(),
         json: async () => ({
           success: true,
-          data: { reply: "Đã gửi được tin nhắn tiếp theo", conversation_id: "conv_active", is_crisis_signal: false },
+          data: { items: [openSession], total: 1, limit: 20, offset: 0 },
         }),
-      });
+      };
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CompanionPage />);
+    await waitFor(() => expect(screen.getByText("Phiên tâm sự")).toBeTruthy());
 
     const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
     const form = input.closest("form")!;
@@ -388,7 +549,6 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(screen.getByText("Lỗi máy chủ")).toBeTruthy();
     });
 
@@ -396,12 +556,15 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     fireEvent.submit(form);
 
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(screen.getByText("Đã gửi được tin nhắn tiếp theo")).toBeTruthy();
     });
 
-    const key1 = fetchMock.mock.calls[0][1].headers["Idempotency-Key"];
-    const key2 = fetchMock.mock.calls[1][1].headers["Idempotency-Key"];
+    const postCalls = fetchMock.mock.calls.filter(
+      ([u, o]) => String(u).includes("/messages") && (o?.method || "GET") === "POST"
+    );
+    expect(postCalls).toHaveLength(2);
+    const key1 = postCalls[0][1].headers["Idempotency-Key"];
+    const key2 = postCalls[1][1].headers["Idempotency-Key"];
     expect(key1).toBeTruthy();
     expect(key2).toBeTruthy();
     expect(key1).not.toBe(key2);
@@ -411,6 +574,7 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     Element.prototype.scrollIntoView = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({
       status: 401,
+      headers: new Headers(),
       json: async () => ({
         success: false,
         error: {
@@ -425,10 +589,6 @@ describe("Dashboard Check-in & Companion Chat component tests", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     render(<CompanionPage />);
-
-    const input = screen.getByPlaceholderText(/Tâm sự cùng Mind Trace AI/i);
-    fireEvent.change(input, { target: { value: "Chào AI" } });
-    fireEvent.submit(input.closest("form")!);
 
     await waitFor(() => {
       expect(screen.getByText("Vui lòng đăng nhập để trò chuyện.")).toBeTruthy();

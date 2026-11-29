@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   BotMessageSquare,
   Send,
@@ -8,203 +8,380 @@ import {
   ShieldAlert,
   PhoneCall,
   User,
-  Heart,
-  RefreshCw,
-  AlertCircle,
-  HelpCircle
+  Plus,
+  Pencil,
+  Trash2,
+  Check,
+  X,
+  Lock,
+  Brain,
+  LineChart,
+  ClipboardCheck,
+  MessageSquare,
+  StopCircle,
 } from "lucide-react";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
-import { apiClient, ApiError } from "@/lib/apiClient";
+import { ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { MemoryPanel } from "@/components/companion/MemoryPanel";
+import { MoodChartPanel } from "@/components/companion/MoodChartPanel";
+import { GuidedScreeningPanel } from "@/components/companion/GuidedScreeningPanel";
+import {
+  ChatSessionItem,
+  ChatSessionMessage,
+  listCounselSessions,
+  createCounselSession,
+  getChatSessionDetail,
+  renameChatSession,
+  closeChatSession,
+  deleteChatSession,
+  sendChatSessionMessage,
+} from "@/components/companion/companionApi";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
-interface ChatMessage {
-  id: string;
-  sender: "user" | "companion";
-  text: string;
-  isCrisisAlert?: boolean;
-  timestamp: string;
+type ActiveTab = "chat" | "memory" | "mood" | "screening";
+
+const SESSION_PAGE_SIZE = 20;
+
+function formatTime(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function makeIdempotencyKey(): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 export default function CompanionPage() {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      id: "msg_init",
-      sender: "companion",
-      text: "Xin chào bạn, mình là Trợ lý AI Đồng hành Mind Trace. Mình ở đây để lắng nghe bạn chia sẻ về cảm xúc, những điều băn khoăn hay những áp lực bạn đang trải qua hôm nay. Bạn đang cảm thấy thế nào?",
-      timestamp: "17:00",
-    },
-  ]);
+  const copy = COPY_VI.companion;
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
+
+  const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
+  const [sessionsTotal, setSessionsTotal] = useState(0);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [loadingMoreSessions, setLoadingMoreSessions] = useState(false);
+  const [creatingSession, setCreatingSession] = useState(false);
+
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatSessionMessage[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [hasCrisisTrigger, setHasCrisisTrigger] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
-  const idempotencyKeyRef = useRef<string | null>(null);
+
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
+  const isClosedSession = activeSession?.status === "closed";
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
   }, [messages]);
 
-  // Safety keyword detector for crisis escalation
-  const checkCrisisKeywords = (text: string): boolean => {
-    const crisisKeywords = [
-      "tự tử",
-      "chết",
-      "tự hại",
-      "muốn chết",
-      "không muốn sống",
-      "kết thúc cuộc sống",
-      "cắt cổ tay",
-      "nhảy lầu",
-      "uống thuốc ngủ",
-      "chấm dứt tất cả",
-    ];
-    const lower = text.toLowerCase();
-    return crisisKeywords.some((kw) => lower.includes(kw));
+  const loadSessionDetail = useCallback(async (sessionId: string) => {
+    setMessagesLoading(true);
+    setErrorMsg(null);
+    try {
+      const detail = await getChatSessionDetail(sessionId);
+      setMessages(Array.isArray(detail.messages) ? detail.messages : []);
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === detail.id
+            ? {
+                ...s,
+                title: detail.title,
+                status: detail.status,
+                closed_at: detail.closed_at,
+              }
+            : s
+        )
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setErrorMsg(copy.loginRequired);
+      } else {
+        setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+      }
+    } finally {
+      setMessagesLoading(false);
+    }
+  }, [copy.chat.genericError, copy.loginRequired]);
+
+  const loadSessions = useCallback(
+    async (offset = 0, append = false) => {
+      if (append) {
+        setLoadingMoreSessions(true);
+      } else {
+        setSessionsLoading(true);
+      }
+      try {
+        const res = await listCounselSessions(SESSION_PAGE_SIZE, offset);
+        const counselOnly = (Array.isArray(res.items) ? res.items : []).filter(
+          (item) => item.mode === "counsel"
+        );
+        setSessionsTotal(typeof res.total === "number" ? res.total : counselOnly.length);
+        setSessions((prev) => (append ? [...prev, ...counselOnly] : counselOnly));
+        if (!append && counselOnly.length > 0) {
+          const firstId = counselOnly[0].id;
+          setActiveSessionId(firstId);
+          void loadSessionDetail(firstId);
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setErrorMsg(copy.loginRequired);
+        } else {
+          setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+        }
+      } finally {
+        setSessionsLoading(false);
+        setLoadingMoreSessions(false);
+      }
+    },
+    [copy.chat.genericError, copy.loginRequired, loadSessionDetail]
+  );
+
+  useEffect(() => {
+    void loadSessions(0, false);
+  }, [loadSessions]);
+
+  const handleSelectSession = (sessionId: string) => {
+    setActiveSessionId(sessionId);
+    setActiveTab("chat");
+    setConfirmDeleteId(null);
+    void loadSessionDetail(sessionId);
+  };
+
+  const handleCreateSession = async (): Promise<ChatSessionItem | null> => {
+    if (creatingSession) return null;
+    setCreatingSession(true);
+    setErrorMsg(null);
+    try {
+      const created = await createCounselSession();
+      setSessions((prev) => [
+        created,
+        ...prev.map((s) =>
+          s.mode === "counsel" && s.status === "open"
+            ? { ...s, status: "closed" as const }
+            : s
+        ),
+      ]);
+      setSessionsTotal((prev) => prev + 1);
+      setActiveSessionId(created.id);
+      setMessages([]);
+      setActiveTab("chat");
+      return created;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setErrorMsg(copy.loginRequired);
+      } else {
+        setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+      }
+      return null;
+    } finally {
+      setCreatingSession(false);
+    }
+  };
+
+  const handleStartRename = (session: ChatSessionItem) => {
+    setRenamingId(session.id);
+    setRenameValue(session.title || "");
+  };
+
+  const handleSaveRename = async (sessionId: string) => {
+    const cleaned = renameValue.trim();
+    if (!cleaned || cleaned.length > 60) return;
+    setErrorMsg(null);
+    try {
+      const updated = await renameChatSession(sessionId, cleaned);
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? updated : s)));
+      setRenamingId(null);
+      setRenameValue("");
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+    }
+  };
+
+  const handleCloseSession = async (sessionId: string) => {
+    setErrorMsg(null);
+    try {
+      const closed = await closeChatSession(sessionId);
+      setSessions((prev) => prev.map((s) => (s.id === sessionId ? closed : s)));
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+    }
+  };
+
+  const handleConfirmDeleteSession = async (sessionId: string) => {
+    setErrorMsg(null);
+    try {
+      await deleteChatSession(sessionId);
+      const remaining = sessions.filter((s) => s.id !== sessionId);
+      setSessions(remaining);
+      setSessionsTotal((prev) => Math.max(0, prev - 1));
+      setConfirmDeleteId(null);
+      if (activeSessionId === sessionId) {
+        if (remaining.length > 0) {
+          setActiveSessionId(remaining[0].id);
+          void loadSessionDetail(remaining[0].id);
+        } else {
+          setActiveSessionId(null);
+          setMessages([]);
+        }
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : copy.chat.genericError);
+    }
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim() || isTyping || inFlightRef.current) return;
-    inFlightRef.current = true;
-    idempotencyKeyRef.current =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const cleaned = inputText.trim();
+    if (!cleaned || isTyping || inFlightRef.current || isClosedSession) return;
 
-    const userMsg: ChatMessage = {
-      id: "user_" + Date.now(),
-      sender: "user",
-      text: inputText,
-      timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+    inFlightRef.current = true;
+    setIsTyping(true);
+    setErrorMsg(null);
+
+    const idemKey = makeIdempotencyKey();
+    const tempUserId = `temp_user_${Date.now()}`;
+    const optimisticMsg: ChatSessionMessage = {
+      id: tempUserId,
+      sender_type: "user",
+      content: cleaned,
+      is_crisis_flag: false,
+      created_at: new Date().toISOString(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
-    const currentInput = inputText;
     setInputText("");
-    setIsTyping(true);
 
-    // Explicit Safety Layer: Crisis Signal Detection
-    const isCrisis = checkCrisisKeywords(currentInput);
-    if (isCrisis) {
-      setHasCrisisTrigger(true);
-      setTimeout(() => {
-        const crisisResponse: ChatMessage = {
-          id: "comp_" + Date.now(),
-          sender: "companion",
-          text: `Mình nhận thấy bạn đang trải qua cảm giác vô cùng đau đớn và bế tắc. Xin hãy nhớ rằng tính mạng và sự hiện diện của bạn vô cùng quý giá. Mình là một hệ thống AI hỗ trợ và không thể thay thế can thiệp y tế khẩn cấp. 
-
-Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Quốc gia: **${CRISIS_HOTLINE_VI.phone}** hoặc Cấp cứu Y tế **${CRISIS_HOTLINE_VI.emergencyPhone}** để có chuyên viên đồng hành trực tiếp cùng bạn lúc này.`,
-          isCrisisAlert: true,
-          timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        };
-        setMessages((prev) => [...prev, crisisResponse]);
-        setIsTyping(false);
-      }, 800);
-      return;
-    }
-
-    // Try calling backend AI Chat or fallback to supportive response
-    setErrorMsg(null);
     try {
-      const data = await apiClient.post<{ reply: string; is_crisis_signal?: boolean }>(
-        "/ai/chat",
-        {
-          message: currentInput,
-        },
-        {
-          headers: {
-            "Idempotency-Key": idempotencyKeyRef.current,
-          },
-        }
-      );
+      let targetSessionId = activeSessionId;
+      if (!targetSessionId) {
+        const created = await createCounselSession();
+        setSessions((prev) => [created, ...prev]);
+        setSessionsTotal((prev) => prev + 1);
+        setActiveSessionId(created.id);
+        targetSessionId = created.id;
+      }
+
+      setMessages((prev) => [...prev, optimisticMsg]);
+
+      const data = await sendChatSessionMessage(targetSessionId, cleaned, idemKey);
+
       if (data.is_crisis_signal) {
         setHasCrisisTrigger(true);
-        setCrisisMessage(data.reply);
+        setCrisisMessage(data.companion_message.content);
         setCrisisOpen(true);
       }
+
       setMessages((prev) => [
-        ...prev,
-        {
-          id: "comp_" + Date.now(),
-          sender: "companion",
-          text: data.reply,
-          isCrisisAlert: Boolean(data.is_crisis_signal),
-          timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        },
+        ...prev.filter((m) => m.id !== tempUserId),
+        data.user_message,
+        data.companion_message,
       ]);
+
+      if (data.title) {
+        setSessions((prev) =>
+          prev.map((s) => (s.id === data.session_id ? { ...s, title: data.title } : s))
+        );
+      }
     } catch (err) {
+      setMessages((prev) => prev.filter((m) => m.id !== tempUserId));
       if (err instanceof ApiError) {
         if (err.status === 401) {
-          setErrorMsg(COPY_VI.companion.loginRequired);
-          return;
-        }
-        if (err.is_crisis_signal) {
+          setErrorMsg(copy.loginRequired);
+        } else if (err.is_crisis_signal) {
           setHasCrisisTrigger(true);
           setCrisisMessage(err.message);
           setCrisisOpen(true);
         } else {
           setErrorMsg(err.message);
         }
+      } else {
+        setErrorMsg(copy.chat.genericError);
       }
-      setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: "comp_" + Date.now(),
-            sender: "companion",
-            text: "Mình luôn ở đây để lắng nghe. Bạn có thể dành thêm thời gian viết ra những suy nghĩ của mình vào phần Nhật ký cảm xúc để giải tỏa tâm trí nhé.",
-            timestamp: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
-      }, 700);
     } finally {
-      idempotencyKeyRef.current = null;
       inFlightRef.current = false;
       setIsTyping(false);
     }
   };
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto pb-6 flex flex-col h-[calc(100vh-8rem)]">
+    <div className="space-y-4 max-w-6xl mx-auto pb-6 flex flex-col min-h-[calc(100vh-8rem)]">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border transition-colors">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border transition-colors motion-reduce:transition-none">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow flex items-center justify-center">
-            <div className="w-full h-full bg-canvas rounded-xl flex items-center justify-center">
-              <BotMessageSquare className="w-4 h-4 text-accent" />
-            </div>
+          <div className="w-9 h-9 rounded-xl bg-primary/15 border border-primary/40 flex items-center justify-center shrink-0">
+            <BotMessageSquare className="w-4 h-4 text-primary" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-bold text-ink">Trợ Lý AI Đồng Hành</h2>
-              <span className="w-2 h-2 rounded-full bg-surface-muted animate-pulse" />
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-ink">{copy.pageTitle}</h2>
+              <span className="px-2 py-0.5 rounded-full bg-surface-muted border border-border text-[10px] font-medium text-ink-muted">
+                {copy.disclaimerBanner}
+              </span>
             </div>
-            <p className="text-[10px] text-ink-muted">Hỗ trợ lắng nghe & điều hòa cảm xúc 24/7</p>
+            <p className="text-[11px] text-ink-muted">{copy.pageSubtitle}</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-ink-muted hidden sm:inline">
-            Không thay thế nhà trị liệu tâm lý
-          </span>
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={copy.pageTitle}>
+          {(
+            [
+              { id: "chat", label: copy.tabs.chat, Icon: MessageSquare },
+              { id: "memory", label: copy.tabs.memory, Icon: Brain },
+              { id: "mood", label: copy.tabs.mood, Icon: LineChart },
+              { id: "screening", label: copy.tabs.screening, Icon: ClipboardCheck },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const selected = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="button"
+                aria-pressed={selected}
+                onClick={() => setActiveTab(id)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors motion-reduce:transition-none ${
+                  selected
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface text-ink border-border hover:bg-surface-muted"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Persistent Crisis Help Banner if triggered */}
+      {/* Persistent Crisis Help Banner */}
       {hasCrisisTrigger && (
-        <div className="p-3 rounded-xl bg-surface-muted border-2 border-accent flex items-center justify-between text-xs text-ink">
+        <div className="p-3 rounded-xl bg-surface-muted border-2 border-accent flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-accent animate-bounce" />
-            <span>Bạn đang trong giai đoạn khó khăn? Đừng ngại liên hệ người giúp đỡ:</span>
+            <ShieldAlert className="w-4 h-4 text-accent shrink-0" />
+            <span>{copy.chat.crisisBannerText}</span>
           </div>
           <a
-            href={`tel:${CRISIS_HOTLINE_VI.phone}`}
-            className="px-3 py-1 rounded-lg bg-accent text-white font-bold text-xs flex items-center gap-1"
+            href={`tel:${CRISIS_HOTLINE_VI.phone.replace(/\s+/g, "")}`}
+            className="px-3 py-1.5 rounded-lg bg-accent text-white font-bold text-xs flex items-center gap-1"
           >
             <PhoneCall className="w-3.5 h-3.5" />
             <span>{CRISIS_HOTLINE_VI.phone}</span>
@@ -212,74 +389,301 @@ Xin vui lòng liên hệ ngay với Đường dây nóng Hỗ trợ Tâm lý Qu�
         </div>
       )}
 
-      {/* Messages Scroll Area */}
-      <div className="flex-1 overflow-y-auto space-y-4 p-4 astra-card">
-        {messages.map((msg) => {
-          const isUser = msg.sender === "user";
-          return (
-            <div
-              key={msg.id}
-              className={`flex items-start gap-2.5 ${isUser ? "flex-row-reverse" : "flex-row"}`}
-            >
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs flex-shrink-0 ${
-                  isUser
-                    ? "bg-primary text-white"
-                    : "bg-surface-muted border border-primary/50 text-accent"
-                }`}
+      {/* Main Content Area */}
+      {activeTab === "memory" ? (
+        <MemoryPanel activeSessionId={activeSessionId} />
+      ) : activeTab === "mood" ? (
+        <MoodChartPanel />
+      ) : activeTab === "screening" ? (
+        <GuidedScreeningPanel />
+      ) : (
+        <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
+          {/* Left Column: Counsel Sessions List */}
+          <aside className="lg:col-span-4 astra-card p-3 flex flex-col gap-3 max-h-[65vh] lg:max-h-[calc(100vh-16rem)]">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+              <h3 className="text-xs font-bold text-ink">{copy.sessions.heading}</h3>
+              <button
+                type="button"
+                disabled={creatingSession}
+                onClick={() => void handleCreateSession()}
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
               >
-                {isUser ? <User className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-              </div>
-
-              <div
-                className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
-                  msg.isCrisisAlert
-                    ? "bg-surface-muted border-2 border-accent text-ink"
-                    : isUser
-                    ? "bg-primary text-white rounded-tr-none"
-                    : "bg-surface border border-border text-ink rounded-tl-none"
-                }`}
-              >
-                <p className="whitespace-pre-line">{msg.text}</p>
-                <span className="text-[9px] opacity-60 mt-1 block text-right">{msg.timestamp}</span>
-              </div>
+                <Plus className="w-3.5 h-3.5" />
+                <span>{creatingSession ? copy.sessions.creating : copy.sessions.newBtn}</span>
+              </button>
             </div>
-          );
-        })}
 
-        {isTyping && (
-          <div className="flex items-center gap-2 text-xs text-ink-muted pl-2">
-            <Sparkles className="w-3.5 h-3.5 animate-spin text-primary" />
-            <span>Mind Trace AI đang lắng nghe và suy ngẫm...</span>
-          </div>
-        )}
-        <div ref={messagesEndRef} />
-      </div>
+            <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
+              {sessionsLoading ? (
+                <LoadingSkeleton lines={4} />
+              ) : sessions.length === 0 ? (
+                <EmptyState
+                  title={copy.sessions.emptyTitle}
+                  description={copy.sessions.emptyDescription}
+                  className="p-4"
+                />
+              ) : (
+                sessions.map((sess) => {
+                  const isActive = sess.id === activeSessionId;
+                  const isRenaming = renamingId === sess.id;
+                  const isConfirmingDelete = confirmDeleteId === sess.id;
 
-      {/* Input Box */}
-      <form onSubmit={handleSendMessage} className="relative">
-        <input
-          type="text"
-          value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
-          placeholder="Tâm sự cùng Mind Trace AI (Tiếng Việt)..."
-          className="w-full bg-surface border border-[var(--border-strong)] rounded-2xl pl-4 pr-12 py-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
-        />
-        <button
-          type="submit"
-          disabled={!inputText.trim() || isTyping}
-          className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl gradient-btn-primary text-white disabled:opacity-40"
-        >
-          <Send className="w-3.5 h-3.5" />
-        </button>
-      </form>
+                  return (
+                    <div
+                      key={sess.id}
+                      className={`rounded-xl border p-2.5 space-y-2 transition-colors motion-reduce:transition-none ${
+                        isActive
+                          ? "border-primary bg-surface-muted"
+                          : "border-border bg-surface hover:bg-surface-muted/60"
+                      }`}
+                    >
+                      {isRenaming ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={renameValue}
+                            onChange={(e) => setRenameValue(e.target.value)}
+                            placeholder={copy.sessions.renamePlaceholder}
+                            className="flex-1 min-w-0 rounded-lg border border-border bg-canvas px-2 py-1 text-xs text-ink focus:outline-none focus:border-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleSaveRename(sess.id)}
+                            aria-label={copy.sessions.saveRenameBtn}
+                            className="p-1.5 rounded-lg bg-primary text-white"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRenamingId(null);
+                              setRenameValue("");
+                            }}
+                            aria-label={copy.sessions.cancelBtn}
+                            className="p-1.5 rounded-lg border border-border text-ink-muted"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSession(sess.id)}
+                          className="w-full text-left space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-ink truncate">
+                              {sess.title || copy.sessions.untitled}
+                            </span>
+                            <span
+                              className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                                sess.status === "open"
+                                  ? "border-primary/40 text-primary bg-surface"
+                                  : "border-border text-ink-muted bg-canvas"
+                              }`}
+                            >
+                              {sess.status === "open"
+                                ? copy.sessions.statusOpen
+                                : copy.sessions.statusClosed}
+                            </span>
+                          </div>
+                        </button>
+                      )}
 
-      <p className="text-[9px] text-ink-muted text-center">
-        AI không kê đơn thuốc, không đưa ra chẩn đoán tâm thần chính thức. Mọi thông tin tuân thủ quy chuẩn bảo mật y tế.
-      </p>
-      {errorMsg && <p className="text-xs text-red-400 text-center">{errorMsg}</p>}
-      <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
+                      {isConfirmingDelete ? (
+                        <div className="rounded-lg border border-accent bg-canvas p-2 space-y-1.5">
+                          <p className="text-[11px] font-semibold text-ink">
+                            {copy.sessions.deleteConfirmTitle}
+                          </p>
+                          <p className="text-[10px] text-ink-muted">
+                            {copy.sessions.deleteConfirmBody}
+                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleConfirmDeleteSession(sess.id)}
+                              className="px-2.5 py-1 rounded-lg bg-accent text-white text-[11px] font-semibold"
+                            >
+                              {copy.sessions.deleteConfirmBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="px-2.5 py-1 rounded-lg border border-border text-[11px] text-ink-muted"
+                            >
+                              {copy.sessions.cancelBtn}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        !isRenaming && (
+                          <div className="flex items-center justify-end gap-1 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleStartRename(sess)}
+                              aria-label={copy.sessions.renameBtn}
+                              title={copy.sessions.renameBtn}
+                              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-canvas transition-colors motion-reduce:transition-none"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            {sess.status === "open" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleCloseSession(sess.id)}
+                                aria-label={copy.sessions.closeBtn}
+                                title={copy.sessions.closeBtn}
+                                className="p-1.5 rounded-lg text-ink-muted hover:text-primary hover:bg-canvas transition-colors motion-reduce:transition-none"
+                              >
+                                <StopCircle className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(sess.id)}
+                              aria-label={copy.sessions.deleteBtn}
+                              title={copy.sessions.deleteBtn}
+                              className="p-1.5 rounded-lg text-ink-muted hover:text-accent hover:bg-canvas transition-colors motion-reduce:transition-none"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {sessions.length < sessionsTotal && (
+              <button
+                type="button"
+                disabled={loadingMoreSessions}
+                onClick={() => void loadSessions(sessions.length, true)}
+                className="min-h-[36px] w-full rounded-xl border border-border bg-surface text-xs font-medium text-ink hover:bg-surface-muted disabled:opacity-50"
+              >
+                {loadingMoreSessions ? copy.sessions.loadingMore : copy.sessions.loadMoreBtn}
+              </button>
+            )}
+          </aside>
+
+          {/* Right Column: Chat Frame */}
+          <section className="lg:col-span-8 flex flex-col gap-3 min-h-[55vh] lg:max-h-[calc(100vh-16rem)]">
+            <div className="flex-1 overflow-y-auto space-y-4 p-4 astra-card">
+              {messagesLoading ? (
+                <LoadingSkeleton lines={5} />
+              ) : messages.length === 0 ? (
+                <EmptyState
+                  title={copy.chat.welcomeTitle}
+                  description={copy.chat.welcomeBody}
+                />
+              ) : (
+                messages.map((msg) => {
+                  const isUser = msg.sender_type === "user";
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex items-start gap-2.5 ${isUser ? "flex-row-reverse" : "flex-row"}`}
+                    >
+                      <div
+                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs shrink-0 ${
+                          isUser
+                            ? "bg-primary text-white"
+                            : "bg-surface-muted border border-primary/50 text-accent"
+                        }`}
+                      >
+                        {isUser ? (
+                          <User className="w-3.5 h-3.5" />
+                        ) : (
+                          <Sparkles className="w-3.5 h-3.5" />
+                        )}
+                      </div>
+
+                      <div
+                        className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
+                          msg.is_crisis_flag
+                            ? "bg-surface-muted border-2 border-accent text-ink"
+                            : isUser
+                            ? "bg-primary text-white rounded-tr-none"
+                            : "bg-surface border border-border text-ink rounded-tl-none"
+                        }`}
+                      >
+                        <p className="whitespace-pre-line">{msg.content}</p>
+                        {msg.created_at && (
+                          <span className="text-[9px] opacity-60 mt-1 block text-right">
+                            {formatTime(msg.created_at)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+
+              {isTyping && (
+                <div className="flex items-center gap-2 text-xs text-ink-muted pl-2">
+                  <Sparkles className="w-3.5 h-3.5 motion-safe:animate-spin text-primary" />
+                  <span>{copy.chat.typing}</span>
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {isClosedSession && (
+              <div className="rounded-2xl border border-border bg-surface-muted p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-ink-muted">
+                  <Lock className="w-4 h-4 shrink-0 text-ink-muted" />
+                  <span>{copy.chat.closedNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={creatingSession}
+                  onClick={() => void handleCreateSession()}
+                  className="min-h-[38px] px-4 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold shrink-0 disabled:opacity-50"
+                >
+                  {copy.chat.newSessionToContinue}
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleSendMessage} className="relative">
+              <input
+                type="text"
+                value={inputText}
+                disabled={isClosedSession}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder={copy.chat.inputPlaceholder}
+                className="w-full bg-surface border border-border rounded-2xl pl-4 pr-14 py-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+              <button
+                type="submit"
+                aria-label={copy.chat.sendAria}
+                disabled={!inputText.trim() || isTyping || isClosedSession}
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-primary text-white disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+              </button>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {errorMsg && (
+        <p role="alert" className="text-xs text-accent text-center">
+          {errorMsg}
+        </p>
+      )}
+
+      <p className="text-[10px] text-ink-muted text-center">{copy.disclaimerFooter}</p>
+
+      <CrisisAlertModal
+        isOpen={crisisOpen}
+        onClose={() => setCrisisOpen(false)}
+        message={crisisMessage}
+      />
     </div>
   );
 }
-
