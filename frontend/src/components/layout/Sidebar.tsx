@@ -6,12 +6,18 @@ import { usePathname } from "next/navigation";
 import { LogOut, Sparkles } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
-import { MENU_ITEMS } from "@/components/layout/menuItems";
+import { filterMenuItemsByRole, MENU_ITEMS } from "@/components/layout/menuItems";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { user, logout } = useAuth();
+  const { user, adminRoles, expertApplicationStatus, logout } = useAuth();
+
+  const visibleItems = filterMenuItemsByRole(MENU_ITEMS, {
+    adminRoles,
+    expertApplicationStatus,
+    userRole: user?.role,
+  });
 
   const sectionOrder = [
     COPY_VI.nav.sectionOverview,
@@ -33,7 +39,7 @@ export function Sidebar() {
       {/* Navigation Sections */}
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
         {sectionOrder.map((sectionTitle) => {
-          const items = MENU_ITEMS.filter((item) => item.section === sectionTitle);
+          const items = visibleItems.filter((item) => item.section === sectionTitle);
           if (items.length === 0) return null;
           return (
             <div key={sectionTitle} className="space-y-1">

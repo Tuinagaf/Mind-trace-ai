@@ -4,8 +4,9 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, Sparkles } from "lucide-react";
+import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
-import { MENU_ITEMS } from "@/components/layout/menuItems";
+import { filterMenuItemsByRole, MENU_ITEMS } from "@/components/layout/menuItems";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface MobileNavProps {
@@ -15,8 +16,15 @@ interface MobileNavProps {
 
 export function MobileNav({ isOpen, onClose }: MobileNavProps) {
   const pathname = usePathname();
+  const { user, adminRoles, expertApplicationStatus } = useAuth();
 
   if (!isOpen) return null;
+
+  const visibleItems = filterMenuItemsByRole(MENU_ITEMS, {
+    adminRoles,
+    expertApplicationStatus,
+    userRole: user?.role,
+  });
 
   return (
     <div className="fixed inset-0 z-50 lg:hidden flex">
@@ -40,7 +48,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
         </div>
 
         <nav className="flex-1 overflow-y-auto py-4 space-y-1">
-          {MENU_ITEMS.map((link) => {
+          {visibleItems.map((link) => {
             const Icon = link.icon;
             const isActive = pathname === link.href;
             return (

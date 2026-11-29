@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { User, Mail, Shield, CheckCircle, Save, Calendar, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { User, Mail, CheckCircle, Save, HeartHandshake } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function ProfilePage() {
-  const { user } = useAuth();
-  const [fullName, setFullName] = useState(user?.fullName || "Nguyễn Minh Khang");
-  const [email, setEmail] = useState(user?.email || "demo@mindtrace.ai");
+  const { user, canApplyAsExpert } = useAuth();
+  const [fullName, setFullName] = useState(user?.fullName || COPY_VI.nav.guest);
+  const [email] = useState(user?.email || "");
   const [saved, setSaved] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
@@ -83,6 +85,24 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {canApplyAsExpert && (
+        <div className="astra-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-border bg-surface">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+              <HeartHandshake className="w-4 h-4 text-primary" />
+              <span>{COPY_VI.profile.applyExpertTitle}</span>
+            </h2>
+            <p className="text-xs text-ink-muted">{COPY_VI.profile.applyExpertDesc}</p>
+          </div>
+          <Link
+            href="/professional"
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-semibold bg-surface-muted text-primary border border-primary hover:bg-primary hover:text-white transition-colors shrink-0"
+          >
+            {COPY_VI.profile.applyExpertBtn}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
