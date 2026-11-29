@@ -107,7 +107,7 @@ describe("Appointments & Expert Search Flow", () => {
     // Click 9th slot -> blocked on client with Alert
     fireEvent.click(screen.getByTestId("slot-btn-slot-9"));
 
-    expect(await screen.findByText(/tối đa 8 slot/i)).toBeTruthy();
+    expect(await screen.findByText(/Chỉ được chọn tối đa 8 slot/i)).toBeTruthy();
     expect(mockPost).not.toHaveBeenCalled();
   });
 

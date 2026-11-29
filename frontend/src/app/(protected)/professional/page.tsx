@@ -2,10 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ExpertApplicationSection } from "@/components/professional/ExpertApplicationSection";
+import { ExpertScheduleSection } from "@/components/professional/ExpertScheduleSection";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { apiClient } from "@/lib/apiClient";
+import {
+  listProfessionalAppointments,
+  PRO_APPOINTMENTS_PAGE_SIZE,
+  type ProAppointmentItem,
+} from "@/lib/appointmentsApi";
 import {
   getMyExpertApplication,
   type ExpertApplication,
@@ -19,15 +25,6 @@ interface ProProfile {
   bio: string;
   hourly_rate: string;
   is_verified: boolean;
-}
-
-interface ProAppointment {
-  id: string;
-  user_id: string;
-  scheduled_time: string;
-  format: string;
-  status: string;
-  notes?: string | null;
 }
 
 interface ConsentedClient {
@@ -49,7 +46,11 @@ export default function ProfessionalPortalPage() {
   const [appError, setAppError] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<ProProfile | null>(null);
-  const [appointments, setAppointments] = useState<ProAppointment[]>([]);
+  const [appointments, setAppointments] = useState<ProAppointmentItem[]>([]);
+  const [visibleCount, setVisibleCount] = useState<number>(PRO_APPOINTMENTS_PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [clients, setClients] = useState<ConsentedClient[]>([]);
   const [selectedSummary, setSelectedSummary] = useState<{
     user_id: string;
@@ -79,30 +80,34 @@ export default function ProfessionalPortalPage() {
       setProfile(null);
       setAppointments([]);
       setClients([]);
+      setHasMore(false);
+      setVisibleCount(PRO_APPOINTMENTS_PAGE_SIZE);
       return;
     }
 
     let active = true;
     async function loadPortal() {
+      setPortalLoading(true);
       setPortalError(null);
       try {
         const [pRes, aRes, cRes] = await Promise.all([
           apiClient.get<ProProfile | { data: ProProfile }>("/api/v1/professionals/me/profile"),
-          apiClient.get<ProAppointment[] | { data: ProAppointment[] }>(
-            "/api/v1/professionals/me/appointments"
-          ),
+          listProfessionalAppointments(0, PRO_APPOINTMENTS_PAGE_SIZE),
           apiClient.get<ConsentedClient[] | { data: ConsentedClient[] }>(
             "/api/v1/professionals/me/clients"
           ),
         ]);
         if (!active) return;
         setProfile(unwrapData(pRes) ?? null);
-        const unwrappedApts = unwrapData(aRes);
+        setAppointments(aRes);
+        setVisibleCount(PRO_APPOINTMENTS_PAGE_SIZE);
+        setHasMore(aRes.length >= PRO_APPOINTMENTS_PAGE_SIZE);
         const unwrappedClients = unwrapData(cRes);
-        setAppointments(Array.isArray(unwrappedApts) ? unwrappedApts : []);
         setClients(Array.isArray(unwrappedClients) ? unwrappedClients : []);
       } catch {
         if (active) setPortalError(COPY_VI.professional.loadError);
+      } finally {
+        if (active) setPortalLoading(false);
       }
     }
     loadPortal();
@@ -111,17 +116,37 @@ export default function ProfessionalPortalPage() {
     };
   }, [application?.status]);
 
-  async function handleStatus(id: string, status: "confirmed" | "cancelled") {
-    try {
-      const res = await apiClient.patch<ProAppointment | { data: ProAppointment }>(
-        `/api/v1/professionals/me/appointments/${id}`,
-        { status }
-      );
-      const updated = unwrapData(res);
-      setAppointments((prev) => prev.map((a) => (a.id === id ? updated : a)));
-    } catch {
-      setPortalError(COPY_VI.professional.updateError);
+  async function handleLoadMoreAppointments() {
+    if (visibleCount < appointments.length) {
+      setVisibleCount((prev) => prev + PRO_APPOINTMENTS_PAGE_SIZE);
+      return;
     }
+
+    setLoadingMore(true);
+    setPortalError(null);
+    try {
+      const nextBatch = await listProfessionalAppointments(
+        appointments.length,
+        PRO_APPOINTMENTS_PAGE_SIZE
+      );
+      const existingIds = new Set(appointments.map((a) => a.id));
+      const newItems = nextBatch.filter((item) => !existingIds.has(item.id));
+      if (newItems.length === 0) {
+        setHasMore(false);
+      } else {
+        setAppointments((prev) => [...prev, ...newItems]);
+        setVisibleCount((prev) => prev + PRO_APPOINTMENTS_PAGE_SIZE);
+        setHasMore(newItems.length >= PRO_APPOINTMENTS_PAGE_SIZE);
+      }
+    } catch {
+      setPortalError(COPY_VI.professional.loadError);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  function handleAppointmentUpdated(updated: ProAppointmentItem) {
+    setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   }
 
   async function handleViewSummary(userId: string) {
@@ -163,46 +188,15 @@ export default function ProfessionalPortalPage() {
             </Card>
           )}
 
-          <Card className="space-y-3 p-4">
-            <h2 className="text-lg font-semibold text-ink">{COPY_VI.professional.appointmentsTitle}</h2>
-            {appointments.length === 0 ? (
-              <p className="text-sm text-ink-muted">{COPY_VI.professional.noAppointments}</p>
-            ) : (
-              <ul className="space-y-2">
-                {appointments.map((apt) => (
-                  <li
-                    key={apt.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-strong p-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-ink">{apt.scheduled_time}</p>
-                      <p className="text-xs text-ink-muted">
-                        {apt.format} • {apt.status}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        className="border border-strong motion-reduce:transition-none"
-                        onClick={() => handleStatus(apt.id, "confirmed")}
-                      >
-                        {COPY_VI.professional.confirmBtn}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        className="border border-strong motion-reduce:transition-none"
-                        onClick={() => handleStatus(apt.id, "cancelled")}
-                      >
-                        {COPY_VI.professional.cancelBtn}
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <ExpertScheduleSection
+            appointments={appointments}
+            visibleCount={visibleCount}
+            hasMore={hasMore}
+            isLoading={portalLoading}
+            loadingMore={loadingMore}
+            onLoadMore={handleLoadMoreAppointments}
+            onAppointmentUpdated={handleAppointmentUpdated}
+          />
 
           <Card className="space-y-3 p-4">
             <h2 className="text-lg font-semibold text-ink">{COPY_VI.professional.clientsTitle}</h2>
