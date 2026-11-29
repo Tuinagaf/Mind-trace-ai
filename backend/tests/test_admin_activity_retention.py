@@ -118,7 +118,26 @@ def test_traffic_retention_appeals_and_no_sensitive_admin_fields():
     # Tạo 1 cohort đủ lớn (>= 10 người) tại ngày D_big và 1 cohort nhỏ (< 10 người) tại ngày D_small
     today_utc = datetime.now(timezone.utc).date()
     d_big = today_utc - timedelta(days=12)
-    d_small = today_utc - timedelta(days=15)
+    # Chọn ngày D_small chưa có user nào (hoặc < 9 user) trong 28 ngày gần nhất
+    db = SessionLocal()
+    try:
+        existing_counts = {}
+        for (c_at,) in db.query(User.created_at).all():
+            if c_at is not None:
+                d_key = c_at.date() if c_at.tzinfo is None else c_at.astimezone(timezone.utc).date()
+                existing_counts[d_key] = existing_counts.get(d_key, 0) + 1
+    finally:
+        db.close()
+
+    d_small = None
+    for offset in range(15, 29):
+        cand = today_utc - timedelta(days=offset)
+        if cand != d_big and existing_counts.get(cand, 0) == 0:
+            d_small = cand
+            break
+    if d_small is None:
+        d_small = today_utc - timedelta(days=15)
+
     dt_big = datetime(d_big.year, d_big.month, d_big.day, 10, 0, tzinfo=timezone.utc)
     dt_small = datetime(d_small.year, d_small.month, d_small.day, 10, 0, tzinfo=timezone.utc)
 
@@ -173,7 +192,7 @@ def test_traffic_retention_appeals_and_no_sensitive_admin_fields():
     assert d_big.isoformat() in by_day
     assert by_day[d_big.isoformat()]["suppressed"] is False
     assert by_day[d_big.isoformat()]["cohort_size"] >= 10
-    assert abs(by_day[d_big.isoformat()]["d1_rate"] - (4 / by_day[d_big.isoformat()]["cohort_size"])) < 1e-4
+    assert abs(by_day[d_big.isoformat()]["d1_rate"] - 0.4) < 1e-4
 
     # Appeals list: tạo 1 chuyên gia suspended có kháng cáo open
     exp_uid, exp_email, _ = _make_user("act_exp_appeal")
