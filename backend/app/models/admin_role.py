@@ -1,6 +1,6 @@
 """SQLAlchemy models for admin roles (`user_roles`) and audit logs (`admin_audit_logs`)."""
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, JSON, String, text
+from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, JSON, String, UniqueConstraint, text
 from sqlalchemy.orm import validates
 
 from app.core.roles import validate_role
@@ -61,3 +61,19 @@ class AdminAuditLog(Base):
         Index("ix_admin_audit_logs_created_at", "created_at"),
         Index("ix_admin_audit_logs_actor_user_id", "actor_user_id"),
     )
+
+
+class ActivityEvent(Base):
+    """Sự kiện hoạt động ẩn danh (chỉ lưu user_id_hash HMAC, tuyệt đối không lưu user_id thô)."""
+
+    __tablename__ = "activity_events"
+    __table_args__ = (
+        UniqueConstraint("user_id_hash", "day", "kind", name="uq_activity_events_hash_day_kind"),
+        Index("ix_activity_events_day", "day"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id_hash = Column(String(64), nullable=False)
+    day = Column(Date, nullable=False)
+    kind = Column(String(20), nullable=False, default="app_open", server_default="app_open")
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

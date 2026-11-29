@@ -25,6 +25,7 @@ from app.schemas.schemas import (
     UserLogin,
     UserOut,
 )
+from app.services.activity_service import record_app_open
 from app.services.auth_service import AuthService
 from app.services.notification_service import create_notification_from_template
 
@@ -236,6 +237,7 @@ def get_me(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    record_app_open(db, current_user.id)
     identity = IdentityVaultRepository.get_decrypted_identity(db, current_user.id) or {}
     email = identity.get("email") or ""
     full_name = identity.get("full_name") or (email.split("@")[0] if email else "Người dùng")
