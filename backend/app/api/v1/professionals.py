@@ -638,6 +638,8 @@ def cancel_my_professional_appointment(
 
 @router.get("/me/clients")
 def get_my_consented_clients(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
@@ -648,7 +650,9 @@ def get_my_consented_clients(
             ExpertConsent.professional_id == pro.id,
             ExpertConsent.revoked_at.is_(None),
         )
-        .order_by(ExpertConsent.granted_at.desc())
+        .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return ok([
