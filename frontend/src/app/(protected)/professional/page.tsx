@@ -47,7 +47,6 @@ export default function ProfessionalPortalPage() {
 
   const [profile, setProfile] = useState<ProProfile | null>(null);
   const [appointments, setAppointments] = useState<ProAppointmentItem[]>([]);
-  const [visibleCount, setVisibleCount] = useState<number>(PRO_APPOINTMENTS_PAGE_SIZE);
   const [hasMore, setHasMore] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -81,7 +80,6 @@ export default function ProfessionalPortalPage() {
       setAppointments([]);
       setClients([]);
       setHasMore(false);
-      setVisibleCount(PRO_APPOINTMENTS_PAGE_SIZE);
       return;
     }
 
@@ -100,7 +98,6 @@ export default function ProfessionalPortalPage() {
         if (!active) return;
         setProfile(unwrapData(pRes) ?? null);
         setAppointments(aRes);
-        setVisibleCount(PRO_APPOINTMENTS_PAGE_SIZE);
         setHasMore(aRes.length >= PRO_APPOINTMENTS_PAGE_SIZE);
         const unwrappedClients = unwrapData(cRes);
         setClients(Array.isArray(unwrappedClients) ? unwrappedClients : []);
@@ -117,11 +114,6 @@ export default function ProfessionalPortalPage() {
   }, [application?.status]);
 
   async function handleLoadMoreAppointments() {
-    if (visibleCount < appointments.length) {
-      setVisibleCount((prev) => prev + PRO_APPOINTMENTS_PAGE_SIZE);
-      return;
-    }
-
     setLoadingMore(true);
     setPortalError(null);
     try {
@@ -131,13 +123,10 @@ export default function ProfessionalPortalPage() {
       );
       const existingIds = new Set(appointments.map((a) => a.id));
       const newItems = nextBatch.filter((item) => !existingIds.has(item.id));
-      if (newItems.length === 0) {
-        setHasMore(false);
-      } else {
+      if (newItems.length > 0) {
         setAppointments((prev) => [...prev, ...newItems]);
-        setVisibleCount((prev) => prev + PRO_APPOINTMENTS_PAGE_SIZE);
-        setHasMore(newItems.length >= PRO_APPOINTMENTS_PAGE_SIZE);
       }
+      setHasMore(nextBatch.length >= PRO_APPOINTMENTS_PAGE_SIZE && newItems.length > 0);
     } catch {
       setPortalError(COPY_VI.professional.loadError);
     } finally {
@@ -190,7 +179,6 @@ export default function ProfessionalPortalPage() {
 
           <ExpertScheduleSection
             appointments={appointments}
-            visibleCount={visibleCount}
             hasMore={hasMore}
             isLoading={portalLoading}
             loadingMore={loadingMore}
