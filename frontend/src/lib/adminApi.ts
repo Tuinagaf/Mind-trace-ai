@@ -47,6 +47,20 @@ export interface RetentionStatsResponse {
 
 export type AppealStatus = "open" | "upheld" | "overturned";
 
+export type AdminExpertStatus = "pending" | "approved" | "rejected" | "cancelled";
+
+export interface AdminExpertApplicationItem {
+  expert_id: string;
+  verification_status: AdminExpertStatus | string;
+  submitted_at: string | null;
+  created_at: string | null;
+  specialization_text: string | null;
+  education: string | null;
+  experience_years: number | null;
+  workplace: string | null;
+  has_evidence: boolean;
+}
+
 export interface AdminAppealItem {
   expert_id: string;
   appeal_status: AppealStatus | string;
@@ -64,6 +78,7 @@ export interface AdminReportItem {
 }
 
 export const ADMIN_PAGE_SIZE = 10;
+export const ADMIN_EXPERTS_PAGE_SIZE = 20;
 export const MAX_TRAFFIC_DAYS = 366;
 export const MAX_REVIEW_REASON_LENGTH = 1000;
 
@@ -138,6 +153,23 @@ export async function decideExpertAppeal(
     | { data: { expert_id: string; status: string; appeal_status: string } }
   >(`/api/v1/admin/experts/${expertId}/appeal-decision`, { decision });
   return unwrapData(res);
+}
+
+export async function listAdminExperts(
+  status: AdminExpertStatus = "pending",
+  offset = 0,
+  limit = ADMIN_EXPERTS_PAGE_SIZE
+): Promise<AdminExpertApplicationItem[]> {
+  const qs = new URLSearchParams({
+    status,
+    limit: String(limit),
+    offset: String(offset),
+  });
+  const res = await apiClient.get<
+    AdminExpertApplicationItem[] | { data: AdminExpertApplicationItem[] }
+  >(`/api/v1/admin/experts?${qs.toString()}`);
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
 }
 
 export async function reviewExpert(
