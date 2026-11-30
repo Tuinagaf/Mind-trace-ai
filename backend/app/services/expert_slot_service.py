@@ -594,12 +594,20 @@ class ExpertSlotService:
         return data
 
     @staticmethod
-    def list_user_appointments(db: Session, user_id: str) -> List[dict]:
+    def list_user_appointments(
+        db: Session,
+        user_id: str,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> List[dict]:
         apts = (
             db.query(Appointment)
             .options(joinedload(Appointment.professional))
             .filter(Appointment.user_id == user_id)
-            .order_by(Appointment.created_at.desc())
+            .order_by(Appointment.created_at.desc(), Appointment.id.desc())
+            .offset(offset)
+            .limit(limit)
             .all()
         )
         return [_serialize_appointment_for_user(a, a.professional) for a in apts]

@@ -64,10 +64,19 @@ def book_appointment_slots(
 
 @appointments_router.get("")
 def list_my_appointments(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return ok(ExpertSlotService.list_user_appointments(db, user_id=current_user.id))
+    return ok(
+        ExpertSlotService.list_user_appointments(
+            db,
+            user_id=current_user.id,
+            limit=limit,
+            offset=offset,
+        )
+    )
 
 
 @appointments_router.post("/{appointment_id}/cancel")
