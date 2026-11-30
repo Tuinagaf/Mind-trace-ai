@@ -510,6 +510,8 @@ def update_my_professional_appointment_status(
 
 @router.get("/me/appointments")
 def get_my_professional_appointments(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
@@ -517,7 +519,9 @@ def get_my_professional_appointments(
     apts = (
         db.query(Appointment)
         .filter(Appointment.professional_id == pro.id)
-        .order_by(Appointment.created_at.desc())
+        .order_by(Appointment.created_at.desc(), Appointment.id.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return ok([_serialize_appointment_for_pro(a) for a in apts])
@@ -634,6 +638,8 @@ def cancel_my_professional_appointment(
 
 @router.get("/me/clients")
 def get_my_consented_clients(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
@@ -644,7 +650,9 @@ def get_my_consented_clients(
             ExpertConsent.professional_id == pro.id,
             ExpertConsent.revoked_at.is_(None),
         )
-        .order_by(ExpertConsent.granted_at.desc())
+        .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+        .offset(offset)
+        .limit(limit)
         .all()
     )
     return ok([

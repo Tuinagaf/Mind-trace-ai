@@ -408,6 +408,8 @@ class ExpertSlotService:
         topic: Optional[str] = None,
         fmt: Optional[str] = None,
         sort: str = "fit",
+        limit: int = 50,
+        offset: int = 0,
     ) -> List[dict]:
         if sort not in ("fit", "price"):
             raise AppException(
@@ -475,7 +477,7 @@ class ExpertSlotService:
         else:
             scored.sort(key=lambda x: (-x[0], x[1], x[2]))
 
-        return [row[3] for row in scored]
+        return [row[3] for row in scored[offset : offset + limit]]
 
     @staticmethod
     def book_slots(
@@ -592,12 +594,20 @@ class ExpertSlotService:
         return data
 
     @staticmethod
-    def list_user_appointments(db: Session, user_id: str) -> List[dict]:
+    def list_user_appointments(
+        db: Session,
+        user_id: str,
+        *,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> List[dict]:
         apts = (
             db.query(Appointment)
             .options(joinedload(Appointment.professional))
             .filter(Appointment.user_id == user_id)
-            .order_by(Appointment.created_at.desc())
+            .order_by(Appointment.created_at.desc(), Appointment.id.desc())
+            .offset(offset)
+            .limit(limit)
             .all()
         )
         return [_serialize_appointment_for_user(a, a.professional) for a in apts]
