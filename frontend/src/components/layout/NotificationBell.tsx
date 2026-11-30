@@ -1,10 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 import { apiRequest } from "@/lib/apiClient";
+import { usePaginatedList } from "@/lib/usePaginatedList";
+import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export interface NotificationItem {
@@ -16,29 +18,45 @@ export interface NotificationItem {
   created_at: string | null;
 }
 
+const NOTIFICATIONS_PAGE_SIZE = 20;
+
 export function NotificationBell() {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const loadNotifications = async () => {
-    try {
-      const data = await apiRequest<{
-        items: NotificationItem[];
-        unread_count: number;
-      }>("/api/v1/notifications?limit=20&offset=0");
-      setItems(data.items ?? []);
-      setUnreadCount(data.unread_count ?? 0);
-    } catch {
-      // Bỏ qua lỗi mạng tạm thời trên chuông thông báo
-    }
-  };
+  const fetchNotificationsPage = useCallback(async (limit: number, offset: number) => {
+    const data = await apiRequest<{
+      items: NotificationItem[];
+      unread_count: number;
+    }>(`/api/v1/notifications?limit=${limit}&offset=${offset}`);
+    setUnreadCount(data.unread_count ?? 0);
+    return data.items ?? [];
+  }, []);
+
+  const getKey = useCallback((item: NotificationItem) => item.id, []);
+  const mapError = useCallback(() => COPY_VI.notifications.loadError, []);
+
+  const {
+    items,
+    setItems,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    error,
+    loadInitial,
+    loadMore,
+  } = usePaginatedList<NotificationItem>({
+    limit: NOTIFICATIONS_PAGE_SIZE,
+    fetchPage: fetchNotificationsPage,
+    getKey,
+    mapError,
+  });
 
   useEffect(() => {
     if (open) {
-      void loadNotifications();
+      void loadInitial();
     }
-  }, [open]);
+  }, [open, loadInitial]);
 
   const handleMarkRead = async (id: string) => {
     try {
@@ -56,7 +74,7 @@ export function NotificationBell() {
         type="button"
         aria-label={COPY_VI.notifications.bellLabel}
         onClick={() => setOpen((v) => !v)}
-        className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg transition-colors relative"
+        className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg transition-colors motion-reduce:transition-none relative"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -72,7 +90,15 @@ export function NotificationBell() {
             </span>
           </div>
 
-          {items.length === 0 ? (
+          {error && (
+            <Alert variant="warning" className="mb-2 text-xs">
+              {error}
+            </Alert>
+          )}
+
+          {isLoading ? (
+            <LoadingSkeleton lines={2} />
+          ) : items.length === 0 ? (
             <EmptyState
               title={COPY_VI.notifications.emptyTitle}
               description={COPY_VI.notifications.emptyDescription}
@@ -97,6 +123,19 @@ export function NotificationBell() {
                   )}
                 </div>
               ))}
+
+              {hasMore && (
+                <button
+                  type="button"
+                  disabled={isLoadingMore}
+                  onClick={() => void loadMore()}
+                  className="w-full py-2 rounded-xl border border-strong bg-surface text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 motion-reduce:transition-none"
+                >
+                  {isLoadingMore
+                    ? COPY_VI.notifications.loadingMore
+                    : COPY_VI.notifications.loadMore}
+                </button>
+              )}
             </div>
           )}
         </Card>

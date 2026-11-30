@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Pencil, Plus, Trash2, Check, X, AlertTriangle } from "lucide-react";
 import { ApiError } from "@/lib/apiClient";
+import { usePaginatedList } from "@/lib/usePaginatedList";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import {
@@ -15,6 +16,7 @@ import {
 } from "./companionApi";
 
 const MAX_MEMORIES = 100;
+const MEMORY_PAGE_SIZE = 20;
 
 interface MemoryPanelProps {
   activeSessionId?: string | null;
@@ -22,10 +24,7 @@ interface MemoryPanelProps {
 
 export function MemoryPanel({ activeSessionId }: MemoryPanelProps) {
   const copy = COPY_VI.companion.memory;
-  const [items, setItems] = useState<UserMemoryItem[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [newContent, setNewContent] = useState("");
   const [savingNew, setSavingNew] = useState(false);
@@ -38,19 +37,35 @@ export function MemoryPanel({ activeSessionId }: MemoryPanelProps) {
   const [deleteAllKeyword, setDeleteAllKeyword] = useState("");
   const [deletingAll, setDeletingAll] = useState(false);
 
-  const loadMemories = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await listUserMemories(MAX_MEMORIES, 0);
-      setItems(Array.isArray(res.items) ? res.items : []);
-      setTotal(typeof res.total === "number" ? res.total : 0);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : COPY_VI.companion.chat.genericError);
-    } finally {
-      setLoading(false);
-    }
+  const fetchMemoriesPage = useCallback(async (limit: number, offset: number) => {
+    const res = await listUserMemories(limit, offset);
+    setTotal(typeof res.total === "number" ? res.total : 0);
+    return Array.isArray(res.items) ? res.items : [];
   }, []);
+
+  const getMemoryKey = useCallback((item: UserMemoryItem) => item.id, []);
+  const mapMemoryError = useCallback(
+    (err: unknown) =>
+      err instanceof ApiError ? err.message : COPY_VI.companion.chat.genericError,
+    []
+  );
+
+  const {
+    items,
+    setItems,
+    isLoading: loading,
+    isLoadingMore,
+    hasMore,
+    error,
+    setError,
+    loadInitial: loadMemories,
+    loadMore,
+  } = usePaginatedList<UserMemoryItem>({
+    limit: MEMORY_PAGE_SIZE,
+    fetchPage: fetchMemoriesPage,
+    getKey: getMemoryKey,
+    mapError: mapMemoryError,
+  });
 
   useEffect(() => {
     void loadMemories();
@@ -293,6 +308,21 @@ export function MemoryPanel({ activeSessionId }: MemoryPanelProps) {
             );
           })}
         </ul>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            disabled={isLoadingMore}
+            onClick={() => void loadMore()}
+            className="px-4 py-2 rounded-xl border border-strong bg-surface text-xs font-semibold text-ink hover:bg-surface-muted disabled:opacity-50 motion-reduce:transition-none"
+          >
+            {isLoadingMore
+              ? COPY_VI.notifications.loadingMore
+              : COPY_VI.notifications.loadMore}
+          </button>
+        </div>
       )}
     </div>
   );
