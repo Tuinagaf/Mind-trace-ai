@@ -807,6 +807,9 @@ export const COPY_VI = {
     markRead: "Đánh dấu đã đọc",
     emptyTitle: "Chưa có thông báo",
     emptyDescription: "Các cập nhật hệ thống sẽ hiển thị tại đây.",
+    loadMore: "Tải thêm",
+    loadingMore: "Đang tải thêm...",
+    loadError: "Không thể tải thông báo lúc này.",
   },
   space: {
     switcherAriaLabel: "Chuyển không gian làm việc",
