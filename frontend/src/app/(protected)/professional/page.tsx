@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { apiClient } from "@/lib/apiClient";
 import {
+  LIST_PAGE_SIZE,
   listProfessionalAppointments,
+  listProfessionalClients,
   PRO_APPOINTMENTS_PAGE_SIZE,
+  type ConsentedClientItem,
   type ProAppointmentItem,
 } from "@/lib/appointmentsApi";
 import {
@@ -50,7 +53,9 @@ export default function ProfessionalPortalPage() {
   const [hasMore, setHasMore] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [clients, setClients] = useState<ConsentedClient[]>([]);
+  const [clients, setClients] = useState<ConsentedClientItem[]>([]);
+  const [hasMoreClients, setHasMoreClients] = useState(false);
+  const [loadingMoreClients, setLoadingMoreClients] = useState(false);
   const [selectedSummary, setSelectedSummary] = useState<{
     user_id: string;
     summary: Record<string, unknown>;
@@ -80,6 +85,7 @@ export default function ProfessionalPortalPage() {
       setAppointments([]);
       setClients([]);
       setHasMore(false);
+      setHasMoreClients(false);
       return;
     }
 
@@ -91,16 +97,14 @@ export default function ProfessionalPortalPage() {
         const [pRes, aRes, cRes] = await Promise.all([
           apiClient.get<ProProfile | { data: ProProfile }>("/api/v1/professionals/me/profile"),
           listProfessionalAppointments(0, PRO_APPOINTMENTS_PAGE_SIZE),
-          apiClient.get<ConsentedClient[] | { data: ConsentedClient[] }>(
-            "/api/v1/professionals/me/clients"
-          ),
+          listProfessionalClients(0, LIST_PAGE_SIZE),
         ]);
         if (!active) return;
         setProfile(unwrapData(pRes) ?? null);
         setAppointments(aRes);
         setHasMore(aRes.length >= PRO_APPOINTMENTS_PAGE_SIZE);
-        const unwrappedClients = unwrapData(cRes);
-        setClients(Array.isArray(unwrappedClients) ? unwrappedClients : []);
+        setClients(cRes);
+        setHasMoreClients(cRes.length >= LIST_PAGE_SIZE);
       } catch {
         if (active) setPortalError(COPY_VI.professional.loadError);
       } finally {
@@ -131,6 +135,24 @@ export default function ProfessionalPortalPage() {
       setPortalError(COPY_VI.professional.loadError);
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  async function handleLoadMoreClients() {
+    setLoadingMoreClients(true);
+    setPortalError(null);
+    try {
+      const nextBatch = await listProfessionalClients(clients.length, LIST_PAGE_SIZE);
+      const existingIds = new Set(clients.map((c) => c.user_id));
+      const newItems = nextBatch.filter((item) => !existingIds.has(item.user_id));
+      if (newItems.length > 0) {
+        setClients((prev) => [...prev, ...newItems]);
+      }
+      setHasMoreClients(nextBatch.length >= LIST_PAGE_SIZE && newItems.length > 0);
+    } catch {
+      setPortalError(COPY_VI.professional.loadError);
+    } finally {
+      setLoadingMoreClients(false);
     }
   }
 
@@ -212,6 +234,22 @@ export default function ProfessionalPortalPage() {
                   </li>
                 ))}
               </ul>
+            )}
+            {!portalLoading && hasMoreClients && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  data-testid="clients-load-more"
+                  disabled={loadingMoreClients}
+                  onClick={handleLoadMoreClients}
+                  className="border border-strong motion-reduce:transition-none"
+                >
+                  {loadingMoreClients
+                    ? COPY_VI.appointmentsFlow.loadingMoreBtn
+                    : COPY_VI.appointmentsFlow.loadMoreBtn}
+                </Button>
+              </div>
             )}
           </Card>
 

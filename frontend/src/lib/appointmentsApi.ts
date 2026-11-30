@@ -249,6 +249,24 @@ export async function listProfessionalAppointments(
   return Array.isArray(unwrapped) ? unwrapped : [];
 }
 
+export interface ConsentedClientItem {
+  user_id: string;
+  scope: string;
+  granted_at?: string | null;
+}
+
+export async function listProfessionalClients(
+  offset = 0,
+  limit = LIST_PAGE_SIZE
+): Promise<ConsentedClientItem[]> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await apiClient.get<ConsentedClientItem[] | { data: ConsentedClientItem[] }>(
+    `/api/v1/professionals/me/clients?${qs.toString()}`
+  );
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
 export async function acceptProfessionalAppointment(
   appointmentId: string,
   payload: { location_text?: string; price_total?: string }
