@@ -86,7 +86,8 @@ export const MAX_DECLINE_REASON_LENGTH = 500;
 export const MAX_NOTES_SHAREABLE_LENGTH = 1000;
 export const MAX_NOTES_PRIVATE_LENGTH = 2000;
 export const MAX_NOTES_FOLLOWUP_LENGTH = 500;
-export const PRO_APPOINTMENTS_PAGE_SIZE = 10;
+export const LIST_PAGE_SIZE = 20;
+export const PRO_APPOINTMENTS_PAGE_SIZE = 20;
 
 function unwrapData<T>(value: T | { data: T }): T {
   if (value && typeof value === "object" && "data" in value) {
@@ -157,11 +158,15 @@ export async function listExperts(params?: {
   topic?: string;
   format?: string;
   sort?: "fit" | "price";
+  limit?: number;
+  offset?: number;
 }): Promise<ExpertDirectoryItem[]> {
   const qs = new URLSearchParams();
   if (params?.topic && params.topic.trim()) qs.set("topic", params.topic.trim());
   if (params?.format && params.format.trim()) qs.set("format", params.format.trim());
   qs.set("sort", params?.sort || "fit");
+  qs.set("limit", String(params?.limit ?? LIST_PAGE_SIZE));
+  qs.set("offset", String(params?.offset ?? 0));
   const res = await apiClient.get<ExpertDirectoryItem[] | { data: ExpertDirectoryItem[] }>(
     `/api/v1/experts?${qs.toString()}`
   );
