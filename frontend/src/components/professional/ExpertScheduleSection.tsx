@@ -27,7 +27,6 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface ExpertScheduleSectionProps {
   appointments: ProAppointmentItem[];
-  visibleCount: number;
   hasMore: boolean;
   isLoading: boolean;
   loadingMore: boolean;
@@ -54,7 +53,6 @@ function getStatusLabel(status: string): string {
 
 export function ExpertScheduleSection({
   appointments,
-  visibleCount,
   hasMore,
   isLoading,
   loadingMore,
@@ -257,8 +255,8 @@ export function ExpertScheduleSection({
     }
   }
 
-  const displayedAppointments = appointments.slice(0, visibleCount);
-  const showLoadMore = visibleCount < appointments.length || hasMore;
+  const displayedAppointments = appointments;
+  const showLoadMore = !isLoading && hasMore;
 
   return (
     <Card className="space-y-4 p-5">
@@ -628,6 +626,7 @@ export function ExpertScheduleSection({
           <Button
             type="button"
             variant="secondary"
+            data-testid="schedule-load-more"
             disabled={loadingMore}
             onClick={onLoadMore}
             className="border border-strong motion-reduce:transition-none"

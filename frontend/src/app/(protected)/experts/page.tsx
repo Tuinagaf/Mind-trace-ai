@@ -9,12 +9,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
+import { usePaginatedList } from "@/lib/usePaginatedList";
 import {
   areSlotsConsecutive,
   bookAppointment,
   computeBookingSummary,
   formatDateTimeVi,
   formatVnd,
+  LIST_PAGE_SIZE,
   listExperts,
   MAX_CONSECUTIVE_SLOTS,
   type AppointmentFormat,
@@ -24,13 +26,44 @@ import { COPY_VI } from "../../../../../shared/copy/vi";
 
 export default function ExpertsPage() {
   const router = useRouter();
-  const [experts, setExperts] = useState<ExpertDirectoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
   const [topic, setTopic] = useState("");
   const [formatFilter, setFormatFilter] = useState<string>("");
   const [sort, setSort] = useState<"fit" | "price">("fit");
+  const [appliedFilters, setAppliedFilters] = useState<{
+    topic: string;
+    format: string;
+    sort: "fit" | "price";
+  }>({ topic: "", format: "", sort: "fit" });
+
+  const fetchExpertsPage = useCallback(
+    async (limit: number, offset: number) =>
+      listExperts({
+        topic: appliedFilters.topic,
+        format: appliedFilters.format,
+        sort: appliedFilters.sort,
+        limit,
+        offset,
+      }),
+    [appliedFilters]
+  );
+
+  const getExpertKey = useCallback((item: ExpertDirectoryItem) => item.id, []);
+  const mapExpertError = useCallback(() => COPY_VI.appointmentsFlow.loadExpertsError, []);
+
+  const {
+    items: experts,
+    isLoading: loading,
+    isLoadingMore: loadingMore,
+    hasMore,
+    error: loadError,
+    loadInitial,
+    loadMore,
+  } = usePaginatedList<ExpertDirectoryItem>({
+    limit: LIST_PAGE_SIZE,
+    fetchPage: fetchExpertsPage,
+    getKey: getExpertKey,
+    mapError: mapExpertError,
+  });
 
   const [selectedExpert, setSelectedExpert] = useState<ExpertDirectoryItem | null>(null);
   const [bookingFormat, setBookingFormat] = useState<AppointmentFormat>("online");
@@ -40,34 +73,13 @@ export default function ExpertsPage() {
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const fetchExperts = useCallback(
-    async (opts?: { topic?: string; format?: string; sort?: "fit" | "price" }) => {
-      setLoading(true);
-      setLoadError(null);
-      try {
-        const data = await listExperts({
-          topic: opts?.topic ?? topic,
-          format: opts?.format ?? formatFilter,
-          sort: opts?.sort ?? sort,
-        });
-        setExperts(data);
-      } catch {
-        setLoadError(COPY_VI.appointmentsFlow.loadExpertsError);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [topic, formatFilter, sort]
-  );
-
   useEffect(() => {
-    fetchExperts({ topic: "", format: "", sort: "fit" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    void loadInitial();
+  }, [loadInitial]);
 
   function handleFilterSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    fetchExperts({ topic, format: formatFilter, sort });
+    setAppliedFilters({ topic, format: formatFilter, sort });
   }
 
   function handleOpenBooking(expert: ExpertDirectoryItem) {
@@ -293,6 +305,22 @@ export default function ExpertsPage() {
               </Button>
             </Card>
           ))}
+        </div>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+            className="border border-strong motion-reduce:transition-none"
+          >
+            {loadingMore
+              ? COPY_VI.appointmentsFlow.loadingMoreBtn
+              : COPY_VI.appointmentsFlow.loadMoreBtn}
+          </Button>
         </div>
       )}
 

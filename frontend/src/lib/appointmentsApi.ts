@@ -86,7 +86,8 @@ export const MAX_DECLINE_REASON_LENGTH = 500;
 export const MAX_NOTES_SHAREABLE_LENGTH = 1000;
 export const MAX_NOTES_PRIVATE_LENGTH = 2000;
 export const MAX_NOTES_FOLLOWUP_LENGTH = 500;
-export const PRO_APPOINTMENTS_PAGE_SIZE = 10;
+export const LIST_PAGE_SIZE = 20;
+export const PRO_APPOINTMENTS_PAGE_SIZE = 20;
 
 function unwrapData<T>(value: T | { data: T }): T {
   if (value && typeof value === "object" && "data" in value) {
@@ -157,11 +158,15 @@ export async function listExperts(params?: {
   topic?: string;
   format?: string;
   sort?: "fit" | "price";
+  limit?: number;
+  offset?: number;
 }): Promise<ExpertDirectoryItem[]> {
   const qs = new URLSearchParams();
   if (params?.topic && params.topic.trim()) qs.set("topic", params.topic.trim());
   if (params?.format && params.format.trim()) qs.set("format", params.format.trim());
   qs.set("sort", params?.sort || "fit");
+  qs.set("limit", String(params?.limit ?? LIST_PAGE_SIZE));
+  qs.set("offset", String(params?.offset ?? 0));
   const res = await apiClient.get<ExpertDirectoryItem[] | { data: ExpertDirectoryItem[] }>(
     `/api/v1/experts?${qs.toString()}`
   );
@@ -181,9 +186,13 @@ export async function bookAppointment(payload: {
   return unwrapData(res);
 }
 
-export async function listMyAppointments(): Promise<UserAppointmentItem[]> {
+export async function listMyAppointments(
+  limit = LIST_PAGE_SIZE,
+  offset = 0
+): Promise<UserAppointmentItem[]> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   const res = await apiClient.get<UserAppointmentItem[] | { data: UserAppointmentItem[] }>(
-    "/api/v1/appointments"
+    `/api/v1/appointments?${qs.toString()}`
   );
   const unwrapped = unwrapData(res);
   return Array.isArray(unwrapped) ? unwrapped : [];
@@ -235,6 +244,24 @@ export async function listProfessionalAppointments(
   const qs = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   const res = await apiClient.get<ProAppointmentItem[] | { data: ProAppointmentItem[] }>(
     `/api/v1/professionals/me/appointments?${qs.toString()}`
+  );
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export interface ConsentedClientItem {
+  user_id: string;
+  scope: string;
+  granted_at?: string | null;
+}
+
+export async function listProfessionalClients(
+  offset = 0,
+  limit = LIST_PAGE_SIZE
+): Promise<ConsentedClientItem[]> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await apiClient.get<ConsentedClientItem[] | { data: ConsentedClientItem[] }>(
+    `/api/v1/professionals/me/clients?${qs.toString()}`
   );
   const unwrapped = unwrapData(res);
   return Array.isArray(unwrapped) ? unwrapped : [];

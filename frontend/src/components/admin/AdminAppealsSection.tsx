@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
+import { usePaginatedList } from "@/lib/usePaginatedList";
 import {
-  ADMIN_PAGE_SIZE,
+  ADMIN_APPEALS_PAGE_SIZE,
   decideExpertAppeal,
   listAdminAppeals,
   type AdminAppealItem,
@@ -17,30 +18,40 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function AdminAppealsSection() {
   const [statusFilter, setStatusFilter] = useState<AppealStatus | "">("open");
-  const [appeals, setAppeals] = useState<AdminAppealItem[]>([]);
-  const [visibleCount, setVisibleCount] = useState(ADMIN_PAGE_SIZE);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const loadAppeals = useCallback(async (filter: AppealStatus | "") => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const data = await listAdminAppeals(filter);
-      setAppeals(data);
-      setVisibleCount(ADMIN_PAGE_SIZE);
-    } catch {
-      setErrorMsg(COPY_VI.admin.appealsLoadError);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchAppealsPage = useCallback(
+    async (limit: number, offset: number) => listAdminAppeals(statusFilter, offset, limit),
+    [statusFilter]
+  );
+
+  const getAppealKey = useCallback(
+    (item: AdminAppealItem) => `${item.expert_id}-${item.submitted_at ?? ""}`,
+    []
+  );
+
+  const mapAppealsError = useCallback(() => COPY_VI.admin.appealsLoadError, []);
+
+  const {
+    items: appeals,
+    isLoading: loading,
+    isLoadingMore: loadingMore,
+    hasMore,
+    error: errorMsg,
+    setError: setErrorMsg,
+    loadInitial: loadAppeals,
+    loadMore,
+  } = usePaginatedList<AdminAppealItem>({
+    limit: ADMIN_APPEALS_PAGE_SIZE,
+    fetchPage: fetchAppealsPage,
+    getKey: getAppealKey,
+    mapError: mapAppealsError,
+  });
 
   useEffect(() => {
-    loadAppeals(statusFilter);
-  }, [loadAppeals, statusFilter]);
+    void loadAppeals();
+  }, [loadAppeals]);
 
   async function handleDecision(expertId: string, decision: "upheld" | "overturned") {
     setErrorMsg(null);
@@ -49,7 +60,7 @@ export function AdminAppealsSection() {
     try {
       await decideExpertAppeal(expertId, decision);
       setNoticeMsg(COPY_VI.admin.appealDecisionSuccess);
-      await loadAppeals(statusFilter);
+      await loadAppeals();
     } catch (err) {
       if (err instanceof ApiError && err.message) {
         setErrorMsg(err.message);
@@ -96,7 +107,7 @@ export function AdminAppealsSection() {
       ) : (
         <div className="space-y-3">
           <ul className="space-y-3">
-            {appeals.slice(0, visibleCount).map((item) => (
+            {appeals.map((item) => (
               <li
                 key={`${item.expert_id}-${item.submitted_at ?? ""}`}
                 className="space-y-2 rounded-xl border border-strong bg-surface-muted p-4 text-xs text-ink"
@@ -151,15 +162,16 @@ export function AdminAppealsSection() {
             ))}
           </ul>
 
-          {visibleCount < appeals.length && (
+          {hasMore && (
             <div className="flex justify-center">
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setVisibleCount((prev) => prev + ADMIN_PAGE_SIZE)}
+                disabled={loadingMore}
+                onClick={() => void loadMore()}
                 className="border border-strong motion-reduce:transition-none"
               >
-                {COPY_VI.admin.loadMoreBtn}
+                {loadingMore ? COPY_VI.admin.loadingMoreBtn : COPY_VI.admin.loadMoreBtn}
               </Button>
             </div>
           )}

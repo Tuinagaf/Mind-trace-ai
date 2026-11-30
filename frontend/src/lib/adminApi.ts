@@ -79,6 +79,7 @@ export interface AdminReportItem {
 
 export const ADMIN_PAGE_SIZE = 10;
 export const ADMIN_EXPERTS_PAGE_SIZE = 20;
+export const ADMIN_APPEALS_PAGE_SIZE = 20;
 export const MAX_TRAFFIC_DAYS = 366;
 export const MAX_REVIEW_REASON_LENGTH = 1000;
 
@@ -133,12 +134,17 @@ export async function getAdminRetention(): Promise<RetentionStatsResponse> {
   return unwrapData(res);
 }
 
-export async function listAdminAppeals(status?: AppealStatus | ""): Promise<AdminAppealItem[]> {
+export async function listAdminAppeals(
+  status?: AppealStatus | "",
+  offset = 0,
+  limit = ADMIN_APPEALS_PAGE_SIZE
+): Promise<AdminAppealItem[]> {
   const qs = new URLSearchParams();
   if (status) qs.set("status", status);
-  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  qs.set("limit", String(limit));
+  qs.set("offset", String(offset));
   const res = await apiClient.get<AdminAppealItem[] | { data: AdminAppealItem[] }>(
-    `/api/v1/admin/appeals${suffix}`
+    `/api/v1/admin/appeals?${qs.toString()}`
   );
   const unwrapped = unwrapData(res);
   return Array.isArray(unwrapped) ? unwrapped : [];

@@ -176,7 +176,7 @@ describe("Appointments & Expert Search Flow", () => {
   });
 
   it("blocks offline accept without location_text and blocks decline without reason or proposed_alt_time on expert schedule", async () => {
-    const twelveAppointments = Array.from({ length: 12 }, (_, idx) => ({
+    const twentyAppointments = Array.from({ length: 20 }, (_, idx) => ({
       id: `apt-pro-${idx + 1}`,
       user_id: `user-${idx + 1}`,
       slot_id: `slot-${idx + 1}`,
@@ -220,7 +220,7 @@ describe("Appointments & Expert Search Flow", () => {
         hourly_rate: "600000",
         is_verified: true,
       })
-      .mockResolvedValueOnce(twelveAppointments)
+      .mockResolvedValueOnce(twentyAppointments)
       .mockResolvedValueOnce([]);
 
     render(<ProfessionalPortalPage />);

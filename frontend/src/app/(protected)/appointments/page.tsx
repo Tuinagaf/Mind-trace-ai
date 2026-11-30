@@ -9,11 +9,13 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
+import { usePaginatedList } from "@/lib/usePaginatedList";
 import {
   cancelMyAppointment,
   confirmAppointmentShare,
   formatDateTimeVi,
   formatVnd,
+  LIST_PAGE_SIZE,
   listMyAppointments,
   type UserAppointmentItem,
 } from "@/lib/appointmentsApi";
@@ -37,30 +39,40 @@ function getStatusLabel(status: string): string {
 }
 
 export default function AppointmentsPage() {
-  const [appointments, setAppointments] = useState<UserAppointmentItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openMessagesId, setOpenMessagesId] = useState<string | null>(null);
 
-  const loadAppointments = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg(null);
-    try {
-      const data = await listMyAppointments();
-      setAppointments(data);
-    } catch {
-      setErrorMsg(COPY_VI.appointmentsFlow.loadAppointmentsError);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchAppointmentsPage = useCallback(
+    async (limit: number, offset: number) => listMyAppointments(limit, offset),
+    []
+  );
+  const getAppointmentKey = useCallback((item: UserAppointmentItem) => item.id, []);
+  const mapAppointmentsError = useCallback(
+    () => COPY_VI.appointmentsFlow.loadAppointmentsError,
+    []
+  );
+
+  const {
+    items: appointments,
+    isLoading: loading,
+    isLoadingMore: loadingMore,
+    hasMore,
+    error: errorMsg,
+    setError: setErrorMsg,
+    loadInitial: loadAppointments,
+    loadMore,
+  } = usePaginatedList<UserAppointmentItem>({
+    limit: LIST_PAGE_SIZE,
+    fetchPage: fetchAppointmentsPage,
+    getKey: getAppointmentKey,
+    mapError: mapAppointmentsError,
+  });
 
   useEffect(() => {
-    loadAppointments();
+    void loadAppointments();
   }, [loadAppointments]);
 
   async function handleConfirmCancel(appointmentId: string) {
@@ -305,6 +317,22 @@ export default function AppointmentsPage() {
               </Card>
             );
           })}
+        </div>
+      )}
+
+      {!loading && hasMore && (
+        <div className="flex justify-center pt-2">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={loadingMore}
+            onClick={() => void loadMore()}
+            className="border border-strong motion-reduce:transition-none"
+          >
+            {loadingMore
+              ? COPY_VI.appointmentsFlow.loadingMoreBtn
+              : COPY_VI.appointmentsFlow.loadMoreBtn}
+          </Button>
         </div>
       )}
     </div>
