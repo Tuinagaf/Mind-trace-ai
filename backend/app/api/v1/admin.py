@@ -811,6 +811,8 @@ def get_admin_retention_stats(
 @router.get("/appeals")
 def list_admin_appeals(
     status: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     _admin_user: User = Depends(require_role("ops_admin")),
     db: Session = Depends(get_db),
 ):
@@ -829,7 +831,15 @@ def list_admin_appeals(
     else:
         q = q.filter(ProfessionalVerification.appeal_status.in_(list(allowed)))
 
-    rows = q.order_by(ProfessionalVerification.created_at.desc()).all()
+    rows = (
+        q.order_by(
+            ProfessionalVerification.created_at.desc(),
+            ProfessionalVerification.id.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return ok(
         [
             {
