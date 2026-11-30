@@ -177,13 +177,27 @@ describe("Admin Dashboard & Moderation Pages (/admin)", () => {
     mockSpaceState.activeSpace = "admin";
     mockSpaceState.availableSpaces = ["user", "admin"];
 
+    mockGet.mockResolvedValueOnce([
+      {
+        expert_id: "exp-123",
+        verification_status: "pending",
+        submitted_at: "2026-11-29T10:00:00Z",
+        created_at: "2026-11-29T09:00:00Z",
+        specialization_text: "Tâm lý lâm sàng",
+        education: "Thạc sĩ Tâm lý",
+        experience_years: 5,
+        workplace: "Phòng khám A",
+        has_evidence: true,
+      },
+    ]);
+
     render(<AdminPage />);
 
     expect(screen.queryByTestId("admin-overview-section")).toBeNull();
-    const expertIdInput = screen.getByLabelText(/Mã hồ sơ chuyên gia/i);
-    fireEvent.change(expertIdInput, { target: { value: "exp-123" } });
+    const selectBtn = await screen.findByTestId("select-expert-exp-123");
+    fireEvent.click(selectBtn);
 
-    const rejectBtn = screen.getByRole("button", { name: /Từ chối hồ sơ/i });
+    const rejectBtn = await screen.findByRole("button", { name: /Từ chối hồ sơ/i });
     fireEvent.click(rejectBtn);
 
     expect(await screen.findByText(/Lý do từ chối bắt buộc/i)).toBeTruthy();
