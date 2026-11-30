@@ -186,9 +186,13 @@ export async function bookAppointment(payload: {
   return unwrapData(res);
 }
 
-export async function listMyAppointments(): Promise<UserAppointmentItem[]> {
+export async function listMyAppointments(
+  limit = LIST_PAGE_SIZE,
+  offset = 0
+): Promise<UserAppointmentItem[]> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   const res = await apiClient.get<UserAppointmentItem[] | { data: UserAppointmentItem[] }>(
-    "/api/v1/appointments"
+    `/api/v1/appointments?${qs.toString()}`
   );
   const unwrapped = unwrapData(res);
   return Array.isArray(unwrapped) ? unwrapped : [];
