@@ -21,10 +21,21 @@ def list_verified_experts(
     topic: Optional[str] = Query(None),
     format: Optional[str] = Query(None),
     sort: str = Query("fit"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """Danh sách chuyên gia đã duyệt kèm slot trống 14 ngày tới; sắp theo chuyên môn khớp rồi giá."""
-    return ok(ExpertSlotService.list_experts(db, topic=topic, fmt=format, sort=sort))
+    return ok(
+        ExpertSlotService.list_experts(
+            db,
+            topic=topic,
+            fmt=format,
+            sort=sort,
+            limit=limit,
+            offset=offset,
+        )
+    )
 
 
 class BookSlotsRequest(BaseModel):

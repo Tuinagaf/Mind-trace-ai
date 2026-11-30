@@ -408,6 +408,8 @@ class ExpertSlotService:
         topic: Optional[str] = None,
         fmt: Optional[str] = None,
         sort: str = "fit",
+        limit: int = 50,
+        offset: int = 0,
     ) -> List[dict]:
         if sort not in ("fit", "price"):
             raise AppException(
@@ -475,7 +477,7 @@ class ExpertSlotService:
         else:
             scored.sort(key=lambda x: (-x[0], x[1], x[2]))
 
-        return [row[3] for row in scored]
+        return [row[3] for row in scored[offset : offset + limit]]
 
     @staticmethod
     def book_slots(
