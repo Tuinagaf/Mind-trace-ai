@@ -56,7 +56,7 @@ export default function ProfilePage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
+                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-ink focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
               />
             </div>
           </div>
@@ -77,7 +77,7 @@ export default function ProfilePage() {
           <div className="flex justify-end pt-4">
             <button
               type="submit"
-              className="gradient-btn-primary px-6 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2"
+              className="min-h-[44px] gradient-btn-primary px-6 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2"
             >
               <Save className="w-4 h-4" />
               <span>{saved ? "Đã lưu thay đổi!" : "Cập nhật hồ sơ"}</span>

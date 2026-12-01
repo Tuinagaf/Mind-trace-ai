@@ -83,7 +83,7 @@ export default function TarotPage() {
                 }}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "bg-surface-muted border-[var(--border-strong)] shadow-[0_0_15px_rgba(255,203,36,0.25)]"
+                    ? "bg-surface-muted border-primary shadow-sm"
                     : "bg-surface-muted border-[var(--border-strong)] text-ink-muted hover:bg-surface-raised"
                 }`}
               >
@@ -105,7 +105,7 @@ export default function TarotPage() {
               value={userQuestion}
               onChange={(e) => setUserQuestion(e.target.value)}
               placeholder={COPY_VI.tarot.s20}
-              className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-[var(--border-strong)]"
+              className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
             />
           </div>
         )}
@@ -114,11 +114,11 @@ export default function TarotPage() {
           <button
             onClick={drawCards}
             disabled={isDrawing}
-            className="px-8 py-3 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-bold flex items-center gap-2 shadow-glow-gold"
+            className="min-h-[44px] px-8 py-3 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-bold flex items-center gap-2 shadow-sm"
           >
             {isDrawing ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
+                <RefreshCw className="w-4 h-4 animate-spin motion-reduce:animate-none" />
                 <span>{COPY_VI.tarot.s21}</span>
               </>
             ) : (
@@ -133,7 +133,7 @@ export default function TarotPage() {
 
       {/* Cards Display Grid */}
       {drawnCards.length > 0 && (
-        <div className="space-y-6 animate-in fade-in duration-500">
+        <div className="space-y-6 motion-safe:animate-in motion-safe:fade-in duration-500">
           <div
             className={`grid gap-6 ${
               drawnCards.length === 3 ? "grid-cols-1 md:grid-cols-3" : "grid-cols-1 max-w-md mx-auto"
@@ -146,7 +146,7 @@ export default function TarotPage() {
                 </span>
 
                 {/* Card visual */}
-                <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-[0_0_25px_rgba(255,203,36,0.25)] relative group">
+                <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-md relative group">
                   {item.card?.imageUrl ? (
                     <img
                       src={item.card?.imageUrl}
