@@ -522,6 +522,11 @@ export const COPY_VI = {
   },
   nav: {
     brand: "MIND TRACE AI",
+    brandName: "MIND TRACE",
+    brandBadge: "AI",
+    brandShort: "Mind Trace",
+    brandTagline: "Tâm Trí & Sức Khỏe Tinh Thần",
+    brandLogoAlt: "MIND TRACE AI Logo",
     sectionOverview: "TỔNG QUAN",
     sectionMentalHealth: "SỨC KHỎE TÂM TRÍ",
     sectionCommunityExperts: "CỘNG ĐỒNG & CHUYÊN GIA",
