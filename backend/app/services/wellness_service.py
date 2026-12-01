@@ -45,6 +45,10 @@ from app.services.wellness_safety import (
     NON_DIAGNOSTIC_DISCLAIMER_VI,
     WellnessSafetyEngine,
 )
+from app.services.wellness_signals import (
+    aggregate_wellness_signals,
+    decide_plan_adjustment,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1000,6 +1004,8 @@ class AdaptiveWellnessService:
             .all()
         )
 
+        signal_decision = decide_plan_adjustment(aggregate_wellness_signals(db, user_id))
+
         return {
             "plan": {
                 "id": plan.id,
@@ -1016,6 +1022,7 @@ class AdaptiveWellnessService:
             "weekly_review": AdaptiveWellnessService.get_weekly_review(db, user_id),
             "monthly_review": AdaptiveWellnessService.get_monthly_review(db, user_id),
             "safety": safety.to_dict(),
+            "signal_decision": signal_decision,
             "activity_library": list_library_dicts(),
             "disclaimer_vi": NON_DIAGNOSTIC_DISCLAIMER_VI,
         }
