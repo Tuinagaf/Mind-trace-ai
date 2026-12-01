@@ -567,6 +567,25 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/consultation-chat/rooms"): (True, None),
         ("GET", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, None),
         ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, {"content": "Xin chào chuyên gia"}),
+        ("GET", "/api/v1/admin/knowledge"): (True, None),
+        (
+            "POST",
+            "/api/v1/admin/knowledge",
+        ): (
+            True,
+            {
+                "slug": "envelope-test-article",
+                "title": "Bài viết kiểm tra envelope",
+                "body": "Nội dung bài viết kiểm tra định dạng phản hồi chuẩn.",
+            },
+        ),
+        (
+            "POST",
+            "/api/v1/questionnaires/dass21/submit",
+        ): (
+            True,
+            {"answers": {f"DASS_{i:02d}": 1 for i in range(1, 22)}},
+        ),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -672,6 +691,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/experts",
             "/api/v1/admin/experts/{expert_id}/review",
             "/api/v1/admin/experts/{expert_id}/evidence",
+            "/api/v1/admin/knowledge",
             "/api/v1/admin/knowledge/{slug}/publish",
             "/api/v1/admin/reports",
             "/api/v1/admin/reports/{report_id}/resolve",
