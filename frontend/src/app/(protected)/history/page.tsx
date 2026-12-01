@@ -318,7 +318,7 @@ export default function HistoryPage() {
       )}
 
       {/* Quick Navigation Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-[#171329] via-[#211B38] to-[#120E22] border border-border">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-surface border border-border shadow-sm">
         <div className="space-y-1 text-center sm:text-left">
           <h4 className="text-sm font-bold text-ink">{COPY_VI.history.s30}</h4>
           <p className="text-xs text-ink-muted">

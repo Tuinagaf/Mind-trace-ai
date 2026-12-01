@@ -24,6 +24,7 @@ import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { MemoryPanel } from "@/components/companion/MemoryPanel";
 import { MoodChartPanel } from "@/components/companion/MoodChartPanel";
 import { GuidedScreeningPanel } from "@/components/companion/GuidedScreeningPanel";
@@ -337,9 +338,7 @@ export default function CompanionPage() {
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border transition-colors motion-reduce:transition-none">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-primary/15 border border-primary/40 flex items-center justify-center shrink-0">
-            <BotMessageSquare className="w-4 h-4 text-primary" />
-          </div>
+          <BrandLogo size="sm" showGlow />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm font-bold text-ink">{copy.pageTitle}</h2>
