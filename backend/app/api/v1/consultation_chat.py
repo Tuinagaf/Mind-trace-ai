@@ -86,11 +86,21 @@ def list_consultation_rooms(
     for m in all_msgs:
         msgs_by_apt.setdefault(m.appointment_id, []).append(m)
 
+    from app.models.professional import ExpertAppointmentNote
+
+    notes_rows = (
+        db.query(ExpertAppointmentNote)
+        .filter(ExpertAppointmentNote.appointment_id.in_(apt_ids))
+        .all()
+    )
+    notes_by_apt = {n.appointment_id: n for n in notes_rows}
+
     rooms: List[Dict[str, Any]] = []
     for apt in appointments:
         pro = pros_by_id.get(apt.professional_id)
         is_pro_viewer = my_pro is not None and apt.professional_id == my_pro.id
         apt_msgs = msgs_by_apt.get(apt.id, [])
+        apt_note = notes_by_apt.get(apt.id)
         last_msg_row = apt_msgs[-1] if apt_msgs else None
         last_msg_text = decrypt_field(last_msg_row.content) if last_msg_row else None
         last_activity_dt = (
@@ -116,6 +126,8 @@ def list_consultation_rooms(
                 "appointment_status": apt.status,
                 "format": apt.format,
                 "can_send": apt.status in ACTIVE_MESSAGE_STATUSES,
+                "summary_shareable": apt_note.summary_shareable if apt_note else None,
+                "follow_up_plan": apt_note.follow_up_plan if apt_note else None,
                 "message_count": len(apt_msgs),
                 "last_message": last_msg_text,
                 "last_message_at": _to_utc_iso(last_msg_row.created_at) if last_msg_row else None,

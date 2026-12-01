@@ -240,11 +240,53 @@ def get_my_client_detail(
     shareable_by_apt = {n.appointment_id: n.summary_shareable for n in notes_rows}
     completed_sessions = sum(1 for a in apts if a.status == "completed")
 
+    from app.models.companion import SessionInsight
+    from app.models.models import ScreeningResult
+
+    screening_rows = (
+        db.query(ScreeningResult)
+        .filter(ScreeningResult.user_id == user_id)
+        .order_by(ScreeningResult.created_at.desc())
+        .limit(5)
+        .all()
+    )
+    insight_rows = (
+        db.query(SessionInsight)
+        .filter(SessionInsight.user_id == user_id)
+        .order_by(SessionInsight.created_at.desc())
+        .limit(5)
+        .all()
+    )
+
     return ok(
         {
             "display_name": display_name,
             "joined_at": client_user.created_at.isoformat() if client_user.created_at else None,
             "completed_sessions": completed_sessions,
+            "shared_screenings": [
+                {
+                    "id": s.id,
+                    "questionnaire_code": s.questionnaire_code,
+                    "score": s.score,
+                    "max_score": s.max_score,
+                    "severity_level": s.severity_level,
+                    "interpretation": s.interpretation,
+                    "is_crisis_signal": bool(s.is_crisis_signal),
+                    "created_at": s.created_at.isoformat() if s.created_at else None,
+                }
+                for s in screening_rows
+            ],
+            "shared_ai_insights": [
+                {
+                    "id": ins.id,
+                    "score": ins.score,
+                    "label": ins.label,
+                    "topics": ins.topics if isinstance(ins.topics, list) else [],
+                    "summary": ins.summary,
+                    "created_at": ins.created_at.isoformat() if ins.created_at else None,
+                }
+                for ins in insight_rows
+            ],
             "appointments": [
                 {
                     "id": a.id,
