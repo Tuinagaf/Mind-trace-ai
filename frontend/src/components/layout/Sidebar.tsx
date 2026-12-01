@@ -3,12 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Sparkles } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
 import { filterMenuItemsByRole, getMenuItemsForSpace, MENU_ITEMS } from "@/components/layout/menuItems";
 import { useSpace } from "@/components/layout/SpaceContext";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function Sidebar() {
@@ -32,14 +33,27 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="fixed inset-y-0 left-0 w-64 bg-surface border-r border-border flex flex-col z-30">
+    <aside className="fixed inset-y-0 left-0 w-64 bg-surface border-r border-border flex flex-col z-30 select-none transition-colors duration-200 motion-reduce:transition-none">
       {/* Brand */}
-      <div className="h-16 px-5 flex items-center gap-2.5 border-b border-border">
-        <div className="w-8 h-8 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-          <Sparkles className="w-4 h-4 text-primary" />
+      <Link
+        href="/dashboard"
+        className="px-5 py-4 flex items-center gap-3 border-b border-border hover:bg-surface-muted/60 transition-colors motion-reduce:transition-none"
+      >
+        <BrandLogo size="md" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="font-bold text-sm tracking-wider text-ink">
+              {COPY_VI.nav.brandName}
+            </span>
+            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-primary/10 text-primary border-primary/25">
+              {COPY_VI.nav.brandBadge}
+            </span>
+          </div>
+          <p className="text-[11px] text-ink-muted truncate">
+            {COPY_VI.nav.brandTagline}
+          </p>
         </div>
-        <span className="font-bold text-sm tracking-wider text-ink">{COPY_VI.nav.brand}</span>
-      </div>
+      </Link>
 
       {/* Navigation Sections */}
       <div className="flex-1 overflow-y-auto py-4 px-3 space-y-5">
@@ -55,10 +69,10 @@ export function Sidebar() {
             if (items.length === 0) return null;
             return (
               <div key={sectionTitle} className="space-y-1">
-                <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase">
+                <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase mb-1.5">
                   {sectionTitle}
                 </p>
-                <div className="space-y-0.5">
+                <div className="space-y-1">
                   {items.map((item) => {
                     const isActive = pathname === item.href;
                     const Icon = item.icon;
@@ -67,23 +81,23 @@ export function Sidebar() {
                         key={item.href}
                         href={item.href}
                         className={cn(
-                          "flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-all motion-reduce:transition-none group",
+                          "flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors motion-reduce:transition-none group",
                           isActive
-                            ? "bg-surface-muted text-ink border border-primary"
+                            ? "bg-primary/10 text-ink border border-primary/40 font-semibold"
                             : "text-ink-muted hover:bg-surface-muted hover:text-ink"
                         )}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <Icon
                             className={cn(
-                              "w-4 h-4 transition-colors motion-reduce:transition-none",
-                              isActive ? "text-primary" : "text-ink-muted group-hover:text-ink"
+                              "w-4 h-4 shrink-0 transition-colors motion-reduce:transition-none",
+                              isActive ? "text-primary" : "text-ink-muted group-hover:text-primary"
                             )}
                           />
-                          <span>{item.name}</span>
+                          <span className="truncate">{item.name}</span>
                         </div>
                         {item.badge && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-primary text-white">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-primary text-white shrink-0">
                             {item.badge}
                           </span>
                         )}
@@ -121,7 +135,7 @@ export function Sidebar() {
             onClick={logout}
             title={COPY_VI.nav.logout}
             aria-label={COPY_VI.nav.logout}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors motion-reduce:transition-none"
           >
             <LogOut className="w-4 h-4" />
           </button>

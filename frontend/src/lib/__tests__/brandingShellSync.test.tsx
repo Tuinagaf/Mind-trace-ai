@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
@@ -41,7 +42,7 @@ describe("Batch 1: Branding assets, BrandLogo & AppShell polish", () => {
     const { BrandLogo } = await import("@/components/ui/BrandLogo");
     render(<BrandLogo size="md" />);
     const img = screen.getByRole("img", { name: /MIND TRACE AI/i });
-    expect(img).toHaveAttribute("src", "/branding/logotachnen.png");
+    expect(img.getAttribute("src")).toBe("/branding/logotachnen.png");
   });
 
   it("integrates BrandLogo into Sidebar, MobileNav, and Navbar without hex colors or dead fixtures", () => {
