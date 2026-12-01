@@ -299,6 +299,129 @@ class ReportResolveRequest(BaseModel):
     action: Literal["hide_post", "dismiss"]
 
 
+class KnowledgeArticleCreateIn(BaseModel):
+    slug: str
+    title: str
+    body: str
+
+
+@router.get("/knowledge")
+def list_admin_knowledge(
+    status: str = Query("all"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    _editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách bài kiến thức (bao gồm draft & published) cho content_editor hoặc ops_admin."""
+    query = db.query(KnowledgeArticle)
+    if status in ("draft", "published"):
+        query = query.filter(KnowledgeArticle.status == status)
+    elif status != "all":
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="status phải là all, draft hoặc published.",
+        )
+
+    rows = (
+        query.order_by(KnowledgeArticle.created_at.desc(), KnowledgeArticle.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    items = [
+        {
+            "id": row.id,
+            "slug": row.slug,
+            "title": row.title,
+            "body": row.body,
+            "status": row.status,
+            "published_at": row.published_at.isoformat() if row.published_at else None,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in rows
+    ]
+    return ok(items)
+
+
+@router.post("/knowledge", status_code=201)
+def create_admin_knowledge_draft(
+    payload: KnowledgeArticleCreateIn,
+    editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tạo bài viết kiến thức ở trạng thái draft (content_editor hoặc ops_admin)."""
+    import re
+
+    slug = payload.slug.strip().lower()
+    title = payload.title.strip()
+    body = payload.body.strip()
+
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", slug) or len(slug) < 2 or len(slug) > 120:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Slug chỉ gồm chữ thường, số, dấu gạch ngang (2–120 ký tự).",
+        )
+    if len(title) < 3 or len(title) > 255:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tiêu đề phải có từ 3 đến 255 ký tự.",
+        )
+    if len(body) < 10 or len(body) > 20000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Nội dung bài viết phải có từ 10 đến 20.000 ký tự.",
+        )
+
+    existing = db.query(KnowledgeArticle).filter(KnowledgeArticle.slug == slug).first()
+    if existing:
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Slug bài viết đã tồn tại.",
+        )
+
+    now = utc_now()
+    article = KnowledgeArticle(
+        slug=slug,
+        title=title,
+        body=body,
+        status="draft",
+        created_at=now,
+    )
+    db.add(article)
+
+    used_role = "content_editor" if has_role(db, editor.id, "content_editor") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=editor.id,
+            action="knowledge_create",
+            target_user_id=None,
+            role=used_role,
+            detail=validate_audit_detail({"source": "service", "role": used_role}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    db.refresh(article)
+    return ok(
+        {
+            "id": article.id,
+            "slug": article.slug,
+            "title": article.title,
+            "body": article.body,
+            "status": article.status,
+            "published_at": None,
+            "created_at": article.created_at.isoformat() if article.created_at else None,
+        }
+    )
+
+
 @router.post("/knowledge/{slug}/publish")
 def publish_knowledge_article(
     slug: str,

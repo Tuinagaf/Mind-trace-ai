@@ -42,7 +42,7 @@ def _register_and_login(prefix: str, password: str = "StrongPass123!"):
 def _grant(user_id: str, role: str):
     db = SessionLocal()
     try:
-        grant_role(db, user_id=user_id, role=role, actor=user_id)
+        grant_role(db, actor=None, user_id=user_id, role=role)
     finally:
         db.close()
 
