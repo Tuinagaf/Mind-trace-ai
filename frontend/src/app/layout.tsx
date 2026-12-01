@@ -41,6 +41,10 @@ export const metadata: Metadata = {
     title: "Mind Trace",
   },
   icons: {
+    icon: [
+      { url: "/branding/favicon.ico", sizes: "any" },
+      { url: "/branding/favicon.png", type: "image/png" },
+    ],
     apple: "/icons/apple-touch-icon.png",
   },
 };

@@ -5,20 +5,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Search,
-  Bell,
   Sparkles,
   PhoneCall,
-  ChevronDown,
   Menu,
   X,
   ShieldAlert,
-  Heart,
-  CalendarCheck
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface NavbarProps {
   onToggleMobileMenu?: () => void;
@@ -27,13 +25,13 @@ interface NavbarProps {
 export function Navbar({ onToggleMobileMenu }: NavbarProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showCrisisModal, setShowCrisisModal] = useState(false);
 
   // Derive breadcrumb from pathname
   const getBreadcrumbTitle = () => {
     switch (pathname) {
       case "/":
+      case "/dashboard":
         return "Tổng quan";
       case "/companion":
         return "Trợ lý AI Tâm sự";
@@ -51,6 +49,10 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return "Danh bạ chuyên gia tư vấn";
       case "/appointments":
         return "Lịch tư vấn cá nhân";
+      case "/professional":
+        return "Cổng chuyên gia";
+      case "/admin":
+        return "Quản trị hệ thống";
       case "/tarot":
         return "Tarot chiêm nghiệm nội tâm";
       case "/numerology":
@@ -64,52 +66,37 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
       case "/register":
         return "Đăng ký";
       default:
-        return "MIND TRACE AI";
+        return COPY_VI.nav.brand;
     }
   };
 
-  const notifications = [
-    {
-      id: 1,
-      title: "Nhắc nhở theo dõi cảm xúc",
-      message: "Bạn chưa ghi nhận tâm trạng hôm nay. Hãy dành 1 phút để lắng nghe bản thân!",
-      time: "10 phút trước",
-      icon: Heart,
-      color: "text-primary",
-    },
-    {
-      id: 2,
-      title: "Lịch tư vấn sắp tới",
-      message: "Phiên tham vấn trực tuyến với ThS. Lê Thanh Hà vào Thứ 7 tuần này.",
-      time: "2 giờ trước",
-      icon: CalendarCheck,
-      color: "text-primary",
-    },
-    {
-      id: 3,
-      title: "Thông điệp tích cực hôm nay",
-      message: "Hãy đối xử dịu dàng với chính mình, bạn đã làm rất tốt ngày hôm nay.",
-      time: "Hôm qua",
-      icon: Sparkles,
-      color: "text-accent",
-    },
-  ];
-
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 lg:px-8 flex items-center justify-between">
+      <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 lg:px-8 flex items-center justify-between transition-colors duration-200 motion-reduce:transition-none">
         {/* Left: Mobile Toggle & Breadcrumb */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
             onClick={onToggleMobileMenu}
-            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg"
+            aria-label="Mở menu điều hướng"
+            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg transition-colors motion-reduce:transition-none"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-ink-muted">Mind Trace</span>
-            <span className="text-xs text-ink-muted">/</span>
-            <span className="text-sm font-semibold text-ink">{getBreadcrumbTitle()}</span>
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 hover:opacity-90 transition-opacity motion-reduce:transition-none shrink-0"
+            >
+              <BrandLogo size="xs" />
+              <span className="text-xs font-medium text-ink-muted hidden sm:inline whitespace-nowrap">
+                {COPY_VI.nav.brandShort}
+              </span>
+            </Link>
+            <span className="text-xs text-ink-muted hidden sm:inline">/</span>
+            <span className="text-sm font-semibold text-ink truncate max-w-[160px] sm:max-w-[240px] lg:max-w-none">
+              {getBreadcrumbTitle()}
+            </span>
           </div>
         </div>
 
@@ -120,7 +107,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-surface border border-[var(--border-strong)] text-ink placeholder:text-ink-muted text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-primary transition-colors"
+              className="w-full bg-surface border border-[var(--border-strong)] text-ink placeholder:text-ink-muted text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
             />
           </div>
         </div>
@@ -129,10 +116,11 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         <div className="flex items-center gap-2.5">
           {/* Crisis Hotline Button */}
           <button
+            type="button"
             onClick={() => setShowCrisisModal(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-muted border border-accent text-accent text-xs font-semibold hover:bg-surface-muted transition-all"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-muted border border-accent text-accent text-xs font-semibold hover:bg-surface-muted transition-colors motion-reduce:transition-none"
           >
-            <PhoneCall className="w-3.5 h-3.5 animate-pulse" />
+            <PhoneCall className="w-3.5 h-3.5 animate-pulse motion-reduce:animate-none" />
             <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>
             <span className="sm:hidden">1900 599 930</span>
           </button>
