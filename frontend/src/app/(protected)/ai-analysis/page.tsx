@@ -159,7 +159,7 @@ export default function AIAnalysisPage() {
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Chia sẻ những gì bạn đang trải qua hoặc cảm thấy hôm nay..."
-            className="w-full bg-canvas border border-border rounded-xl p-4 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
+            className="w-full bg-canvas border border-border rounded-xl p-4 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
           />
         </div>
 
@@ -201,7 +201,7 @@ export default function AIAnalysisPage() {
           >
             {isLoading ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
                 <span>Đang phân tích cảm xúc...</span>
               </>
             ) : (
@@ -252,7 +252,7 @@ export default function AIAnalysisPage() {
                   </div>
                   <div className="w-full bg-canvas h-2 rounded-full overflow-hidden border border-border">
                     <div
-                      className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
+                      className="bg-primary h-full rounded-full transition-all duration-500 motion-reduce:transition-none"
                       style={{ width: `${emo.confidence * 100}%` }}
                     />
                   </div>

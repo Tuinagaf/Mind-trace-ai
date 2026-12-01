@@ -2,9 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { Sparkles, Heart, Brain, ArrowUpRight } from "lucide-react";
+import { Sparkles, Brain, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { Card } from "@/components/ui/Card";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export function WelcomeBanner() {
@@ -44,7 +45,7 @@ export function WelcomeBanner() {
 
             <Link
               href="/ai-analysis"
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-surface-raised text-ink border border-border hover:border-primary transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-surface-raised text-ink border border-border hover:border-primary transition-colors motion-reduce:transition-none flex items-center gap-2"
             >
               <Sparkles className="w-4 h-4 text-accent" />
               <span>{COPY_VI.dashboard.welcomeQuickAi}</span>
@@ -52,7 +53,7 @@ export function WelcomeBanner() {
 
             <Link
               href="/tarot"
-              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-surface-muted text-accent border border-accent/40 hover:border-accent transition-colors flex items-center gap-2"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium bg-surface-muted text-accent border border-accent/40 hover:border-accent transition-colors motion-reduce:transition-none flex items-center gap-2"
             >
               <span>{COPY_VI.dashboard.welcomeQuickTarot}</span>
             </Link>
@@ -60,10 +61,8 @@ export function WelcomeBanner() {
         </div>
 
         {/* Quick status badge on the right */}
-        <div className="hidden lg:flex flex-col items-center justify-center p-5 rounded-2xl bg-surface-raised border border-border min-w-[200px] text-center">
-          <div className="w-12 h-12 rounded-full bg-surface-muted border border-primary/40 flex items-center justify-center mb-2">
-            <Heart className="w-6 h-6 text-accent" />
-          </div>
+        <div className="hidden lg:flex flex-col items-center justify-center p-5 rounded-2xl bg-surface-raised border border-border min-w-[200px] text-center shadow-sm">
+          <BrandLogo size="md" showGlow className="mb-2.5" />
           <p className="text-xs text-ink-muted">{COPY_VI.dashboard.welcomeWeeklyIndex}</p>
           <p className="text-2xl font-bold text-primary mt-0.5">78 / 100</p>
           <span className="text-[10px] text-primary mt-1">{COPY_VI.dashboard.welcomeWeeklyDelta}</span>

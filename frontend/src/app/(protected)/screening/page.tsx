@@ -386,7 +386,7 @@ export default function ScreeningPage() {
             {/* Progress Bar */}
             <div className="w-full bg-canvas h-2 rounded-full overflow-hidden border border-border">
               <div
-                className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full transition-all duration-300"
+                className="bg-primary h-full transition-all duration-300 motion-reduce:transition-none"
                 style={{
                   width: `${((currentQuestionIndex + 1) / selectedQuestionnaire.questions.length) * 100}%`,
                 }}
@@ -549,7 +549,7 @@ export default function ScreeningPage() {
             </div>
 
             {/* AI Supportive Insight (Clear Separation) */}
-            <div className="p-4 rounded-xl bg-gradient-to-r from-[#211B38] to-[#120E22] border border-primary/40 space-y-2">
+            <div className="p-4 rounded-xl bg-surface-muted border border-primary/30 space-y-2">
               <div className="flex items-center gap-2 text-xs font-bold text-primary">
                 <Sparkles className="w-4 h-4 text-accent" />
                 <span>{COPY_VI.screening.aiPerspectiveTitle}</span>
