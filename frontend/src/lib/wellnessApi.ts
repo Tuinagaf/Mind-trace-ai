@@ -49,6 +49,31 @@ export interface WellnessReviewSummary {
   [key: string]: unknown;
 }
 
+export interface WellnessSignalItem {
+  source: string;
+  label_vi: string;
+  status: string;
+  summary_vi: string;
+}
+
+export interface WellnessSignalDecision {
+  decision:
+    | "reduce_and_suggest_expert"
+    | "lower_intensity"
+    | "reduce_activity_count"
+    | "gentle_step_up"
+    | "keep_current"
+    | string;
+  recommended_pace: "ultra_gentle" | "gentle" | "moderate" | string;
+  recommend_low_energy: boolean;
+  recommend_expert: boolean;
+  preferred_categories: string[];
+  avoid_categories: string[];
+  reason_vi: string;
+  signals_used: WellnessSignalItem[];
+  non_diagnostic_notice_vi: string;
+}
+
 export interface WellnessOverview {
   plan: {
     id: string;
@@ -80,6 +105,7 @@ export interface WellnessOverview {
   weekly_review: WellnessReviewSummary;
   monthly_review: WellnessReviewSummary;
   safety: WellnessSafety;
+  signal_decision?: WellnessSignalDecision;
   activity_library: WellnessActivity[];
   disclaimer_vi: string;
 }
