@@ -46,7 +46,17 @@ from app.models.user import (
     UserProfile,
     UserRoleEnum,
 )
-from app.models.wellness import AIAnalysis, ConversationStressSignal, EmotionCheckin, JournalEntry
+from app.models.wellness import (
+    AIAnalysis,
+    ConversationStressSignal,
+    EmotionCheckin,
+    JournalEntry,
+    WellnessActivityFeedback,
+    WellnessDailyPlan,
+    WellnessPlan,
+    WellnessPlanAdjustment,
+    WellnessPlanVersion,
+)
 
 __all__ = [
     "Base",
@@ -67,6 +77,11 @@ __all__ = [
     "EmotionCheckin",
     "JournalEntry",
     "AIAnalysis",
+    "WellnessPlan",
+    "WellnessPlanVersion",
+    "WellnessDailyPlan",
+    "WellnessActivityFeedback",
+    "WellnessPlanAdjustment",
     "CommunityPost",
     "CommunityComment",
     "CommunityReaction",

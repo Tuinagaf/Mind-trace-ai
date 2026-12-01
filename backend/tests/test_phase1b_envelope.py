@@ -531,6 +531,20 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/appointments/{appointment_id}/messages"): (True, None),
         ("PUT", "/api/v1/me/consents/{key}"): (True, {"granted": True}),
         ("POST", "/api/v1/ai/deep-questions"): (True, {"context": "Xin chào kiểm thử"}),
+        ("GET", "/api/v1/wellness/plan"): (True, None),
+        ("GET", "/api/v1/wellness/library"): (True, None),
+        ("POST", "/api/v1/wellness/baseline"): (True, {"focus_areas": ["calm_mind"], "daily_time_minutes": 10, "preferred_pace": "gentle"}),
+        ("POST", "/api/v1/wellness/daily/checkin"): (True, {"mood_score": 3, "mood_label": "Bình thường", "energy_level": 3, "available_minutes": 10, "wants_adjustment": False}),
+        ("POST", "/api/v1/wellness/adjustments/{adjustment_id}/resolve"): (True, {"action": "keep_current"}),
+        ("POST", "/api/v1/wellness/daily/activities/{activity_id}/feedback"): (True, {"outcome": "completed"}),
+        ("POST", "/api/v1/wellness/daily/low-energy"): (True, None),
+        ("POST", "/api/v1/wellness/pause"): (True, None),
+        ("POST", "/api/v1/wellness/resume"): (True, None),
+        ("GET", "/api/v1/wellness/reviews/weekly"): (True, None),
+        ("POST", "/api/v1/wellness/reviews/weekly/propose"): (True, {}),
+        ("GET", "/api/v1/wellness/reviews/monthly"): (True, None),
+        ("POST", "/api/v1/wellness/reviews/monthly/propose"): (True, {}),
+        ("GET", "/api/v1/wellness/versions"): (True, None),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -669,6 +683,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/cancel",
             "/api/v1/appointments/{appointment_id}/confirm-share",
             "/api/v1/appointments/{appointment_id}/messages",
+            "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()

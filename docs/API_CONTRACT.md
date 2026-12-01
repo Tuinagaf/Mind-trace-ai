@@ -938,3 +938,25 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
   - `checkins_today`: danh sách check-in hôm nay (giờ VN) kèm `slot_label`.
   - `next_allowed_at`: chuỗi ISO 8601 (`+07:00`) cho thời điểm được phép tiếp theo, hoặc `null` nếu được check-in ngay.
   - `can_checkin`: `boolean`.
+
+
+---
+
+## 19. Lộ trình chăm sóc thích ứng (`v1.1-adaptive-wellness`)
+
+### 19.1 Nguyên tắc an toàn & dữ liệu
+- Phi chẩn đoán (`non-diagnostic`): mọi response tổng quan và đánh giá an toàn đều đi kèm `disclaimer_vi` tiếng Việt.
+- Xác nhận tường minh: đề xuất điều chỉnh hằng ngày/tuần/tháng được lưu ở trạng thái `pending` trong `wellness_plan_adjustments`, tuyệt đối không tự ý ghi đè lộ trình đang chạy cho tới khi người dùng gọi `resolve` (`apply` | `swap` | `keep_current`).
+- Lịch sử phiên bản bất biến (`wellness_plan_versions`) và cô lập hoàn toàn theo `user_id` (truy cập chéo trả `404`).
+- Bộ kiểm tra an toàn độc lập (`WellnessSafetyEngine`): chạy cục bộ trước khi tạo đề xuất; phát hiện tín hiệu tự hại trả `safety.is_crisis = true`, `safety.level = "crisis"`, `emergency_contacts` và `proposal = null`.
+
+### 19.2 Endpoints (đều yêu cầu Bearer token)
+- `GET /api/v1/wellness/plan`: tổng quan lộ trình hiện tại, kế hoạch hôm nay, đề xuất chờ xác nhận và `safety`.
+- `GET /api/v1/wellness/library`: danh mục hoạt động tự chăm sóc đã kiểm duyệt.
+- `POST /api/v1/wellness/baseline`: tạo/cập nhật mục tiêu nền (`focus_areas`, `daily_time_minutes`, `preferred_pace`, `personal_note`) và lưu snapshot phiên bản mới.
+- `POST /api/v1/wellness/daily/checkin`: ghi nhận cảm xúc/năng lượng/thời gian rảnh trong ngày, chạy `WellnessSafetyEngine` và tạo đề xuất `pending` (nếu không phải khủng hoảng).
+- `POST /api/v1/wellness/adjustments/{adjustment_id}/resolve`: xác nhận đề xuất (`action`: `apply` | `swap` | `keep_current`).
+- `POST /api/v1/wellness/daily/activities/{activity_id}/feedback`: ghi nhận phản hồi hoạt động (`completed` | `swapped` | `skipped` | `paused` + `fit_rating`).
+- `POST /api/v1/wellness/daily/low-energy`, `POST /api/v1/wellness/pause`, `POST /api/v1/wellness/resume`: bật chế độ ngày ít năng lượng / tạm dừng / tiếp tục lộ trình.
+- `GET /api/v1/wellness/reviews/weekly`, `POST /api/v1/wellness/reviews/weekly/propose`, `GET /api/v1/wellness/reviews/monthly`, `POST /api/v1/wellness/reviews/monthly/propose`: tổng kết tuần/tháng và đề xuất điều chỉnh.
+- `GET /api/v1/wellness/versions?limit=20`: danh sách lịch sử phiên bản lộ trình (`limit` 1..50).
