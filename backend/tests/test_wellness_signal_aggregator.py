@@ -1,0 +1,345 @@
+"""TDD tests for Đợt 2: Multi-signal Wellness Signal Aggregator & Decision Engine.
+
+Covers every priority branch, consent gating, activity preference learning,
+graceful degradation when sources are missing, and /api/v1/wellness/plan integration.
+"""
+
+from datetime import date, datetime, timedelta, timezone
+import uuid
+
+from fastapi.testclient import TestClient
+
+from app.core.database import Base, SessionLocal, engine
+from app.main import app
+from app.models.companion import DailyMood
+from app.models.models import ScreeningResult
+from app.models.privacy import ConsentSetting
+from app.models.wellness import EmotionCheckin, WellnessActivityFeedback
+from app.repositories.user_repository import UserRepository
+
+Base.metadata.create_all(bind=engine)
+client = TestClient(app)
+
+
+def _create_user(prefix: str):
+    email = f"{prefix}_{uuid.uuid4().hex[:8]}@example.com"
+    password = "StrongPass123!"
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password, "full_name": "Signal Tester"},
+    )
+    assert reg.status_code == 201
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+        headers={"X-Client-Platform": "ios"},
+    )
+    assert res.status_code == 200
+    payload = res.json()
+    token = payload.get("access_token") or payload.get("data", {}).get("access_token")
+    client.cookies.clear()
+    db = SessionLocal()
+    try:
+        user = UserRepository.find_by_email(db, email)
+        assert user is not None
+        uid = user.id
+    finally:
+        db.close()
+    return uid, {"Authorization": f"Bearer {token}", "X-Client-Platform": "ios"}
+
+
+def _set_consent(user_id: str, key: str, granted: bool):
+    db = SessionLocal()
+    try:
+        row = (
+            db.query(ConsentSetting)
+            .filter(ConsentSetting.user_id == user_id, ConsentSetting.key == key)
+            .first()
+        )
+        if row is None:
+            row = ConsentSetting(user_id=user_id, key=key, granted=granted, version="2026-11-29")
+            db.add(row)
+        else:
+            row.granted = granted
+        db.commit()
+    finally:
+        db.close()
+
+
+def _today_vn_str() -> str:
+    vn_tz = timezone(timedelta(hours=7))
+    return datetime.now(timezone.utc).astimezone(vn_tz).strftime("%Y-%m-%d")
+
+
+def test_elevated_screening_with_consent_wins_and_never_increases_intensity():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_screen_elev")
+    _set_consent(uid, "personal_mood_view", True)
+
+    db = SessionLocal()
+    try:
+        # High mood, high energy, 100% completion — yet screening is severe!
+        today = date.today()
+        for i in range(5):
+            db.add(
+                DailyMood(
+                    user_id=uid,
+                    day=today - timedelta(days=i),
+                    score=4.5,
+                    label=4,
+                    session_count=1,
+                    topics=[],
+                )
+            )
+        db.add(
+            EmotionCheckin(
+                user_id=uid,
+                mood_score=5,
+                mood_label="Vui vẻ",
+                energy_level=5,
+                local_day=_today_vn_str(),
+                slot_label="morning",
+            )
+        )
+        for i in range(5):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="breath_box_2m",
+                    activity_title="Thở hộp 2 phút",
+                    outcome="completed",
+                    fit_rating="helpful",
+                )
+            )
+        db.add(
+            ScreeningResult(
+                user_id=uid,
+                questionnaire_code="DASS-21",
+                score=70,
+                max_score=126,
+                severity_level="severe",
+                interpretation="Mức căng thẳng cao",
+                recommendations_json="[]",
+                is_crisis_signal=False,
+            )
+        )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert decision["decision"] == "reduce_and_suggest_expert"
+    assert decision["recommend_expert"] is True
+    assert decision["recommended_pace"] == "ultra_gentle"
+    assert decision["recommend_low_energy"] is True
+    assert any(s["source"] == "screening" and s["status"] == "elevated" for s in decision["signals_used"])
+    assert decision["non_diagnostic_notice_vi"]
+
+
+def test_screening_skipped_when_consent_not_granted():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_no_consent")
+    _set_consent(uid, "personal_mood_view", False)
+
+    db = SessionLocal()
+    try:
+        db.add(
+            ScreeningResult(
+                user_id=uid,
+                questionnaire_code="DASS-21",
+                score=84,
+                max_score=126,
+                severity_level="extremely_severe",
+                interpretation="Rất nặng",
+                recommendations_json="[]",
+                is_crisis_signal=False,
+            )
+        )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert signals["screening"]["status"] == "consent_skipped"
+    assert decision["decision"] == "keep_current"
+    assert decision["recommend_expert"] is False
+
+
+def test_declining_daily_mood_and_low_energy_today_triggers_lower_intensity():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_low_energy")
+    db = SessionLocal()
+    try:
+        today = date.today()
+        # Declining 7-day trend: 4.2 -> 3.5 -> 2.4 -> 1.8
+        scores = [4.2, 3.8, 3.2, 2.5, 2.0, 1.8]
+        for idx, sc in enumerate(scores):
+            db.add(
+                DailyMood(
+                    user_id=uid,
+                    day=today - timedelta(days=len(scores) - 1 - idx),
+                    score=sc,
+                    label=max(1, int(round(sc))),
+                    session_count=1,
+                    topics=[],
+                )
+            )
+        # 2 check-ins today with low energy
+        db.add(
+            EmotionCheckin(
+                user_id=uid,
+                mood_score=2,
+                mood_label="Mệt mỏi",
+                energy_level=2,
+                local_day=_today_vn_str(),
+                slot_label="morning",
+            )
+        )
+        db.add(
+            EmotionCheckin(
+                user_id=uid,
+                mood_score=2,
+                mood_label="Căng thẳng",
+                energy_level=1,
+                local_day=_today_vn_str(),
+                slot_label="evening",
+            )
+        )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert decision["decision"] == "lower_intensity"
+    assert decision["recommend_low_energy"] is True
+    assert "năng lượng" in decision["reason_vi"].lower()
+    assert "cảm xúc" in decision["reason_vi"].lower()
+    sources = {s["source"] for s in decision["signals_used"]}
+    assert "daily_mood" in sources
+    assert "today_checkin" in sources
+
+
+def test_low_completion_rate_reduces_activity_count_and_learns_preferences():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_low_comp")
+    db = SessionLocal()
+    try:
+        # 2 completed breathing/grounding, 4 skipped body/journal -> 33% completion
+        for _ in range(2):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="breath_box_2m",
+                    activity_title="Thở hộp 2 phút",
+                    outcome="completed",
+                    fit_rating="helpful",
+                )
+            )
+        for _ in range(4):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="walk_mindful_10m",
+                    activity_title="Đi bộ chánh niệm 10 phút",
+                    outcome="skipped",
+                    fit_rating="too_hard",
+                )
+            )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert decision["decision"] == "reduce_activity_count"
+    assert "breathing" in decision["preferred_categories"]
+    assert "movement" in decision["avoid_categories"]
+
+
+def test_stable_and_consistent_completion_offers_gentle_step_up():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_step_up")
+    db = SessionLocal()
+    try:
+        today = date.today()
+        for i in range(4):
+            db.add(
+                DailyMood(
+                    user_id=uid,
+                    day=today - timedelta(days=i),
+                    score=4.0,
+                    label=4,
+                    session_count=1,
+                    topics=[],
+                )
+            )
+        db.add(
+            EmotionCheckin(
+                user_id=uid,
+                mood_score=4,
+                mood_label="Bình an",
+                energy_level=4,
+                local_day=_today_vn_str(),
+                slot_label="morning",
+            )
+        )
+        for _ in range(5):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="breath_box_2m",
+                    activity_title="Thở hộp 2 phút",
+                    outcome="completed",
+                    fit_rating="helpful",
+                )
+            )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert decision["decision"] == "gentle_step_up"
+    assert decision["recommend_expert"] is False
+    assert "breathing" in decision["preferred_categories"]
+
+
+def test_graceful_degradation_when_sources_missing_and_plan_endpoint_exposes_signal_decision():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, headers = _create_user("sig_missing")
+    db = SessionLocal()
+    try:
+        # Zero rows across all 4 sources -> must NOT error
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert decision["decision"] == "keep_current"
+    assert isinstance(decision["signals_used"], list)
+
+    # Also verify GET /api/v1/wellness/plan includes signal_decision
+    plan_res = client.get("/api/v1/wellness/plan", headers=headers)
+    assert plan_res.status_code == 200
+    data = plan_res.json()["data"]
+    assert "signal_decision" in data
+    assert data["signal_decision"]["decision"] == "keep_current"
+    assert data["signal_decision"]["non_diagnostic_notice_vi"]
