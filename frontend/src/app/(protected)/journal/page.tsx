@@ -354,7 +354,7 @@ export default function JournalPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder={COPY_VI.journal.titlePlaceholder}
-                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
               />
             </div>
 
@@ -407,7 +407,7 @@ export default function JournalPage() {
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 placeholder={COPY_VI.journal.contentPlaceholder}
-                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl p-4 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl p-4 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
               />
             </div>
 
@@ -420,7 +420,7 @@ export default function JournalPage() {
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 placeholder={COPY_VI.journal.tagsPlaceholder}
-                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+                className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-4 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
               />
             </div>
 
