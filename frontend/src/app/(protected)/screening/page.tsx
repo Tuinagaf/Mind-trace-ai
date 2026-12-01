@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
+import { ScreeningV2Section } from "@/components/screening/ScreeningV2Section";
 import { Questionnaire, ScreeningResult } from "@/types";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
@@ -80,12 +81,26 @@ export default function ScreeningPage() {
     };
   }, []);
 
-  const startTest = (q: Questionnaire) => {
+  const startTest = (q: Questionnaire, prefilledAnswers?: Record<string, number>) => {
     setSelectedQuestionnaire(q);
-    setAnswers({});
+    setAnswers(prefilledAnswers ?? {});
     setCurrentQuestionIndex(0);
     setResult(null);
     setInProgress(true);
+  };
+
+  const handleStartTier2FromQuick = (
+    scaleCode: "PHQ-9" | "GAD-7",
+    reusableAnswers: Record<string, number>
+  ) => {
+    const target = questionnaires.find((item) => item.code === scaleCode);
+    if (!target) return;
+    const prefix = scaleCode === "PHQ-9" ? "phq9_" : "gad7_";
+    const filtered: Record<string, number> = {};
+    for (const [k, v] of Object.entries(reusableAnswers)) {
+      if (k.startsWith(prefix)) filtered[k] = v;
+    }
+    startTest(target, filtered);
   };
 
   const handleSelectOption = (questionId: string, value: number) => {
@@ -304,8 +319,10 @@ export default function ScreeningPage() {
 
       {/* State 1: Choose Questionnaire */}
       {!inProgress && !result && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
+        <div className="space-y-6">
+          <ScreeningV2Section onStartTier2={handleStartTier2FromQuick} />
+
+          <div className="flex items-center justify-between pt-2 border-t border-border">
             <h2 className="text-sm font-bold text-ink">{COPY_VI.screening.listHeading}</h2>
             <Link
               href="/history"
