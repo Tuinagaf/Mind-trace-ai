@@ -35,6 +35,7 @@ export interface ScreeningV2RegistryResponse {
   scales: {
     "PHQ-4": ScaleDefinition;
     "DASS-21-STRESS": ScaleDefinition;
+    "DASS-21"?: ScaleDefinition;
   };
 }
 
@@ -71,6 +72,35 @@ export interface Dass21StressResult {
   created_at: string | null;
 }
 
+export interface Dass21SubscaleResult {
+  label_vi: string;
+  raw_score: number;
+  score: number;
+  max_score: number;
+  severity_level: string;
+  severity_label_vi: string;
+}
+
+export interface Dass21FullResult {
+  id: string;
+  questionnaire_code: "DASS-21";
+  total_raw_score: number;
+  score: number;
+  max_score: number;
+  severity_level: string;
+  severity_label_vi: string;
+  subscales: {
+    depression: Dass21SubscaleResult;
+    anxiety: Dass21SubscaleResult;
+    stress: Dass21SubscaleResult;
+  };
+  interpretation_vi: string;
+  recommendations_vi: string[];
+  is_crisis_signal: boolean;
+  disclaimer_vi: string;
+  created_at: string | null;
+}
+
 export async function getScreeningV2Registry(): Promise<ScreeningV2RegistryResponse> {
   return apiClient.get<ScreeningV2RegistryResponse>("/questionnaires/registry/scales");
 }
@@ -89,6 +119,14 @@ export async function submitDass21Stress(
   answers: Record<string, number>
 ): Promise<Dass21StressResult> {
   return apiClient.post<Dass21StressResult>("/questionnaires/dass-stress/submit", {
+    answers,
+  });
+}
+
+export async function submitDass21Full(
+  answers: Record<string, number>
+): Promise<Dass21FullResult> {
+  return apiClient.post<Dass21FullResult>("/questionnaires/dass21/submit", {
     answers,
   });
 }
