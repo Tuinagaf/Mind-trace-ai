@@ -161,13 +161,45 @@ export default function ProfessionalPortalPage() {
     setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   }
 
+  const [selectedClientDetail, setSelectedClientDetail] = useState<{
+    display_name?: string;
+    shared_screenings?: Array<{
+      id: string;
+      questionnaire_code: string;
+      score: number;
+      max_score: number;
+      severity_level: string;
+      interpretation: string;
+    }>;
+    shared_ai_insights?: Array<{
+      id: string;
+      topics: string[];
+      summary: string;
+    }>;
+  } | null>(null);
+
   async function handleViewSummary(userId: string) {
     try {
-      const res = await apiClient.get<
-        | { user_id: string; summary: Record<string, unknown> }
-        | { data: { user_id: string; summary: Record<string, unknown> } }
-      >(`/api/v1/professionals/me/clients/${userId}/summary`);
-      setSelectedSummary(unwrapData(res));
+      const [summaryRes, detailRes] = await Promise.allSettled([
+        apiClient.get<
+          | { user_id: string; summary: Record<string, unknown> }
+          | { data: { user_id: string; summary: Record<string, unknown> } }
+        >(`/api/v1/professionals/me/clients/${userId}/summary`),
+        apiClient.get<
+          | Record<string, unknown>
+          | { data: Record<string, unknown> }
+        >(`/api/v1/professionals/me/clients/${userId}`),
+      ]);
+      if (summaryRes.status === "fulfilled") {
+        setSelectedSummary(unwrapData(summaryRes.value));
+      } else {
+        setPortalError(COPY_VI.professional.loadError);
+      }
+      if (detailRes.status === "fulfilled") {
+        setSelectedClientDetail(unwrapData(detailRes.value) as typeof selectedClientDetail);
+      } else {
+        setSelectedClientDetail(null);
+      }
     } catch {
       setPortalError(COPY_VI.professional.loadError);
     }
@@ -258,18 +290,51 @@ export default function ProfessionalPortalPage() {
           </Card>
 
           {selectedSummary && (
-            <Card className="space-y-2 p-4">
+            <Card className="space-y-4 p-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-semibold text-ink">{COPY_VI.professional.summaryTitle}</h2>
                 <Button
                   type="button"
                   variant="secondary"
                   className="border border-strong motion-reduce:transition-none"
-                  onClick={() => setSelectedSummary(null)}
+                  onClick={() => {
+                    setSelectedSummary(null);
+                    setSelectedClientDetail(null);
+                  }}
                 >
                   {COPY_VI.professional.closeBtn}
                 </Button>
               </div>
+
+              {selectedClientDetail?.shared_screenings &&
+                selectedClientDetail.shared_screenings.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-3">
+                    <h3 className="text-xs font-bold text-ink">Kết quả sàng lọc được chia sẻ</h3>
+                    {selectedClientDetail.shared_screenings.map((s) => (
+                      <div key={s.id} className="text-xs text-ink-muted">
+                        <strong className="text-ink">{s.questionnaire_code}</strong>: {s.score}/{s.max_score} ({s.severity_level}) — {s.interpretation}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              {selectedClientDetail?.shared_ai_insights &&
+                selectedClientDetail.shared_ai_insights.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-3">
+                    <h3 className="text-xs font-bold text-ink">Tóm tắt AI Đồng hành được chia sẻ</h3>
+                    {selectedClientDetail.shared_ai_insights.map((ins) => (
+                      <div key={ins.id} className="text-xs text-ink-muted space-y-1">
+                        {ins.topics.length > 0 && (
+                          <p className="font-semibold text-primary">
+                            Chủ đề: {ins.topics.join(", ")}
+                          </p>
+                        )}
+                        <p className="text-ink">{ins.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
               <pre className="overflow-x-auto text-xs text-ink-muted">
                 {JSON.stringify(selectedSummary.summary, null, 2)}
               </pre>

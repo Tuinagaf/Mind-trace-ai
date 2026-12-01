@@ -529,7 +529,16 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
 
           <p className="text-[11px] text-ink-muted italic">{dassFullResult.disclaimer_vi}</p>
 
-          <div className="flex justify-end pt-2 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+            <Link
+              href={`/experts?topic=${encodeURIComponent("Căng thẳng")}&reason=${encodeURIComponent(
+                `Kết quả DASS-21 (${dassFullResult.severity_label_vi}): ${dassFullResult.interpretation_vi}`
+              )}`}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-95 transition-opacity motion-reduce:transition-none"
+            >
+              <span>{c.connectExpertBtn}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
             <Button
               type="button"
               variant="secondary"

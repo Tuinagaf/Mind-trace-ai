@@ -39,7 +39,17 @@ export interface UserAppointmentItem {
   proposed_alt_time: string | null;
   agreed_share: boolean;
   confirmed_at: string | null;
+  summary_shareable?: string | null;
+  follow_up_plan?: string | null;
   created_at: string | null;
+}
+
+export interface UserAppointmentSummary {
+  appointment_id: string;
+  status: string;
+  summary_shareable: string | null;
+  follow_up_plan: string | null;
+  updated_at: string | null;
 }
 
 export interface ProAppointmentItem {
@@ -57,7 +67,17 @@ export interface ProAppointmentItem {
   proposed_alt_time: string | null;
   agreed_share: boolean;
   confirmed_at: string | null;
+  summary_shareable?: string | null;
+  follow_up_plan?: string | null;
   created_at: string | null;
+}
+
+export interface UserAppointmentSummary {
+  appointment_id: string;
+  status: string;
+  summary_shareable: string | null;
+  follow_up_plan: string | null;
+  updated_at: string | null;
 }
 
 export interface AppointmentMessageItem {
