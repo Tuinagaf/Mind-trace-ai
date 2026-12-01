@@ -981,3 +981,19 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 - Yêu cầu Bearer token.
 - Body: `{"answers": {"DASS_01": 0..3, "DASS_06": 0..3, "DASS_08": 0..3, "DASS_11": 0..3, "DASS_12": 0..3, "DASS_14": 0..3, "DASS_18": 0..3}}`.
 - Trả `raw_score` (`0..21`), `score = raw_score * 2` (`0..42`), `severity_level` (`normal` | `mild` | `moderate` | `severe` | `extremely_severe`), `interpretation_vi`, `recommendations_vi`, `disclaimer_vi` và lưu vào `screening_results` (`questionnaire_code = "DASS-21-STRESS"`).
+
+
+---
+
+## 21. Nhắn tin 1-1 với Chuyên gia (`v1.1-consultation-chat`)
+
+### 21.1 Nguyên tắc bảo mật & phân quyền
+- Xây dựng trực tiếp trên bảng `appointments`, `professionals` và `expert_appointment_messages` (mã hóa mức trường qua `encrypt_field`/`decrypt_field`).
+- Cô lập hoàn toàn theo hai bên tham gia lịch hẹn (`user_id` hoặc `professional.user_id`); người ngoài nhận `404` và không thấy phòng trong `/rooms`.
+- Không lộ PII thô (không trả email/SĐT; hiển thị `pro.title` với người dùng và `"Người dùng"` với chuyên gia).
+- Chỉ cho phép gửi/xem tin nhắn khi lịch hẹn ở trạng thái hoạt động (`requested`, `accepted`).
+
+### 21.2 Endpoints (đều yêu cầu Bearer token)
+- `GET /api/v1/consultation-chat/rooms?limit=50&offset=0`: danh sách phòng 1-1 sắp xếp ổn định theo thời điểm hoạt động mới nhất giảm dần + `room_id` tăng dần (`room_id`, `appointment_id`, `peer_role`, `peer_display_name`, `peer_is_verified`, `scheduled_time`, `appointment_status`, `can_send`, `message_count`, `last_message`, `last_message_at`).
+- `GET /api/v1/consultation-chat/rooms/{room_id}/messages?limit=50&offset=0`: danh sách tin nhắn đã giải mã theo thứ tự thời gian tăng dần.
+- `POST /api/v1/consultation-chat/rooms/{room_id}/messages`: body `{"content": "1..1000 ký tự"}` -> `201 Created`, mã hóa nội dung trước khi lưu DB.
