@@ -79,7 +79,11 @@ def _release_appointment_slots(db: Session, apt: Appointment) -> None:
             primary.appointment_id = None
 
 
-def _serialize_appointment_for_user(apt: Appointment, pro: Optional[Professional]) -> dict:
+def _serialize_appointment_for_user(
+    apt: Appointment,
+    pro: Optional[Professional],
+    note: Optional[object] = None,
+) -> dict:
     return {
         "id": apt.id,
         "professional_id": apt.professional_id,
@@ -96,6 +100,8 @@ def _serialize_appointment_for_user(apt: Appointment, pro: Optional[Professional
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
         "agreed_share": bool(apt.agreed_share),
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
+        "summary_shareable": getattr(note, "summary_shareable", None) if note else None,
+        "follow_up_plan": getattr(note, "follow_up_plan", None) if note else None,
         "created_at": _to_utc(apt.created_at).isoformat() if apt.created_at else None,
     }
 
@@ -610,7 +616,53 @@ class ExpertSlotService:
             .limit(limit)
             .all()
         )
-        return [_serialize_appointment_for_user(a, a.professional) for a in apts]
+        apt_ids = [a.id for a in apts]
+        notes_by_apt: dict = {}
+        if apt_ids:
+            from app.models.professional import ExpertAppointmentNote
+
+            note_rows = (
+                db.query(ExpertAppointmentNote)
+                .filter(ExpertAppointmentNote.appointment_id.in_(apt_ids))
+                .all()
+            )
+            notes_by_apt = {n.appointment_id: n for n in note_rows}
+        return [
+            _serialize_appointment_for_user(a, a.professional, notes_by_apt.get(a.id))
+            for a in apts
+        ]
+
+    @staticmethod
+    def get_user_appointment_summary(
+        db: Session,
+        user_id: str,
+        appointment_id: str,
+    ) -> dict:
+        from app.models.professional import ExpertAppointmentNote
+
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.id == appointment_id, Appointment.user_id == user_id)
+            .first()
+        )
+        if not apt:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy lịch hẹn.",
+            )
+        note = (
+            db.query(ExpertAppointmentNote)
+            .filter(ExpertAppointmentNote.appointment_id == apt.id)
+            .first()
+        )
+        return {
+            "appointment_id": apt.id,
+            "status": apt.status,
+            "summary_shareable": note.summary_shareable if note else None,
+            "follow_up_plan": note.follow_up_plan if note else None,
+            "updated_at": _to_utc(note.updated_at).isoformat() if note and note.updated_at else None,
+        }
 
     @staticmethod
     def cancel_appointment_by_user(db: Session, user_id: str, appointment_id: str) -> dict:

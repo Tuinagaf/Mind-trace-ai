@@ -529,6 +529,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/appointments/{appointment_id}/confirm-share"): (True, {"agreed": True}),
         ("POST", "/api/v1/appointments/{appointment_id}/messages"): (True, {"content": "Xin chao"}),
         ("GET", "/api/v1/appointments/{appointment_id}/messages"): (True, None),
+        ("GET", "/api/v1/appointments/{appointment_id}/summary"): (True, None),
         ("PUT", "/api/v1/me/consents/{key}"): (True, {"granted": True}),
         ("POST", "/api/v1/ai/deep-questions"): (True, {"context": "Xin chào kiểm thử"}),
         ("GET", "/api/v1/wellness/plan"): (True, None),
@@ -725,6 +726,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/cancel",
             "/api/v1/appointments/{appointment_id}/confirm-share",
             "/api/v1/appointments/{appointment_id}/messages",
+            "/api/v1/appointments/{appointment_id}/summary",
             "/api/v1/consultation-chat/rooms/{room_id}/messages",
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
         }:

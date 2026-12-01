@@ -10,6 +10,8 @@ export interface ConsultationRoom {
   appointment_status: string;
   format: string | null;
   can_send: boolean;
+  summary_shareable?: string | null;
+  follow_up_plan?: string | null;
   message_count: number;
   last_message: string | null;
   last_message_at: string | null;

@@ -126,3 +126,13 @@ def list_appointment_messages(
     current_user: User = Depends(get_current_user),
 ):
     return ok(ExpertSlotService.list_messages(db, appointment_id, current_user))
+
+
+@appointments_router.get("/{appointment_id}/summary")
+def get_my_appointment_summary(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Trả tóm tắt buổi tư vấn được phép chia sẻ (không bao giờ trả private_notes)."""
+    return ok(ExpertSlotService.get_user_appointment_summary(db, current_user.id, appointment_id))

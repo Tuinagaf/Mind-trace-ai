@@ -304,6 +304,24 @@ export default function ConsultationChatPage() {
                   )}
                 </div>
 
+                {/* Consultation Summary when available */}
+                {(activeRoom.summary_shareable || activeRoom.follow_up_plan) && (
+                  <div className="space-y-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3.5 text-xs">
+                    <p className="font-bold text-primary">
+                      {COPY_VI.appointmentsFlow.expertSummaryTitle}
+                    </p>
+                    {activeRoom.summary_shareable && (
+                      <p className="text-ink leading-relaxed">{activeRoom.summary_shareable}</p>
+                    )}
+                    {activeRoom.follow_up_plan && (
+                      <p className="text-ink-muted leading-relaxed">
+                        <strong>{COPY_VI.appointmentsFlow.followUpPlanLabel}</strong>{" "}
+                        {activeRoom.follow_up_plan}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {/* Composer */}
                 {activeRoom.can_send ? (
                   <form onSubmit={handleSend} className="flex items-center gap-2 pt-3 border-t border-border">

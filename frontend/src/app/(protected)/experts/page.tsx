@@ -68,10 +68,26 @@ export default function ExpertsPage() {
   const [selectedExpert, setSelectedExpert] = useState<ExpertDirectoryItem | null>(null);
   const [bookingFormat, setBookingFormat] = useState<AppointmentFormat>("online");
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [defaultReason, setDefaultReason] = useState("");
   const [reasonTopic, setReasonTopic] = useState("");
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const initialTopic = (params.get("topic") || "").trim();
+    const initialReason = (params.get("reason") || "").trim();
+    if (initialTopic) {
+      setTopic(initialTopic);
+      setAppliedFilters((prev) => ({ ...prev, topic: initialTopic }));
+    }
+    if (initialReason) {
+      setDefaultReason(initialReason);
+      setReasonTopic(initialReason);
+    }
+  }, []);
 
   useEffect(() => {
     void loadInitial();
@@ -86,7 +102,7 @@ export default function ExpertsPage() {
     setSelectedExpert(expert);
     setBookingFormat(expert.formats.includes("online") ? "online" : "offline");
     setSelectedSlotIds([]);
-    setReasonTopic("");
+    setReasonTopic(defaultReason);
     setBookingError(null);
     setBookingSuccess(false);
   }

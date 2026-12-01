@@ -1109,6 +1109,8 @@ export const COPY_VI = {
   },
   appointmentsFlow: {
     searchPageEyebrow: "KẾT NỐI CHUYÊN GIA",
+    expertSummaryTitle: "Tóm tắt buổi tư vấn từ chuyên gia",
+    followUpPlanLabel: "Kế hoạch tiếp theo:",
     searchPageTitle: "Tìm chuyên gia phù hợp",
     searchPageSubtitle: "Lọc theo chuyên môn, hình thức và chọn khung giờ trống trực tiếp từ lịch chuyên gia đã xác minh.",
     filterTopicLabel: "Chủ đề / chuyên môn",

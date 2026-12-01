@@ -203,6 +203,23 @@ export default function AppointmentsPage() {
                   </p>
                 )}
 
+                {(apt.summary_shareable || apt.follow_up_plan) && (
+                  <div className="space-y-1.5 rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs">
+                    <p className="font-bold text-primary">
+                      {COPY_VI.appointmentsFlow.expertSummaryTitle}
+                    </p>
+                    {apt.summary_shareable && (
+                      <p className="text-ink leading-relaxed">{apt.summary_shareable}</p>
+                    )}
+                    {apt.follow_up_plan && (
+                      <p className="text-ink-muted leading-relaxed">
+                        <strong>{COPY_VI.appointmentsFlow.followUpPlanLabel}</strong>{" "}
+                        {apt.follow_up_plan}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 {apt.status === "declined" && (apt.decline_reason || apt.proposed_alt_time) && (
                   <Alert variant="warning" className="space-y-1 text-xs">
                     {apt.decline_reason && (
