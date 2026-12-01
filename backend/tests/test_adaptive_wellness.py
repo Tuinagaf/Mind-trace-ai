@@ -91,7 +91,7 @@ def test_wellness_full_lifecycle_and_user_isolation():
     assert r_chk.status_code == 200
     chk_data = r_chk.json()["data"]
     assert chk_data["safety"]["is_crisis"] is False
-    pending = chk_data["pending_adjustment"]
+    pending = chk_data["proposal"]
     assert pending is not None
     assert pending["status"] == "pending"
     adj_id = pending["id"]
@@ -112,11 +112,11 @@ def test_wellness_full_lifecycle_and_user_isolation():
     )
     assert r_res.status_code == 200
     res_data = r_res.json()["data"]
-    assert res_data["resolved_adjustment"]["status"] == "applied"
-    assert res_data["plan"]["current_version"] >= 2
+    assert res_data["adjustment"]["status"] == "applied"
+    assert res_data["overview"]["plan"]["current_version"] >= 2
 
     # 6. Activity feedback
-    daily_activities = res_data["daily_plan"]["activities"]
+    daily_activities = res_data["overview"]["daily_plan"]["activities"]
     assert len(daily_activities) >= 1
     act_id = daily_activities[0]["id"]
     r_fb = client.post(
@@ -129,15 +129,15 @@ def test_wellness_full_lifecycle_and_user_isolation():
     # 7. Low-energy mode, pause, resume
     r_low = client.post("/api/v1/wellness/daily/low-energy", headers=h1)
     assert r_low.status_code == 200
-    assert r_low.json()["data"]["daily_plan"]["status"] == "low_energy_rest"
+    assert r_low.json()["data"]["overview"]["daily_plan"]["status"] == "low_energy_rest"
 
     r_pause = client.post("/api/v1/wellness/pause", headers=h1)
     assert r_pause.status_code == 200
-    assert r_pause.json()["data"]["plan"]["status"] == "paused"
+    assert r_pause.json()["data"]["status"] == "paused"
 
     r_resume = client.post("/api/v1/wellness/resume", headers=h1)
     assert r_resume.status_code == 200
-    assert r_resume.json()["data"]["plan"]["status"] == "active"
+    assert r_resume.json()["data"]["status"] == "active"
 
     # 8. Weekly & monthly reviews + versions list
     assert client.get("/api/v1/wellness/reviews/weekly", headers=h1).status_code == 200
@@ -170,4 +170,4 @@ def test_wellness_safety_engine_detects_crisis_independently():
     assert data["safety"]["level"] == "crisis"
     assert data["safety"]["emergency_contacts"] is not None
     # On crisis, do NOT push self-care adjustment proposal
-    assert data["pending_adjustment"] is None
+    assert data["proposal"] is None
