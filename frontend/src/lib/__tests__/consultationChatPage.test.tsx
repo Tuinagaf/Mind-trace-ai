@@ -75,7 +75,7 @@ describe("Frontend /consultation-chat 1-on-1 page", () => {
 
     await waitFor(() => {
       expect(apiMocks.sendConsultationMessage).toHaveBeenCalledWith("apt-1", "Xin chào chuyên gia");
-      expect(screen.getByText("Xin chào chuyên gia")).toBeTruthy();
+      expect(screen.getAllByText("Xin chào chuyên gia").length).toBeGreaterThanOrEqual(2);
     });
   });
 

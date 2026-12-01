@@ -13,6 +13,7 @@ import {
   Settings,
   BotMessageSquare,
   HeartHandshake,
+  MessageSquare,
 } from "lucide-react";
 import type React from "react";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -120,6 +121,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { name: COPY_VI.nav.community, href: "/community", icon: Users, section: COPY_VI.nav.sectionCommunityExperts },
   { name: COPY_VI.nav.experts, href: "/experts", icon: UserCheck, section: COPY_VI.nav.sectionCommunityExperts },
   { name: COPY_VI.nav.appointments, href: "/appointments", icon: Calendar, section: COPY_VI.nav.sectionCommunityExperts },
+  { name: COPY_VI.nav.consultationChat, href: "/consultation-chat", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, badge: COPY_VI.nav.consultationChatBadge },
   { name: COPY_VI.nav.professional, href: "/professional", icon: HeartHandshake, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
   { name: COPY_VI.nav.tarot, href: "/tarot", icon: Layers, section: COPY_VI.nav.sectionExploreAccount },
   { name: COPY_VI.nav.numerology, href: "/numerology", icon: Compass, section: COPY_VI.nav.sectionExploreAccount },

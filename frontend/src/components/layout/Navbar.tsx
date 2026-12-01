@@ -51,6 +51,8 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return "Danh bạ chuyên gia tư vấn";
       case "/appointments":
         return "Lịch tư vấn cá nhân";
+      case "/consultation-chat":
+        return COPY_VI.consultationChat.pageTitle;
       case "/professional":
         return "Cổng chuyên gia";
       case "/admin":
