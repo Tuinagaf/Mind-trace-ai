@@ -168,6 +168,12 @@ export default function LandingPage() {
             >
               {COPY_VI.landing.navCommunity}
             </Link>
+            <Link
+              href="/knowledge"
+              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
+            >
+              {COPY_VI.knowledge.pageTitle}
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2">
