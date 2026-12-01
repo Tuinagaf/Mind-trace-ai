@@ -15,6 +15,7 @@ from app.api.v1.deep_questions import router as deep_questions_router
 from app.api.v1.user_memory import router as user_memory_router
 from app.api.v1.community import router as community_router
 from app.api.v1.consents import router as consents_router
+from app.api.v1.consultation_chat import router as consultation_chat_router
 from app.api.v1.dashboard import router as dashboard_router
 from app.api.v1.journals import router as journals_router
 from app.api.v1.knowledge import router as knowledge_router
@@ -78,6 +79,7 @@ app.include_router(community_router, prefix=settings.API_V1_STR)
 app.include_router(professionals_router, prefix=settings.API_V1_STR)
 app.include_router(experts_router, prefix=settings.API_V1_STR)
 app.include_router(appointments_router, prefix=settings.API_V1_STR)
+app.include_router(consultation_chat_router, prefix=settings.API_V1_STR)
 app.include_router(tarot_router, prefix=settings.API_V1_STR)
 app.include_router(numerology_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)

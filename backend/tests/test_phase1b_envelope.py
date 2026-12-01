@@ -564,6 +564,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
                 }
             },
         ),
+        ("GET", "/api/v1/consultation-chat/rooms"): (True, None),
+        ("GET", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, None),
+        ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, {"content": "Xin chào chuyên gia"}),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -702,6 +705,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/cancel",
             "/api/v1/appointments/{appointment_id}/confirm-share",
             "/api/v1/appointments/{appointment_id}/messages",
+            "/api/v1/consultation-chat/rooms/{room_id}/messages",
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
