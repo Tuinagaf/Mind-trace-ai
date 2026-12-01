@@ -2,8 +2,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const srcRoot = path.resolve(__dirname, "../..");
 
@@ -27,6 +27,7 @@ const mockArticles = [
 const knowledgeMocks = vi.hoisted(() => ({
   listKnowledgeArticles: vi.fn(),
   getKnowledgeArticleBySlug: vi.fn(),
+  estimateReadingMinutes: vi.fn(() => 2),
 }));
 
 const profileMocks = vi.hoisted(() => ({
@@ -65,6 +66,10 @@ vi.mock("next/navigation", () => ({
 }));
 
 describe("Bước 2: Knowledge Library (/knowledge) & Real Profile API (/profile)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     routerMocks.params = { slug: "hieu-ve-cang-thang-hoc-duong" };

@@ -34,6 +34,7 @@ interface AuthContextType {
   register: (email: string, fullName: string, password: string) => Promise<AuthActionResult>;
   logout: () => Promise<void>;
   setRole: (role: UserRole) => void;
+  updateUserProfile: (patch: { fullName?: string; avatarUrl?: string | null }) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -220,6 +221,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser((prev) => (prev ? { ...prev, role } : null));
   }, []);
 
+  const updateUserProfile = useCallback(
+    (patch: { fullName?: string; avatarUrl?: string | null }) => {
+      setUser((prev) => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          fullName: patch.fullName !== undefined ? patch.fullName : prev.fullName,
+          avatarUrl:
+            patch.avatarUrl !== undefined
+              ? patch.avatarUrl || undefined
+              : prev.avatarUrl,
+        };
+      });
+    },
+    []
+  );
+
   return (
     <AuthContext.Provider
       value={{
@@ -235,6 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         setRole,
+        updateUserProfile,
       }}
     >
       {children}
