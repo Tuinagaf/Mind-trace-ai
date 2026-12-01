@@ -113,6 +113,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { name: COPY_VI.nav.dashboard, href: "/dashboard", icon: LayoutDashboard, section: COPY_VI.nav.sectionOverview },
   { name: COPY_VI.nav.companion, href: "/companion", icon: BotMessageSquare, section: COPY_VI.nav.sectionOverview, badge: "AI" },
   { name: COPY_VI.nav.screening, href: "/screening", icon: ClipboardList, section: COPY_VI.nav.sectionMentalHealth, badge: "PHQ-9" },
+  { name: COPY_VI.nav.wellnessPlan, href: "/wellness-plan", icon: HeartHandshake, section: COPY_VI.nav.sectionMentalHealth, badge: COPY_VI.nav.wellnessBadge },
   { name: COPY_VI.nav.aiAnalysis, href: "/ai-analysis", icon: Sparkles, section: COPY_VI.nav.sectionMentalHealth },
   { name: COPY_VI.nav.journal, href: "/journal", icon: BookOpen, section: COPY_VI.nav.sectionMentalHealth },
   { name: COPY_VI.nav.history, href: "/history", icon: History, section: COPY_VI.nav.sectionMentalHealth },
