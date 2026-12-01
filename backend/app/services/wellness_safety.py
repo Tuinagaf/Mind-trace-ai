@@ -65,7 +65,7 @@ class WellnessSafetyEngine:
                     message_vi=(
                         "Mình nhận thấy bạn đang trải qua cảm giác rất nặng nề và có thể đang không an toàn. "
                         "Bạn không cần thực hiện bất kỳ hoạt động tự chăm sóc nào lúc này — sự an toàn của bạn là ưu tiên số 1. "
-                        f"Xin hãy liên hệ ngay người thân đáng tin cậy, Tổng đài hỗ trợ tâm lý {res.emergency_contacts.get('phone', '1900 599 930')} "
+                        f"Xin hãy liên hệ ngay người thân đáng tin cậy, Tổng đài hỗ trợ tâm lý {res.emergency_contacts.get('phone', '115')} "
                         f"hoặc Cấp cứu {res.emergency_contacts.get('emergency_phone', '115')}."
                     ),
                     emergency_contacts=res.emergency_contacts,

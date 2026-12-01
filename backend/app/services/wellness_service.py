@@ -872,7 +872,7 @@ class AdaptiveWellnessService:
                 "score": r.score,
                 "max_score": r.max_score,
                 "severity_level": r.severity_level,
-                "severity_label_vi": r.severity_label_vi,
+                "severity_label_vi": getattr(r, "severity_label_vi", None) or r.severity_level,
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
             for r in dass_rows
