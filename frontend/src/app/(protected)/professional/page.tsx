@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ExpertApplicationSection } from "@/components/professional/ExpertApplicationSection";
 import { ExpertScheduleSection } from "@/components/professional/ExpertScheduleSection";
 import { Alert } from "@/components/ui/Alert";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { apiClient } from "@/lib/apiClient";
@@ -174,9 +175,12 @@ export default function ProfessionalPortalPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold text-ink">{COPY_VI.professional.pageTitle}</h1>
-        <p className="text-sm text-ink-muted">{COPY_VI.professional.pageSubtitle}</p>
+      <header className="flex items-center gap-3 border-b border-border pb-4">
+        <BrandLogo size="sm" showGlow />
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-bold text-ink">{COPY_VI.professional.pageTitle}</h1>
+          <p className="text-sm text-ink-muted">{COPY_VI.professional.pageSubtitle}</p>
+        </div>
       </header>
 
       <ExpertApplicationSection

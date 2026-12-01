@@ -89,7 +89,7 @@ export function AIAnalysisCard() {
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={COPY_VI.dashboard.aiInputPlaceholder}
-              className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary resize-none"
+              className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
             />
             <button
               onClick={handleAnalyze}
@@ -98,7 +98,7 @@ export function AIAnalysisCard() {
             >
               {loading ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
                   <span>{COPY_VI.dashboard.aiAnalyzing}</span>
                 </>
               ) : (
@@ -141,7 +141,7 @@ export function AIAnalysisCard() {
                     </div>
                     <div className="w-full bg-surface-raised h-1.5 rounded-full overflow-hidden">
                       <div
-                        className="bg-gradient-to-r from-[#4A6B5D] to-[#6B8CAE] h-full rounded-full transition-all duration-500"
+                        className="bg-primary h-full rounded-full transition-all duration-500 motion-reduce:transition-none"
                         style={{ width: `${emo.confidence * 100}%` }}
                       />
                     </div>

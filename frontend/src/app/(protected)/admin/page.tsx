@@ -7,6 +7,7 @@ import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
 import { AdminReportsSection } from "@/components/admin/AdminReportsSection";
 import { hasAdminRole } from "@/components/layout/menuItems";
 import { useSpace } from "@/components/layout/SpaceContext";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -55,9 +56,12 @@ export default function AdminPage() {
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <header className="space-y-1 border-b border-border pb-4">
-        <h1 className="text-2xl font-bold text-ink">{COPY_VI.admin.pageTitle}</h1>
-        <p className="text-sm text-ink-muted">{COPY_VI.admin.pageSubtitle}</p>
+      <header className="flex items-center gap-3 border-b border-border pb-4">
+        <BrandLogo size="sm" showGlow />
+        <div className="space-y-0.5">
+          <h1 className="text-2xl font-bold text-ink">{COPY_VI.admin.pageTitle}</h1>
+          <p className="text-sm text-ink-muted">{COPY_VI.admin.pageSubtitle}</p>
+        </div>
       </header>
 
       {isOpsAdmin && <AdminOverviewSection />}
