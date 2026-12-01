@@ -545,6 +545,25 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/wellness/reviews/monthly"): (True, None),
         ("POST", "/api/v1/wellness/reviews/monthly/propose"): (True, {}),
         ("GET", "/api/v1/wellness/versions"): (True, None),
+        ("GET", "/api/v1/questionnaires/registry/scales"): (False, None),
+        ("POST", "/api/v1/questionnaires/quick/submit"): (
+            True,
+            {"answers": {"PHQ2_1": 1, "PHQ2_2": 0, "GAD2_1": 1, "GAD2_2": 0}, "safety_item_value": 0},
+        ),
+        ("POST", "/api/v1/questionnaires/dass-stress/submit"): (
+            True,
+            {
+                "answers": {
+                    "DASS_01": 1,
+                    "DASS_06": 0,
+                    "DASS_08": 1,
+                    "DASS_11": 0,
+                    "DASS_12": 1,
+                    "DASS_14": 0,
+                    "DASS_18": 0,
+                }
+            },
+        ),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"

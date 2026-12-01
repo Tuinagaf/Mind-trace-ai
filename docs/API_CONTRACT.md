@@ -960,3 +960,24 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 - `POST /api/v1/wellness/daily/low-energy`, `POST /api/v1/wellness/pause`, `POST /api/v1/wellness/resume`: bật chế độ ngày ít năng lượng / tạm dừng / tiếp tục lộ trình.
 - `GET /api/v1/wellness/reviews/weekly`, `POST /api/v1/wellness/reviews/weekly/propose`, `GET /api/v1/wellness/reviews/monthly`, `POST /api/v1/wellness/reviews/monthly/propose`: tổng kết tuần/tháng và đề xuất điều chỉnh.
 - `GET /api/v1/wellness/versions?limit=20`: danh sách lịch sử phiên bản lộ trình (`limit` 1..50).
+
+
+---
+
+## 20. Sàng lọc 2 tầng PHQ-4 & DASS-21 Stress (`v1.1-screening-v2`)
+
+### 20.1 `GET /api/v1/questionnaires/registry/scales`
+- Công khai (không yêu cầu đăng nhập).
+- Trả `data`:
+  - `disclaimer_vi`: tuyên bố miễn trừ trách nhiệm phi chẩn đoán.
+  - `scales`: định nghĩa chuẩn tiếng Việt cho `PHQ-4` (4 câu PHQ-2/GAD-2 + 1 câu an toàn tách riêng) và `DASS-21-STRESS` (7 câu Stress).
+
+### 20.2 `POST /api/v1/questionnaires/quick/submit`
+- Yêu cầu Bearer token.
+- Body: `{"answers": {"PHQ2_1": 0..3, "PHQ2_2": 0..3, "GAD2_1": 0..3, "GAD2_2": 0..3}, "safety_item_value": 0..3 | null}`.
+- Trả `score` (`0..12`, KHÔNG cộng `safety_item_value`), `phq2_score`, `gad2_score`, `recommended_tier2` (`PHQ-9` khi `phq2_score >= 3`, `GAD-7` khi `gad2_score >= 3`), `reusable_answers` (`phq9_1`, `phq9_2`, `gad7_1`, `gad7_2`), `is_crisis_signal` (`true` khi `safety_item_value > 0`) và lưu vào `screening_results` (`questionnaire_code = "PHQ-4"`).
+
+### 20.3 `POST /api/v1/questionnaires/dass-stress/submit`
+- Yêu cầu Bearer token.
+- Body: `{"answers": {"DASS_01": 0..3, "DASS_06": 0..3, "DASS_08": 0..3, "DASS_11": 0..3, "DASS_12": 0..3, "DASS_14": 0..3, "DASS_18": 0..3}}`.
+- Trả `raw_score` (`0..21`), `score = raw_score * 2` (`0..42`), `severity_level` (`normal` | `mild` | `moderate` | `severe` | `extremely_severe`), `interpretation_vi`, `recommendations_vi`, `disclaimer_vi` và lưu vào `screening_results` (`questionnaire_code = "DASS-21-STRESS"`).
