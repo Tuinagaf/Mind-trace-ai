@@ -30,8 +30,8 @@ export function SelfExplorationCard() {
         </div>
 
         {/* Daily Card Preview */}
-        <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#211B38] to-[#090813] border border-accent/30 mb-4 flex items-center gap-3.5">
-          <div className="w-14 h-20 rounded-lg overflow-hidden border border-accent/50 flex-shrink-0 shadow-[0_0_12px_rgba(255,203,36,0.2)]">
+        <div className="p-3.5 rounded-xl bg-surface-muted border border-border mb-4 flex items-center gap-3.5">
+          <div className="w-14 h-20 rounded-lg overflow-hidden border border-accent/40 flex-shrink-0 shadow-sm">
             {dailyCard?.imageUrl ? (
               <img src={dailyCard?.imageUrl} alt={dailyCard?.nameVi ?? ""} className="w-full h-full object-cover" />
             ) : (
