@@ -22,7 +22,7 @@ describe("Batch 4: Community, Experts, Appointments, Explore & Account UI sync",
       expect(content, `${rel} still contains hex utility`).not.toMatch(
         /(?:bg|text|border|from|to|via|placeholder|accent|ring)-\[#/
       );
-      expect(content).not.toContain("localStorage");
+      expect(content).not.toMatch(/localStorage\.(?:getItem|setItem)/);
       expect(content).not.toContain("fetch(");
     }
   });

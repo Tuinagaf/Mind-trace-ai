@@ -117,7 +117,7 @@ export default function NumerologyPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={COPY_VI.numerology.s46}
-                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2.5 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
               />
             </div>
           </div>
@@ -133,7 +133,7 @@ export default function NumerologyPage() {
                 type="date"
                 value={birthDate}
                 onChange={(e) => setBirthDate(e.target.value)}
-                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder-[#646D67] focus:outline-none focus:border-primary"
+                className="w-full bg-surface-muted border border-[var(--border-strong)] rounded-xl pl-9 pr-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
               />
             </div>
           </div>
@@ -152,7 +152,7 @@ export default function NumerologyPage() {
 
       {/* Results Display */}
       {result && (
-        <div className="astra-card p-6 md:p-8 space-y-6 animate-in fade-in duration-300">
+        <div className="astra-card p-6 md:p-8 space-y-6 motion-safe:animate-in motion-safe:fade-in duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-border gap-4">
             <div>
               <span className="text-[10px] text-[var(--sage-800)] font-semibold uppercase tracking-wider">
@@ -161,8 +161,8 @@ export default function NumerologyPage() {
               </span>
               <h2 className="text-lg font-bold text-ink mt-0.5">{COPY_VI.numerology.s50}</h2>
             </div>
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#4A6B5D] to-[#6B8CAE] p-[1px] shadow-glow">
-              <div className="w-full h-full bg-surface-muted rounded-2xl flex items-center justify-center text-3xl font-black text-accent">
+            <div className="w-16 h-16 rounded-2xl bg-primary/15 border border-primary/40 shadow-sm flex items-center justify-center">
+              <div className="w-full h-full flex items-center justify-center text-3xl font-black text-primary">
                 {result.lifePathNumber}
               </div>
             </div>
