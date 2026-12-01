@@ -1,0 +1,214 @@
+import { apiClient } from "@/lib/apiClient";
+
+export interface WellnessGoal {
+  id: string;
+  focus_area: string;
+  title: string;
+  pace?: string;
+  review_note?: string;
+}
+
+export interface WellnessActivity {
+  id: string;
+  title: string;
+  category: string;
+  duration_minutes: number;
+  effort_level: string;
+  description_vi: string;
+  status?: string;
+}
+
+export interface WellnessSafety {
+  level: "normal" | "encourage_support" | "crisis";
+  is_crisis: boolean;
+  encourage_professional: boolean;
+  detected_flags: string[];
+  message_vi: string;
+  emergency_contacts: Record<string, string> | null;
+  disclaimer_vi: string;
+}
+
+export interface WellnessAdjustment {
+  id: string;
+  proposal_type: string;
+  status: string;
+  local_day: string | null;
+  reason_vi: string;
+  reflection_prompt_vi: string | null;
+  proposed_payload: Record<string, unknown>;
+  ai_generated: boolean;
+  confirmed_at: string | null;
+  created_at: string | null;
+}
+
+export interface WellnessReviewSummary {
+  period_days?: number;
+  checkins_count?: number;
+  completed_activities?: number;
+  summary_vi?: string;
+  [key: string]: unknown;
+}
+
+export interface WellnessOverview {
+  plan: {
+    id: string;
+    status: "active" | "paused" | string;
+    current_version: number;
+    needs_profile: {
+      focus_areas?: string[];
+      daily_time_minutes?: number;
+      preferred_pace?: "ultra_gentle" | "gentle" | "moderate" | string;
+      personal_note?: string;
+    };
+    baseline_plan: Record<string, unknown>;
+    weekly_goals: WellnessGoal[];
+    monthly_goals: WellnessGoal[];
+    updated_at: string | null;
+  };
+  daily_plan: {
+    id: string;
+    local_day: string;
+    status: "active" | "low_energy_rest" | "paused" | string;
+    mood_score: number | null;
+    mood_label: string | null;
+    energy_level: number | null;
+    available_minutes: number | null;
+    activities: WellnessActivity[];
+    updated_at: string | null;
+  };
+  pending_adjustments: WellnessAdjustment[];
+  weekly_review: WellnessReviewSummary;
+  monthly_review: WellnessReviewSummary;
+  safety: WellnessSafety;
+  activity_library: WellnessActivity[];
+  disclaimer_vi: string;
+}
+
+export interface WellnessVersionItem {
+  id: string;
+  version_number: number;
+  change_source: string;
+  summary_vi: string;
+  created_at: string | null;
+}
+
+export interface BaselinePayload {
+  focus_areas: string[];
+  daily_time_minutes: number;
+  preferred_pace: "ultra_gentle" | "gentle" | "moderate";
+  personal_note?: string;
+}
+
+export interface DailyCheckinPayload {
+  mood_score: number;
+  mood_label: string;
+  energy_level: number;
+  available_minutes: number;
+  note?: string;
+  wants_adjustment?: boolean;
+}
+
+export interface ResolveAdjustmentPayload {
+  action: "apply" | "swap" | "keep_current";
+  swap_activity_id?: string;
+  replace_index?: number;
+}
+
+export interface ActivityFeedbackPayload {
+  outcome: "completed" | "swapped" | "skipped" | "paused";
+  fit_rating?: "helpful" | "too_hard" | "not_relevant" | "neutral";
+  reflection_note?: string;
+  swap_activity_id?: string;
+}
+
+export async function getWellnessPlan(): Promise<WellnessOverview> {
+  return apiClient.get<WellnessOverview>("/wellness/plan");
+}
+
+export async function getWellnessLibrary(): Promise<{ items: WellnessActivity[] }> {
+  return apiClient.get<{ items: WellnessActivity[] }>("/wellness/library");
+}
+
+export async function upsertWellnessBaseline(payload: BaselinePayload): Promise<WellnessOverview> {
+  return apiClient.post<WellnessOverview>("/wellness/baseline", payload);
+}
+
+export async function submitWellnessDailyCheckin(payload: DailyCheckinPayload): Promise<{
+  checkin_id: string;
+  safety: WellnessSafety;
+  proposal: WellnessAdjustment | null;
+  daily_plan: WellnessOverview["daily_plan"];
+  message_vi: string;
+}> {
+  return apiClient.post("/wellness/daily/checkin", payload);
+}
+
+export async function resolveWellnessAdjustment(
+  adjustmentId: string,
+  payload: ResolveAdjustmentPayload
+): Promise<{
+  resolved_action: string;
+  adjustment: WellnessAdjustment;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post(`/wellness/adjustments/${encodeURIComponent(adjustmentId)}/resolve`, payload);
+}
+
+export async function recordWellnessActivityFeedback(
+  activityId: string,
+  payload: ActivityFeedbackPayload
+): Promise<{
+  safety: WellnessSafety;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post(`/wellness/daily/activities/${encodeURIComponent(activityId)}/feedback`, payload);
+}
+
+export async function activateLowEnergyMode(): Promise<{
+  message_vi: string;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/daily/low-energy", {});
+}
+
+export async function pauseWellnessPlan(): Promise<{
+  status: string;
+  message_vi: string;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/pause", {});
+}
+
+export async function resumeWellnessPlan(): Promise<{
+  status: string;
+  message_vi: string;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/resume", {});
+}
+
+export async function getWeeklyReview(): Promise<WellnessReviewSummary> {
+  return apiClient.get<WellnessReviewSummary>("/wellness/reviews/weekly");
+}
+
+export async function proposeWeeklyReview(focusAreas?: string[]): Promise<{
+  proposal: WellnessAdjustment;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/reviews/weekly/propose", { focus_areas: focusAreas ?? null });
+}
+
+export async function getMonthlyReview(): Promise<WellnessReviewSummary> {
+  return apiClient.get<WellnessReviewSummary>("/wellness/reviews/monthly");
+}
+
+export async function proposeMonthlyReview(focusAreas?: string[]): Promise<{
+  proposal: WellnessAdjustment;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/reviews/monthly/propose", { focus_areas: focusAreas ?? null });
+}
+
+export async function listWellnessVersions(limit = 20): Promise<{ items: WellnessVersionItem[] }> {
+  return apiClient.get<{ items: WellnessVersionItem[] }>(`/wellness/versions?limit=${limit}`);
+}

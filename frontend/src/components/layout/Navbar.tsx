@@ -37,6 +37,8 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return "Trợ lý AI Tâm sự";
       case "/screening":
         return "Kiểm tra tâm lý chuẩn hóa";
+      case "/wellness-plan":
+        return COPY_VI.wellnessPlan.pageTitle;
       case "/ai-analysis":
         return "Phân tích cảm xúc & Ngôn ngữ AI";
       case "/journal":
