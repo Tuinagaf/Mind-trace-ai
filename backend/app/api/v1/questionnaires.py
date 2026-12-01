@@ -1,15 +1,26 @@
 import json
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_db, get_current_user
 from app.models.models import Questionnaire, QuestionnaireQuestion, ScreeningResult, User
 from app.schemas.schemas import QuestionnaireSubmit, ScreeningResultOut
+from app.services.questionnaire_registry import SCREENING_V2_SCALES, STANDARD_SCREENING_DISCLAIMER_VI
 from app.services.screening_service import ScreeningService
 
 router = APIRouter(prefix="/questionnaires", tags=["Questionnaires & Screening"])
+
+
+class QuickScreeningSubmitIn(BaseModel):
+    answers: Dict[str, Any]
+    safety_item_value: Optional[Any] = None
+
+
+class DASSStressSubmitIn(BaseModel):
+    answers: Dict[str, Any]
 
 
 @router.get("")
@@ -27,6 +38,86 @@ def list_questionnaires(db: Session = Depends(get_db)):
             "questions_count": len(q.questions),
         })
     return results
+
+
+@router.get("/registry/scales")
+def get_screening_v2_registry():
+    """Trả danh mục câu hỏi chuẩn hóa cho Sàng lọc nhanh Tầng 1 (PHQ-4) và DASS-21 Stress."""
+    return {
+        "disclaimer_vi": STANDARD_SCREENING_DISCLAIMER_VI,
+        "scales": SCREENING_V2_SCALES,
+    }
+
+
+@router.post("/quick/submit")
+def submit_quick_screening(
+    submission: QuickScreeningSubmitIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Nộp Sàng lọc nhanh Tầng 1 (PHQ-4 = PHQ-2 + GAD-2 + câu hỏi an toàn tách riêng)."""
+    try:
+        eval_result = ScreeningService.evaluate_phq4_quick(
+            submission.answers,
+            safety_item_value=submission.safety_item_value,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    record = ScreeningResult(
+        user_id=current_user.id,
+        questionnaire_code=eval_result["questionnaire_code"],
+        score=eval_result["score"],
+        max_score=eval_result["max_score"],
+        severity_level=eval_result["severity_level"],
+        interpretation=eval_result["interpretation_vi"],
+        recommendations_json=json.dumps(eval_result["recommendations_vi"]),
+        is_crisis_signal=eval_result["is_crisis_signal"],
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "id": record.id,
+        **eval_result,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+    }
+
+
+@router.post("/dass-stress/submit")
+def submit_dass21_stress(
+    submission: DASSStressSubmitIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Nộp phân thang Căng thẳng DASS-21 Stress (7 mục 0–3, điểm chuẩn hóa × 2)."""
+    try:
+        eval_result = ScreeningService.evaluate_dass21_stress(submission.answers)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    record = ScreeningResult(
+        user_id=current_user.id,
+        questionnaire_code=eval_result["questionnaire_code"],
+        score=eval_result["score"],
+        max_score=eval_result["max_score"],
+        severity_level=eval_result["severity_level"],
+        interpretation=eval_result["interpretation_vi"],
+        recommendations_json=json.dumps(eval_result["recommendations_vi"]),
+        is_crisis_signal=eval_result["is_crisis_signal"],
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "id": record.id,
+        **eval_result,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+    }
 
 
 @router.get("/{q_id}")
