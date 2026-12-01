@@ -17,8 +17,10 @@ import { Alert } from "@/components/ui/Alert";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import {
   getScreeningV2Registry,
+  submitDass21Full,
   submitDass21Stress,
   submitQuickScreening,
+  type Dass21FullResult,
   type Dass21StressResult,
   type QuickScreeningResult,
   type ScaleDefinition,
@@ -29,13 +31,14 @@ interface ScreeningV2SectionProps {
   onStartTier2?: (scaleCode: "PHQ-9" | "GAD-7", reusableAnswers: Record<string, number>) => void;
 }
 
-type ActiveScale = "PHQ-4" | "DASS-21-STRESS" | null;
+type ActiveScale = "PHQ-4" | "DASS-21-STRESS" | "DASS-21" | null;
 
 export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
   const c = COPY_VI.screeningV2;
 
   const [phq4Scale, setPhq4Scale] = useState<ScaleDefinition | null>(null);
   const [dassScale, setDassScale] = useState<ScaleDefinition | null>(null);
+  const [dassFullScale, setDassFullScale] = useState<ScaleDefinition | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -47,6 +50,7 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
 
   const [quickResult, setQuickResult] = useState<QuickScreeningResult | null>(null);
   const [dassResult, setDassResult] = useState<Dass21StressResult | null>(null);
+  const [dassFullResult, setDassFullResult] = useState<Dass21FullResult | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -57,6 +61,7 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
         if (!mounted) return;
         setPhq4Scale(res.scales["PHQ-4"] ?? null);
         setDassScale(res.scales["DASS-21-STRESS"] ?? null);
+        setDassFullScale(res.scales["DASS-21"] ?? null);
       } catch {
         if (mounted) setErrorMsg(c.loadError);
       } finally {
@@ -69,13 +74,14 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
     };
   }, [c.loadError]);
 
-  const startScale = (code: "PHQ-4" | "DASS-21-STRESS") => {
+  const startScale = (code: "PHQ-4" | "DASS-21-STRESS" | "DASS-21") => {
     setActiveScale(code);
     setStepIndex(0);
     setAnswers({});
     setSafetyValue(undefined);
     setQuickResult(null);
     setDassResult(null);
+    setDassFullResult(null);
     setErrorMsg(null);
   };
 
@@ -86,10 +92,18 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
     setSafetyValue(undefined);
     setQuickResult(null);
     setDassResult(null);
+    setDassFullResult(null);
     setErrorMsg(null);
   };
 
-  const currentDef = activeScale === "PHQ-4" ? phq4Scale : activeScale === "DASS-21-STRESS" ? dassScale : null;
+  const currentDef =
+    activeScale === "PHQ-4"
+      ? phq4Scale
+      : activeScale === "DASS-21-STRESS"
+        ? dassScale
+        : activeScale === "DASS-21"
+          ? dassFullScale
+          : null;
   const totalSteps = currentDef
     ? currentDef.questions.length + (activeScale === "PHQ-4" && currentDef.safety_item ? 1 : 0)
     : 0;
@@ -128,6 +142,9 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
       if (activeScale === "PHQ-4") {
         const res = await submitQuickScreening(answers, safetyValue);
         setQuickResult(res);
+      } else if (activeScale === "DASS-21") {
+        const res = await submitDass21Full(answers);
+        setDassFullResult(res);
       } else {
         const res = await submitDass21Stress(answers);
         setDassResult(res);
@@ -144,9 +161,16 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
     return <LoadingSkeleton lines={3} />;
   }
 
-  if (!phq4Scale && !dassScale) {
+  if (!phq4Scale && !dassScale && !dassFullScale) {
     return <EmptyState title={c.emptyTitle} description={c.emptyDesc} />;
   }
+
+  const subscaleLabel = (sub?: string) => {
+    if (sub === "depression") return c.subscaleDepression;
+    if (sub === "anxiety") return c.subscaleAnxiety;
+    if (sub === "stress") return c.subscaleStress;
+    return sub;
+  };
 
   return (
     <section className="space-y-4">
@@ -158,8 +182,8 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
 
       {/* Selection Cards */}
-      {!activeScale && !quickResult && !dassResult && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      {!activeScale && !quickResult && !dassResult && !dassFullResult && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {phq4Scale && (
             <Card className="p-6 flex flex-col justify-between gap-4 border-primary/30">
               <div className="space-y-2.5">
@@ -209,6 +233,31 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
               </Button>
             </Card>
           )}
+
+          {dassFullScale && (
+            <Card className="p-6 flex flex-col justify-between gap-4 border-primary/30">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>{dassFullScale.code}</span>
+                  </span>
+                  <span className="text-xs text-ink-muted">{c.dassFullBadge}</span>
+                </div>
+                <h3 className="text-base font-bold text-ink">{dassFullScale.title}</h3>
+                <p className="text-xs text-ink-muted leading-relaxed">{dassFullScale.description}</p>
+              </div>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => startScale("DASS-21")}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 motion-reduce:transition-none"
+              >
+                <span>{c.startDassFullBtn}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Card>
+          )}
         </div>
       )}
 
@@ -235,6 +284,11 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-accent border border-accent">
                 <ShieldAlert className="w-3.5 h-3.5" />
                 <span>{c.safetyBadge}</span>
+              </span>
+            )}
+            {!isSafetyStep && activeScale === "DASS-21" && currentQuestion?.subscale && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/25">
+                {subscaleLabel(currentQuestion.subscale)}
               </span>
             )}
             <h3 className="text-base font-bold text-ink leading-snug">
@@ -410,6 +464,70 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
               </div>
             ))}
           </div>
+
+          <div className="flex justify-end pt-2 border-t border-border">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={resetAll}
+              className="min-h-[44px] flex items-center gap-1.5 motion-reduce:transition-none"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{c.retryBtn}</span>
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Full 21-item DASS-21 Result */}
+      {dassFullResult && (
+        <Card className="p-6 space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <span className="text-xs font-bold text-primary">
+                {dassFullResult.questionnaire_code}
+              </span>
+              <h3 className="text-base font-extrabold text-ink mt-0.5">
+                {c.dassFullSummaryTitle}
+              </h3>
+            </div>
+            <span className="px-3 py-1 rounded-xl text-xs font-semibold bg-primary/10 border border-primary/25 text-primary">
+              {dassFullResult.severity_label_vi}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {(["depression", "anxiety", "stress"] as const).map((key) => {
+              const sub = dassFullResult.subscales[key];
+              return (
+                <div
+                  key={key}
+                  className="p-4 rounded-xl bg-surface-muted border border-border space-y-1.5"
+                >
+                  <p className="text-xs font-bold text-ink">{sub.label_vi}</p>
+                  <p className="text-xl font-extrabold text-primary">
+                    {sub.score} / {sub.max_score}
+                  </p>
+                  <p className="text-[11px] font-semibold text-ink-muted">
+                    {sub.severity_label_vi} ({c.rawScoreLabel}: {sub.raw_score}/21)
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-xs text-ink leading-relaxed">{dassFullResult.interpretation_vi}</p>
+
+          <div className="space-y-1.5">
+            {dassFullResult.recommendations_vi.map((rec, idx) => (
+              <div key={idx} className="flex items-start gap-2 text-xs text-ink-muted">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <span>{rec}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-ink-muted italic">{dassFullResult.disclaimer_vi}</p>
 
           <div className="flex justify-end pt-2 border-t border-border">
             <Button

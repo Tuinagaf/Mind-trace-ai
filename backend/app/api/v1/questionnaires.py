@@ -120,6 +120,40 @@ def submit_dass21_stress(
     }
 
 
+@router.post("/dass21/submit")
+def submit_dass21_full(
+    submission: DASSStressSubmitIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Nộp thang đo đầy đủ DASS-21 (21 mục 0–3, tính điểm chuẩn hóa × 2 cho Trầm cảm, Lo âu, Căng thẳng)."""
+    try:
+        eval_result = ScreeningService.evaluate_dass21_full(submission.answers)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+    record = ScreeningResult(
+        user_id=current_user.id,
+        questionnaire_code=eval_result["questionnaire_code"],
+        score=eval_result["score"],
+        max_score=eval_result["max_score"],
+        severity_level=eval_result["severity_level"],
+        interpretation=eval_result["interpretation_vi"],
+        recommendations_json=json.dumps(eval_result["recommendations_vi"]),
+        is_crisis_signal=eval_result["is_crisis_signal"],
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+
+    return {
+        "id": record.id,
+        **eval_result,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+    }
+
+
 @router.get("/{q_id}")
 def get_questionnaire(q_id: str, db: Session = Depends(get_db)):
     q = db.query(Questionnaire).filter(

@@ -35,6 +35,28 @@ DASS21_STRESS_ITEM_IDS = (
     "DASS_18",
 )
 
+DASS21_DEPRESSION_ITEM_IDS = (
+    "DASS_03",
+    "DASS_05",
+    "DASS_10",
+    "DASS_13",
+    "DASS_16",
+    "DASS_17",
+    "DASS_21",
+)
+
+DASS21_ANXIETY_ITEM_IDS = (
+    "DASS_02",
+    "DASS_04",
+    "DASS_07",
+    "DASS_09",
+    "DASS_15",
+    "DASS_19",
+    "DASS_20",
+)
+
+DASS21_ALL_ITEM_IDS = tuple(f"DASS_{i:02d}" for i in range(1, 22))
+
 SCREENING_V2_SCALES: Dict[str, Dict[str, Any]] = {
     "PHQ-4": {
         "code": "PHQ-4",
@@ -104,6 +126,42 @@ SCREENING_V2_SCALES: Dict[str, Dict[str, Any]] = {
             {"id": "DASS_12", "order": 5, "text": "Tôi thấy khó thư giãn, thả lỏng tinh thần."},
             {"id": "DASS_14", "order": 6, "text": "Tôi không thể chịu đựng được bất cứ điều gì cản trở việc mình đang làm."},
             {"id": "DASS_18", "order": 7, "text": "Tôi cảm thấy mình khá nhạy cảm, dễ phật ý."},
+        ],
+    },
+    "DASS-21": {
+        "code": "DASS-21",
+        "tier": 2,
+        "recall_period": "1 tuần qua",
+        "title": "Thang đo đầy đủ DASS-21 (Trầm cảm, Lo âu & Căng thẳng)",
+        "description": (
+            "Gồm 21 câu đánh giá đồng thời 3 phân thang Trầm cảm (7 câu), Lo âu (7 câu) và Căng thẳng (7 câu) "
+            "trong 7 ngày qua theo chuẩn Lovibond (điểm mỗi phân thang = tổng điểm thô × 2, thang 0–42)."
+        ),
+        "disclaimer": STANDARD_SCREENING_DISCLAIMER_VI,
+        "estimated_minutes": 5,
+        "options": DASS21_OPTIONS_VI,
+        "questions": [
+            {"id": "DASS_01", "order": 1, "subscale": "stress", "text": "Tôi thấy khó mà thoải mái được (khó thư giãn/thả lỏng)."},
+            {"id": "DASS_02", "order": 2, "subscale": "anxiety", "text": "Tôi bị khô miệng."},
+            {"id": "DASS_03", "order": 3, "subscale": "depression", "text": "Tôi dường như chẳng có chút cảm xúc tích cực nào cả."},
+            {"id": "DASS_04", "order": 4, "subscale": "anxiety", "text": "Tôi bị rối loạn nhịp thở (thở gấp, khó thở dù không gắng sức)."},
+            {"id": "DASS_05", "order": 5, "subscale": "depression", "text": "Tôi thấy khó bắt tay vào công việc."},
+            {"id": "DASS_06", "order": 6, "subscale": "stress", "text": "Tôi có xu hướng phản ứng thái quá với các tình huống."},
+            {"id": "DASS_07", "order": 7, "subscale": "anxiety", "text": "Tôi bị run rẩy (ví dụ: ở tay)."},
+            {"id": "DASS_08", "order": 8, "subscale": "stress", "text": "Tôi cảm thấy mình tiêu tốn nhiều năng lượng vì căng thẳng thần kinh."},
+            {"id": "DASS_09", "order": 9, "subscale": "anxiety", "text": "Tôi lo lắng về những tình huống khiến tôi hoảng sợ hoặc tự làm bẽ mặt mình."},
+            {"id": "DASS_10", "order": 10, "subscale": "depression", "text": "Tôi thấy mình chẳng có gì để mong đợi cả."},
+            {"id": "DASS_11", "order": 11, "subscale": "stress", "text": "Tôi thấy bản thân dễ bị kích động, bồn chồn."},
+            {"id": "DASS_12", "order": 12, "subscale": "stress", "text": "Tôi thấy khó thư giãn, thả lỏng tinh thần."},
+            {"id": "DASS_13", "order": 13, "subscale": "depression", "text": "Tôi cảm thấy chán nản, thất vọng."},
+            {"id": "DASS_14", "order": 14, "subscale": "stress", "text": "Tôi không thể chịu đựng được bất cứ điều gì cản trở việc mình đang làm."},
+            {"id": "DASS_15", "order": 15, "subscale": "anxiety", "text": "Tôi thấy mình gần như hoảng loạn."},
+            {"id": "DASS_16", "order": 16, "subscale": "depression", "text": "Tôi không thấy hăng hái với bất cứ việc gì nữa."},
+            {"id": "DASS_17", "order": 17, "subscale": "depression", "text": "Tôi cảm thấy mình chẳng đáng làm người / thiếu giá trị."},
+            {"id": "DASS_18", "order": 18, "subscale": "stress", "text": "Tôi cảm thấy mình khá nhạy cảm, dễ phật ý."},
+            {"id": "DASS_19", "order": 19, "subscale": "anxiety", "text": "Tôi cảm nhận rõ nhịp tim của mình dù không hoạt động thể lực (tim đập nhanh, bỏ nhịp)."},
+            {"id": "DASS_20", "order": 20, "subscale": "anxiety", "text": "Tôi thấy sợ hãi vô cớ."},
+            {"id": "DASS_21", "order": 21, "subscale": "depression", "text": "Tôi thấy cuộc sống vô nghĩa."},
         ],
     },
 }
