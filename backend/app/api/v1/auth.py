@@ -31,7 +31,10 @@ from app.services.notification_service import create_notification_from_template
 
 def rate_limit_auth_ip(request: Request) -> None:
     ip = get_client_ip(request)
-    allowed, retry_after = get_rate_limiter().check(f"rl:auth:{ip}", limit=10, window_seconds=60)
+    if request.url.path.startswith(f"{settings.API_V1_STR}/auth/sessions"):
+        allowed, retry_after = get_rate_limiter().check(f"rl:auth_sessions:{ip}", limit=30, window_seconds=60)
+    else:
+        allowed, retry_after = get_rate_limiter().check(f"rl:auth:{ip}", limit=10, window_seconds=60)
     if not allowed:
         raise_rate_limit_exceeded(retry_after)
 
@@ -346,3 +349,147 @@ def delete_my_account(
     db.delete(current_user)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _resolve_current_family_id(request: Request, db: Session, user_id: str) -> Optional[str]:
+    """Xác định family_id của phiên đang gọi request qua claim `sid` trong Bearer JWT hoặc cookie refresh_token."""
+    from app.core.security import decode_access_token, hash_refresh_token
+
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        payload = decode_access_token(auth_header[7:].strip())
+        if payload and payload.get("sid"):
+            return str(payload["sid"])
+
+    raw_cookie = request.cookies.get("refresh_token")
+    if raw_cookie:
+        rec = (
+            db.query(RefreshToken)
+            .filter(
+                RefreshToken.user_id == user_id,
+                RefreshToken.token_hash == hash_refresh_token(raw_cookie),
+            )
+            .first()
+        )
+        if rec:
+            return rec.family_id
+    return None
+
+
+@router.get("/sessions")
+def list_my_auth_sessions(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Liệt kê các phiên đăng nhập đang hoạt động của chính người dùng (đánh dấu phiên hiện tại)."""
+    from datetime import datetime, timezone
+    from app.core.responses import ok
+
+    now_utc = datetime.now(timezone.utc)
+    current_fid = _resolve_current_family_id(request, db, current_user.id)
+
+    rows = (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.user_id == current_user.id,
+            RefreshToken.is_revoked.is_(False),
+        )
+        .order_by(RefreshToken.created_at.desc())
+        .all()
+    )
+
+    by_family: dict[str, dict] = {}
+    for row in rows:
+        exp = row.expires_at
+        if exp is not None:
+            exp_utc = exp.replace(tzinfo=timezone.utc) if exp.tzinfo is None else exp.astimezone(timezone.utc)
+            if exp_utc <= now_utc:
+                continue
+        if row.family_id in by_family:
+            continue
+        by_family[row.family_id] = {
+            "family_id": row.family_id,
+            "platform": row.platform,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+            "is_current": bool(current_fid and row.family_id == current_fid),
+        }
+
+    items = sorted(
+        by_family.values(),
+        key=lambda s: (not s["is_current"], s["created_at"] or ""),
+    )
+    return ok(items)
+
+
+@router.delete("/sessions/{family_id}")
+def revoke_my_auth_session(
+    family_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Thu hồi một phiên đăng nhập khác của chính người dùng.
+
+    Bảo vệ nghiêm ngặt:
+    - Kiểm tra chủ sở hữu (user_id == current_user.id); phiên không tồn tại hoặc thuộc người khác -> 404.
+    - Chặn thu hồi phiên hiện tại (409) để tránh tự đăng xuất đột ngột.
+    """
+    from app.core.responses import ok
+
+    current_fid = _resolve_current_family_id(request, db, current_user.id)
+    if current_fid and family_id == current_fid:
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Không thể thu hồi phiên đăng nhập hiện tại. Hãy dùng chức năng Đăng xuất nếu muốn thoát thiết bị này.",
+        )
+
+    active_rows = (
+        db.query(RefreshToken)
+        .filter(
+            RefreshToken.user_id == current_user.id,
+            RefreshToken.family_id == family_id,
+            RefreshToken.is_revoked.is_(False),
+        )
+        .all()
+    )
+    if not active_rows:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy phiên đăng nhập cần thu hồi.",
+        )
+
+    for r in active_rows:
+        r.is_revoked = True
+    db.commit()
+    return ok({"family_id": family_id, "revoked": True})
+
+
+@router.post("/sessions/revoke-others")
+def revoke_other_auth_sessions(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Đăng xuất khỏi toàn bộ các thiết bị/phiên khác, giữ nguyên phiên hiện tại."""
+    from app.core.responses import ok
+
+    current_fid = _resolve_current_family_id(request, db, current_user.id)
+    query = db.query(RefreshToken).filter(
+        RefreshToken.user_id == current_user.id,
+        RefreshToken.is_revoked.is_(False),
+    )
+    if current_fid:
+        query = query.filter(RefreshToken.family_id != current_fid)
+
+    rows = query.all()
+    revoked_families = {r.family_id for r in rows}
+    for r in rows:
+        r.is_revoked = True
+    db.commit()
+    return ok({"revoked_sessions": len(revoked_families)})

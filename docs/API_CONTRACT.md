@@ -1067,3 +1067,30 @@ Trả về trong trường `data.signal_decision` của `GET /api/v1/wellness/pl
 - Chạy 1 dòng lệnh (idempotent, chạy lại nhiều lần không lỗi):
   `cd backend && PYTHONPATH=. .venv-mac/bin/python scripts/seed_demo_e2e.py`
 - Khởi tạo trọn bộ kịch bản: `demo.user@mindtrace.app`, `demo.expert@mindtrace.app`, `demo.admin@mindtrace.app` (mật khẩu `DemoPass123!`) cùng dữ liệu thật xuyên suốt: `DailyMood` 5 ngày → Check-in 2 lần/ngày → DASS-21 + AI Insight → Adaptive Wellness Plan → Lịch hẹn hoàn tất (có chat 1-1 mã hóa & `summary_shareable`) + Lịch sắp tới (6h tới để hiện nhắc lịch 24h) → Thư viện Kiến thức → Báo cáo cộng đồng xử lý <24h & Hồ sơ chuyên gia/kháng cáo cho Admin KPIs.
+
+---
+
+## 25. Quản lý phiên đăng nhập (`/auth/sessions`) & Hoạt động cộng đồng cá nhân (`/community/me/*`) — Đợt 5
+
+### 25.1. Quản lý phiên đăng nhập theo thiết bị (Auth Sessions)
+
+Access token JWT chứa claim tùy chọn `sid` (`family_id` của phiên refresh token). Khi người dùng đăng nhập từ web (cookie) hoặc ứng dụng di động (`ios` / `android`), server định danh chính xác phiên hiện tại để hiển thị và bảo vệ khỏi thao tác tự thu hồi nhầm.
+
+| Method | Path | Auth | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/v1/auth/sessions` | Bearer | Liệt kê tất cả phiên đăng nhập đang hoạt động (chưa thu hồi, chưa hết hạn) của người dùng hiện tại, gom theo `family_id`, có cờ `is_current`. |
+| `DELETE` | `/api/v1/auth/sessions/{family_id}` | Bearer + CSRF (web) | Thu hồi một phiên đăng nhập cụ thể trên thiết bị khác. |
+| `POST` | `/api/v1/auth/sessions/revoke-others` | Bearer + CSRF (web) | Thu hồi đồng loạt mọi phiên đăng nhập đang hoạt động của người dùng hiện tại **ngoại trừ** phiên hiện tại (`current_family_id`). |
+
+**Quy tắc bảo mật bắt buộc cho `DELETE /api/v1/auth/sessions/{family_id}`:**
+- **Chặn tự thu hồi phiên hiện tại (`409 Conflict`):** Nếu `family_id == current_family_id`, API trả về `409` với thông điệp rõ ràng (và UI `/profile` không hiển thị nút thu hồi trên phiên mang nhãn `Thiết bị hiện tại`), tránh vô tình đăng xuất đột ngột người dùng đang thao tác.
+- **Kiểm tra chủ sở hữu nghiêm ngặt (`404 Not Found`):** Chỉ truy vấn các dòng `RefreshToken` thuộc `user_id == current_user.id`. Mọi `family_id` không tồn tại hoặc thuộc tài khoản khác đều trả về `404` (không tiết lộ sự tồn tại chéo tài khoản).
+- **Rate limit riêng:** Nhóm `/api/v1/auth/sessions*` áp dụng bucket riêng `30 req/phút/IP`, tách biệt khỏi bucket chống brute-force `10 req/phút/IP` của `/auth/login`, `/auth/register`.
+
+### 25.2. Hoạt động cộng đồng cá nhân (Personal Community Activity)
+
+| Method | Path | Auth | Mô tả |
+|---|---|---|---|
+| `GET` | `/api/v1/community/me/posts` | Bearer | Danh sách bài viết do người dùng hiện tại đăng (bao gồm cả bài đang ẩn `is_hidden: true`), kèm `likes_count`, `comments_count`, `topic_code`, `created_at`. |
+| `GET` | `/api/v1/community/me/comments` | Bearer | Danh sách bình luận do người dùng hiện tại đã viết, kèm `post_id` và `post_title` để điều hướng lại bài gốc. |
+| `PATCH` | `/api/v1/community/posts/{post_id}/hide` | Bearer + CSRF (web) | Bật/tắt trạng thái ẩn (`{"is_hidden": boolean}`) của bài viết thuộc quyền sở hữu tác giả (`author_id == current_user.id`; trả về `404` nếu không phải tác giả). Bài bị ẩn biến mất khỏi bảng tin công khai nhưng vẫn hiển thị trong `/community/me/posts` để tác giả có thể hiện lại bất kỳ lúc nào. |

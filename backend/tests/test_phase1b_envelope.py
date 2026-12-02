@@ -389,6 +389,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/auth/refresh"): (False, None),
         ("POST", "/api/v1/auth/logout"): (True, None),
         ("GET", "/api/v1/auth/me"): (True, None),
+        ("GET", "/api/v1/auth/sessions"): (True, None),
+        ("DELETE", "/api/v1/auth/sessions/{family_id}"): (True, None),
+        ("POST", "/api/v1/auth/sessions/revoke-others"): (True, None),
         ("GET", "/api/v1/me/consents"): (True, None),
         ("PUT", "/api/v1/me/consents"): (True, {"analytics": {"accepted": True}}),
         ("PATCH", "/api/v1/me/profile"): (True, {"full_name": "Env Profile", "gender": "prefer_not_say"}),
@@ -423,6 +426,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/community/posts/{post_id}/save"): (True, None),
         ("DELETE", "/api/v1/community/posts/{post_id}/save"): (True, None),
         ("GET", "/api/v1/community/saved"): (True, None),
+        ("GET", "/api/v1/community/me/posts"): (True, None),
+        ("GET", "/api/v1/community/me/comments"): (True, None),
+        ("PATCH", "/api/v1/community/posts/{post_id}/hide"): (True, {"is_hidden": False}),
         ("GET", "/api/v1/community/posts/{post_id}/comments"): (False, None),
         ("POST", "/api/v1/community/posts/{post_id}/comments"): (True, {"content": "Cmt", "is_anonymous": True}),
         ("POST", "/api/v1/community/posts/{post_id}/report"): (True, {"reason": "spam"}),
@@ -732,6 +738,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/summary",
             "/api/v1/consultation-chat/rooms/{room_id}/messages",
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
+            "/api/v1/auth/sessions/{family_id}",
+            "/api/v1/community/posts/{post_id}/hide",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()

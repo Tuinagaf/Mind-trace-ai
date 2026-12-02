@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { Alert } from "@/components/ui/Alert";
+import { ProfileSessionsSection } from "@/components/profile/ProfileSessionsSection";
+import { ProfileCommunityActivitySection } from "@/components/profile/ProfileCommunityActivitySection";
 import { ApiError } from "@/lib/apiClient";
 import {
   changePassword,
@@ -396,6 +398,12 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {/* Active Sessions & Devices Card */}
+      <ProfileSessionsSection />
+
+      {/* Personal Community Activity Card */}
+      <ProfileCommunityActivitySection />
 
       {canApplyAsExpert && (
         <div className="astra-card p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border border-border bg-surface">
