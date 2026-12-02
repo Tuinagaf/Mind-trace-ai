@@ -9,9 +9,44 @@ import {
   getUpcomingReminders,
   type UpcomingReminderItem,
 } from "@/lib/remindersApi";
+import type { UserAppointmentItem } from "@/lib/appointmentsApi";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
-export function UpcomingReminderBanner() {
+interface UpcomingReminderBannerProps {
+  appointments?: UserAppointmentItem[];
+}
+
+function deriveFromAppointments(
+  appointments: UserAppointmentItem[]
+): UpcomingReminderItem[] {
+  const nowMs = Date.now();
+  const maxMs = 24 * 60 * 60 * 1000;
+  const items: UpcomingReminderItem[] = [];
+  for (const apt of appointments) {
+    if (apt.status !== "accepted" || !apt.scheduled_at) continue;
+    const schedMs = Date.parse(apt.scheduled_at);
+    if (Number.isNaN(schedMs)) continue;
+    const diffMs = schedMs - nowMs;
+    if (diffMs <= 0 || diffMs > maxMs) continue;
+    const minutesUntil = Math.max(1, Math.floor(diffMs / 60000));
+    items.push({
+      appointment_id: apt.id,
+      scheduled_at: apt.scheduled_at,
+      scheduled_time: apt.scheduled_time,
+      format: apt.format,
+      location_text: apt.location_text,
+      peer_title: apt.professional_title,
+      role: "user",
+      window: minutesUntil <= 60 ? "1h" : "24h",
+      minutes_until: minutesUntil,
+    });
+  }
+  return items.sort((a, b) => a.minutes_until - b.minutes_until);
+}
+
+export function UpcomingReminderBanner({
+  appointments,
+}: UpcomingReminderBannerProps = {}) {
   const c = COPY_VI.appointmentsFlow;
   const [reminders, setReminders] = useState<UpcomingReminderItem[]>([]);
   const [permission, setPermission] = useState<string>("default");
@@ -19,6 +54,10 @@ export function UpcomingReminderBanner() {
   useEffect(() => {
     if (typeof window !== "undefined" && "Notification" in window) {
       setPermission(window.Notification.permission);
+    }
+    if (appointments !== undefined) {
+      setReminders(deriveFromAppointments(appointments));
+      return;
     }
     let active = true;
     async function load() {
@@ -33,7 +72,7 @@ export function UpcomingReminderBanner() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [appointments]);
 
   const handleEnableBrowserNotifications = async () => {
     if (typeof window === "undefined" || !("Notification" in window)) return;

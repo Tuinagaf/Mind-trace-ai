@@ -143,7 +143,7 @@ export default function AppointmentsPage() {
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
       {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
 
-      <UpcomingReminderBanner />
+      <UpcomingReminderBanner appointments={appointments} />
 
       {loading ? (
         <Card className="p-6">
