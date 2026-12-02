@@ -56,6 +56,16 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Mật khẩu của bạn vừa được thay đổi.",
         "info",
     ),
+    "appointment_reminder_24h": (
+        "Nhắc lịch hẹn ngày mai",
+        "Bạn có lịch hẹn tư vấn trong vòng 24 giờ tới. Hãy kiểm tra thời gian và đường dẫn tham gia.",
+        "reminder_24h",
+    ),
+    "appointment_reminder_1h": (
+        "Nhắc lịch hẹn sắp diễn ra",
+        "Lịch hẹn tư vấn của bạn sẽ bắt đầu trong vòng 1 giờ tới. Hãy chuẩn bị sẵn sàng.",
+        "reminder_1h",
+    ),
 }
 
 

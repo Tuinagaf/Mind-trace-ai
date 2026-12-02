@@ -452,6 +452,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/me/expert-consents/{professional_id}"): (True, {"scope": "summary_only"}),
         ("DELETE", "/api/v1/me/expert-consents/{professional_id}"): (True, None),
         ("GET", "/api/v1/notifications"): (True, None),
+        ("GET", "/api/v1/notifications/upcoming-reminders"): (True, None),
         ("PATCH", "/api/v1/notifications/{notification_id}/read"): (True, None),
         ("POST", "/api/v1/notifications/read-all"): (True, None),
         ("DELETE", "/api/v1/notifications/{notification_id}"): (True, None),
