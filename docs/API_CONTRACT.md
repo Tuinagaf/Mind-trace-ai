@@ -1033,3 +1033,19 @@ Trả về trong trường `data.signal_decision` của `GET /api/v1/wellness/pl
 ### 22.4 Ranh giới phi chẩn đoán
 - Mọi quyết định đều trả kèm `reason_vi` (lý do đọc được bằng tiếng Việt), `signals_used` (danh sách nguồn đã dùng), và `non_diagnostic_notice_vi`.
 - Chỉ điều chỉnh lộ trình hoạt động tự chăm sóc; **tuyệt đối không** đưa nhãn bệnh, không kê đơn hay thay thế thăm khám y khoa.
+
+
+---
+
+## 23. Nhắc lịch hẹn tự động 24h / 1h (`v1.2-appointment-reminders`)
+
+### 23.1 Cửa sổ nhắc lịch & Chống trùng lặp (Idempotent)
+- Chỉ áp dụng cho lịch hẹn có `status = "accepted"` và `scheduled_at` nằm trong `(now, now + 24h]` (cả người dùng và chuyên gia đã xác minh đều nhận được nhắc lịch).
+- Hai cửa sổ cố định:
+  - **Cửa sổ 24 giờ (`reminder_24h`):** `60 phút < minutes_until <= 24 giờ` — chống trùng trong 24 giờ (`DEDUPE_LOOKBACK_24H_HOURS = 24`).
+  - **Cửa sổ 1 giờ (`reminder_1h`):** `0 < minutes_until <= 60 phút` — chống trùng trong 2 giờ (`DEDUPE_LOOKBACK_1H_HOURS = 2`).
+- Thông báo sinh ra dùng **mẫu hệ thống cố định** (`appointment_reminder_24h`, `appointment_reminder_1h`) — tuyệt đối không chứa PII, email hay ghi chú riêng tư.
+
+### 23.2 Endpoints (yêu cầu Bearer token)
+- `GET /api/v1/notifications`: tự động đồng bộ nhắc lịch hẹn sắp tới trước khi trả danh sách thông báo.
+- `GET /api/v1/notifications/upcoming-reminders`: đồng bộ idempotent và trả `data = {"reminders": [...], "generated_count": int}` để hiển thị banner đếm ngược trên `/appointments` và kích hoạt thông báo trình duyệt (chỉ khi người dùng chủ động cấp quyền `Notification.requestPermission()`).

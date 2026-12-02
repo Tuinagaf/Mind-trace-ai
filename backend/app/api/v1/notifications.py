@@ -13,6 +13,7 @@ from app.services.notification_service import (
     mark_all_notifications_read,
     mark_notification_read,
 )
+from app.services.reminder_service import sync_upcoming_appointment_reminders
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
@@ -35,7 +36,8 @@ def get_my_notifications(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Lấy danh sách thông báo của người dùng hiện tại."""
+    """Lấy danh sách thông báo của người dùng hiện tại (tự động đồng bộ nhắc lịch hẹn 24h/1h)."""
+    sync_upcoming_appointment_reminders(db, current_user.id)
     items, total, unread_count = list_notifications(
         db,
         user_id=current_user.id,
@@ -51,6 +53,19 @@ def get_my_notifications(
             "limit": limit,
             "offset": offset,
         },
+    }
+
+
+@router.get("/upcoming-reminders")
+def get_upcoming_appointment_reminders(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Đồng bộ và trả danh sách lịch hẹn đã xác nhận trong vòng 24 giờ tới (idempotent, không PII)."""
+    result = sync_upcoming_appointment_reminders(db, current_user.id)
+    return {
+        "success": True,
+        "data": result,
     }
 
 
