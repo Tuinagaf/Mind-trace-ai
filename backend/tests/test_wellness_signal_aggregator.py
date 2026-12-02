@@ -343,3 +343,53 @@ def test_graceful_degradation_when_sources_missing_and_plan_endpoint_exposes_sig
     assert "signal_decision" in data
     assert data["signal_decision"]["decision"] == "keep_current"
     assert data["signal_decision"]["non_diagnostic_notice_vi"]
+
+
+def test_habit_learning_requires_minimum_two_completions_and_60_percent_rate():
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_habit_thresh")
+    db = SessionLocal()
+    try:
+        # 1) grounding: only 1 completion (< 2) -> MUST NOT be preferred yet
+        db.add(
+            WellnessActivityFeedback(
+                user_id=uid,
+                local_day=_today_vn_str(),
+                activity_id="grounding_54321",
+                activity_title="Neo cảm giác",
+                outcome="completed",
+            )
+        )
+        # 2) reflection: 2 completed + 2 skipped (50% < 60%) -> MUST NOT be preferred
+        for outcome in ("completed", "completed", "skipped", "skipped"):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="reflect_gratitude",
+                    activity_title="Viết 1 điều biết ơn",
+                    outcome=outcome,
+                )
+            )
+        # 3) breathing: 2 completed + 1 skipped (66.7% >= 60%, count >= 2) -> MUST be preferred
+        for outcome in ("completed", "completed", "skipped"):
+            db.add(
+                WellnessActivityFeedback(
+                    user_id=uid,
+                    local_day=_today_vn_str(),
+                    activity_id="breath_446",
+                    activity_title="Thở chậm 4-4-6",
+                    outcome=outcome,
+                )
+            )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert "breathing" in decision["preferred_categories"]
+    assert "grounding" not in decision["preferred_categories"]
+    assert "reflection" not in decision["preferred_categories"]

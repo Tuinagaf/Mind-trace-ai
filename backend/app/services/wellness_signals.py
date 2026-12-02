@@ -42,6 +42,21 @@ ELEVATED_SCREENING_LEVELS = frozenset(
     {"moderate", "moderately_severe", "severe", "extremely_severe", "high", "crisis"}
 )
 
+# Explicit, contract-documented thresholds (see docs/API_CONTRACT.md Section 22)
+DAILY_MOOD_WINDOW_DAYS = 7
+FEEDBACK_WINDOW_DAYS = 14
+DAILY_MOOD_LOW_THRESHOLD = 2.2
+DAILY_MOOD_DECLINE_DELTA = -0.5
+TODAY_ENERGY_LOW_THRESHOLD = 2.2
+LOW_COMPLETION_MIN_FEEDBACK = 3
+LOW_COMPLETION_RATE = 0.50
+STEP_UP_MIN_COMPLETED = 4
+STEP_UP_MIN_RATE = 0.80
+PREFERRED_MIN_COMPLETED = 2
+PREFERRED_MIN_RATE = 0.60
+AVOID_MIN_SKIPPED = 2
+AVOID_MIN_RATE = 0.60
+
 
 def _today_vn_str() -> str:
     return datetime.now(timezone.utc).astimezone(VN_TZ).strftime("%Y-%m-%d")
@@ -230,16 +245,33 @@ def aggregate_wellness_signals(db: Session, user_id: str) -> Dict[str, Any]:
 
         total_fb = len(feedback_rows)
         completion_rate = round(completed_total / total_fb, 2) if total_fb > 0 else 0.0
-        preferred_categories = [
-            cat for cat, cnt in completed_counts.most_common(3) if cnt > skipped_counts.get(cat, 0)
-        ]
-        avoid_categories = [
-            cat for cat, cnt in skipped_counts.most_common(3) if cnt > completed_counts.get(cat, 0)
-        ]
+
+        preferred_categories: List[str] = []
+        for cat, comp_cnt in completed_counts.most_common():
+            cat_total = comp_cnt + skipped_counts.get(cat, 0)
+            cat_rate = (comp_cnt / cat_total) if cat_total > 0 else 0.0
+            if comp_cnt >= PREFERRED_MIN_COMPLETED and cat_rate >= PREFERRED_MIN_RATE:
+                preferred_categories.append(cat)
+            if len(preferred_categories) >= 3:
+                break
+
+        avoid_categories: List[str] = []
+        for cat, skip_cnt in skipped_counts.most_common():
+            cat_total = skip_cnt + completed_counts.get(cat, 0)
+            cat_skip_rate = (skip_cnt / cat_total) if cat_total > 0 else 0.0
+            if skip_cnt >= AVOID_MIN_SKIPPED and cat_skip_rate >= AVOID_MIN_RATE:
+                avoid_categories.append(cat)
+            if len(avoid_categories) >= 3:
+                break
+
         fb_status = (
             "low_completion"
-            if total_fb >= 3 and completion_rate < 0.5
-            else ("high_completion" if completed_total >= 4 and completion_rate >= 0.8 else "moderate")
+            if total_fb >= LOW_COMPLETION_MIN_FEEDBACK and completion_rate < LOW_COMPLETION_RATE
+            else (
+                "high_completion"
+                if completed_total >= STEP_UP_MIN_COMPLETED and completion_rate >= STEP_UP_MIN_RATE
+                else "moderate"
+            )
         )
         feedback_sig: Dict[str, Any] = {
             "status": fb_status,
