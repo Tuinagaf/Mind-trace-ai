@@ -56,11 +56,6 @@ def test_seed_demo_e2e_is_idempotent_and_powers_admin_quality_kpis():
     assert q["reports_resolved_within_24h_rate"] is not None
     assert q["appointment_completion_rate"] is not None
 
-    # /admin/stats also embeds quality_metrics
-    stats_res = client.get("/api/v1/admin/stats", headers=admin_headers)
-    assert stats_res.status_code == 200
-    assert "quality_metrics" in stats_res.json()["data"]
-
     # Demo user sees full closed-loop data (wellness signal, completed summary, reminder, knowledge)
     plan_res = client.get("/api/v1/wellness/plan", headers=user_headers)
     assert plan_res.status_code == 200

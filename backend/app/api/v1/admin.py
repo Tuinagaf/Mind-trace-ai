@@ -639,7 +639,6 @@ def get_admin_stats(
             "open_reports": int(open_reports),
             "professionals_by_status": professionals_by_status,
             "reports_by_reason": reports_by_reason,
-            "quality_metrics": _compute_quality_metrics(db),
         }
     )
 

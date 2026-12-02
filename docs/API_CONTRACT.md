@@ -1055,7 +1055,7 @@ Trả về trong trường `data.signal_decision` của `GET /api/v1/wellness/pl
 
 ## 24. Báo cáo Chất lượng Vận hành Admin & Script Seed Demo E2E (`v1.2-admin-quality`)
 
-### 24.1 `GET /api/v1/admin/stats/quality` (và trường `data.quality_metrics` trong `GET /api/v1/admin/stats`)
+### 24.1 `GET /api/v1/admin/stats/quality`
 - Yêu cầu vai trò `ops_admin` (0 PII).
 - Trả các chỉ số đánh giá chất lượng vận hành:
   - `expert_approval_rate`, `expert_rejection_rate` (tính trên `experts_approved + experts_rejected`).

@@ -13,6 +13,7 @@ const adminMocks = vi.hoisted(() => ({
     r === null ? "—" : `${Math.round(r * 100)}%`
   ),
   getAdminStats: vi.fn(),
+  getAdminQualityStats: vi.fn(),
   getAdminTraffic: vi.fn(),
   getAdminRetention: vi.fn(),
   validateTrafficDateRange: vi.fn(() => true),
@@ -35,22 +36,22 @@ describe("Đợt 4 UI: Admin Operational Quality KPIs", () => {
       open_reports: 1,
       professionals_by_status: {},
       reports_by_reason: {},
-      quality_metrics: {
-        experts_approved: 3,
-        experts_rejected: 1,
-        experts_reviewed_total: 4,
-        expert_approval_rate: 0.75,
-        expert_rejection_rate: 0.25,
-        appeals_decided_total: 2,
-        avg_appeal_resolution_hours: 4.5,
-        reports_total: 5,
-        reports_resolved_total: 4,
-        reports_resolved_within_24h: 4,
-        reports_resolved_within_24h_rate: 1.0,
-        appointments_completed: 8,
-        appointments_cancelled: 2,
-        appointment_completion_rate: 0.8,
-      },
+    });
+    adminMocks.getAdminQualityStats.mockResolvedValue({
+      experts_approved: 3,
+      experts_rejected: 1,
+      experts_reviewed_total: 4,
+      expert_approval_rate: 0.75,
+      expert_rejection_rate: 0.25,
+      appeals_decided_total: 2,
+      avg_appeal_resolution_hours: 4.5,
+      reports_total: 5,
+      reports_resolved_total: 4,
+      reports_resolved_within_24h: 4,
+      reports_resolved_within_24h_rate: 1.0,
+      appointments_completed: 8,
+      appointments_cancelled: 2,
+      appointment_completion_rate: 0.8,
     });
     adminMocks.getAdminTraffic.mockResolvedValue([]);
     adminMocks.getAdminRetention.mockResolvedValue({

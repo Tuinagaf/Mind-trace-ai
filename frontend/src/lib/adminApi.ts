@@ -130,6 +130,13 @@ export async function getAdminStats(): Promise<AdminStatsResponse> {
   return unwrapData(res);
 }
 
+export async function getAdminQualityStats(): Promise<AdminQualityMetrics> {
+  const res = await apiClient.get<AdminQualityMetrics | { data: AdminQualityMetrics }>(
+    "/api/v1/admin/stats/quality"
+  );
+  return unwrapData(res);
+}
+
 export async function getAdminTraffic(params: {
   from?: string;
   to?: string;
