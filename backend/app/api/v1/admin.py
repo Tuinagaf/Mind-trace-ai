@@ -639,8 +639,101 @@ def get_admin_stats(
             "open_reports": int(open_reports),
             "professionals_by_status": professionals_by_status,
             "reports_by_reason": reports_by_reason,
+            "quality_metrics": _compute_quality_metrics(db),
         }
     )
+
+
+def _to_utc_dt(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+
+
+def _compute_quality_metrics(db: Session) -> dict:
+    """Tính chỉ số chất lượng vận hành ẩn danh (0 PII) cho ops_admin."""
+    from app.models.professional import Appointment
+
+    ver_rows = db.query(ProfessionalVerification).all()
+    approved_cnt = sum(1 for v in ver_rows if v.verification_status == "approved")
+    rejected_cnt = sum(1 for v in ver_rows if v.verification_status == "rejected")
+    reviewed_total = approved_cnt + rejected_cnt
+    expert_approval_rate = round(approved_cnt / reviewed_total, 4) if reviewed_total > 0 else None
+    expert_rejection_rate = round(rejected_cnt / reviewed_total, 4) if reviewed_total > 0 else None
+
+    appeal_hours: list[float] = []
+    for v in ver_rows:
+        if v.appeal_status in ("upheld", "overturned") and v.suspended_at and v.reviewed_at:
+            start_dt = _to_utc_dt(v.suspended_at)
+            end_dt = _to_utc_dt(v.reviewed_at)
+            if start_dt and end_dt and end_dt >= start_dt:
+                appeal_hours.append((end_dt - start_dt).total_seconds() / 3600.0)
+    avg_appeal_resolution_hours = (
+        round(sum(appeal_hours) / len(appeal_hours), 2) if appeal_hours else None
+    )
+
+    report_rows = db.query(CommunityReport).all()
+    resolved_reports = [
+        r for r in report_rows if (r.status or "").lower() in ("resolved", "reviewed", "dismissed")
+    ]
+    resolve_audit_times = sorted(
+        [
+            _to_utc_dt(a.created_at)
+            for a in db.query(AdminAuditLog)
+            .filter(AdminAuditLog.action.in_(("report_resolve", "report_resolved")))
+            .all()
+            if a.created_at is not None
+        ]
+    )
+    now_utc = utc_now()
+    within_24h = 0
+    for r in resolved_reports:
+        created_utc = _to_utc_dt(r.created_at)
+        if created_utc is None:
+            continue
+        matched_time = next((t for t in resolve_audit_times if t is not None and t >= created_utc), None)
+        resolved_at = matched_time or now_utc
+        if (resolved_at - created_utc).total_seconds() <= 24 * 3600:
+            within_24h += 1
+
+    reports_resolved_total = len(resolved_reports)
+    reports_resolved_within_24h_rate = (
+        round(within_24h / reports_resolved_total, 4) if reports_resolved_total > 0 else None
+    )
+
+    apt_rows = db.query(Appointment.status).all()
+    completed_apts = sum(1 for (st,) in apt_rows if st == "completed")
+    cancelled_apts = sum(1 for (st,) in apt_rows if st == "cancelled")
+    apt_denom = completed_apts + cancelled_apts
+    appointment_completion_rate = (
+        round(completed_apts / apt_denom, 4) if apt_denom > 0 else None
+    )
+
+    return {
+        "experts_approved": approved_cnt,
+        "experts_rejected": rejected_cnt,
+        "experts_reviewed_total": reviewed_total,
+        "expert_approval_rate": expert_approval_rate,
+        "expert_rejection_rate": expert_rejection_rate,
+        "appeals_decided_total": len(appeal_hours),
+        "avg_appeal_resolution_hours": avg_appeal_resolution_hours,
+        "reports_total": len(report_rows),
+        "reports_resolved_total": reports_resolved_total,
+        "reports_resolved_within_24h": within_24h,
+        "reports_resolved_within_24h_rate": reports_resolved_within_24h_rate,
+        "appointments_completed": completed_apts,
+        "appointments_cancelled": cancelled_apts,
+        "appointment_completion_rate": appointment_completion_rate,
+    }
+
+
+@router.get("/stats/quality")
+def get_admin_quality_stats(
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Báo cáo chỉ số chất lượng vận hành cho ops_admin (không chứa PII)."""
+    return ok(_compute_quality_metrics(db))
 
 
 def _is_past_deadline(deadline: Optional[datetime], now: datetime) -> bool:
