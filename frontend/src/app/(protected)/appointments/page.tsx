@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Calendar, Clock, MapPin, MessageSquare } from "lucide-react";
 import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
+import { UpcomingReminderBanner } from "@/components/appointments/UpcomingReminderBanner";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -141,6 +142,8 @@ export default function AppointmentsPage() {
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
       {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
+
+      <UpcomingReminderBanner />
 
       {loading ? (
         <Card className="p-6">
