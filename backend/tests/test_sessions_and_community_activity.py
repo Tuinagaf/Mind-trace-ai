@@ -40,6 +40,9 @@ def _login_device(email: str, password: str, platform: str = "ios"):
 
 
 def test_auth_sessions_ownership_and_current_session_protection():
+    from app.core.rate_limit import reset_rate_limiter_for_tests
+
+    reset_rate_limiter_for_tests()
     email_a, pw_a = _register("sess_a")
     email_b, pw_b = _register("sess_b")
 
@@ -99,6 +102,9 @@ def test_auth_sessions_ownership_and_current_session_protection():
 
 
 def test_community_personal_activity_and_author_hide_toggle():
+    from app.core.rate_limit import reset_rate_limiter_for_tests
+
+    reset_rate_limiter_for_tests()
     email_a, pw_a = _register("comm_a")
     email_b, pw_b = _register("comm_b")
     headers_a, _ = _login_device(email_a, pw_a, platform="ios")
@@ -110,7 +116,7 @@ def test_community_personal_activity_and_author_hide_toggle():
         json={
             "title": "Hành trình tự chăm sóc tuần này",
             "content": "Mình đã thử viết nhật ký 5 phút mỗi tối và thấy nhẹ lòng hơn.",
-            "topic_code": "stress",
+            "topic_code": "talk",
             "is_anonymous": True,
         },
         headers=headers_a,

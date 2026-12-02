@@ -30,6 +30,7 @@ def create_access_token(
     role: str = "USER",
     expires_delta: Optional[timedelta] = None,
     now: Optional[datetime] = None,
+    session_family_id: Optional[str] = None,
 ) -> str:
     current_time = now or datetime.now(timezone.utc)
     if expires_delta:
@@ -43,6 +44,8 @@ def create_access_token(
         "role": role,
         "iat": current_time,
     }
+    if session_family_id:
+        to_encode["sid"] = str(session_family_id)
     encoded_jwt = jwt.encode(
         to_encode,
         settings.SECRET_KEY,

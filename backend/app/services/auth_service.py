@@ -41,7 +41,13 @@ class AuthService:
         clock: Optional[Callable[[], datetime]] = None,
     ) -> Tuple[str, str, int]:
         now = clock() if clock else _utcnow()
-        access_token = create_access_token(subject=user.id, role=user.role, now=now)
+        family_id = str(uuid.uuid4())
+        access_token = create_access_token(
+            subject=user.id,
+            role=user.role,
+            now=now,
+            session_family_id=family_id,
+        )
         raw_refresh = generate_refresh_token()
         expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
@@ -50,7 +56,7 @@ class AuthService:
             token_id=str(uuid.uuid4()),
             user_id=user.id,
             token_hash=hash_refresh_token(raw_refresh),
-            family_id=str(uuid.uuid4()),
+            family_id=family_id,
             platform=platform,
             expires_at=expires_at,
             created_at=now,
@@ -100,7 +106,12 @@ class AuthService:
         if not token_rec.is_revoked:
             new_token_id = str(uuid.uuid4())
             new_raw_refresh = generate_refresh_token()
-            new_access = create_access_token(subject=user.id, role=user.role, now=now)
+            new_access = create_access_token(
+                subject=user.id,
+                role=user.role,
+                now=now,
+                session_family_id=token_rec.family_id,
+            )
             new_expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
             RefreshTokenRepository.mark_revoked(db, token_rec, replaced_by_id=new_token_id)

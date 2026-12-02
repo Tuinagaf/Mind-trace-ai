@@ -1,12 +1,14 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.core.security import decode_access_token
+from app.models.community import CommunityComment, CommunityPost
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.schemas import (
     CommentCreate,
@@ -144,6 +146,101 @@ def get_saved_posts(
     current_user=Depends(get_current_user),
 ):
     return ok(CommunityService.list_saved_posts(db, user_id=current_user.id, limit=limit, offset=offset))
+
+
+class CommunityPostHideRequest(BaseModel):
+    is_hidden: bool
+
+
+@router.get("/me/posts")
+def list_my_posts(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    rows = (
+        db.query(CommunityPost)
+        .filter(CommunityPost.author_id == current_user.id)
+        .order_by(CommunityPost.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return ok(
+        [
+            {
+                "id": p.id,
+                "title": p.title,
+                "content": p.content,
+                "topic_code": p.topic_code,
+                "is_anonymous": bool(p.is_anonymous),
+                "is_hidden": bool(p.is_hidden),
+                "likes_count": int(p.likes_count or 0),
+                "comments_count": int(p.comments_count or 0),
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+            }
+            for p in rows
+        ]
+    )
+
+
+@router.get("/me/comments")
+def list_my_comments(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    rows = (
+        db.query(CommunityComment)
+        .options(joinedload(CommunityComment.post))
+        .filter(CommunityComment.author_id == current_user.id)
+        .order_by(CommunityComment.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return ok(
+        [
+            {
+                "id": c.id,
+                "post_id": c.post_id,
+                "post_title": (c.post.title if c.post and c.post.title else None),
+                "content": c.content,
+                "is_anonymous": bool(c.is_anonymous),
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+            }
+            for c in rows
+        ]
+    )
+
+
+@router.patch("/posts/{post_id}/hide")
+def toggle_my_post_visibility(
+    post_id: str,
+    body: CommunityPostHideRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    post = (
+        db.query(CommunityPost)
+        .filter(
+            CommunityPost.id == post_id,
+            CommunityPost.author_id == current_user.id,
+        )
+        .first()
+    )
+    if not post:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Không tìm thấy bài viết thuộc quyền sở hữu của bạn.",
+        )
+    post.is_hidden = bool(body.is_hidden)
+    db.commit()
+    db.refresh(post)
+    return ok({"id": post.id, "is_hidden": bool(post.is_hidden)})
 
 
 @router.get("/posts/{post_id}/comments")
