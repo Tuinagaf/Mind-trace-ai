@@ -363,6 +363,68 @@ export default function WellnessPlanPage() {
         </Alert>
       )}
 
+      {/* Multi-signal transparent decision card (Đợt 2) */}
+      {overview?.signal_decision && (
+        <Card className="p-5 space-y-3 border-primary/25 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span>{c.signalCardTitle}</span>
+            </h2>
+            <Link
+              href="/settings"
+              className="text-[11px] font-semibold text-primary hover:underline"
+            >
+              {c.signalManageConsentLink}
+            </Link>
+          </div>
+
+          <p className="text-xs text-ink leading-relaxed">
+            {overview.signal_decision.reason_vi}
+          </p>
+
+          {overview.signal_decision.signals_used.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-ink-muted">
+                {c.signalSourcesLabel}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {overview.signal_decision.signals_used.map((sig) => (
+                  <div
+                    key={sig.source}
+                    className="rounded-xl border border-border bg-surface-muted px-3 py-2 text-[11px]"
+                  >
+                    <span className="font-bold text-ink">{sig.label_vi}: </span>
+                    <span className="text-ink-muted">{sig.summary_vi}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {overview.signal_decision.preferred_categories.length > 0 && (
+            <p className="text-[11px] text-ink-muted">
+              <strong className="text-ink">{c.signalPreferredLabel}</strong>{" "}
+              {overview.signal_decision.preferred_categories.join(", ")}
+            </p>
+          )}
+
+          {overview.signal_decision.recommend_expert && (
+            <div className="pt-1">
+              <Link
+                href={`/experts?topic=${encodeURIComponent("Căng thẳng")}&reason=${encodeURIComponent(
+                  overview.signal_decision.reason_vi
+                )}`}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90 motion-reduce:transition-none"
+              >
+                <HeartHandshake className="w-4 h-4" />
+                <span>{c.encourageExpertBtn}</span>
+              </Link>
+            </div>
+          )}
+        </Card>
+      )}
+
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
       {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
 

@@ -997,3 +997,39 @@ Các endpoint trên chỉ được Frontend hoặc Mobile dùng sau khi được
 - `GET /api/v1/consultation-chat/rooms?limit=50&offset=0`: danh sách phòng 1-1 sắp xếp ổn định theo thời điểm hoạt động mới nhất giảm dần + `room_id` tăng dần (`room_id`, `appointment_id`, `peer_role`, `peer_display_name`, `peer_is_verified`, `scheduled_time`, `appointment_status`, `can_send`, `message_count`, `last_message`, `last_message_at`).
 - `GET /api/v1/consultation-chat/rooms/{room_id}/messages?limit=50&offset=0`: danh sách tin nhắn đã giải mã theo thứ tự thời gian tăng dần.
 - `POST /api/v1/consultation-chat/rooms/{room_id}/messages`: body `{"content": "1..1000 ký tự"}` -> `201 Created`, mã hóa nội dung trước khi lưu DB.
+
+
+---
+
+## 22. Bộ tổng hợp tín hiệu & Quyết định điều chỉnh lộ trình (`v1.2-wellness-signals`)
+
+Trả về trong trường `data.signal_decision` của `GET /api/v1/wellness/plan`.
+
+### 22.1 4 nguồn tín hiệu độc lập (tự suy giảm an toàn nếu thiếu nguồn)
+| Nguồn | Bảng / Dữ liệu | Cửa sổ | Ràng buộc Consent |
+| --- | --- | --- | --- |
+| `daily_mood` | `daily_mood` (điểm cảm xúc ngày 1–5) | 7 ngày gần nhất | Không bắt buộc |
+| `today_checkin` | `emotion_checkins` (check-in 2 lần/ngày) | Ngày hiện tại (`Asia/Ho_Chi_Minh`) | Không bắt buộc |
+| `screening` | `screening_results` (PHQ-4 / DASS-21 / PHQ-9 / GAD-7 gần nhất) | Kết quả gần nhất | **Bắt buộc `personal_mood_view = true`** (nếu tắt → `status = "consent_skipped"`, không đưa vào quyết định) |
+| `feedback` | `wellness_activity_feedback` (`completed` / `skipped` / `paused` / `fit_rating = too_hard`) | 14 ngày gần nhất | Không bắt buộc |
+
+### 22.2 Ngưỡng học thói quen hoạt động (cửa sổ 14 ngày)
+- **Nhóm hoạt động phù hợp (`preferred_categories`, tối đa 3 nhóm):** nhóm phải đạt **đồng thời**:
+  - `completed_count >= 2` (`PREFERRED_MIN_COMPLETED = 2`)
+  - `completed_count / (completed_count + skipped_count) >= 0.60` (`PREFERRED_MIN_RATE = 0.60`)
+- **Nhóm hoạt động nên tránh tạm thời (`avoid_categories`, tối đa 3 nhóm):** nhóm phải đạt **đồng thời**:
+  - `skipped_count >= 2` (`AVOID_MIN_SKIPPED = 2`)
+  - `skipped_count / (completed_count + skipped_count) >= 0.60` (`AVOID_MIN_RATE = 0.60`)
+
+### 22.3 Thứ tự ưu tiên quyết định duy nhất (`decide_plan_adjustment`)
+| Ưu tiên | `decision` | Điều kiện kích hoạt | `recommended_pace` | Hành vi & Gợi ý |
+| --- | --- | --- | --- | --- |
+| **1 (Cao nhất)** | `reduce_and_suggest_expert` | `screening.status == "elevated"` (`moderate` / `moderately_severe` / `severe` / `extremely_severe` / `high` / `crisis` hoặc `is_crisis_signal = true`, khi đã cấp consent) | `ultra_gentle` | **Không bao giờ tăng cường độ**; bật gợi ý chế độ năng lượng thấp và đặt `recommend_expert = true` (liên kết sang `/experts`). |
+| **2** | `lower_intensity` | `daily_mood` giảm (`delta <= -0.5` hoặc `>= 2` ngày liên tiếp `<= 2.2` hoặc TB `<= 2.2`) **HOẶC** `today_checkin` năng lượng thấp (`avg_energy <= 2.2` / lần gần nhất `<= 2` / `avg_mood <= 2.0`) | `ultra_gentle` (cả 2 cùng thấp) hoặc `gentle` | Hạ cường độ, ưu tiên hoạt động phục hồi nhẹ nhàng (`recommend_low_energy = true`). |
+| **3** | `reduce_activity_count` | `total_feedback >= 3` và `completion_rate < 0.50` (< 50%) | `gentle` | Giảm số lượng hoạt động mỗi ngày, không tăng tải, ưu tiên `preferred_categories`. |
+| **4 (Tăng nhẹ)** | `gentle_step_up` | Cả 3 mức trên đều an toàn **VÀ** `completed_count >= 4` **VÀ** `completion_rate >= 0.80` (≥ 80%) | `moderate` | **Đề xuất tăng nhẹ** (tùy chọn, không tự ghi đè kế hoạch đang chạy) thời lượng ở `preferred_categories`. |
+| **5 (Mặc định)** | `keep_current` | Các trường hợp còn lại (ổn định hoặc chưa đủ dữ liệu) | `gentle` | Duy trì lộ trình hiện tại, không lỗi ngay cả khi thiếu toàn bộ 4 nguồn. |
+
+### 22.4 Ranh giới phi chẩn đoán
+- Mọi quyết định đều trả kèm `reason_vi` (lý do đọc được bằng tiếng Việt), `signals_used` (danh sách nguồn đã dùng), và `non_diagnostic_notice_vi`.
+- Chỉ điều chỉnh lộ trình hoạt động tự chăm sóc; **tuyệt đối không** đưa nhãn bệnh, không kê đơn hay thay thế thăm khám y khoa.
