@@ -191,6 +191,62 @@ export function AdminOverviewSection() {
                 )}
               </div>
             </div>
+            {stats.quality_metrics && (
+              <div className="space-y-3 rounded-xl border border-primary/25 bg-surface p-4">
+                <h3 className="text-sm font-bold text-ink">{COPY_VI.admin.qualityTitle}</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityExpertApprovalLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-primary">
+                      {stats.quality_metrics.expert_approval_rate !== null
+                        ? formatPercent(stats.quality_metrics.expert_approval_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {COPY_VI.admin.qualityExpertRejectionLabel}:{" "}
+                      {stats.quality_metrics.expert_rejection_rate !== null
+                        ? formatPercent(stats.quality_metrics.expert_rejection_rate)
+                        : "—"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityAppealAvgHoursLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-ink">
+                      {stats.quality_metrics.avg_appeal_resolution_hours !== null
+                        ? `${stats.quality_metrics.avg_appeal_resolution_hours} ${COPY_VI.admin.qualityHoursUnit}`
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityReport24hLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-primary">
+                      {stats.quality_metrics.reports_resolved_within_24h_rate !== null
+                        ? formatPercent(stats.quality_metrics.reports_resolved_within_24h_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityAptCompletionLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-ink">
+                      {stats.quality_metrics.appointment_completion_rate !== null
+                        ? formatPercent(stats.quality_metrics.appointment_completion_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : null}
       </Card>

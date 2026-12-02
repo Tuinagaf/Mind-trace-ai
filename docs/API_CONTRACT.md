@@ -1049,3 +1049,21 @@ Trả về trong trường `data.signal_decision` của `GET /api/v1/wellness/pl
 ### 23.2 Endpoints (yêu cầu Bearer token)
 - `GET /api/v1/notifications`: tự động đồng bộ nhắc lịch hẹn sắp tới trước khi trả danh sách thông báo.
 - `GET /api/v1/notifications/upcoming-reminders`: đồng bộ idempotent và trả `data = {"reminders": [...], "generated_count": int}` để hiển thị banner đếm ngược trên `/appointments` và kích hoạt thông báo trình duyệt (chỉ khi người dùng chủ động cấp quyền `Notification.requestPermission()`).
+
+
+---
+
+## 24. Báo cáo Chất lượng Vận hành Admin & Script Seed Demo E2E (`v1.2-admin-quality`)
+
+### 24.1 `GET /api/v1/admin/stats/quality` (và trường `data.quality_metrics` trong `GET /api/v1/admin/stats`)
+- Yêu cầu vai trò `ops_admin` (0 PII).
+- Trả các chỉ số đánh giá chất lượng vận hành:
+  - `expert_approval_rate`, `expert_rejection_rate` (tính trên `experts_approved + experts_rejected`).
+  - `avg_appeal_resolution_hours` (thời gian xử lý kháng cáo trung bình tính theo giờ giữa `suspended_at` và `reviewed_at` của các kháng cáo đã quyết định).
+  - `reports_resolved_within_24h_rate` (tỷ lệ báo cáo cộng đồng đã xử lý trong vòng 24 giờ kể từ `created_at`).
+  - `appointment_completion_rate` (tỷ lệ hoàn thành buổi tư vấn trên tổng `completed + cancelled`).
+
+### 24.2 Script Seed Kịch bản Demo E2E (`backend/scripts/seed_demo_e2e.py`)
+- Chạy 1 dòng lệnh (idempotent, chạy lại nhiều lần không lỗi):
+  `cd backend && PYTHONPATH=. .venv-mac/bin/python scripts/seed_demo_e2e.py`
+- Khởi tạo trọn bộ kịch bản: `demo.user@mindtrace.app`, `demo.expert@mindtrace.app`, `demo.admin@mindtrace.app` (mật khẩu `DemoPass123!`) cùng dữ liệu thật xuyên suốt: `DailyMood` 5 ngày → Check-in 2 lần/ngày → DASS-21 + AI Insight → Adaptive Wellness Plan → Lịch hẹn hoàn tất (có chat 1-1 mã hóa & `summary_shareable`) + Lịch sắp tới (6h tới để hiện nhắc lịch 24h) → Thư viện Kiến thức → Báo cáo cộng đồng xử lý <24h & Hồ sơ chuyên gia/kháng cáo cho Admin KPIs.

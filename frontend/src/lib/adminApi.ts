@@ -5,6 +5,23 @@ export interface SuppressedCount {
   suppressed: boolean;
 }
 
+export interface AdminQualityMetrics {
+  experts_approved: number;
+  experts_rejected: number;
+  experts_reviewed_total: number;
+  expert_approval_rate: number | null;
+  expert_rejection_rate: number | null;
+  appeals_decided_total: number;
+  avg_appeal_resolution_hours: number | null;
+  reports_total: number;
+  reports_resolved_total: number;
+  reports_resolved_within_24h: number;
+  reports_resolved_within_24h_rate: number | null;
+  appointments_completed: number;
+  appointments_cancelled: number;
+  appointment_completion_rate: number | null;
+}
+
 export interface AdminStatsResponse {
   total_users: number;
   active_users_30d: number;
@@ -13,6 +30,7 @@ export interface AdminStatsResponse {
   open_reports: number;
   professionals_by_status: Record<string, SuppressedCount>;
   reports_by_reason: Record<string, SuppressedCount>;
+  quality_metrics?: AdminQualityMetrics;
 }
 
 export type TrafficGranularity = "day" | "week" | "month";
