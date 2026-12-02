@@ -8,10 +8,12 @@ import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import {
   ADMIN_PAGE_SIZE,
   formatPercent,
+  getAdminQualityStats,
   getAdminRetention,
   getAdminStats,
   getAdminTraffic,
   validateTrafficDateRange,
+  type AdminQualityMetrics,
   type AdminStatsResponse,
   type RetentionStatsResponse,
   type SuppressedCount,
@@ -35,6 +37,7 @@ function getProStatusLabel(key: string): string {
 
 export function AdminOverviewSection() {
   const [stats, setStats] = useState<AdminStatsResponse | null>(null);
+  const [quality, setQuality] = useState<AdminQualityMetrics | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
 
@@ -85,6 +88,15 @@ export function AdminOverviewSection() {
         if (active) setStatsError(COPY_VI.admin.overviewLoadError);
       } finally {
         if (active) setStatsLoading(false);
+      }
+
+      try {
+        if (typeof getAdminQualityStats === "function") {
+          const q = await getAdminQualityStats();
+          if (active && q) setQuality(q);
+        }
+      } catch {
+        // Optional operational quality KPIs block
       }
 
       try {
@@ -191,6 +203,62 @@ export function AdminOverviewSection() {
                 )}
               </div>
             </div>
+            {quality && (
+              <div className="space-y-3 rounded-xl border border-primary/25 bg-surface p-4">
+                <h3 className="text-sm font-bold text-ink">{COPY_VI.admin.qualityTitle}</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityExpertApprovalLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-primary">
+                      {quality.expert_approval_rate !== null
+                        ? formatPercent(quality.expert_approval_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                    <p className="text-[11px] text-ink-muted">
+                      {COPY_VI.admin.qualityExpertRejectionLabel}:{" "}
+                      {quality.expert_rejection_rate !== null
+                        ? formatPercent(quality.expert_rejection_rate)
+                        : "—"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityAppealAvgHoursLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-ink">
+                      {quality.avg_appeal_resolution_hours !== null
+                        ? `${quality.avg_appeal_resolution_hours} ${COPY_VI.admin.qualityHoursUnit}`
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityReport24hLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-primary">
+                      {quality.reports_resolved_within_24h_rate !== null
+                        ? formatPercent(quality.reports_resolved_within_24h_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-border bg-surface-muted p-3">
+                    <p className="text-xs text-ink-muted">
+                      {COPY_VI.admin.qualityAptCompletionLabel}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-ink">
+                      {quality.appointment_completion_rate !== null
+                        ? formatPercent(quality.appointment_completion_rate)
+                        : COPY_VI.admin.qualityNoData}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         ) : null}
       </Card>

@@ -1391,5 +1391,13 @@ export const COPY_VI = {
     knowledgeEmptyTitle: "Chưa có bài viết kiến thức nào",
     knowledgeEmptyDesc: "Hãy tạo bản nháp đầu tiên để xuất bản lên Thư viện Kiến thức.",
     knowledgeLoadError: "Không thể tải danh sách bài viết kiến thức.",
+    qualityTitle: "Chỉ số Chất lượng Vận hành",
+    qualityExpertApprovalLabel: "Tỷ lệ duyệt chuyên gia",
+    qualityExpertRejectionLabel: "Tỷ lệ từ chối chuyên gia",
+    qualityAppealAvgHoursLabel: "Thời gian xử lý kháng cáo TB",
+    qualityReport24hLabel: "Báo cáo xử lý trong 24h",
+    qualityAptCompletionLabel: "Tỷ lệ hoàn thành lịch hẹn",
+    qualityHoursUnit: "giờ",
+    qualityNoData: "Chưa có dữ liệu",
   },
 } as const;
