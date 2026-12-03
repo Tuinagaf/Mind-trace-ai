@@ -8,6 +8,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 const mockAuthState = {
   user: { id: "u-1", email: "user@example.com", fullName: "Minh", role: "USER" },
   status: "authenticated" as const,
+  rolesLoaded: true,
   adminRoles: [] as string[],
   expertApplicationStatus: null as "pending" | "approved" | "rejected" | "cancelled" | "suspended" | null,
   logout: vi.fn(),
@@ -17,8 +18,11 @@ vi.mock("@/features/auth/AuthContext", () => ({
   useAuth: () => mockAuthState,
 }));
 
+const mockPush = vi.fn();
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
+  useRouter: () => ({ push: mockPush }),
 }));
 
 import { AppShell } from "@/components/layout/AppShell";
@@ -34,6 +38,7 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
     cleanup();
     clearSpaceCookie();
     mockAuthState.adminRoles = [];
+    mockAuthState.rolesLoaded = true;
     mockAuthState.expertApplicationStatus = null;
     mockAuthState.user = { id: "u-1", email: "user@example.com", fullName: "Minh", role: "USER" };
     vi.restoreAllMocks();
@@ -54,6 +59,7 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
   it("hides Expert and Admin spaces for regular users and falls back to User if cookie requests unauthorized space", async () => {
     document.cookie = "mt_space=admin; Path=/";
     mockAuthState.adminRoles = [];
+    mockAuthState.rolesLoaded = true;
     mockAuthState.expertApplicationStatus = null;
 
     render(
@@ -97,9 +103,11 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
     // Menu chuyên gia chỉ hiện mục chuyên gia (/professional), không hiện mục user (/tarot)
     expect(screen.getByRole("link", { name: /Cổng Chuyên gia/i })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Tarot/i })).toBeNull();
+    expect(mockPush).toHaveBeenCalledWith("/professional");
   });
 
-  it("shows Admin space for ops_admin and renders 'Đang phát triển' EmptyState when no admin screens exist yet", async () => {
+  it("shows Admin space for ops_admin, navigates to /admin, and renders /admin link in Sidebar", async () => {
+    mockPush.mockReset();
     mockAuthState.expertApplicationStatus = null;
     mockAuthState.adminRoles = ["ops_admin"];
 
@@ -117,7 +125,22 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
 
     await waitFor(() => {
       expect(document.cookie).toContain("mt_space=admin");
-      expect(screen.getByText(/Đang phát triển/i)).toBeTruthy();
+      expect(mockPush).toHaveBeenCalledWith("/admin");
+      expect(screen.getByRole("link", { name: /Quản trị hệ thống/i })).toBeTruthy();
     });
+  });
+
+  it("preserves mt_space=admin cookie while rolesLoaded is false (prevents login race condition)", async () => {
+    document.cookie = "mt_space=admin; Path=/";
+    mockAuthState.rolesLoaded = false;
+    mockAuthState.adminRoles = [];
+
+    render(
+      <AppShell>
+        <div>Nội dung</div>
+      </AppShell>
+    );
+
+    expect(document.cookie).toContain("mt_space=admin");
   });
 });

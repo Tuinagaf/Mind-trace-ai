@@ -20,8 +20,9 @@ describe("Layout shell sync & MENU_ITEMS", () => {
     expect(Array.isArray(mod.MENU_ITEMS)).toBe(true);
     const hrefs = mod.MENU_ITEMS.map((item: { href: string }) => item.href);
     expect(hrefs).toContain("/dashboard");
+    expect(hrefs).toContain("/admin");
     expect(hrefs).not.toContain("/");
-    for (const forbidden of ["/admin", "/knowledge", "/chat", "/messages", "/vip"]) {
+    for (const forbidden of ["/knowledge", "/chat", "/messages", "/vip"]) {
       expect(hrefs).not.toContain(forbidden);
     }
     for (const href of hrefs) {
