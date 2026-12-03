@@ -46,7 +46,7 @@ const DEFAULT_SPACE_CTX: SpaceContextValue = {
 const SpaceContext = createContext<SpaceContextValue>(DEFAULT_SPACE_CTX);
 
 export function SpaceProvider({ children }: { children: React.ReactNode }) {
-  const { status, adminRoles, expertApplicationStatus } = useAuth();
+  const { status, rolesLoaded, adminRoles, expertApplicationStatus } = useAuth();
 
   const availableSpaces = useMemo<WorkspaceSpace[]>(() => {
     const list: WorkspaceSpace[] = ["user"];
@@ -62,12 +62,12 @@ export function SpaceProvider({ children }: { children: React.ReactNode }) {
   const [activeSpace, setActiveSpace] = useState<WorkspaceSpace>(() => readSpaceCookie());
 
   useEffect(() => {
-    if (status === "loading") return;
+    if (status === "loading" || rolesLoaded === false) return;
     if (!availableSpaces.includes(activeSpace)) {
       setActiveSpace("user");
       writeSpaceCookie("user");
     }
-  }, [status, availableSpaces, activeSpace]);
+  }, [status, rolesLoaded, availableSpaces, activeSpace]);
 
   const setSpace = useCallback(
     (next: WorkspaceSpace) => {

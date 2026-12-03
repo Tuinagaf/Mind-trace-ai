@@ -11,6 +11,7 @@ import {
 import { COPY_VI } from "../../../../shared/copy/vi";
 import {
   canShowApplyExpertButton,
+  hasAdminRole,
   type ExpertApplicationStatus,
 } from "@/components/layout/menuItems";
 
@@ -19,6 +20,12 @@ export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 export interface AuthActionResult {
   ok: boolean;
   message?: string;
+  redirectTo?: string;
+}
+
+function setInitialSpaceCookie(space: "user" | "expert" | "admin"): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `mt_space=${space}; Path=/; Max-Age=2592000; SameSite=Lax`;
 }
 
 interface AuthContextType {
@@ -27,6 +34,7 @@ interface AuthContextType {
   status: AuthStatus;
   isAuthenticated: boolean;
   isLoading: boolean;
+  rolesLoaded: boolean;
   adminRoles: string[];
   expertApplicationStatus: ExpertApplicationStatus;
   canApplyAsExpert: boolean;
@@ -59,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [adminRoles, setAdminRoles] = useState<string[]>([]);
   const [expertApplicationStatus, setExpertApplicationStatus] =
     useState<ExpertApplicationStatus>(null);
+  const [rolesLoaded, setRolesLoaded] = useState(false);
 
   useEffect(() => {
     const handleForcedLogout = () => {
@@ -67,6 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(null);
       setAdminRoles([]);
       setExpertApplicationStatus(null);
+      setRolesLoaded(false);
+      setInitialSpaceCookie("user");
       setStatus("unauthenticated");
     };
     window.addEventListener(AUTH_LOGOUT_EVENT, handleForcedLogout);
@@ -125,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (status !== "authenticated" || !accessToken) {
       setAdminRoles([]);
       setExpertApplicationStatus(null);
+      setRolesLoaded(false);
       return () => {
         active = false;
       };
@@ -150,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setExpertApplicationStatus(null);
       }
+      setRolesLoaded(true);
     }
 
     fetchRoleAndApplication();
@@ -166,10 +179,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
       setInMemoryAccessToken(res.access_token);
+
+      const [rolesRes, appRes] = await Promise.allSettled([
+        apiClient.get<Array<{ role: string }>>("/admin/me/roles", {
+          accessToken: res.access_token,
+        }),
+        apiClient.get<{ status?: ExpertApplicationStatus }>("/professionals/me/application", {
+          accessToken: res.access_token,
+        }),
+      ]);
+
+      const nextAdminRoles =
+        rolesRes.status === "fulfilled" && Array.isArray(rolesRes.value)
+          ? rolesRes.value.map((item) => item.role).filter(Boolean)
+          : [];
+      const nextExpertStatus: ExpertApplicationStatus =
+        appRes.status === "fulfilled" && appRes.value && appRes.value.status
+          ? appRes.value.status
+          : null;
+
+      let redirectTo = "/dashboard";
+      if (hasAdminRole(nextAdminRoles)) {
+        setInitialSpaceCookie("admin");
+        redirectTo = "/admin";
+      } else if (nextExpertStatus === "approved") {
+        setInitialSpaceCookie("expert");
+        redirectTo = "/professional";
+      } else {
+        setInitialSpaceCookie("user");
+      }
+
+      setAdminRoles(nextAdminRoles);
+      setExpertApplicationStatus(nextExpertStatus);
+      setRolesLoaded(true);
       setAccessToken(res.access_token);
       setUser(mapApiUser(res.user));
       setStatus("authenticated");
-      return { ok: true };
+      return { ok: true, redirectTo };
     } catch (err) {
       if (err instanceof ApiError) {
         return { ok: false, message: err.message || COPY_VI.auth.loginFailed };
@@ -213,6 +259,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAccessToken(null);
       setAdminRoles([]);
       setExpertApplicationStatus(null);
+      setRolesLoaded(false);
+      setInitialSpaceCookie("user");
       setStatus("unauthenticated");
     }
   }, [accessToken]);
@@ -246,6 +294,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         status,
         isAuthenticated: status === "authenticated",
         isLoading: status === "loading" || isSubmitting,
+        rolesLoaded,
         adminRoles,
         expertApplicationStatus,
         canApplyAsExpert: canShowApplyExpertButton(expertApplicationStatus),

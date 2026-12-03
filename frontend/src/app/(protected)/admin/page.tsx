@@ -19,6 +19,7 @@ import { COPY_VI } from "../../../../../shared/copy/vi";
 export default function AdminPage() {
   const { adminRoles } = useAuth();
   const { activeSpace, setSpace } = useSpace();
+  const [activeTab, setActiveTab] = useState<"all" | "knowledge" | "audit">("all");
 
   const canAccessAdmin = hasAdminRole(adminRoles);
 
@@ -56,8 +57,6 @@ export default function AdminPage() {
   const isExpertReviewer = adminRoles.includes("expert_reviewer");
   const isModerator = adminRoles.includes("moderator");
   const isContentEditor = adminRoles.includes("content_editor");
-
-  const [activeTab, setActiveTab] = useState<"all" | "knowledge" | "audit">("all");
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">

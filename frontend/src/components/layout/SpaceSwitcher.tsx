@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import { User, HeartHandshake, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSpace, type WorkspaceSpace } from "@/components/layout/SpaceContext";
@@ -8,14 +9,15 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 
 const SPACE_META: Record<
   WorkspaceSpace,
-  { label: string; icon: React.ElementType }
+  { label: string; icon: React.ElementType; homeHref: string }
 > = {
-  user: { label: COPY_VI.space.userLabel, icon: User },
-  expert: { label: COPY_VI.space.expertLabel, icon: HeartHandshake },
-  admin: { label: COPY_VI.space.adminLabel, icon: Shield },
+  user: { label: COPY_VI.space.userLabel, icon: User, homeHref: "/dashboard" },
+  expert: { label: COPY_VI.space.expertLabel, icon: HeartHandshake, homeHref: "/professional" },
+  admin: { label: COPY_VI.space.adminLabel, icon: Shield, homeHref: "/admin" },
 };
 
 export function SpaceSwitcher() {
+  const router = useRouter();
   const { activeSpace, availableSpaces, setSpace } = useSpace();
 
   return (
@@ -34,7 +36,10 @@ export function SpaceSwitcher() {
             type="button"
             role="tab"
             aria-selected={selected}
-            onClick={() => setSpace(space)}
+            onClick={() => {
+              setSpace(space);
+              router.push(meta.homeHref);
+            }}
             className={cn(
               "min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none",
               selected

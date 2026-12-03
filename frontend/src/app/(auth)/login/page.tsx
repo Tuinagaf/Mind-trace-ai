@@ -29,7 +29,7 @@ export default function LoginPage() {
     try {
       const res = await login(email, password);
       if (res.ok) {
-        router.replace("/dashboard");
+        router.replace(res.redirectTo || "/dashboard");
       } else {
         setError(res.message || COPY_VI.auth.loginFailed);
       }
