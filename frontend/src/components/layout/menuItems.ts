@@ -15,6 +15,13 @@ import {
   HeartHandshake,
   MessageSquare,
   Shield,
+  ShieldCheck,
+  FileWarning,
+  Scale,
+  BookMarked,
+  ScrollText,
+  CalendarClock,
+  BarChart3,
 } from "lucide-react";
 import type React from "react";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -42,6 +49,7 @@ export interface MenuItem {
   section: string;
   badge?: string;
   roleScope?: MenuRoleScope;
+  allowedAdminRoles?: string[];
 }
 
 const ADMIN_ROLE_SET = new Set([
@@ -91,7 +99,13 @@ export function filterMenuItemsByRole(
   return items.filter((item) => {
     const scope = item.roleScope ?? "user";
     if (scope === "professional") return showPro;
-    if (scope === "admin") return showAdmin;
+    if (scope === "admin") {
+      if (!showAdmin) return false;
+      if (item.allowedAdminRoles && item.allowedAdminRoles.length > 0) {
+        return item.allowedAdminRoles.some((r) => ctx.adminRoles.includes(r));
+      }
+      return true;
+    }
     return true;
   });
 }
@@ -124,7 +138,16 @@ export const MENU_ITEMS: MenuItem[] = [
   { name: COPY_VI.nav.appointments, href: "/appointments", icon: Calendar, section: COPY_VI.nav.sectionCommunityExperts },
   { name: COPY_VI.nav.consultationChat, href: "/consultation-chat", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, badge: COPY_VI.nav.consultationChatBadge },
   { name: COPY_VI.nav.professional, href: "/professional", icon: HeartHandshake, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
+  { name: "Lịch rảnh / Cố định", href: "/professional/availability", icon: CalendarClock, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
+  { name: "Phân tích khách hàng", href: "/professional/clients", icon: BarChart3, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
+  { name: "Tin nhắn khách hàng", href: "/professional/messages", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
   { name: COPY_VI.admin.pageTitle, href: "/admin", icon: Shield, section: COPY_VI.nav.sectionOverview, roleScope: "admin" },
+  { name: "Phân quyền tài khoản", href: "/admin/users", icon: ShieldCheck, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
+  { name: "Thẩm định chuyên gia", href: "/admin/experts", icon: UserCheck, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "expert_reviewer"] },
+  { name: "Xử lý kháng cáo", href: "/admin/appeals", icon: Scale, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
+  { name: "Kiểm duyệt báo cáo", href: "/admin/reports", icon: FileWarning, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "moderator"] },
+  { name: "Quản lý kiến thức", href: "/admin/knowledge", icon: BookMarked, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "content_editor"] },
+  { name: "Nhật ký Audit", href: "/admin/audit", icon: ScrollText, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
   { name: COPY_VI.nav.tarot, href: "/tarot", icon: Layers, section: COPY_VI.nav.sectionExploreAccount },
   { name: COPY_VI.nav.numerology, href: "/numerology", icon: Compass, section: COPY_VI.nav.sectionExploreAccount },
   { name: COPY_VI.nav.profile, href: "/profile", icon: User, section: COPY_VI.nav.sectionExploreAccount },

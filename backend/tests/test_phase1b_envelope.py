@@ -395,6 +395,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/me/consents"): (True, None),
         ("PUT", "/api/v1/me/consents"): (True, {"analytics": {"accepted": True}}),
         ("PATCH", "/api/v1/me/profile"): (True, {"full_name": "Env Profile", "gender": "prefer_not_say"}),
+        ("POST", "/api/v1/me/profile/avatar"): (True, None),
+        ("GET", "/api/v1/me/profile/avatar/{filename}"): (False, None),
         ("POST", "/api/v1/auth/change-password"): (
             True,
             {
@@ -486,6 +488,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/admin/experts/{expert_id}/evidence"): (True, None),
         ("GET", "/api/v1/admin/me/roles"): (True, None),
         ("GET", "/api/v1/admin/audit-logs"): (True, None),
+        ("GET", "/api/v1/admin/users"): (True, None),
+        ("POST", "/api/v1/admin/users/{user_id}/roles"): (True, {"role": "moderator"}),
+        ("DELETE", "/api/v1/admin/users/{user_id}/roles/{role}"): (True, None),
         ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
         ("GET", "/api/v1/knowledge"): (False, None),
         ("POST", "/api/v1/admin/knowledge/{slug}/publish"): (True, None),
@@ -524,7 +529,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/chat/deep-questions/{session_id}/answer"): (True, {"option_code": "never"}),
         ("GET", "/api/v1/chat/deep-questions/{session_id}/result"): (True, None),
         ("POST", "/api/v1/professionals/me/slots"): (True, {"starts_at": ["2099-01-01T09:00:00Z"]}),
+        ("POST", "/api/v1/professionals/me/slots/recurring"): (True, {"weekdays": [0, 2], "start_hour": 9, "end_hour": 11, "weeks": 1, "status": "open"}),
         ("GET", "/api/v1/professionals/me/slots"): (True, None),
+        ("PATCH", "/api/v1/professionals/me/slots/{slot_id}"): (True, {"status": "blocked"}),
         ("DELETE", "/api/v1/professionals/me/slots/{slot_id}"): (True, None),
         ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/accept"): (True, {"location_text": "P1"}),
         ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/decline"): (True, {"reason": "Ban"}),
@@ -637,6 +644,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{session_id}", "sess-test-id")
             .replace("{memory_id}", "mem-test-id")
             .replace("{slot_id}", "slot-test-id")
+            .replace("{filename}", "nonexistent-avatar.png")
+            .replace("{role}", "moderator")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -665,7 +674,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             if hasattr(rl, "_buckets"):
                 rl._buckets.clear()
             req_headers["X-Client-Platform"] = "ios"
-        if method == "POST" and raw_path == "/api/v1/community/posts/{post_id}/image":
+        if method == "POST" and raw_path in (
+            "/api/v1/community/posts/{post_id}/image",
+            "/api/v1/me/profile/avatar",
+        ):
             res = client.request(
                 method,
                 url,
@@ -691,12 +703,16 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appointments/{appointment_id}",
             "/api/v1/professionals/me/clients",
             "/api/v1/professionals/me/slots",
+            "/api/v1/professionals/me/slots/recurring",
             "/api/v1/professionals/me/slots/{slot_id}",
             "/api/v1/professionals/me/appointments/{appointment_id}/accept",
             "/api/v1/professionals/me/appointments/{appointment_id}/decline",
             "/api/v1/professionals/me/appointments/{appointment_id}/complete",
             "/api/v1/professionals/me/appointments/{appointment_id}/cancel",
             "/api/v1/admin/audit-logs",
+            "/api/v1/admin/users",
+            "/api/v1/admin/users/{user_id}/roles",
+            "/api/v1/admin/users/{user_id}/roles/{role}",
             "/api/v1/admin/experts",
             "/api/v1/admin/experts/{expert_id}/review",
             "/api/v1/admin/experts/{expert_id}/evidence",
@@ -740,6 +756,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
             "/api/v1/auth/sessions/{family_id}",
             "/api/v1/community/posts/{post_id}/hide",
+            "/api/v1/me/profile/avatar/{filename}",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()

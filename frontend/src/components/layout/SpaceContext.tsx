@@ -63,6 +63,13 @@ export function SpaceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status === "loading" || rolesLoaded === false) return;
+    const cookieSpace = readSpaceCookie();
+    if (availableSpaces.includes(cookieSpace)) {
+      if (activeSpace !== cookieSpace) {
+        setActiveSpace(cookieSpace);
+      }
+      return;
+    }
     if (!availableSpaces.includes(activeSpace)) {
       setActiveSpace("user");
       writeSpaceCookie("user");

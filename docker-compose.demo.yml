@@ -34,11 +34,13 @@ services:
       redis:
         condition: service_healthy
     env_file:
-      - .env.demo
+      - path: ./backend/.env
+        required: false
+      - path: ./.env.demo
+        required: true
     environment:
       ENV: development
-      AI_PROVIDER: mock
-      GEMINI_ENABLED: "false"
+      AUTO_SEED_DEMO: ${AUTO_SEED_DEMO:-true}
       DATABASE_URL: postgresql+psycopg://postgres:${DEMO_PG_PASSWORD:?DEMO_PG_PASSWORD is required}@postgres:5432/mind_trace
       REDIS_URL: redis://redis:6379/0
     ports:

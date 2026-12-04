@@ -3,10 +3,10 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel
 from sqlalchemy import func, select, union
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db, require_role
@@ -83,6 +83,126 @@ def list_admin_audit_logs(
         for row in rows
     ]
     return ok(items)
+
+
+class AdminUserRoleGrantRequest(BaseModel):
+    role: Literal["ops_admin", "expert_reviewer", "moderator", "content_editor"]
+
+
+def _mask_admin_email(email: str) -> str:
+    if not email or "@" not in email:
+        return ""
+    local, domain = email.split("@", 1)
+    prefix = local[:2] if len(local) > 2 else (local[:1] or "*")
+    return f"{prefix}***@{domain}"
+
+
+@router.get("/users")
+def list_admin_users(
+    search: Optional[str] = Query(None, max_length=100),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Liệt kê tài khoản kèm quyền quản trị hiện hành (chỉ ops_admin, email được che mờ)."""
+    from app.core.encryption import decrypt_field
+
+    users = (
+        db.query(User)
+        .options(joinedload(User.identity_vault))
+        .order_by(User.created_at.desc())
+        .all()
+    )
+    active_roles = (
+        db.query(UserRole)
+        .filter(UserRole.revoked_at.is_(None))
+        .all()
+    )
+    roles_by_user: dict[str, list[str]] = {}
+    for ur in active_roles:
+        roles_by_user.setdefault(ur.user_id, []).append(ur.role)
+
+    q = (search or "").strip().lower()
+    results = []
+    for u in users:
+        full_name = "Người dùng"
+        email_plain = ""
+        if u.identity_vault:
+            if u.identity_vault.full_name_encrypted:
+                full_name = decrypt_field(u.identity_vault.full_name_encrypted) or "Người dùng"
+            if u.identity_vault.email_encrypted:
+                email_plain = decrypt_field(u.identity_vault.email_encrypted) or ""
+        email_masked = _mask_admin_email(email_plain)
+        if q and q not in full_name.lower() and q not in email_masked.lower() and q not in (u.role or "").lower():
+            continue
+        results.append(
+            {
+                "id": u.id,
+                "full_name": full_name,
+                "email_masked": email_masked,
+                "base_role": u.role,
+                "admin_roles": sorted(roles_by_user.get(u.id, [])),
+                "is_verified": bool(u.is_verified),
+                "created_at": u.created_at.isoformat() if u.created_at else None,
+            }
+        )
+
+    total = len(results)
+    sliced = results[offset : offset + limit]
+    return ok({"items": sliced, "total": total})
+
+
+@router.post("/users/{user_id}/roles", status_code=status.HTTP_201_CREATED)
+def grant_admin_user_role(
+    user_id: str,
+    payload: AdminUserRoleGrantRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cấp vai trò quản trị cho tài khoản mục tiêu (chỉ ops_admin, ghi audit log & gửi thông báo)."""
+    from app.services.role_service import grant_role
+
+    grant_role(db, actor=admin_user.id, user_id=user_id, role=payload.role)
+    create_notification_from_template(db, user_id=user_id, template_key="role_updated")
+    db.commit()
+    active_roles = sorted(
+        row.role
+        for row in db.query(UserRole)
+        .filter(UserRole.user_id == user_id, UserRole.revoked_at.is_(None))
+        .all()
+    )
+    return ok({"user_id": user_id, "admin_roles": active_roles})
+
+
+@router.delete("/users/{user_id}/roles/{role}")
+def revoke_admin_user_role(
+    user_id: str,
+    role: str,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Thu hồi vai trò quản trị (chặn tự thu hồi ops_admin của chính mình)."""
+    from app.services.role_service import revoke_role
+
+    if user_id == admin_user.id and role == "ops_admin":
+        raise AppException(
+            status_code=status.HTTP_409_CONFLICT,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự thu hồi quyền ops_admin của chính bạn.",
+        )
+    revoke_role(db, actor=admin_user.id, user_id=user_id, role=role)
+    create_notification_from_template(db, user_id=user_id, template_key="role_updated")
+    db.commit()
+    active_roles = sorted(
+        row.role
+        for row in db.query(UserRole)
+        .filter(UserRole.user_id == user_id, UserRole.revoked_at.is_(None))
+        .all()
+    )
+    return ok({"user_id": user_id, "admin_roles": active_roles})
 
 
 @router.get("/experts")

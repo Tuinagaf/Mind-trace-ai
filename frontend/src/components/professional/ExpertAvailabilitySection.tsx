@@ -1,0 +1,429 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { CalendarClock, Plus, Trash2, Lock, Unlock } from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { ApiError } from "@/lib/apiClient";
+import {
+  createRecurringExpertSlots,
+  createSingleExpertSlots,
+  deleteExpertSlot,
+  listMyExpertSlots,
+  updateExpertSlotStatus,
+  type ExpertSlotItem,
+} from "@/lib/expertPortalApi";
+
+const WEEKDAY_BTNS = [
+  { value: 0, label: "Thứ 2" },
+  { value: 1, label: "Thứ 3" },
+  { value: 2, label: "Thứ 4" },
+  { value: 3, label: "Thứ 5" },
+  { value: 4, label: "Thứ 6" },
+  { value: 5, label: "Thứ 7" },
+  { value: 6, label: "Chủ nhật" },
+];
+
+export function ExpertAvailabilitySection() {
+  const [slots, setSlots] = useState<ExpertSlotItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Recurring weekly form
+  const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [startHour, setStartHour] = useState(9);
+  const [endHour, setEndHour] = useState(11);
+  const [weeks, setWeeks] = useState(2);
+  const [recurringMode, setRecurringMode] = useState<"open" | "blocked">("open");
+  const [creatingRecurring, setCreatingRecurring] = useState(false);
+
+  // Single slot form
+  const [singleDate, setSingleDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().slice(0, 10);
+  });
+  const [singleTime, setSingleTime] = useState("14:00");
+  const [creatingSingle, setCreatingSingle] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadSlots = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const rows = await listMyExpertSlots();
+      setSlots(rows);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải danh sách khung giờ."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSlots();
+  }, [loadSlots]);
+
+  const toggleWeekday = (day: number) => {
+    setWeekdays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort()
+    );
+  };
+
+  const handleCreateRecurring = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creatingRecurring) return;
+    if (weekdays.length === 0) {
+      setError("Vui lòng chọn ít nhất một thứ trong tuần.");
+      return;
+    }
+    setCreatingRecurring(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const created = await createRecurringExpertSlots({
+        weekdays,
+        start_hour: startHour,
+        end_hour: endHour,
+        weeks,
+        status: recurringMode,
+      });
+      setNotice(
+        `Đã tạo ${created.length} khung giờ cố định (${
+          recurringMode === "open" ? "Lịch rảnh" : "Lịch bận"
+        }).`
+      );
+      await loadSlots();
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể tạo lịch cố định."
+      );
+    } finally {
+      setCreatingRecurring(false);
+    }
+  };
+
+  const handleCreateSingle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creatingSingle) return;
+    setCreatingSingle(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const iso = new Date(`${singleDate}T${singleTime}:00`).toISOString();
+      await createSingleExpertSlots([iso]);
+      setNotice("Đã thêm khung giờ rảnh mới.");
+      await loadSlots();
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể thêm khung giờ lẻ."
+      );
+    } finally {
+      setCreatingSingle(false);
+    }
+  };
+
+  const handleToggleSlot = async (slot: ExpertSlotItem) => {
+    if (busyId || slot.status === "booked") return;
+    setBusyId(slot.id);
+    setError(null);
+    try {
+      const next = slot.status === "blocked" ? "open" : "blocked";
+      const updated = await updateExpertSlotStatus(slot.id, next);
+      setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái slot."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteSlot = async (slotId: string) => {
+    if (busyId) return;
+    setBusyId(slotId);
+    setError(null);
+    try {
+      await deleteExpertSlot(slotId);
+      setSlots((prev) => prev.filter((s) => s.id !== slotId));
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể xóa khung giờ."
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6" data-testid="expert-availability-section">
+      {error && <Alert variant="warning">{error}</Alert>}
+      {notice && <Alert variant="info">{notice}</Alert>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Recurring Weekly Schedule */}
+        <Card className="p-6 space-y-4">
+          <div className="space-y-1 border-b border-border pb-3">
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <CalendarClock className="w-4 h-4 text-primary" />
+              <span>Thiết lập lịch cố định hàng tuần</span>
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Tự động sinh các khung giờ 30 phút (Rảnh hoặc Bận) lặp lại cho 1–4 tuần tới.
+            </p>
+          </div>
+
+          <form onSubmit={handleCreateRecurring} className="space-y-4">
+            <div>
+              <p className="text-xs font-semibold text-ink mb-2">Chọn các thứ:</p>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAY_BTNS.map((d) => {
+                  const selected = weekdays.includes(d.value);
+                  return (
+                    <button
+                      key={d.value}
+                      type="button"
+                      onClick={() => toggleWeekday(d.value)}
+                      className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
+                        selected
+                          ? "bg-primary text-white border-primary"
+                          : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Từ giờ
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={23}
+                  value={startHour}
+                  onChange={(e) => setStartHour(Number(e.target.value))}
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Đến giờ
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={endHour}
+                  onChange={(e) => setEndHour(Number(e.target.value))}
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Số tuần
+                </label>
+                <select
+                  value={weeks}
+                  onChange={(e) => setWeeks(Number(e.target.value))}
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                >
+                  <option value={1}>1 tuần</option>
+                  <option value={2}>2 tuần</option>
+                  <option value={3}>3 tuần</option>
+                  <option value={4}>4 tuần</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setRecurringMode("open")}
+                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border ${
+                  recurringMode === "open"
+                    ? "bg-primary/15 text-primary border-primary/50"
+                    : "bg-surface-muted text-ink-muted border-border"
+                }`}
+              >
+                Mở lịch rảnh (cho khách đặt)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecurringMode("blocked")}
+                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border ${
+                  recurringMode === "blocked"
+                    ? "bg-accent/15 text-accent border-accent/50"
+                    : "bg-surface-muted text-ink-muted border-border"
+                }`}
+              >
+                Đánh dấu lịch bận cố định
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingRecurring}
+              className="min-h-[42px] w-full rounded-xl bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+            >
+              {creatingRecurring ? "Đang tạo khung giờ..." : "Áp dụng lịch cố định"}
+            </button>
+          </form>
+        </Card>
+
+        {/* Single Slot Picker */}
+        <Card className="p-6 space-y-4">
+          <div className="space-y-1 border-b border-border pb-3">
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <Plus className="w-4 h-4 text-primary" />
+              <span>Thêm khung giờ rảnh lẻ (30 phút)</span>
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Mở thêm một khung giờ cụ thể ngoài lịch cố định hàng tuần.
+            </p>
+          </div>
+
+          <form onSubmit={handleCreateSingle} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Ngày
+                </label>
+                <input
+                  type="date"
+                  value={singleDate}
+                  onChange={(e) => setSingleDate(e.target.value)}
+                  className="w-full min-h-[42px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Giờ bắt đầu (mốc :00 hoặc :30)
+                </label>
+                <select
+                  value={singleTime}
+                  onChange={(e) => setSingleTime(e.target.value)}
+                  className="w-full min-h-[42px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                >
+                  {Array.from({ length: 28 }, (_, idx) => {
+                    const h = 7 + Math.floor(idx / 2);
+                    const m = idx % 2 === 0 ? "00" : "30";
+                    const val = `${String(h).padStart(2, "0")}:${m}`;
+                    return (
+                      <option key={val} value={val}>
+                        {val}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={creatingSingle}
+              className="min-h-[42px] w-full rounded-xl bg-surface-muted text-primary border border-primary hover:bg-primary hover:text-white text-xs font-semibold disabled:opacity-60 transition-colors motion-reduce:transition-none"
+            >
+              {creatingSingle ? "Đang thêm..." : "Thêm khung giờ rảnh"}
+            </button>
+          </form>
+        </Card>
+      </div>
+
+      {/* Current Slots List */}
+      <Card className="p-6 space-y-4">
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <h3 className="text-sm font-bold text-ink">
+            Danh sách khung giờ đã mở ({slots.length})
+          </h3>
+        </div>
+
+        {loading ? (
+          <LoadingSkeleton lines={4} />
+        ) : slots.length === 0 ? (
+          <EmptyState
+            title="Chưa có khung giờ nào"
+            description="Hãy tạo lịch cố định hàng tuần hoặc thêm khung giờ rảnh lẻ ở trên."
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {slots.map((slot) => {
+              const dt = new Date(slot.starts_at);
+              const label = Number.isNaN(dt.getTime())
+                ? slot.starts_at
+                : dt.toLocaleString("vi-VN", {
+                    weekday: "short",
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+              const isBooked = slot.status === "booked";
+              const isBlocked = slot.status === "blocked";
+              return (
+                <div
+                  key={slot.id}
+                  className="p-3 rounded-xl bg-surface-muted border border-border flex items-center justify-between gap-2"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-xs font-semibold text-ink truncate">{label}</p>
+                    <span
+                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        isBooked
+                          ? "bg-primary text-white"
+                          : isBlocked
+                          ? "bg-surface text-ink-muted border border-border"
+                          : "bg-primary/15 text-primary"
+                      }`}
+                    >
+                      {isBooked ? "Đã đặt" : isBlocked ? "Lịch bận" : "Đang rảnh"}
+                    </span>
+                  </div>
+
+                  {!isBooked && (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={busyId === slot.id}
+                        onClick={() => handleToggleSlot(slot)}
+                        title={isBlocked ? "Mở lại lịch rảnh" : "Đánh dấu bận"}
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-primary hover:border-primary"
+                      >
+                        {isBlocked ? (
+                          <Unlock className="w-3.5 h-3.5" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === slot.id}
+                        onClick={() => handleDeleteSlot(slot.id)}
+                        title="Xóa khung giờ"
+                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-accent hover:border-accent"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

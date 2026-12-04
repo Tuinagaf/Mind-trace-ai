@@ -66,7 +66,52 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Lịch hẹn tư vấn của bạn sẽ bắt đầu trong vòng 1 giờ tới. Hãy chuẩn bị sẵn sàng.",
         "reminder_1h",
     ),
+    "role_updated": (
+        "Cập nhật phân quyền",
+        "Quyền hạn tài khoản của bạn vừa được quản trị viên cập nhật.",
+        "info",
+    ),
+    "expert_application_submitted": (
+        "Hồ sơ chuyên gia mới",
+        "Có hồ sơ đăng ký chuyên gia mới đang chờ thẩm định.",
+        "info",
+    ),
+    "community_report_created": (
+        "Báo cáo cộng đồng mới",
+        "Có báo cáo nội dung cộng đồng mới cần kiểm duyệt.",
+        "warning",
+    ),
+    "consultation_message_received": (
+        "Tin nhắn tư vấn mới",
+        "Bạn vừa nhận được tin nhắn mới trong phòng tư vấn 1-1.",
+        "info",
+    ),
+    "appointment_completed": (
+        "Hoàn tất buổi tư vấn",
+        "Buổi tư vấn đã hoàn tất. Bạn có thể xem lại bản tóm tắt trong mục Lịch hẹn.",
+        "info",
+    ),
 }
+
+
+def notify_users_with_roles(
+    db: Session,
+    *,
+    roles: tuple[str, ...],
+    template_key: str,
+) -> int:
+    """Gửi thông báo mẫu tới toàn bộ quản trị viên đang giữ một trong các vai trò chỉ định."""
+    from app.models.admin_role import UserRole
+
+    user_ids = {
+        row[0]
+        for row in db.query(UserRole.user_id)
+        .filter(UserRole.role.in_(roles), UserRole.revoked_at.is_(None))
+        .all()
+    }
+    for uid in user_ids:
+        create_notification_from_template(db, user_id=uid, template_key=template_key)
+    return len(user_ids)
 
 
 def create_notification_from_template(
