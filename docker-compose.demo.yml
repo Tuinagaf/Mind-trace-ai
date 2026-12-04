@@ -37,8 +37,9 @@ services:
       - .env.demo
     environment:
       ENV: development
-      AI_PROVIDER: mock
-      GEMINI_ENABLED: "false"
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      GEMINI_ENABLED: ${GEMINI_ENABLED:-false}
+      AUTO_SEED_DEMO: ${AUTO_SEED_DEMO:-true}
       DATABASE_URL: postgresql+psycopg://postgres:${DEMO_PG_PASSWORD:?DEMO_PG_PASSWORD is required}@postgres:5432/mind_trace
       REDIS_URL: redis://redis:6379/0
     ports:
