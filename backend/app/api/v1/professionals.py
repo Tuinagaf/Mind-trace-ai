@@ -238,10 +238,16 @@ def get_my_client_detail(
         .all()
     )
     shareable_by_apt = {n.appointment_id: n.summary_shareable for n in notes_rows}
+    private_by_apt = {
+        n.appointment_id: (decrypt_field(n.private_notes) if n.private_notes else None)
+        for n in notes_rows
+    }
+    followup_by_apt = {n.appointment_id: n.follow_up_plan for n in notes_rows}
     completed_sessions = sum(1 for a in apts if a.status == "completed")
 
-    from app.models.companion import SessionInsight
+    from app.models.companion import DailyMood, SessionInsight
     from app.models.models import ScreeningResult
+    from app.models.wellness import EmotionCheckin, WellnessActivityFeedback
 
     screening_rows = (
         db.query(ScreeningResult)
@@ -257,12 +263,70 @@ def get_my_client_detail(
         .limit(5)
         .all()
     )
+    mood_rows = (
+        db.query(DailyMood)
+        .filter(DailyMood.user_id == user_id)
+        .order_by(DailyMood.day.desc())
+        .limit(14)
+        .all()
+    )
+    checkin_rows = (
+        db.query(EmotionCheckin)
+        .filter(EmotionCheckin.user_id == user_id)
+        .order_by(EmotionCheckin.created_at.desc())
+        .limit(14)
+        .all()
+    )
+    feedback_rows = (
+        db.query(WellnessActivityFeedback)
+        .filter(WellnessActivityFeedback.user_id == user_id)
+        .all()
+    )
+
+    avg_mood_7d = (
+        round(sum(float(m.score) for m in mood_rows[:7]) / len(mood_rows[:7]), 2)
+        if mood_rows[:7]
+        else None
+    )
+    energies = [int(c.energy_level) for c in checkin_rows[:14] if c.energy_level is not None]
+    stresses = [int(c.stress_level) for c in checkin_rows[:14] if c.stress_level is not None]
+    completed_act = sum(1 for f in feedback_rows if f.outcome == "completed")
+    skipped_act = sum(1 for f in feedback_rows if f.outcome == "skipped")
+    total_act = completed_act + skipped_act
 
     return ok(
         {
             "display_name": display_name,
             "joined_at": client_user.created_at.isoformat() if client_user.created_at else None,
             "completed_sessions": completed_sessions,
+            "wellness_metrics": {
+                "avg_mood_7d": avg_mood_7d,
+                "avg_energy_7d": round(sum(energies) / len(energies), 2) if energies else None,
+                "avg_stress_7d": round(sum(stresses) / len(stresses), 2) if stresses else None,
+                "completed_activities": completed_act,
+                "skipped_activities": skipped_act,
+                "completion_rate_pct": round((completed_act / total_act) * 100, 1) if total_act else None,
+            },
+            "daily_moods": [
+                {
+                    "day": m.day.isoformat() if m.day else None,
+                    "score": float(m.score),
+                    "label": m.label,
+                    "topics": m.topics if isinstance(m.topics, list) else [],
+                }
+                for m in reversed(mood_rows)
+            ],
+            "recent_checkins": [
+                {
+                    "local_day": c.local_day,
+                    "slot_label": c.slot_label,
+                    "mood_score": c.mood_score,
+                    "energy_level": c.energy_level,
+                    "stress_level": c.stress_level,
+                    "mood_label": c.mood_label,
+                }
+                for c in reversed(checkin_rows)
+            ],
             "shared_screenings": [
                 {
                     "id": s.id,
@@ -295,6 +359,8 @@ def get_my_client_detail(
                     "status": a.status,
                     "format": a.format,
                     "summary_shareable": shareable_by_apt.get(a.id),
+                    "private_notes": private_by_apt.get(a.id),
+                    "follow_up_plan": followup_by_apt.get(a.id),
                 }
                 for a in apts
             ],
@@ -566,11 +632,103 @@ def get_my_professional_appointments(
         .limit(limit)
         .all()
     )
-    return ok([_serialize_appointment_for_pro(a) for a in apts])
+    user_ids = list({a.user_id for a in apts})
+    apt_ids = [a.id for a in apts]
+    users_by_id: dict[str, str] = {}
+    if user_ids:
+        u_rows = (
+            db.query(User)
+            .options(joinedload(User.identity_vault))
+            .filter(User.id.in_(user_ids))
+            .all()
+        )
+        for u in u_rows:
+            name = "Khách hàng"
+            if u.identity_vault and u.identity_vault.full_name_encrypted:
+                name = decrypt_field(u.identity_vault.full_name_encrypted) or "Khách hàng"
+            users_by_id[u.id] = name
+
+    notes_by_apt: dict[str, ExpertAppointmentNote] = {}
+    if apt_ids:
+        n_rows = (
+            db.query(ExpertAppointmentNote)
+            .filter(
+                ExpertAppointmentNote.appointment_id.in_(apt_ids),
+                ExpertAppointmentNote.professional_id == pro.id,
+            )
+            .all()
+        )
+        notes_by_apt = {n.appointment_id: n for n in n_rows}
+
+    out = []
+    for a in apts:
+        item = _serialize_appointment_for_pro(a)
+        note = notes_by_apt.get(a.id)
+        item["client_name"] = users_by_id.get(a.user_id, "Khách hàng")
+        item["summary_shareable"] = note.summary_shareable if note else None
+        item["private_notes"] = (
+            decrypt_field(note.private_notes) if note and note.private_notes else None
+        )
+        item["follow_up_plan"] = note.follow_up_plan if note else None
+        out.append(item)
+    return ok(out)
 
 
 class CreateSlotsRequest(BaseModel):
     starts_at: List[datetime] = Field(..., min_length=1)
+
+
+class CreateRecurringSlotsRequest(BaseModel):
+    weekdays: List[int] = Field(..., min_length=1, max_length=7)
+    start_hour: int = Field(..., ge=0, le=23)
+    end_hour: int = Field(..., ge=1, le=24)
+    weeks: int = Field(2, ge=1, le=4)
+    status: str = Field("open")
+    tz_offset_hours: int = Field(7, ge=-12, le=14)
+
+
+class UpdateSlotStatusRequest(BaseModel):
+    status: str
+
+
+@router.post("/me/slots/recurring", status_code=status.HTTP_201_CREATED)
+def create_my_recurring_slots(
+    payload: CreateRecurringSlotsRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tạo lịch cố định (rảnh hoặc bận) lặp lại hàng tuần cho chuyên gia."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(
+        ExpertSlotService.create_recurring_slots(
+            db,
+            pro,
+            weekdays=payload.weekdays,
+            start_hour=payload.start_hour,
+            end_hour=payload.end_hour,
+            weeks=payload.weeks,
+            slot_status=payload.status,
+            tz_offset_hours=payload.tz_offset_hours,
+        )
+    )
+
+
+@router.patch("/me/slots/{slot_id}")
+def update_my_slot_status(
+    slot_id: str,
+    payload: UpdateSlotStatusRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chuyển trạng thái slot chưa đặt giữa rảnh ('open') và bận ('blocked')."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(
+        ExpertSlotService.update_slot_status(
+            db, pro, slot_id, slot_status=payload.status
+        )
+    )
 
 
 @router.post("/me/slots", status_code=status.HTTP_201_CREATED)

@@ -1,10 +1,11 @@
 """Router quản lý quyền riêng tư và Consent (API_CONTRACT mục 4.1 & 4.2)."""
 
 from datetime import date
+import re
 from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -18,8 +19,29 @@ from app.models.user import UserProfile
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.consents import ConsentsEnvelopeOut, ConsentSettingUpdateIn, ConsentsUpdateIn
 from app.services.consent_service import ConsentService
+from app.services.image_storage import get_image_storage
 
 ALLOWED_GENDERS = frozenset({"male", "female", "non_binary", "other", "prefer_not_say"})
+MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2 MB
+
+
+def _detect_avatar_magic(data: bytes) -> Optional[tuple[str, str]]:
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    return None
+
+
+def _avatar_media_type(filename: str) -> str:
+    low = filename.lower()
+    if low.endswith(".png"):
+        return "image/png"
+    if low.endswith(".webp"):
+        return "image/webp"
+    return "image/jpeg"
 
 
 def _mask_email(email: str) -> str:
@@ -186,6 +208,8 @@ def patch_my_profile(
         raw_url = (payload.avatar_url or "").strip()
         if raw_url == "":
             avatar_clean = None
+        elif raw_url.startswith("/api/v1/me/profile/avatar/") and len(raw_url) <= 500:
+            avatar_clean = raw_url
         else:
             parsed = urlparse(raw_url)
             if parsed.scheme != "https" or not parsed.netloc or len(raw_url) > 500:
@@ -272,3 +296,72 @@ def patch_my_profile(
             "is_verified": bool(current_user.is_verified),
         }
     )
+
+
+@router.post("/profile/avatar")
+async def upload_my_avatar(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tải lên ảnh đại diện cá nhân (JPG/PNG/WEBP, tối đa 2MB, kiểm magic bytes)."""
+    raw = await file.read(MAX_AVATAR_BYTES + 1)
+    if not raw:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tệp ảnh trống.",
+        )
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise AppException(
+            status_code=413,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Ảnh đại diện không được vượt quá 2MB.",
+        )
+    detected = _detect_avatar_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WEBP hợp lệ.",
+        )
+    ext, _media = detected
+    storage = get_image_storage()
+    stored_ref = storage.save(raw, ext=ext)
+    if stored_ref.startswith("https://") or stored_ref.startswith("http://"):
+        avatar_url = stored_ref
+    else:
+        avatar_url = f"/api/v1/me/profile/avatar/{stored_ref}"
+
+    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    if profile is None:
+        profile = UserProfile(user_id=current_user.id)
+        db.add(profile)
+    profile.avatar_url = avatar_url
+    db.commit()
+    db.refresh(profile)
+    return ok({"avatar_url": profile.avatar_url})
+
+
+@router.get("/profile/avatar/{filename:path}")
+def get_uploaded_avatar(filename: str):
+    """Phục vụ tệp ảnh đại diện (cục bộ hoặc Cloudinary ref) — chặn path traversal."""
+    if not filename or ".." in filename or filename.startswith("/") or not re.fullmatch(r"[A-Za-z0-9_.:/-]+", filename):
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy ảnh đại diện.",
+        )
+    storage = get_image_storage()
+    try:
+        data = storage.read(filename)
+    except Exception:
+        data = None
+    if not data:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy ảnh đại diện.",
+        )
+    return Response(content=data, media_type=_avatar_media_type(filename))

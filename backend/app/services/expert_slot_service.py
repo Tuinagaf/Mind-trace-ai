@@ -195,6 +195,122 @@ class ExpertSlotService:
         return [_serialize_slot(s) for s in created]
 
     @staticmethod
+    def create_recurring_slots(
+        db: Session,
+        pro: Professional,
+        *,
+        weekdays: List[int],
+        start_hour: int,
+        end_hour: int,
+        weeks: int = 2,
+        slot_status: str = "open",
+        tz_offset_hours: int = 7,
+    ) -> List[dict]:
+        """Tạo lịch cố định (rảnh hoặc bận) theo các thứ trong tuần trong 1-4 tuần tới (idempotent, bỏ qua mốc trùng)."""
+        if slot_status not in ("open", "blocked"):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Trạng thái slot phải là 'open' hoặc 'blocked'.",
+            )
+        valid_days = sorted({int(d) for d in weekdays if 0 <= int(d) <= 6})
+        if not valid_days:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Vui lòng chọn ít nhất một thứ trong tuần (0=Thứ 2 .. 6=Chủ nhật).",
+            )
+        if not (0 <= start_hour < end_hour <= 24) or weeks < 1 or weeks > 4:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Khoảng giờ (0..24) hoặc số tuần (1..4) không hợp lệ.",
+            )
+
+        now_utc = datetime.now(timezone.utc)
+        tz_delta = timedelta(hours=tz_offset_hours)
+        local_today = (now_utc + tz_delta).date()
+
+        existing_slots = (
+            db.query(ExpertSlot)
+            .filter(ExpertSlot.professional_id == pro.id)
+            .all()
+        )
+        existing_times = {_to_utc(s.starts_at) for s in existing_slots}
+
+        created: List[ExpertSlot] = []
+        total_days = weeks * 7
+        for day_offset in range(total_days):
+            day_date = local_today + timedelta(days=day_offset)
+            if day_date.weekday() not in valid_days:
+                continue
+            for hour in range(start_hour, end_hour):
+                for minute in (0, 30):
+                    local_dt = datetime(
+                        day_date.year, day_date.month, day_date.day, hour, minute, 0, tzinfo=timezone.utc
+                    )
+                    utc_dt = local_dt - tz_delta
+                    if utc_dt <= now_utc or utc_dt in existing_times:
+                        continue
+                    slot = ExpertSlot(
+                        professional_id=pro.id,
+                        starts_at=utc_dt,
+                        duration_minutes=SLOT_DURATION_MINUTES,
+                        status=slot_status,
+                    )
+                    db.add(slot)
+                    existing_times.add(utc_dt)
+                    created.append(slot)
+                    if len(created) >= 200:
+                        break
+                if len(created) >= 200:
+                    break
+            if len(created) >= 200:
+                break
+
+        db.commit()
+        for s in created:
+            db.refresh(s)
+        return [_serialize_slot(s) for s in created]
+
+    @staticmethod
+    def update_slot_status(
+        db: Session,
+        pro: Professional,
+        slot_id: str,
+        *,
+        slot_status: str,
+    ) -> dict:
+        """Chuyển trạng thái khung giờ chưa đặt giữa rảnh ('open') và bận ('blocked')."""
+        if slot_status not in ("open", "blocked"):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Trạng thái slot chỉ chấp nhận 'open' hoặc 'blocked'.",
+            )
+        slot = (
+            db.query(ExpertSlot)
+            .filter(ExpertSlot.id == slot_id, ExpertSlot.professional_id == pro.id)
+            .first()
+        )
+        if not slot:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy khung giờ.",
+            )
+        if slot.status == "booked" or slot.appointment_id is not None:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Không thể đổi trạng thái khung giờ đã có khách đặt.",
+            )
+        slot.status = slot_status
+        db.commit()
+        db.refresh(slot)
+        return _serialize_slot(slot)
+
+    @staticmethod
     def list_my_slots(
         db: Session,
         pro: Professional,
@@ -375,6 +491,9 @@ class ExpertSlotService:
                 message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted.",
             )
         apt.status = "completed"
+        create_notification_from_template(
+            db, user_id=apt.user_id, template_key="appointment_completed"
+        )
         db.commit()
         db.refresh(apt)
         return _serialize_appointment_for_pro(apt)
@@ -787,6 +906,11 @@ class ExpertSlotService:
             content=encrypt_field(text),
         )
         db.add(msg)
+        recipient_id = apt.user_id if sender_role == "professional" else pro.user_id
+        if recipient_id and recipient_id != current_user.id:
+            create_notification_from_template(
+                db, user_id=recipient_id, template_key="consultation_message_received"
+            )
         db.commit()
         db.refresh(msg)
         return {

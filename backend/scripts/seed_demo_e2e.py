@@ -386,6 +386,55 @@ def seed_demo_e2e(db: Session) -> dict:
             )
         )
 
+    # 9. Seed Expert weekly open & blocked slots (for Google Calendar & Availability UI)
+    from app.models.professional import ExpertSlot
+    from app.models.system import Notification
+    from app.services.notification_service import create_notification_from_template
+
+    if db.query(ExpertSlot).filter(ExpertSlot.professional_id == pro.id).count() == 0:
+        base_day = (now + timedelta(hours=7)).date()
+        for day_delta in range(1, 8):
+            d = base_day + timedelta(days=day_delta)
+            for h in (9, 10, 14, 15):
+                utc_start = datetime(d.year, d.month, d.day, h, 0, 0, tzinfo=timezone.utc) - timedelta(hours=7)
+                db.add(
+                    ExpertSlot(
+                        professional_id=pro.id,
+                        starts_at=utc_start,
+                        duration_minutes=30,
+                        status="blocked" if (day_delta == 2 and h == 15) else "open",
+                    )
+                )
+
+    # 10. Seed unread notifications for User, Expert, and Admin so NotificationBell works across all 3 spaces
+    if db.query(Notification).filter(Notification.user_id == demo_user.id).count() == 0:
+        create_notification_from_template(db, user_id=demo_user.id, template_key="appointment_accepted")
+        create_notification_from_template(db, user_id=demo_user.id, template_key="appointment_reminder_24h")
+    if db.query(Notification).filter(Notification.user_id == demo_expert_user.id).count() == 0:
+        create_notification_from_template(db, user_id=demo_expert_user.id, template_key="appointment_requested")
+        create_notification_from_template(db, user_id=demo_expert_user.id, template_key="consultation_message_received")
+    if db.query(Notification).filter(Notification.user_id == demo_admin.id).count() == 0:
+        create_notification_from_template(db, user_id=demo_admin.id, template_key="expert_application_submitted")
+        create_notification_from_template(db, user_id=demo_admin.id, template_key="community_report_created")
+
+    # 11. Seed 7-day ActivityEvent traffic for Admin DAU/WAU/MAU chart
+    from app.models.admin_role import ActivityEvent
+    import hashlib
+
+    if db.query(ActivityEvent).count() == 0:
+        for idx, uid in enumerate((demo_user.id, demo_expert_user.id, demo_admin.id)):
+            uid_hash = hashlib.sha256(f"demo-act-{uid}".encode("utf-8")).hexdigest()[:64]
+            for d_off in range(7):
+                day_obj = (now + timedelta(hours=7)).date() - timedelta(days=d_off)
+                if (d_off + idx) % 2 == 0 or d_off == 0:
+                    db.add(
+                        ActivityEvent(
+                            user_id_hash=uid_hash,
+                            kind="app_open",
+                            day=day_obj,
+                        )
+                    )
+
     db.commit()
     return {
         "user_id": demo_user.id,
