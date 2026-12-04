@@ -12,12 +12,14 @@ import {
   KeyRound,
   Calendar,
   Image as ImageIcon,
+  Upload,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { Alert } from "@/components/ui/Alert";
 import { ProfileSessionsSection } from "@/components/profile/ProfileSessionsSection";
 import { ProfileCommunityActivitySection } from "@/components/profile/ProfileCommunityActivitySection";
 import { ApiError } from "@/lib/apiClient";
+import { uploadMyAvatar } from "@/lib/accountActivityApi";
 import {
   changePassword,
   patchMyProfile,
@@ -37,6 +39,7 @@ export default function ProfilePage() {
   const [gender, setGender] = useState<"" | AllowedGender>("");
   const [bio, setBio] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -53,6 +56,33 @@ export default function ProfilePage() {
   }, [user?.fullName, user?.avatarUrl]);
 
   const email = user?.email || "";
+
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || uploadingAvatar) return;
+    setUploadingAvatar(true);
+    setProfileError(null);
+    setProfileSuccess(null);
+    try {
+      const res = await uploadMyAvatar(file);
+      if (res?.avatar_url) {
+        setAvatarUrl(res.avatar_url);
+        if (typeof updateUserProfile === "function") {
+          updateUserProfile({ avatarUrl: res.avatar_url });
+        }
+        setProfileSuccess("Đã tải lên ảnh đại diện thành công!");
+      }
+    } catch (err) {
+      setProfileError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể tải lên ảnh đại diện (chỉ hỗ trợ JPG/PNG/WEBP tối đa 2MB)."
+      );
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,13 +185,24 @@ export default function ProfilePage() {
           </div>
           <div>
             <h2 className="text-base font-bold text-ink">{fullName}</h2>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary/20 text-primary border border-primary/40">
                 Vai trò: {user?.role || "USER"}
               </span>
               <span className="text-[11px] text-primary flex items-center gap-1">
                 <CheckCircle className="w-3.5 h-3.5" /> Đã xác thực
               </span>
+              <label className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold bg-surface-muted text-primary border border-primary/40 hover:bg-primary hover:text-white cursor-pointer transition-colors motion-reduce:transition-none">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingAvatar ? "Đang tải ảnh..." : "Tải ảnh đại diện"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadAvatar}
+                  disabled={uploadingAvatar}
+                  className="sr-only"
+                />
+              </label>
             </div>
           </div>
         </div>
@@ -266,7 +307,7 @@ export default function ProfilePage() {
               <ImageIcon className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 id="profile-avatar-url"
-                type="url"
+                type="text"
                 value={avatarUrl}
                 onChange={(e) => setAvatarUrl(e.target.value)}
                 placeholder={p.avatarUrlPlaceholder}

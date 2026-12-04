@@ -86,3 +86,11 @@ export async function toggleMyPostVisibility(
     { is_hidden: isHidden }
   );
 }
+
+export async function uploadMyAvatar(
+  file: File
+): Promise<{ avatar_url: string }> {
+  const form = new FormData();
+  form.append("file", file);
+  return apiClient.post<{ avatar_url: string }>("/me/profile/avatar", form);
+}

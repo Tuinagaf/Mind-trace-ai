@@ -664,7 +664,11 @@ def get_my_professional_appointments(
     for a in apts:
         item = _serialize_appointment_for_pro(a)
         note = notes_by_apt.get(a.id)
-        item["client_name"] = users_by_id.get(a.user_id, "Khách hàng")
+        item["client_name"] = (
+            users_by_id.get(a.user_id, "Khách hàng")
+            if bool(a.agreed_share)
+            else "Khách hàng"
+        )
         item["summary_shareable"] = note.summary_shareable if note else None
         item["private_notes"] = (
             decrypt_field(note.private_notes) if note and note.private_notes else None

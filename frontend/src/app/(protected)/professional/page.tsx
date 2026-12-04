@@ -1,8 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { CalendarClock, BarChart3, MessageSquare } from "lucide-react";
 import { ExpertApplicationSection } from "@/components/professional/ExpertApplicationSection";
+import {
+  ExpertGoogleCalendarSection,
+  type CalendarAppointmentItem,
+} from "@/components/professional/ExpertGoogleCalendarSection";
 import { ExpertScheduleSection } from "@/components/professional/ExpertScheduleSection";
+import { listMyExpertSlots, type ExpertSlotItem } from "@/lib/expertPortalApi";
 import { Alert } from "@/components/ui/Alert";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
@@ -50,7 +57,8 @@ export default function ProfessionalPortalPage() {
   const [appError, setAppError] = useState<string | null>(null);
 
   const [profile, setProfile] = useState<ProProfile | null>(null);
-  const [appointments, setAppointments] = useState<ProAppointmentItem[]>([]);
+  const [appointments, setAppointments] = useState<CalendarAppointmentItem[]>([]);
+  const [slots, setSlots] = useState<ExpertSlotItem[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -95,17 +103,19 @@ export default function ProfessionalPortalPage() {
       setPortalLoading(true);
       setPortalError(null);
       try {
-        const [pRes, aRes, cRes] = await Promise.all([
+        const [pRes, aRes, cRes, sRes] = await Promise.all([
           apiClient.get<ProProfile | { data: ProProfile }>("/api/v1/professionals/me/profile"),
           listProfessionalAppointments(0, PRO_APPOINTMENTS_PAGE_SIZE),
           listProfessionalClients(0, LIST_PAGE_SIZE),
+          listMyExpertSlots().catch(() => [] as ExpertSlotItem[]),
         ]);
         if (!active) return;
         setProfile(unwrapData(pRes) ?? null);
-        setAppointments(aRes);
+        setAppointments(aRes as CalendarAppointmentItem[]);
         setHasMore(aRes.length >= PRO_APPOINTMENTS_PAGE_SIZE);
         setClients(cRes);
         setHasMoreClients(cRes.length >= LIST_PAGE_SIZE);
+        setSlots(Array.isArray(sRes) ? sRes : []);
       } catch {
         if (active) setPortalError(COPY_VI.professional.loadError);
       } finally {
@@ -228,12 +238,46 @@ export default function ProfessionalPortalPage() {
 
           {profile && (
             <Card className="space-y-2 p-4">
-              <h2 className="text-lg font-semibold text-ink">{COPY_VI.professional.profileTitle}</h2>
-              <p className="font-medium text-ink">{profile.full_name}</p>
-              <p className="text-sm text-ink-muted">{profile.title}</p>
-              <p className="text-sm text-ink-muted">{profile.bio}</p>
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold text-ink">{COPY_VI.professional.profileTitle}</h2>
+                  <p className="font-medium text-ink">{profile.full_name}</p>
+                  <p className="text-sm text-ink-muted">{profile.title}</p>
+                  <p className="text-sm text-ink-muted">{profile.bio}</p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Link
+                    href="/professional/availability"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center gap-1.5"
+                  >
+                    <CalendarClock className="w-3.5 h-3.5 text-primary" />
+                    <span>Lịch rảnh / Cố định</span>
+                  </Link>
+                  <Link
+                    href="/professional/clients"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center gap-1.5"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5 text-primary" />
+                    <span>Phân tích khách hàng</span>
+                  </Link>
+                  <Link
+                    href="/professional/messages"
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-90 inline-flex items-center gap-1.5"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Tin nhắn khách hàng</span>
+                  </Link>
+                </div>
+              </div>
             </Card>
           )}
+
+          <ExpertGoogleCalendarSection
+            appointments={appointments}
+            slots={slots}
+            onSlotsChanged={setSlots}
+            onAppointmentUpdated={handleAppointmentUpdated}
+          />
 
           <ExpertScheduleSection
             appointments={appointments}

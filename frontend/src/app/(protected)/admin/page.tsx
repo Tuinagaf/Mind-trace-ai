@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { AdminAppealsSection } from "@/components/admin/AdminAppealsSection";
 import { AdminAuditLogsSection } from "@/components/admin/AdminAuditLogsSection";
 import { AdminExpertReviewSection } from "@/components/admin/AdminExpertReviewSection";
 import { AdminKnowledgeSection } from "@/components/admin/AdminKnowledgeSection";
@@ -113,11 +112,9 @@ export default function AdminPage() {
       {activeTab === "all" && (
         <>
           {isOpsAdmin && <AdminOverviewSection />}
-          {isOpsAdmin && <AdminAppealsSection />}
-          {(isOpsAdmin || isExpertReviewer) && <AdminExpertReviewSection />}
-          {(isOpsAdmin || isModerator) && <AdminReportsSection />}
-          {(isOpsAdmin || isContentEditor) && <AdminKnowledgeSection />}
-          {isOpsAdmin && <AdminAuditLogsSection />}
+          {!isOpsAdmin && isExpertReviewer && <AdminExpertReviewSection />}
+          {!isOpsAdmin && isModerator && <AdminReportsSection />}
+          {!isOpsAdmin && isContentEditor && <AdminKnowledgeSection />}
         </>
       )}
 
