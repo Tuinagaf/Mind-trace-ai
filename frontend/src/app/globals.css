@@ -209,3 +209,127 @@
   }
 }
 
+
+@keyframes heroLogoFloat3D {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(2.5deg) rotateY(-3deg);
+  }
+  50% {
+    transform: translate3d(0, calc(var(--hero-float-distance) * -1), 0) rotateX(-2deg) rotateY(3deg);
+  }
+}
+
+@keyframes heroPlatformShadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.34;
+  }
+  50% {
+    transform: scale(0.86);
+    opacity: 0.2;
+  }
+}
+
+@keyframes heroOrbitSpin {
+  0% {
+    transform: rotateX(72deg) rotateY(-12deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(72deg) rotateY(-12deg) rotateZ(360deg);
+  }
+}
+
+@keyframes heroOrbitSpinReverse {
+  0% {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(0deg);
+  }
+}
+
+@keyframes heroAmbientPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+@keyframes heroSparkleFade {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.12);
+  }
+}
+
+.hero-logo-float {
+  animation: heroLogoFloat3D var(--hero-float-duration) ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-platform-shadow {
+  animation: heroPlatformShadow var(--hero-float-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-orbit-primary {
+  animation: heroOrbitSpin var(--hero-orbit-duration) linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-secondary {
+  animation: heroOrbitSpinReverse var(--hero-orbit-slow-duration) linear infinite;
+  will-change: transform;
+}
+
+.hero-ambient-glow {
+  animation: heroAmbientPulse var(--hero-glow-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-sparkle {
+  animation: heroSparkleFade var(--hero-sparkle-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-anim-paused .hero-logo-float,
+.hero-anim-paused .hero-platform-shadow,
+.hero-anim-paused .hero-orbit-primary,
+.hero-anim-paused .hero-orbit-secondary,
+.hero-anim-paused .hero-ambient-glow,
+.hero-anim-paused .hero-sparkle {
+  animation-play-state: paused;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo-float,
+  .hero-platform-shadow,
+  .hero-orbit-primary,
+  .hero-orbit-secondary,
+  .hero-ambient-glow,
+  .hero-sparkle {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
