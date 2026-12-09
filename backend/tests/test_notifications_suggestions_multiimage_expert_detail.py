@@ -72,16 +72,36 @@ def test_notification_routing_metadata_and_realtime_sse_event():
 
 def test_friend_suggestions_returns_rich_profiles():
     uid1, h1 = _make_user("sugg_me", full_name="Minh Anh")
-    uid2, _ = _make_user("sugg_peer", full_name="Bảo Ngọc")
+    uid2, h2 = _make_user("sugg_peer", full_name="Bảo Ngọc")
+    uid3, h3 = _make_user("sugg_mutual", full_name="Thanh Tú")
 
-    r = client.get("/api/v1/social/users/suggestions", headers=h1)
+    # Create a mutual friend edge (uid1 <-> uid3 and uid2 <-> uid3) so uid2 ranks top even in large DBs
+    r1 = client.post("/api/v1/social/friends/request", headers=h1, json={"receiver_id": uid3})
+    assert r1.status_code == 201
+    p1 = client.patch(
+        f"/api/v1/social/friends/requests/{r1.json()['data']['id']}",
+        headers=h3,
+        json={"action": "accept"},
+    )
+    assert p1.status_code == 200
+    r2 = client.post("/api/v1/social/friends/request", headers=h2, json={"receiver_id": uid3})
+    assert r2.status_code == 201
+    p2 = client.patch(
+        f"/api/v1/social/friends/requests/{r2.json()['data']['id']}",
+        headers=h3,
+        json={"action": "accept"},
+    )
+    assert p2.status_code == 200
+
+    r = client.get("/api/v1/social/users/suggestions?limit=20", headers=h1)
     assert r.status_code == 200
     items = r.json()["data"]
     assert isinstance(items, list)
     peer = next((u for u in items if u["id"] == uid2), None)
     assert peer is not None
     assert peer["display_name"] == "Bảo Ngọc"
-    assert peer["suggestion_reason"]
+    assert peer["mutual_friends_count"] >= 1
+    assert "bạn chung" in peer["suggestion_reason"]
     assert "email" not in peer
 
 

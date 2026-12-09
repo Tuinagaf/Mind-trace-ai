@@ -91,7 +91,8 @@ def get_friend_suggestions(
         db.query(User)
         .options(joinedload(User.identity_vault), joinedload(User.profile))
         .filter(User.id != current_user.id, User.is_active.is_(True))
-        .limit(120)
+        .order_by(User.created_at.desc())
+        .limit(200)
         .all()
     )
     all_reqs = (
@@ -200,7 +201,8 @@ def search_social_users(
         db.query(User)
         .options(joinedload(User.identity_vault), joinedload(User.profile))
         .filter(User.id != current_user.id, User.is_active.is_(True))
-        .limit(100)
+        .order_by(User.created_at.desc())
+        .limit(200)
         .all()
     )
     reqs = (
