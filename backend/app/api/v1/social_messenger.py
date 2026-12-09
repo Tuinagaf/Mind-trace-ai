@@ -15,6 +15,7 @@ from app.core.responses import ok
 from app.models.social_vip import DirectMessage, FriendRequest
 from app.models.user import User
 from app.services.notification_service import create_notification_from_template
+from app.services.realtime_chat import realtime_chat_hub
 
 router = APIRouter(prefix="/social", tags=["Social Messenger"])
 
@@ -161,6 +162,11 @@ def send_friend_request(
     create_notification_from_template(db, user_id=target.id, template_key="system_update")
     db.commit()
     db.refresh(req)
+    realtime_chat_hub.publish_to_users(
+        [current_user.id, target.id],
+        "social_friend_update",
+        {"request_id": req.id, "status": req.status, "sender_id": current_user.id, "receiver_id": target.id},
+    )
     return ok({"id": req.id, "status": req.status})
 
 
@@ -240,6 +246,11 @@ def respond_friend_request(
         create_notification_from_template(db, user_id=req.sender_id, template_key="system_update")
     db.commit()
     db.refresh(req)
+    realtime_chat_hub.publish_to_users(
+        [req.sender_id, req.receiver_id],
+        "social_friend_update",
+        {"request_id": req.id, "status": req.status, "sender_id": req.sender_id, "receiver_id": req.receiver_id},
+    )
     return ok({"id": req.id, "status": req.status})
 
 
@@ -380,13 +391,21 @@ def send_direct_message(
     create_notification_from_template(db, user_id=friend_user_id, template_key="system_update")
     db.commit()
     db.refresh(msg)
+    event_data = {
+        "id": msg.id,
+        "sender_id": msg.sender_id,
+        "receiver_id": msg.receiver_id,
+        "content": text,
+        "created_at": msg.created_at.isoformat() if msg.created_at else None,
+    }
+    realtime_chat_hub.publish_to_users(
+        [msg.sender_id, msg.receiver_id],
+        "social_message",
+        event_data,
+    )
     return ok(
         {
-            "id": msg.id,
-            "sender_id": msg.sender_id,
-            "receiver_id": msg.receiver_id,
-            "content": text,
+            **event_data,
             "is_mine": True,
-            "created_at": msg.created_at.isoformat() if msg.created_at else None,
         }
     )

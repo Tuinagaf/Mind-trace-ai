@@ -173,10 +173,10 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
   };
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-sm font-bold text-ink">{c.sectionTitle}</h2>
-        <p className="text-xs text-ink-muted mt-0.5">{c.sectionSubtitle}</p>
+    <section className="space-y-5">
+      <div className="space-y-1">
+        <h2 className="text-base font-bold text-ink">{c.sectionTitle}</h2>
+        <p className="text-sm text-ink-muted leading-relaxed">{c.sectionSubtitle}</p>
       </div>
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
@@ -185,17 +185,19 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
       {!activeScale && !quickResult && !dassResult && !dassFullResult && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {phq4Scale && (
-            <Card className="p-6 flex flex-col justify-between gap-4 border-primary/30">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
+            <Card className="p-6 flex flex-col justify-between gap-5 border-primary/25">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>{phq4Scale.code}</span>
                   </span>
-                  <span className="text-xs text-ink-muted">{c.tier1Badge}</span>
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    {c.tier1Badge}
+                  </span>
                 </div>
-                <h3 className="text-base font-bold text-ink">{phq4Scale.title}</h3>
-                <p className="text-xs text-ink-muted leading-relaxed">{phq4Scale.description}</p>
+                <h3 className="text-base font-bold text-ink leading-snug">{phq4Scale.title}</h3>
+                <p className="text-sm text-ink-muted leading-relaxed">{phq4Scale.description}</p>
               </div>
               <Button
                 type="button"
@@ -204,23 +206,25 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
                 className="w-full min-h-[44px] flex items-center justify-center gap-2 motion-reduce:transition-none"
               >
                 <span>{c.startPhq4Btn}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </Button>
             </Card>
           )}
 
           {dassScale && (
-            <Card className="p-6 flex flex-col justify-between gap-4">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-surface-muted text-primary border border-border inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5" />
+            <Card className="p-6 flex flex-col justify-between gap-5 border-primary/25">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <Activity className="w-3.5 h-3.5 shrink-0" />
                     <span>{dassScale.code}</span>
                   </span>
-                  <span className="text-xs text-ink-muted">{c.dassBadge}</span>
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    {c.dassBadge}
+                  </span>
                 </div>
-                <h3 className="text-base font-bold text-ink">{dassScale.title}</h3>
-                <p className="text-xs text-ink-muted leading-relaxed">{dassScale.description}</p>
+                <h3 className="text-base font-bold text-ink leading-snug">{dassScale.title}</h3>
+                <p className="text-sm text-ink-muted leading-relaxed">{dassScale.description}</p>
               </div>
               <Button
                 type="button"
@@ -229,23 +233,27 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
                 className="w-full min-h-[44px] flex items-center justify-center gap-2 motion-reduce:transition-none"
               >
                 <span>{c.startDassBtn}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </Button>
             </Card>
           )}
 
           {dassFullScale && (
-            <Card className="p-6 flex flex-col justify-between gap-4 border-primary/30">
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5">
-                    <Activity className="w-3.5 h-3.5" />
+            <Card className="p-6 flex flex-col justify-between gap-5 border-primary/25">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                    <Activity className="w-3.5 h-3.5 shrink-0" />
                     <span>{dassFullScale.code}</span>
                   </span>
-                  <span className="text-xs text-ink-muted">{c.dassFullBadge}</span>
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    {c.dassFullBadge}
+                  </span>
                 </div>
-                <h3 className="text-base font-bold text-ink">{dassFullScale.title}</h3>
-                <p className="text-xs text-ink-muted leading-relaxed">{dassFullScale.description}</p>
+                <h3 className="text-base font-bold text-ink leading-snug">{dassFullScale.title}</h3>
+                <p className="text-sm text-ink-muted leading-relaxed">
+                  {dassFullScale.description}
+                </p>
               </div>
               <Button
                 type="button"
@@ -254,7 +262,7 @@ export function ScreeningV2Section({ onStartTier2 }: ScreeningV2SectionProps) {
                 className="w-full min-h-[44px] flex items-center justify-center gap-2 motion-reduce:transition-none"
               >
                 <span>{c.startDassFullBtn}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </Button>
             </Card>
           )}

@@ -913,14 +913,23 @@ class ExpertSlotService:
             )
         db.commit()
         db.refresh(msg)
-        return {
+        payload = {
             "id": msg.id,
             "appointment_id": msg.appointment_id,
+            "room_id": msg.appointment_id,
             "sender_role": msg.sender_role,
             "sender_display_name": pro.title if msg.sender_role == "professional" else "Người dùng",
             "content": text,
             "created_at": _to_utc(msg.created_at).isoformat() if msg.created_at else None,
         }
+        from app.services.realtime_chat import realtime_chat_hub
+
+        realtime_chat_hub.publish_to_users(
+            [apt.user_id, pro.user_id],
+            "consultation_message",
+            payload,
+        )
+        return payload
 
     @staticmethod
     def list_messages(
@@ -931,11 +940,11 @@ class ExpertSlotService:
         apt, pro, _sender_role = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
-        if apt.status not in ACTIVE_MESSAGE_STATUSES:
+        if apt.status not in (ACTIVE_MESSAGE_STATUSES | {"completed"}):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Chỉ có thể xem tin nhắn khi lịch hẹn đang ở trạng thái requested hoặc accepted.",
+                message="Chỉ có thể xem tin nhắn khi lịch hẹn đang ở trạng thái requested, accepted hoặc đã hoàn tất.",
             )
         rows = (
             db.query(ExpertAppointmentMessage)

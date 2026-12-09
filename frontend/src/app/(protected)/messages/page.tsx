@@ -18,6 +18,8 @@ import {
   Lock,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
+import { useAuth } from "@/features/auth/AuthContext";
+import { useRealtimeChat } from "@/hooks/useRealtimeChat";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { cn, formatDateVi } from "@/lib/utils";
 
@@ -59,6 +61,7 @@ const ICEBREAKERS = [
 ];
 
 export default function SocialMessagesPage() {
+  const { user } = useAuth();
   const [leftTab, setLeftTab] = useState<"chats" | "requests" | "discover">("chats");
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [incoming, setIncoming] = useState<FriendReqItem[]>([]);
@@ -78,6 +81,8 @@ export default function SocialMessagesPage() {
   const [confirmUnfriend, setConfirmUnfriend] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
+  const selectedFriendIdRef = useRef<string | null>(null);
+  selectedFriendIdRef.current = selectedFriend?.user_id ?? null;
 
   const loadSocial = useCallback(async () => {
     try {
@@ -104,19 +109,62 @@ export default function SocialMessagesPage() {
     void loadSocial();
   }, [loadSocial]);
 
-  const loadMessages = useCallback(async (friendId: string) => {
-    setLoadingMsgs(true);
+  const loadMessages = useCallback(async (friendId: string, silent = false) => {
+    if (!silent) setLoadingMsgs(true);
     try {
       const rows = await apiClient.get<DmItem[]>(
         `/api/v1/social/messages/${encodeURIComponent(friendId)}`
       );
       setMessages(Array.isArray(rows) ? rows : []);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Không thể tải tin nhắn.");
+      if (!silent) {
+        setError(err instanceof ApiError ? err.message : "Không thể tải tin nhắn.");
+      }
     } finally {
-      setLoadingMsgs(false);
+      if (!silent) setLoadingMsgs(false);
     }
   }, []);
+
+  const { isConnected: isRealtimeConnected } = useRealtimeChat({
+    enabled: Boolean(user?.id),
+    onSocialMessage: (ev) => {
+      const isMine = user?.id ? ev.sender_id === user.id : false;
+      const peerId = isMine ? ev.receiver_id : ev.sender_id;
+
+      if (selectedFriendIdRef.current === peerId) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === ev.id)) return prev;
+          return [
+            ...prev,
+            {
+              id: ev.id,
+              sender_id: ev.sender_id,
+              content: ev.content,
+              is_mine: isMine,
+              created_at: ev.created_at,
+            },
+          ];
+        });
+      }
+
+      setFriends((prev) => {
+        const idx = prev.findIndex((f) => f.user_id === peerId);
+        if (idx === -1) {
+          void loadSocial();
+          return prev;
+        }
+        const updated: FriendItem = {
+          ...prev[idx],
+          last_message: ev.content,
+          last_message_at: ev.created_at,
+        };
+        return [updated, ...prev.filter((_, i) => i !== idx)];
+      });
+    },
+    onSocialFriendUpdate: () => {
+      void loadSocial();
+    },
+  });
 
   useEffect(() => {
     setConfirmUnfriend(false);
@@ -125,10 +173,21 @@ export default function SocialMessagesPage() {
     } else {
       setMessages([]);
     }
-  }, [selectedFriend, loadMessages]);
+  }, [selectedFriend?.user_id, loadMessages]);
+
+  // Fallback silent sync only when SSE is momentarily disconnected
+  useEffect(() => {
+    if (isRealtimeConnected || !selectedFriend) return;
+    const friendId = selectedFriend.user_id;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void loadMessages(friendId, true);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isRealtimeConnected, selectedFriend?.user_id, loadMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages.length]);
 
   const filteredFriends = useMemo(() => {
@@ -204,7 +263,7 @@ export default function SocialMessagesPage() {
         `/api/v1/social/messages/${encodeURIComponent(selectedFriend.user_id)}`,
         { content: text.trim() }
       );
-      setMessages((prev) => [...prev, msg]);
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       setDraft("");
       setFriends((prev) =>
         prev.map((f) =>
@@ -239,14 +298,32 @@ export default function SocialMessagesPage() {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void loadSocial()}
-          className="min-h-[42px] px-4 py-2 rounded-full border border-border bg-[var(--card)] hover:border-primary text-xs font-semibold text-ink inline-flex items-center gap-2 self-start sm:self-auto transition-colors"
-        >
-          <RefreshCw className="w-3.5 h-3.5 text-primary" />
-          <span>Làm mới</span>
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border",
+              isRealtimeConnected
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                : "bg-[var(--surface-secondary)] text-ink-muted border-border"
+            )}
+          >
+            <span
+              className={cn(
+                "w-2 h-2 rounded-full",
+                isRealtimeConnected ? "bg-emerald-500 animate-pulse" : "bg-ink-muted/50"
+              )}
+            />
+            <span>{isRealtimeConnected ? "Trực tiếp" : "Đang kết nối..."}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadSocial()}
+            className="min-h-[42px] px-4 py-2 rounded-full border border-border bg-[var(--card)] hover:border-primary text-xs font-semibold text-ink inline-flex items-center gap-2 transition-colors"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-primary" />
+            <span>Làm mới</span>
+          </button>
+        </div>
       </header>
 
       {error && <Alert variant="warning">{error}</Alert>}

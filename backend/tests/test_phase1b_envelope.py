@@ -613,6 +613,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/consultation-chat/rooms"): (True, None),
         ("GET", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, None),
         ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, {"content": "Xin chào chuyên gia"}),
+        ("GET", "/api/v1/realtime/chat/stream"): (True, None),
         ("GET", "/api/v1/admin/knowledge"): (True, None),
         (
             "POST",
@@ -683,6 +684,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
+        elif raw_path == "/api/v1/realtime/chat/stream":
+            url = f"{url}?once=true"
         elif method == "DELETE" and raw_path == "/api/v1/chat/memory":
             url = f"{url}?confirm=true"
         req_headers = dict(headers) if need_auth else {}
@@ -814,7 +817,14 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             assert "success" in body, f"{method} {url} missing success"
         else:
             assert 200 <= res.status_code < 300, f"{method} {url} failed with {res.status_code}: {res.text}"
-            if res.status_code == 204 or (method == "GET" and raw_path == "/api/v1/community/posts/{post_id}/image"):
+            if res.status_code == 204 or (
+                method == "GET"
+                and raw_path in ("/api/v1/community/posts/{post_id}/image", "/api/v1/realtime/chat/stream")
+            ):
+                if raw_path == "/api/v1/realtime/chat/stream":
+                    assert "text/event-stream" in res.headers.get("content-type", "")
+                    err_res = client.request(method, url, json=payload)
+                    assert err_res.status_code == 401
                 continue
             body = res.json()
             assert body["success"] is True, f"{method} {url} missing success=true"
