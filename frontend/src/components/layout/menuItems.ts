@@ -58,12 +58,13 @@ export interface MenuItem {
 }
 
 export const SIDEBAR_SECTIONS = {
-  overview: COPY_VI.nav.sectionOverview,
-  mentalHealth: COPY_VI.nav.sectionMentalHealth,
-  community: "Kết nối cộng đồng",
-  tarotAndConsult: "Tarot & Tư vấn 1-1",
-  account: "Tài khoản",
+  today: "Hôm nay",
+  insights: "Đánh giá & Theo dõi",
+  careAndSupport: "Chuyên gia & Hỗ trợ",
+  community: "Cộng đồng & Kết nối",
+  exploreAndAccount: "Khám phá & Tài khoản",
   expertWorkspace: COPY_VI.nav.sectionCommunityExperts,
+  adminWorkspace: COPY_VI.nav.sectionOverview,
 } as const;
 
 const ADMIN_ROLE_SET = new Set([
@@ -140,67 +141,91 @@ export function getMenuItemsForSpace(
 }
 
 export const MENU_ITEMS: MenuItem[] = [
-  // TỔNG QUAN
+  // 1. HÔM NAY (Nhịp chăm sóc hằng ngày)
   {
     name: COPY_VI.nav.dashboard,
     href: "/dashboard",
     icon: LayoutDashboard,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.today,
   },
   {
     name: COPY_VI.nav.companion,
     href: "/companion",
     icon: BotMessageSquare,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.today,
     badge: "AI",
-    badgeTone: "primary",
-  },
-
-  // SỨC KHỎE TÂM TRÍ
-  {
-    name: COPY_VI.nav.screening,
-    href: "/screening",
-    icon: ClipboardList,
-    section: SIDEBAR_SECTIONS.mentalHealth,
-    badge: "DASS-21",
     badgeTone: "primary",
   },
   {
     name: COPY_VI.nav.wellnessPlan,
     href: "/wellness-plan",
     icon: HeartHandshake,
-    section: SIDEBAR_SECTIONS.mentalHealth,
+    section: SIDEBAR_SECTIONS.today,
     badge: COPY_VI.nav.wellnessBadge,
     badgeTone: "mint",
-  },
-  {
-    name: COPY_VI.nav.aiAnalysis,
-    href: "/ai-analysis",
-    icon: Sparkles,
-    section: SIDEBAR_SECTIONS.mentalHealth,
   },
   {
     name: COPY_VI.nav.journal,
     href: "/journal",
     icon: BookOpen,
-    section: SIDEBAR_SECTIONS.mentalHealth,
+    section: SIDEBAR_SECTIONS.today,
+  },
+
+  // 2. ĐÁNH GIÁ & THEO DÕI (Sàng lọc & Phân tích cảm xúc)
+  {
+    name: COPY_VI.nav.screening,
+    href: "/screening",
+    icon: ClipboardList,
+    section: SIDEBAR_SECTIONS.insights,
+    badge: "DASS-21",
+    badgeTone: "primary",
+  },
+  {
+    name: COPY_VI.nav.aiAnalysis,
+    href: "/ai-analysis",
+    icon: Sparkles,
+    section: SIDEBAR_SECTIONS.insights,
   },
   {
     name: COPY_VI.nav.history,
     href: "/history",
     icon: History,
-    section: SIDEBAR_SECTIONS.mentalHealth,
+    section: SIDEBAR_SECTIONS.insights,
+  },
+
+  // 3. CHUYÊN GIA & HỖ TRỢ (Tư vấn 1-1 & Y tế chính thống)
+  {
+    name: COPY_VI.nav.experts,
+    href: "/experts",
+    icon: UserCheck,
+    section: SIDEBAR_SECTIONS.careAndSupport,
+    badge: "1-1",
+    badgeTone: "amber",
+  },
+  {
+    name: COPY_VI.nav.appointments,
+    href: "/appointments",
+    icon: Calendar,
+    section: SIDEBAR_SECTIONS.careAndSupport,
+  },
+  {
+    name: COPY_VI.nav.consultationChat,
+    href: "/consultation-chat",
+    icon: MessageSquare,
+    section: SIDEBAR_SECTIONS.careAndSupport,
+    badge: COPY_VI.nav.consultationChatBadge,
+    badgeTone: "info",
   },
   {
     name: "Cơ sở hỗ trợ tâm lý",
     href: "/support-centers",
     icon: ShieldCheck,
-    section: SIDEBAR_SECTIONS.mentalHealth,
+    section: SIDEBAR_SECTIONS.careAndSupport,
     badge: "Xác minh",
     badgeTone: "mint",
   },
 
-  // KẾT NỐI CỘNG ĐỒNG
+  // 4. CỘNG ĐỒNG & KẾT NỐI (Mạng xã hội tích cực)
   {
     name: COPY_VI.nav.community,
     href: "/community",
@@ -216,48 +241,24 @@ export const MENU_ITEMS: MenuItem[] = [
     badgeTone: "info",
   },
 
-  // TAROT & TƯ VẤN 1-1
+  // 5. KHÁM PHÁ & TÀI KHOẢN
   {
     name: COPY_VI.nav.tarot,
     href: "/tarot",
     icon: Layers,
-    section: SIDEBAR_SECTIONS.tarotAndConsult,
+    section: SIDEBAR_SECTIONS.exploreAndAccount,
   },
   {
     name: COPY_VI.nav.numerology,
     href: "/numerology",
     icon: Compass,
-    section: SIDEBAR_SECTIONS.tarotAndConsult,
+    section: SIDEBAR_SECTIONS.exploreAndAccount,
   },
-  {
-    name: COPY_VI.nav.experts,
-    href: "/experts",
-    icon: UserCheck,
-    section: SIDEBAR_SECTIONS.tarotAndConsult,
-    badge: "1-1",
-    badgeTone: "amber",
-  },
-  {
-    name: COPY_VI.nav.appointments,
-    href: "/appointments",
-    icon: Calendar,
-    section: SIDEBAR_SECTIONS.tarotAndConsult,
-  },
-  {
-    name: COPY_VI.nav.consultationChat,
-    href: "/consultation-chat",
-    icon: MessageSquare,
-    section: SIDEBAR_SECTIONS.tarotAndConsult,
-    badge: COPY_VI.nav.consultationChatBadge,
-    badgeTone: "info",
-  },
-
-  // TÀI KHOẢN
   {
     name: "Nâng cấp VIP",
     href: "/vip",
     icon: Crown,
-    section: SIDEBAR_SECTIONS.account,
+    section: SIDEBAR_SECTIONS.exploreAndAccount,
     badge: "VIP",
     badgeTone: "amber",
   },
@@ -265,13 +266,13 @@ export const MENU_ITEMS: MenuItem[] = [
     name: COPY_VI.nav.profile,
     href: "/profile",
     icon: User,
-    section: SIDEBAR_SECTIONS.account,
+    section: SIDEBAR_SECTIONS.exploreAndAccount,
   },
   {
     name: COPY_VI.nav.settings,
     href: "/settings",
     icon: Settings,
-    section: SIDEBAR_SECTIONS.account,
+    section: SIDEBAR_SECTIONS.exploreAndAccount,
   },
 
   // KHÔNG GIAN CHUYÊN GIA
@@ -318,14 +319,14 @@ export const MENU_ITEMS: MenuItem[] = [
     name: COPY_VI.admin.pageTitle,
     href: "/admin",
     icon: Shield,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
   },
   {
     name: "Phân quyền tài khoản",
     href: "/admin/users",
     icon: ShieldCheck,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin"],
   },
@@ -333,7 +334,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Thẩm định chuyên gia",
     href: "/admin/experts",
     icon: UserCheck,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin", "expert_reviewer"],
   },
@@ -341,7 +342,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Xử lý kháng cáo",
     href: "/admin/appeals",
     icon: Scale,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin"],
   },
@@ -349,7 +350,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Kiểm duyệt báo cáo",
     href: "/admin/reports",
     icon: FileWarning,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin", "moderator"],
   },
@@ -357,7 +358,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Phát thông báo",
     href: "/admin/notifications",
     icon: Bell,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin"],
   },
@@ -365,7 +366,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Vận hành & Khẩn cấp",
     href: "/admin/operations",
     icon: SlidersHorizontal,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin"],
   },
@@ -373,7 +374,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Quản lý kiến thức",
     href: "/admin/knowledge",
     icon: BookMarked,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin", "content_editor"],
   },
@@ -381,7 +382,7 @@ export const MENU_ITEMS: MenuItem[] = [
     name: "Nhật ký Audit",
     href: "/admin/audit",
     icon: ScrollText,
-    section: SIDEBAR_SECTIONS.overview,
+    section: SIDEBAR_SECTIONS.adminWorkspace,
     roleScope: "admin",
     allowedAdminRoles: ["ops_admin"],
   },

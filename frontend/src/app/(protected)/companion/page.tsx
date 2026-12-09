@@ -399,7 +399,8 @@ export default function CompanionPage() {
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Content Area with smooth tab transition */}
+      <div key={activeTab} className="flex-1 flex flex-col min-h-0 tab-panel-enter">
       {activeTab === "memory" ? (
         <MemoryPanel activeSessionId={activeSessionId} />
       ) : activeTab === "mood" ? (
@@ -680,6 +681,7 @@ export default function CompanionPage() {
           </section>
         </div>
       )}
+      </div>
 
       {errorMsg && (
         <p role="alert" className="text-xs text-accent text-center">

@@ -93,6 +93,7 @@ export default function AdminOperationsPage() {
       {error && <Alert variant="warning">{error}</Alert>}
       {notice && <Alert variant="info">{notice}</Alert>}
 
+      <div key={tab} className="tab-panel-enter">
       {tab === "overview" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <Card className="p-5 space-y-3">
@@ -189,6 +190,7 @@ export default function AdminOperationsPage() {
           )}
         </Card>
       )}
+      </div>
     </AdminSubpageLayout>
   );
 }

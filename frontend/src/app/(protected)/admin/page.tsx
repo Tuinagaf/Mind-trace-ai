@@ -109,20 +109,22 @@ export default function AdminPage() {
         )}
       </header>
 
-      {activeTab === "all" && (
-        <>
-          {isOpsAdmin && <AdminOverviewSection />}
-          {!isOpsAdmin && isExpertReviewer && <AdminExpertReviewSection />}
-          {!isOpsAdmin && isModerator && <AdminReportsSection />}
-          {!isOpsAdmin && isContentEditor && <AdminKnowledgeSection />}
-        </>
-      )}
+      <div key={activeTab} className="space-y-6 tab-panel-enter">
+        {activeTab === "all" && (
+          <>
+            {isOpsAdmin && <AdminOverviewSection />}
+            {!isOpsAdmin && isExpertReviewer && <AdminExpertReviewSection />}
+            {!isOpsAdmin && isModerator && <AdminReportsSection />}
+            {!isOpsAdmin && isContentEditor && <AdminKnowledgeSection />}
+          </>
+        )}
 
-      {activeTab === "knowledge" && (isOpsAdmin || isContentEditor) && (
-        <AdminKnowledgeSection />
-      )}
+        {activeTab === "knowledge" && (isOpsAdmin || isContentEditor) && (
+          <AdminKnowledgeSection />
+        )}
 
-      {activeTab === "audit" && isOpsAdmin && <AdminAuditLogsSection />}
+        {activeTab === "audit" && isOpsAdmin && <AdminAuditLogsSection />}
+      </div>
     </main>
   );
 }

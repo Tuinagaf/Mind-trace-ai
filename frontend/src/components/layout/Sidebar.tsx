@@ -46,12 +46,13 @@ export function Sidebar() {
   const visibleItems = getMenuItemsForSpace(activeSpace, roleCtx, roleAllowedItems);
 
   const sectionOrder = [
-    SIDEBAR_SECTIONS.overview,
-    SIDEBAR_SECTIONS.mentalHealth,
+    SIDEBAR_SECTIONS.today,
+    SIDEBAR_SECTIONS.insights,
+    SIDEBAR_SECTIONS.careAndSupport,
     SIDEBAR_SECTIONS.community,
-    SIDEBAR_SECTIONS.tarotAndConsult,
-    SIDEBAR_SECTIONS.account,
+    SIDEBAR_SECTIONS.exploreAndAccount,
     SIDEBAR_SECTIONS.expertWorkspace,
+    SIDEBAR_SECTIONS.adminWorkspace,
   ];
 
   return (
@@ -64,14 +65,14 @@ export function Sidebar() {
         <BrandLogo size="md" />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-bold text-sm tracking-wider text-ink">
+            <span className="font-extrabold text-sm tracking-wide text-ink">
               {COPY_VI.nav.brandName}
             </span>
-            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-primary/10 text-primary border-primary/25">
+            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md border bg-[var(--sage-soft)] text-primary border-primary/25">
               {COPY_VI.nav.brandBadge}
             </span>
           </div>
-          <p className="text-[11px] text-ink-muted truncate">
+          <p className="text-[11px] text-ink-muted truncate mt-0.5">
             {COPY_VI.nav.brandTagline}
           </p>
         </div>
@@ -91,7 +92,7 @@ export function Sidebar() {
             if (items.length === 0) return null;
             return (
               <div key={sectionTitle} className="space-y-1">
-                <p className="px-3 text-[10px] font-bold tracking-wider text-ink-muted uppercase mb-1.5">
+                <p className="px-3 text-[10.5px] font-bold tracking-wider text-ink-muted uppercase mb-1.5">
                   {sectionTitle}
                 </p>
                 <div className="space-y-1">
@@ -103,16 +104,16 @@ export function Sidebar() {
                         key={item.href}
                         href={item.href}
                         className={cn(
-                          "flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors motion-reduce:transition-none group",
+                          "relative flex items-center justify-between px-3 py-2.5 rounded-2xl text-[13px] font-medium transition-all duration-200 motion-reduce:transition-none group",
                           isActive
-                            ? "bg-[var(--sage-soft)] text-ink border border-primary/35 font-semibold"
-                            : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                            ? "bg-[var(--sage-soft)] text-ink border border-primary/35 font-semibold shadow-sm"
+                            : "text-ink-muted hover:bg-surface-muted/80 hover:text-ink hover:translate-x-0.5"
                         )}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Icon
                             className={cn(
-                              "w-4 h-4 shrink-0 transition-colors motion-reduce:transition-none",
+                              "w-[17px] h-[17px] shrink-0 transition-colors motion-reduce:transition-none",
                               isActive ? "text-primary" : "text-ink-muted group-hover:text-primary"
                             )}
                           />
@@ -121,7 +122,7 @@ export function Sidebar() {
                         {item.badge && (
                           <span
                             className={cn(
-                              "text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shrink-0",
+                              "text-[9.5px] px-1.5 py-0.5 rounded-md font-bold uppercase shrink-0",
                               getBadgeToneClasses(item.badgeTone)
                             )}
                           >
@@ -142,7 +143,7 @@ export function Sidebar() {
       <div className="p-3 border-t border-border bg-[var(--bg)]/70">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/50 flex-shrink-0">
+            <div className="w-9 h-9 rounded-full overflow-hidden bg-surface-muted border border-primary/45 flex-shrink-0">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
@@ -152,11 +153,11 @@ export function Sidebar() {
               )}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-medium text-ink truncate">
+              <p className="text-xs font-semibold text-ink truncate">
                 {user?.fullName || COPY_VI.nav.guest}
               </p>
               {user?.email && (
-                <p className="text-[10px] text-ink-muted truncate">{user.email}</p>
+                <p className="text-[11px] text-ink-muted truncate">{user.email}</p>
               )}
             </div>
           </div>
@@ -165,7 +166,7 @@ export function Sidebar() {
             onClick={logout}
             title={COPY_VI.nav.logout}
             aria-label={COPY_VI.nav.logout}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors motion-reduce:transition-none shrink-0"
+            className="p-2 rounded-xl text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors motion-reduce:transition-none shrink-0"
           >
             <LogOut className="w-4 h-4" />
           </button>
