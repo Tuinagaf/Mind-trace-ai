@@ -608,6 +608,94 @@ class ExpertSlotService:
         return [row[3] for row in scored[offset : offset + limit]]
 
     @staticmethod
+    def get_expert_detail(db: Session, professional_id: str) -> dict:
+        """Trả hồ sơ chi tiết chuyên gia đã xác minh kiểu LinkedIn (không lộ PII/số chứng chỉ)."""
+        from app.models.professional import ProfessionalVerification
+
+        pro = (
+            db.query(Professional)
+            .options(
+                joinedload(Professional.user).joinedload(User.identity_vault),
+                joinedload(Professional.user).joinedload(User.profile),
+            )
+            .filter(Professional.id == professional_id, Professional.is_verified.is_(True))
+            .first()
+        )
+        if not pro:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy hồ sơ chuyên gia đã xác minh.",
+            )
+
+        now = datetime.now(timezone.utc)
+        horizon = now + timedelta(days=14)
+        open_slots = (
+            db.query(ExpertSlot)
+            .filter(
+                ExpertSlot.professional_id == pro.id,
+                ExpertSlot.status == "open",
+                ExpertSlot.starts_at >= now,
+                ExpertSlot.starts_at <= horizon,
+            )
+            .order_by(ExpertSlot.starts_at.asc())
+            .all()
+        )
+
+        latest_ver = (
+            db.query(ProfessionalVerification)
+            .filter(
+                ProfessionalVerification.professional_id == pro.id,
+                ProfessionalVerification.verification_status == "approved",
+            )
+            .order_by(ProfessionalVerification.reviewed_at.desc(), ProfessionalVerification.created_at.desc())
+            .first()
+        )
+
+        completed_count = (
+            db.query(Appointment)
+            .filter(Appointment.professional_id == pro.id, Appointment.status == "completed")
+            .count()
+        )
+
+        display_name = pro.title or "Chuyên gia"
+        avatar_url = None
+        if pro.user:
+            if pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+                plain_name = decrypt_field(pro.user.identity_vault.full_name_encrypted)
+                if plain_name and plain_name.strip():
+                    display_name = plain_name.strip()
+            if pro.user.profile and pro.user.profile.avatar_url:
+                avatar_url = pro.user.profile.avatar_url
+
+        specs = json.loads(pro.specializations_json) if pro.specializations_json else []
+        return {
+            "id": pro.id,
+            "display_name": display_name,
+            "avatar_url": avatar_url,
+            "title": pro.title,
+            "bio": pro.bio,
+            "introduction": pro.introduction or pro.bio,
+            "hourly_rate": pro.hourly_rate,
+            "hourly_rate_vnd": parse_hourly_rate_vnd(pro.hourly_rate),
+            "specializations": specs,
+            "specialization_text": pro.specialization_text,
+            "education": pro.education,
+            "experience_years": pro.experience_years,
+            "workplace": pro.workplace,
+            "issuing_authority": latest_ver.issuing_authority if latest_ver else None,
+            "verified_at": (
+                latest_ver.reviewed_at.isoformat()
+                if latest_ver and latest_ver.reviewed_at
+                else None
+            ),
+            "is_verified": bool(pro.is_verified),
+            "completed_sessions_count": int(completed_count),
+            "formats": ["online", "offline"],
+            "open_slots": [_serialize_slot(s) for s in open_slots],
+        }
+
+    @staticmethod
     def book_slots(
         db: Session,
         user_id: str,

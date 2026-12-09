@@ -28,6 +28,10 @@ interface SocialUser {
   display_name: string;
   avatar_url: string | null;
   role: string;
+  bio?: string;
+  mutual_friends_count?: number;
+  community_posts_count?: number;
+  suggestion_reason?: string;
   relation: "none" | "friends" | "sent" | "received";
 }
 
@@ -69,6 +73,9 @@ export default function SocialMessagesPage() {
   const [filterChatQ, setFilterChatQ] = useState("");
   const [searchQ, setSearchQ] = useState("");
   const [searchResults, setSearchResults] = useState<SocialUser[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [suggestions, setSuggestions] = useState<SocialUser[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const [searchingUsers, setSearchingUsers] = useState(false);
 
   const [selectedFriend, setSelectedFriend] = useState<FriendItem | null>(null);
@@ -105,9 +112,22 @@ export default function SocialMessagesPage() {
     }
   }, []);
 
+  const loadSuggestions = useCallback(async () => {
+    setLoadingSuggestions(true);
+    try {
+      const rows = await apiClient.get<SocialUser[]>("/api/v1/social/users/suggestions?limit=15");
+      setSuggestions(Array.isArray(rows) ? rows : []);
+    } catch {
+      // Ignore suggestions error gracefully
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadSocial();
-  }, [loadSocial]);
+    void loadSuggestions();
+  }, [loadSocial, loadSuggestions]);
 
   const loadMessages = useCallback(async (friendId: string, silent = false) => {
     if (!silent) setLoadingMsgs(true);
@@ -203,10 +223,17 @@ export default function SocialMessagesPage() {
   const handleSearchUsers = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const trimmed = searchQ.trim();
+    if (!trimmed) {
+      setHasSearched(false);
+      void loadSuggestions();
+      return;
+    }
     setSearchingUsers(true);
+    setHasSearched(true);
     try {
       const rows = await apiClient.get<SocialUser[]>(
-        `/api/v1/social/users/search?q=${encodeURIComponent(searchQ.trim())}`
+        `/api/v1/social/users/search?q=${encodeURIComponent(trimmed)}`
       );
       setSearchResults(Array.isArray(rows) ? rows : []);
     } catch (err) {
@@ -223,6 +250,9 @@ export default function SocialMessagesPage() {
       await apiClient.post("/api/v1/social/friends/request", { receiver_id: uid });
       setNotice("Đã gửi lời mời kết bạn.");
       setSearchResults((prev) =>
+        prev.map((u) => (u.id === uid ? { ...u, relation: "sent" } : u))
+      );
+      setSuggestions((prev) =>
         prev.map((u) => (u.id === uid ? { ...u, relation: "sent" } : u))
       );
       void loadSocial();
@@ -527,15 +557,18 @@ export default function SocialMessagesPage() {
             )}
 
             {leftTab === "discover" && (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <form onSubmit={handleSearchUsers} className="flex gap-2">
                   <div className="relative flex-1">
                     <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={searchQ}
-                      onChange={(e) => setSearchQ(e.target.value)}
-                      placeholder="Nhập tên thành viên..."
+                      onChange={(e) => {
+                        setSearchQ(e.target.value);
+                        if (!e.target.value.trim()) setHasSearched(false);
+                      }}
+                      placeholder="Tìm theo tên hoặc sở thích..."
                       className="w-full min-h-[40px] rounded-full bg-[var(--card)] border border-border pl-9 pr-3 text-xs text-ink focus:outline-none focus:border-primary"
                     />
                   </div>
@@ -548,42 +581,103 @@ export default function SocialMessagesPage() {
                   </button>
                 </form>
 
-                {searchResults.length === 0 ? (
-                  <p className="p-4 rounded-2xl bg-[var(--card)] border border-border text-xs text-ink-muted text-center">
-                    Gõ tên hoặc để trống rồi bấm <strong>Tìm</strong> để xem gợi ý thành viên.
+                <div className="flex items-center justify-between px-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                    <span>
+                      {hasSearched
+                        ? `Kết quả tìm kiếm (${searchResults.length})`
+                        : `Gợi ý kết bạn cho bạn (${suggestions.length})`}
+                    </span>
+                  </p>
+                  {hasSearched ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQ("");
+                        setHasSearched(false);
+                      }}
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      Xem gợi ý
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void loadSuggestions()}
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      Làm mới
+                    </button>
+                  )}
+                </div>
+
+                {loadingSuggestions && !hasSearched ? (
+                  <div className="space-y-2 animate-pulse">
+                    <div className="h-16 rounded-2xl bg-[var(--card)] border border-border" />
+                    <div className="h-16 rounded-2xl bg-[var(--card)] border border-border" />
+                  </div>
+                ) : (hasSearched ? searchResults : suggestions).length === 0 ? (
+                  <p className="p-4 rounded-2xl bg-[var(--card)] border border-border text-xs text-ink-muted text-center leading-relaxed">
+                    {hasSearched
+                      ? "Không tìm thấy thành viên nào khớp từ khóa này."
+                      : "Hiện chưa có gợi ý kết bạn mới. Hãy tham gia Cộng đồng chia sẻ để kết nối thêm bạn bè nhé!"}
                   </p>
                 ) : (
-                  <ul className="space-y-2">
-                    {searchResults.map((u) => (
+                  <ul className="space-y-2.5">
+                    {(hasSearched ? searchResults : suggestions).map((u) => (
                       <li
                         key={u.id}
-                        className="p-3 rounded-2xl bg-[var(--card)] border border-border flex items-center justify-between gap-2.5"
+                        className="p-3.5 rounded-2xl bg-[var(--card)] border border-border space-y-2.5 hover:border-primary/40 transition-colors"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                            {u.display_name.charAt(0).toUpperCase()}
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--sage-soft)] border border-primary/25 text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                              {u.avatar_url ? (
+                                <img
+                                  src={u.avatar_url}
+                                  alt={u.display_name}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                u.display_name.charAt(0).toUpperCase()
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-ink truncate">
+                                {u.display_name}
+                              </p>
+                              <p className="text-[11px] text-primary font-medium truncate">
+                                {u.suggestion_reason ||
+                                  (String(u.role || "").toUpperCase() === "PROFESSIONAL"
+                                    ? "Chuyên gia đồng hành"
+                                    : "Thành viên Mind Trace")}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-ink truncate">{u.display_name}</p>
-                            <p className="text-[10.5px] text-ink-muted uppercase">{u.role}</p>
-                          </div>
+
+                          {u.relation === "none" ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSendRequest(u.id)}
+                              className="px-3 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary hover:bg-primary hover:text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1 transition-colors shrink-0"
+                            >
+                              <UserPlus className="w-3.5 h-3.5" /> Kết bạn
+                            </button>
+                          ) : (
+                            <span className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] text-[11px] font-semibold text-ink-muted shrink-0">
+                              {u.relation === "friends"
+                                ? "Bạn bè"
+                                : u.relation === "sent"
+                                  ? "Đã gửi"
+                                  : "Chờ duyệt"}
+                            </span>
+                          )}
                         </div>
-                        {u.relation === "none" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSendRequest(u.id)}
-                            className="px-3 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary hover:bg-primary hover:text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1 transition-colors shrink-0"
-                          >
-                            <UserPlus className="w-3.5 h-3.5" /> Kết bạn
-                          </button>
-                        ) : (
-                          <span className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] text-[11px] font-semibold text-ink-muted shrink-0">
-                            {u.relation === "friends"
-                              ? "Bạn bè"
-                              : u.relation === "sent"
-                                ? "Đã gửi"
-                                : "Chờ duyệt"}
-                          </span>
+                        {u.bio && (
+                          <p className="text-[11px] text-ink-muted leading-relaxed line-clamp-2 pl-12">
+                            {u.bio}
+                          </p>
                         )}
                       </li>
                     ))}

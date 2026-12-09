@@ -6,19 +6,22 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   Bookmark,
+  Check,
   Ear,
   Heart,
   MessageSquare,
   Send,
+  Share2,
   Sparkles,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CommentTree } from "@/components/community/CommentTree";
+import { CommunityImageGallery } from "@/components/community/CommunityImageGallery";
 import {
   REACTION_OPTIONS,
-  buildCommunityImageUrl,
+  getPostImageUrls,
   getTopicLabel,
   type ApiCommunityPost,
   type CommunityCommentNode,
@@ -52,6 +55,7 @@ export default function CommunityPostDetailPage() {
   const [rootComment, setRootComment] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [isSending, setIsSending] = useState(false);
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
 
   const loadDetail = useCallback(async () => {
     if (!postId) return;
@@ -181,6 +185,18 @@ export default function CommunityPostDetailPage() {
     }
   };
 
+  const handleSharePost = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+      }
+      setIsLinkCopied(true);
+      setTimeout(() => setIsLinkCopied(false), 2000);
+    } catch {
+      // Ignore clipboard permission error
+    }
+  };
+
   const renderReactionIcon = (kind: CommunityReactionKind) => {
     if (kind === "empathy") return <Heart className="w-3.5 h-3.5" />;
     if (kind === "listen") return <Ear className="w-3.5 h-3.5" />;
@@ -235,30 +251,37 @@ export default function CommunityPostDetailPage() {
                 <p className="text-[11px] text-ink-muted">{formatDateVi(post.created_at)}</p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => void handleToggleSave()}
-                className={cn(
-                  "inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface-muted transition-colors",
-                  isSaved ? "text-primary border-primary" : "text-ink-muted hover:text-ink"
-                )}
-              >
-                <Bookmark className="w-3.5 h-3.5" />
-                <span>{isSaved ? COPY_VI.community.savedBtn : COPY_VI.community.saveBtn}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSharePost()}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface-muted transition-colors",
+                    isLinkCopied ? "text-primary border-primary" : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  {isLinkCopied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+                  <span>{isLinkCopied ? COPY_VI.community.copiedLinkBtn : COPY_VI.community.shareBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleSave()}
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface-muted transition-colors",
+                    isSaved ? "text-primary border-primary" : "text-ink-muted hover:text-ink"
+                  )}
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>{isSaved ? COPY_VI.community.savedBtn : COPY_VI.community.saveBtn}</span>
+                </button>
+              </div>
             </div>
 
             <h1 className="text-xl font-extrabold text-ink">{post.title}</h1>
             <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">{post.content}</p>
 
-            {post.image_url && (
-              <div className="rounded-xl overflow-hidden border border-border bg-surface-muted">
-                <img
-                  src={buildCommunityImageUrl(post.id)}
-                  alt={post.title}
-                  className="w-full max-h-[28rem] object-contain"
-                />
-              </div>
+            {getPostImageUrls(post).length > 0 && (
+              <CommunityImageGallery images={getPostImageUrls(post)} altPrefix={post.title} />
             )}
 
             <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2">

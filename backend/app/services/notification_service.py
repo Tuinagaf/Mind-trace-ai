@@ -5,9 +5,11 @@ không chứa nội dung nghiệp vụ nhạy cảm, PII, điểm sàng lọc, m
 nội dung nhật ký, tin nhắn chat hay lý do thu hồi quyền truy cập.
 """
 
+from datetime import datetime, timezone
 from sqlalchemy.orm import Session
 
 from app.models.system import Notification
+from app.services.realtime_chat import realtime_chat_hub
 
 # Mẫu thông báo hệ thống cố định — tuyệt đối không nội suy dữ liệu nhạy cảm.
 NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
@@ -131,7 +133,196 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Đơn hàng gói thành viên đang chờ xử lý của bạn đã được hủy.",
         "info",
     ),
+    "friend_request_received": (
+        "Lời mời kết bạn mới",
+        "Có thành viên vừa gửi lời mời kết bạn tới bạn trong mục Tin nhắn & Bạn bè.",
+        "social",
+    ),
+    "friend_request_accepted": (
+        "Đã chấp nhận kết bạn",
+        "Lời mời kết bạn của bạn đã được chấp nhận. Bạn có thể bắt đầu trò chuyện riêng tư ngay.",
+        "social",
+    ),
+    "social_message_received": (
+        "Tin nhắn bạn bè mới",
+        "Bạn vừa nhận được tin nhắn riêng tư mới từ bạn bè.",
+        "message",
+    ),
 }
+
+# Ánh xạ điều hướng chi tiết và mức độ ưu tiên pop-up (theo tiêu đề cố định, không chứa PII).
+_TITLE_META_MAP: dict[str, dict[str, str]] = {
+    "Lịch hẹn mới": {
+        "action_url": "/professional",
+        "action_label": "Xem lịch hẹn",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Xác nhận lịch hẹn": {
+        "action_url": "/appointments",
+        "action_label": "Xem lịch hẹn",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Cập nhật lịch hẹn": {
+        "action_url": "/experts",
+        "action_label": "Chọn khung giờ khác",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Lịch hẹn đã bị hủy": {
+        "action_url": "/appointments",
+        "action_label": "Xem lịch hẹn",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Hoàn tất buổi tư vấn": {
+        "action_url": "/appointments",
+        "action_label": "Xem tóm tắt",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Nhắc lịch hẹn ngày mai": {
+        "action_url": "/appointments",
+        "action_label": "Kiểm tra lịch hẹn",
+        "category": "reminder",
+        "priority": "high",
+    },
+    "Nhắc lịch hẹn sắp diễn ra": {
+        "action_url": "/consultation-chat",
+        "action_label": "Vào phòng tư vấn",
+        "category": "reminder",
+        "priority": "high",
+    },
+    "Tin nhắn tư vấn mới": {
+        "action_url": "/consultation-chat",
+        "action_label": "Mở phòng tư vấn",
+        "category": "message",
+        "priority": "high",
+    },
+    "Tin nhắn bạn bè mới": {
+        "action_url": "/messages",
+        "action_label": "Mở tin nhắn",
+        "category": "message",
+        "priority": "high",
+    },
+    "Lời mời kết bạn mới": {
+        "action_url": "/messages",
+        "action_label": "Xem lời mời",
+        "category": "social",
+        "priority": "high",
+    },
+    "Đã chấp nhận kết bạn": {
+        "action_url": "/messages",
+        "action_label": "Nhắn tin ngay",
+        "category": "social",
+        "priority": "high",
+    },
+    "Thông báo cộng đồng": {
+        "action_url": "/community",
+        "action_label": "Xem bài viết",
+        "category": "community",
+        "priority": "normal",
+    },
+    "Thông báo kiểm duyệt": {
+        "action_url": "/community",
+        "action_label": "Mở cộng đồng",
+        "category": "community",
+        "priority": "normal",
+    },
+    "Hồ sơ chuyên gia mới": {
+        "action_url": "/admin/experts",
+        "action_label": "Thẩm định hồ sơ",
+        "category": "admin_expert",
+        "priority": "high",
+    },
+    "Đơn kháng nghị chuyên gia mới": {
+        "action_url": "/admin/appeals",
+        "action_label": "Xử lý kháng nghị",
+        "category": "admin_appeal",
+        "priority": "high",
+    },
+    "Báo cáo cộng đồng mới": {
+        "action_url": "/admin/reports",
+        "action_label": "Kiểm duyệt báo cáo",
+        "category": "admin_report",
+        "priority": "high",
+    },
+    "Hồ sơ chuyên gia đã được duyệt": {
+        "action_url": "/professional",
+        "action_label": "Mở Cổng Chuyên gia",
+        "category": "expert",
+        "priority": "high",
+    },
+    "Cập nhật hồ sơ chuyên gia": {
+        "action_url": "/professional",
+        "action_label": "Xem hồ sơ",
+        "category": "expert",
+        "priority": "high",
+    },
+    "Thông báo trạng thái hồ sơ": {
+        "action_url": "/professional",
+        "action_label": "Xem & kháng nghị",
+        "category": "expert",
+        "priority": "high",
+    },
+    "Kết quả kháng nghị hồ sơ": {
+        "action_url": "/professional",
+        "action_label": "Xem kết quả",
+        "category": "expert",
+        "priority": "high",
+    },
+    "Kích hoạt gói thành viên": {
+        "action_url": "/vip",
+        "action_label": "Xem gói VIP",
+        "category": "vip",
+        "priority": "normal",
+    },
+    "Hủy đơn hàng thành viên": {
+        "action_url": "/vip",
+        "action_label": "Xem đơn hàng",
+        "category": "vip",
+        "priority": "normal",
+    },
+    "Cập nhật quyền truy cập": {
+        "action_url": "/settings",
+        "action_label": "Mở cài đặt",
+        "category": "account",
+        "priority": "normal",
+    },
+    "Bảo mật tài khoản": {
+        "action_url": "/profile",
+        "action_label": "Kiểm tra tài khoản",
+        "category": "account",
+        "priority": "high",
+    },
+    "Cập nhật phân quyền": {
+        "action_url": "/dashboard",
+        "action_label": "Xem không gian",
+        "category": "account",
+        "priority": "high",
+    },
+}
+
+
+def resolve_notification_meta(title: str, notification_type: str = "info") -> dict[str, str]:
+    """Trả về đường dẫn đích, nhãn nút, phân loại và mức ưu tiên pop-up cho thông báo."""
+    matched = _TITLE_META_MAP.get(title or "")
+    if matched:
+        return dict(matched)
+    if notification_type in ("reminder_1h", "reminder_24h"):
+        return {
+            "action_url": "/consultation-chat" if notification_type == "reminder_1h" else "/appointments",
+            "action_label": "Xem lịch hẹn",
+            "category": "reminder",
+            "priority": "high",
+        }
+    return {
+        "action_url": "/dashboard",
+        "action_label": "Xem chi tiết",
+        "category": "system",
+        "priority": "normal",
+    }
 
 
 def notify_users_with_roles(
@@ -160,7 +351,7 @@ def create_notification_from_template(
     user_id: str,
     template_key: str,
 ) -> Notification:
-    """Tạo thông báo từ mẫu hệ thống cố định."""
+    """Tạo thông báo từ mẫu hệ thống cố định và đẩy sự kiện SSE thời gian thực."""
     if template_key not in NOTIFICATION_TEMPLATES:
         raise ValueError(f"Unknown notification template: {template_key}")
     title, message, notification_type = NOTIFICATION_TEMPLATES[template_key]
@@ -171,6 +362,27 @@ def create_notification_from_template(
         notification_type=notification_type,
     )
     db.add(notif)
+    db.flush()
+    meta = resolve_notification_meta(title, notification_type)
+    realtime_chat_hub.publish_to_users(
+        [user_id],
+        "notification",
+        {
+            "id": notif.id,
+            "title": title,
+            "message": message,
+            "notification_type": notification_type,
+            "action_url": meta["action_url"],
+            "action_label": meta["action_label"],
+            "category": meta["category"],
+            "priority": meta["priority"],
+            "created_at": (
+                notif.created_at.isoformat()
+                if notif.created_at
+                else datetime.now(timezone.utc).isoformat()
+            ),
+        },
+    )
     return notif
 
 

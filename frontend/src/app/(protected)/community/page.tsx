@@ -23,15 +23,19 @@ import {
   Hash,
   ArrowUp,
   Send,
+  Share2,
+  Check,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { CommunityImageGallery } from "@/components/community/CommunityImageGallery";
 import {
   COMMUNITY_TOPIC_OPTIONS,
+  MAX_COMMUNITY_IMAGES_PER_POST,
   REACTION_OPTIONS,
   REPLY_INTENT_OPTIONS,
-  buildCommunityImageUrl,
+  getPostImageUrls,
   getTopicLabel,
   validateCommunityImageFile,
   type ApiCommunityPost,
@@ -77,8 +81,9 @@ export default function CommunityPage() {
   const [content, setContent] = useState("");
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [replyIntent, setReplyIntent] = useState<CommunityReplyIntent | "">("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviewUrls, setImagePreviewUrls] = useState<string[]>([]);
+  const [copiedPostId, setCopiedPostId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -88,14 +93,16 @@ export default function CommunityPage() {
   const [reportSuccess, setReportSuccess] = useState(false);
 
   useEffect(() => {
-    if (!imageFile) {
-      setImagePreviewUrl(null);
+    if (imageFiles.length === 0) {
+      setImagePreviewUrls([]);
       return;
     }
-    const url = URL.createObjectURL(imageFile);
-    setImagePreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [imageFile]);
+    const urls = imageFiles.map((file) => URL.createObjectURL(file));
+    setImagePreviewUrls(urls);
+    return () => {
+      for (const u of urls) URL.revokeObjectURL(u);
+    };
+  }, [imageFiles]);
 
   const loadPosts = useCallback(
     async (nextOffset: number, append: boolean) => {
@@ -159,20 +166,50 @@ export default function CommunityPage() {
   }, [activeTab, posts, searchQuery]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    if (!file) {
-      setImageFile(null);
+    const selected = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (selected.length === 0) return;
+
+    const validFiles: File[] = [];
+    for (const file of selected) {
+      const err = validateCommunityImageFile(file);
+      if (err) {
+        setFormError(err);
+        return;
+      }
+      validFiles.push(file);
+    }
+
+    if (imageFiles.length + validFiles.length > MAX_COMMUNITY_IMAGES_PER_POST) {
+      setFormError(COPY_VI.community.maxImagesError);
+      const remaining = Math.max(0, MAX_COMMUNITY_IMAGES_PER_POST - imageFiles.length);
+      if (remaining > 0) {
+        setImageFiles((prev) => [...prev, ...validFiles.slice(0, remaining)]);
+      }
       return;
     }
-    const err = validateCommunityImageFile(file);
-    if (err) {
-      setFormError(err);
-      setImageFile(null);
-      e.target.value = "";
-      return;
-    }
+
     setFormError(null);
-    setImageFile(file);
+    setImageFiles((prev) => [...prev, ...validFiles]);
+  };
+
+  const handleRemoveImage = (indexToRemove: number) => {
+    setImageFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleSharePost = async (postId: string) => {
+    try {
+      const shareUrl = `${window.location.origin}/community/${postId}`;
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedPostId(postId);
+      setTimeout(() => {
+        setCopiedPostId((prev) => (prev === postId ? null : prev));
+      }, 2000);
+    } catch {
+      // Ignore clipboard permission error
+    }
   };
 
   const handleCreatePost = async (e: React.FormEvent) => {
@@ -184,8 +221,12 @@ export default function CommunityPage() {
       return;
     }
     if (!title.trim() || !content.trim()) return;
-    if (imageFile) {
-      const imgErr = validateCommunityImageFile(imageFile);
+    if (imageFiles.length > MAX_COMMUNITY_IMAGES_PER_POST) {
+      setFormError(COPY_VI.community.maxImagesError);
+      return;
+    }
+    for (const file of imageFiles) {
+      const imgErr = validateCommunityImageFile(file);
       if (imgErr) {
         setFormError(imgErr);
         return;
@@ -206,17 +247,27 @@ export default function CommunityPage() {
       });
 
       let finalPost = created;
-      if (imageFile) {
-        const fd = new FormData();
-        fd.append("file", imageFile);
-        const uploaded = await apiRequest<{ image_url: string }>(
-          `/api/v1/community/posts/${created.id}/image`,
-          {
-            method: "POST",
-            body: fd,
+      if (imageFiles.length > 0) {
+        let latestUrl: string | null = created.image_url ?? null;
+        let latestUrls: string[] = Array.isArray(created.image_urls) ? created.image_urls : [];
+        for (const file of imageFiles) {
+          const fd = new FormData();
+          fd.append("file", file);
+          const uploaded = await apiRequest<{ image_url: string; image_urls?: string[] }>(
+            `/api/v1/community/posts/${created.id}/image`,
+            {
+              method: "POST",
+              body: fd,
+            }
+          );
+          latestUrl = uploaded.image_url || latestUrl;
+          if (Array.isArray(uploaded.image_urls)) {
+            latestUrls = uploaded.image_urls;
+          } else if (uploaded.image_url) {
+            latestUrls = [...latestUrls, uploaded.image_url];
           }
-        );
-        finalPost = { ...created, image_url: uploaded.image_url };
+        }
+        finalPost = { ...created, image_url: latestUrl, image_urls: latestUrls };
       }
 
       if (activeTab === "feed") {
@@ -226,7 +277,7 @@ export default function CommunityPage() {
       setTopicCode("");
       setContent("");
       setReplyIntent("");
-      setImageFile(null);
+      setImageFiles([]);
       setIsAnonymous(true);
       setIsPosting(false);
     } catch (err) {
@@ -490,33 +541,60 @@ export default function CommunityPage() {
                   </div>
                 </div>
 
-                {/* Image Upload Dropzone & Preview */}
+                {/* Multi-Image Upload Dropzone & Preview Grid (up to 6 images) */}
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-                    {COPY_VI.community.imageUploadLabel}
-                  </label>
-                  {imagePreviewUrl ? (
-                    <div className="relative rounded-2xl overflow-hidden border border-border bg-[var(--surface-secondary)]">
-                      <img
-                        src={imagePreviewUrl}
-                        alt={COPY_VI.community.imagePreviewAlt}
-                        className="w-full max-h-72 object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setImageFile(null)}
-                        aria-label={COPY_VI.community.removeImageAria}
-                        className="absolute top-3 right-3 p-2 rounded-full bg-black/65 text-white hover:bg-black/80 transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                      {COPY_VI.community.imageUploadMultiLabel}
+                    </label>
+                    <span className="text-[11px] font-semibold text-ink-muted">
+                      {imageFiles.length}/{MAX_COMMUNITY_IMAGES_PER_POST}
+                    </span>
+                  </div>
+
+                  {imagePreviewUrls.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {imagePreviewUrls.map((previewUrl, idx) => (
+                        <div
+                          key={`${previewUrl}-${idx}`}
+                          className="relative aspect-[4/3] rounded-2xl overflow-hidden border border-border bg-[var(--surface-secondary)] group"
+                        >
+                          <img
+                            src={previewUrl}
+                            alt={`${COPY_VI.community.imagePreviewAlt} ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveImage(idx)}
+                            aria-label={`${COPY_VI.community.removeImageAria} ${idx + 1}`}
+                            className="absolute top-2 right-2 p-1.5 rounded-full bg-black/65 text-white hover:bg-black/85 transition-colors"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                      {imageFiles.length < MAX_COMMUNITY_IMAGES_PER_POST && (
+                        <label className="aspect-[4/3] flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-border hover:border-primary/60 bg-[var(--surface-secondary)]/70 cursor-pointer text-xs font-semibold text-ink-muted hover:text-primary transition-colors">
+                          <Plus className="w-5 h-5" />
+                          <span>{COPY_VI.community.addMoreImagesBtn}</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={handleImageSelect}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
                     </div>
                   ) : (
                     <label className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border border-dashed border-border hover:border-primary/60 bg-[var(--surface-secondary)]/70 cursor-pointer text-xs text-ink-muted hover:text-primary transition-colors">
                       <ImageIcon className="w-4 h-4" />
-                      <span>{COPY_VI.community.imageDropHint}</span>
+                      <span>{COPY_VI.community.imageDropMultiHint}</span>
                       <input
                         type="file"
+                        multiple
                         accept="image/png,image/jpeg,image/webp"
                         onChange={handleImageSelect}
                         className="hidden"
@@ -692,9 +770,10 @@ export default function CommunityPage() {
                 const authorLabel = post.is_anonymous
                   ? post.anonymous_label || COPY_VI.community.anonymousAuthor
                   : post.author_name || COPY_VI.community.anonymousAuthor;
-                const imgSrc = post.image_url ? buildCommunityImageUrl(post.image_url) : null;
+                const postImages = getPostImageUrls(post);
                 const intentObj = REPLY_INTENT_OPTIONS.find((r) => r.code === post.reply_intent);
                 const isSaved = Boolean(savedIds[post.id]);
+                const isCopied = copiedPostId === post.id;
 
                 return (
                   <article
@@ -788,17 +867,8 @@ export default function CommunityPage() {
                           <p className="text-sm text-ink/90 leading-relaxed whitespace-pre-line">
                             {post.content}
                           </p>
-                          {imgSrc && (
-                            <Link
-                              href={`/community/${post.id}`}
-                              className="block overflow-hidden rounded-2xl border border-border bg-[var(--surface-secondary)]"
-                            >
-                              <img
-                                src={imgSrc}
-                                alt={post.title}
-                                className="w-full max-h-96 object-cover hover:scale-[1.01] transition-transform duration-300 motion-reduce:transition-none"
-                              />
-                            </Link>
+                          {postImages.length > 0 && (
+                            <CommunityImageGallery images={postImages} altPrefix={post.title} />
                           )}
                         </>
                       )}
@@ -836,6 +906,27 @@ export default function CommunityPage() {
                         </div>
 
                         <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void handleSharePost(post.id)}
+                            aria-label={COPY_VI.community.shareBtn}
+                            className={cn(
+                              "min-h-[36px] px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition-colors",
+                              isCopied
+                                ? "bg-[var(--sage-soft)] text-primary"
+                                : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                            )}
+                          >
+                            {isCopied ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Share2 className="w-3.5 h-3.5" />
+                            )}
+                            <span className="hidden sm:inline">
+                              {isCopied ? COPY_VI.community.copiedLinkBtn : COPY_VI.community.shareBtn}
+                            </span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => handleToggleSave(post.id)}

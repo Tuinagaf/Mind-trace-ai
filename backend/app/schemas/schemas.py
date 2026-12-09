@@ -226,6 +226,7 @@ class CommunityPostOut(BaseModel):
     topic_code: Optional[str] = None
     reply_intent: Optional[str] = None
     image_url: Optional[str] = None
+    image_urls: List[str] = Field(default_factory=list)
     content: str
     tags: List[str]
     likes_count: int

@@ -16,6 +16,7 @@ class CommunityPost(Base):
     topic_code = Column(String(32), nullable=True)
     reply_intent = Column(String(32), nullable=True)
     image_path = Column(String(255), nullable=True)
+    images_json = Column(Text, nullable=True)
     content = Column(Text, nullable=False)
     tags_json = Column(Text, nullable=True)
     is_anonymous = Column(Boolean, default=True)

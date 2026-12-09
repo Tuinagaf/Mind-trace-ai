@@ -93,9 +93,10 @@ async def upload_post_image(
 @router.get("/posts/{post_id}/image")
 def get_post_image(
     post_id: str,
+    index: int = Query(0, ge=0, le=10),
     db: Session = Depends(get_db),
 ):
-    content, media_type = CommunityService.get_post_image(db, post_id=post_id)
+    content, media_type = CommunityService.get_post_image(db, post_id=post_id, index=index)
     return Response(content=content, media_type=media_type)
 
 

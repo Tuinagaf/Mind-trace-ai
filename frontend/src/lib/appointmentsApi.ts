@@ -23,6 +23,28 @@ export interface ExpertDirectoryItem {
   open_slots: ExpertSlotItem[];
 }
 
+export interface ExpertDetailProfile {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+  title: string;
+  bio: string;
+  introduction: string | null;
+  hourly_rate: string;
+  hourly_rate_vnd: number;
+  specializations: string[];
+  specialization_text: string | null;
+  education: string | null;
+  experience_years: number;
+  workplace: string | null;
+  issuing_authority: string | null;
+  verified_at: string | null;
+  is_verified: boolean;
+  completed_sessions_count: number;
+  formats: AppointmentFormat[];
+  open_slots: ExpertSlotItem[];
+}
+
 export interface UserAppointmentItem {
   id: string;
   professional_id: string;
@@ -192,6 +214,13 @@ export async function listExperts(params?: {
   );
   const unwrapped = unwrapData(res);
   return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function getExpertDetail(expertId: string): Promise<ExpertDetailProfile> {
+  const res = await apiClient.get<ExpertDetailProfile | { data: ExpertDetailProfile }>(
+    `/api/v1/experts/${encodeURIComponent(expertId)}`
+  );
+  return unwrapData(res);
 }
 
 export async function bookAppointment(payload: {

@@ -7,7 +7,20 @@ export interface RealtimeSocialMessagePayload {
   id: string;
   sender_id: string;
   receiver_id: string;
+  sender_display_name?: string;
   content: string;
+  created_at: string | null;
+}
+
+export interface RealtimeNotificationPayload {
+  id: string;
+  title: string;
+  message: string;
+  notification_type: string;
+  action_url?: string;
+  action_label?: string;
+  category?: string;
+  priority?: "high" | "normal" | string;
   created_at: string | null;
 }
 
@@ -34,6 +47,7 @@ export interface UseRealtimeChatOptions {
   onSocialMessage?: (payload: RealtimeSocialMessagePayload) => void;
   onSocialFriendUpdate?: (payload: RealtimeSocialFriendUpdatePayload) => void;
   onConsultationMessage?: (payload: RealtimeConsultationMessagePayload) => void;
+  onNotification?: (payload: RealtimeNotificationPayload) => void;
 }
 
 export function useRealtimeChat(options: UseRealtimeChatOptions) {
@@ -91,6 +105,10 @@ export function useRealtimeChat(options: UseRealtimeChatOptions) {
             } else if (eventName === "consultation_message") {
               callbacksRef.current.onConsultationMessage?.(
                 payload as RealtimeConsultationMessagePayload
+              );
+            } else if (eventName === "notification") {
+              callbacksRef.current.onNotification?.(
+                payload as RealtimeNotificationPayload
               );
             }
           },

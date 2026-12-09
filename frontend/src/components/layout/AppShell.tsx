@@ -7,6 +7,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { SpaceProvider } from "@/components/layout/SpaceContext";
 import { SpaceSwitcher } from "@/components/layout/SpaceSwitcher";
+import { RealtimeNotificationToast } from "@/components/layout/RealtimeNotificationToast";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -35,6 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {children}
             </div>
           </main>
+          <RealtimeNotificationToast />
         </div>
       </div>
     </SpaceProvider>
