@@ -1,6 +1,6 @@
 """Add tables for Daily Tarot draws, Social Messenger, VIP Demo Orders, Expert Client Notes & Days Off.
 
-Revision ID: 0031_portal_social_vip_tarot_notes
+Revision ID: 0031_social_vip_tarot_notes
 Revises: 0030_adaptive_wellness
 Create Date: 2026-12-09
 """
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0031_portal_social_vip_tarot_notes"
+revision = "0031_social_vip_tarot_notes"
 down_revision = "0030_adaptive_wellness"
 branch_labels = None
 depends_on = None
