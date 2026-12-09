@@ -12,6 +12,9 @@ import {
   UserCheck,
   X,
   Save,
+  List,
+  LayoutGrid,
+  CalendarDays,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
@@ -39,7 +42,10 @@ interface ExpertGoogleCalendarSectionProps {
   onAppointmentUpdated: (updated: CalendarAppointmentItem) => void;
 }
 
-const DAY_LABELS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
+type CalendarViewMode = "week" | "day" | "agenda";
+
+const DAY_LABELS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"];
+const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 
 function getStartOfWeekMonday(base: Date): Date {
   const d = new Date(base);
@@ -71,10 +77,10 @@ export function ExpertGoogleCalendarSection({
   onSlotsChanged,
   onAppointmentUpdated,
 }: ExpertGoogleCalendarSectionProps) {
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("week");
   const [weekOffset, setWeekOffset] = useState(0);
-  const [selectedApt, setSelectedApt] = useState<CalendarAppointmentItem | null>(
-    null
-  );
+  const [dayOffset, setDayOffset] = useState(0);
+  const [selectedApt, setSelectedApt] = useState<CalendarAppointmentItem | null>(null);
   const [summaryDraft, setSummaryDraft] = useState("");
   const [privateDraft, setPrivateDraft] = useState("");
   const [followupDraft, setFollowupDraft] = useState("");
@@ -82,6 +88,9 @@ export function ExpertGoogleCalendarSection({
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const today = useMemo(() => new Date(), []);
+  const nowHour = today.getHours();
 
   const weekDays = useMemo(() => {
     const monday = getStartOfWeekMonday(new Date());
@@ -93,7 +102,14 @@ export function ExpertGoogleCalendarSection({
     });
   }, [weekOffset]);
 
-  const today = useMemo(() => new Date(), []);
+  const focusedDay = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + dayOffset);
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, [dayOffset]);
+
+  const activeDays = viewMode === "day" ? [focusedDay] : weekDays;
 
   const openEventDetail = (apt: CalendarAppointmentItem) => {
     setSelectedApt(apt);
@@ -155,64 +171,114 @@ export function ExpertGoogleCalendarSection({
     }
   };
 
-  const rangeLabel = `${weekDays[0].toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-  })} – ${weekDays[6].toLocaleDateString("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  })}`;
+  const rangeLabel =
+    viewMode === "day"
+      ? focusedDay.toLocaleDateString("vi-VN", {
+          weekday: "long",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        })
+      : `${weekDays[0].toLocaleDateString("vi-VN", {
+          day: "2-digit",
+          month: "2-digit",
+        })} – ${weekDays[6].toLocaleDateString("vi-VN", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+        })}`;
 
   return (
-    <Card className="p-5 sm:p-6 space-y-4" data-testid="expert-google-calendar">
-      {/* Calendar Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
+    <Card className="p-5 sm:p-6 space-y-4 overflow-hidden" data-testid="expert-google-calendar">
+      {/* Smooth Google Calendar Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-0.5">
           <h2 className="text-base font-bold text-ink flex items-center gap-2">
             <Calendar className="w-4 h-4 text-primary" />
-            <span>Lịch làm việc & Tham vấn (Tuần)</span>
+            <span>Lịch làm việc & Tham vấn (Google Calendar View)</span>
           </h2>
           <p className="text-xs text-ink-muted">
-            Bấm vào từng lịch hẹn để xem & sửa ghi chú cá nhân; bấm vào khung giờ rảnh để khóa bận nhanh.
+            Trục giờ trực quan 08:00–20:00 • Chạm vào sự kiện để mở bảng ghi chú mượt bên phải, chạm vào ô rảnh để khóa bận nhanh.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* View Mode Switcher */}
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-surface-muted border border-border">
+            {(
+              [
+                { id: "week", label: "Tuần", icon: LayoutGrid },
+                { id: "day", label: "Ngày", icon: CalendarDays },
+                { id: "agenda", label: "Danh sách", icon: List },
+              ] as const
+            ).map((m) => {
+              const Icon = m.icon;
+              const active = viewMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setViewMode(m.id)}
+                  className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 motion-reduce:transition-none ${
+                    active
+                      ? "bg-primary text-white shadow-sm"
+                      : "text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
-            onClick={() => setWeekOffset(0)}
-            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary"
+            onClick={() => {
+              setWeekOffset(0);
+              setDayOffset(0);
+            }}
+            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary transition-colors"
           >
             Hôm nay
           </button>
+
           <div className="inline-flex items-center rounded-xl border border-border bg-surface-muted">
             <button
               type="button"
-              aria-label="Tuần trước"
-              onClick={() => setWeekOffset((w) => w - 1)}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink"
+              aria-label="Khoảng trước"
+              onClick={() =>
+                viewMode === "day"
+                  ? setDayOffset((d) => d - 1)
+                  : setWeekOffset((w) => w - 1)
+              }
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="px-2.5 text-xs font-semibold text-ink">
+            <span className="px-2.5 text-xs font-semibold text-ink whitespace-nowrap">
               {rangeLabel}
             </span>
             <button
               type="button"
-              aria-label="Tuần sau"
-              onClick={() => setWeekOffset((w) => w + 1)}
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink"
+              aria-label="Khoảng sau"
+              onClick={() =>
+                viewMode === "day"
+                  ? setDayOffset((d) => d + 1)
+                  : setWeekOffset((w) => w + 1)
+              }
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
+
           <Link
             href="/professional/availability"
-            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-primary text-white inline-flex items-center gap-1.5 hover:opacity-90"
+            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-primary text-white inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
           >
             <Clock className="w-3.5 h-3.5" />
-            <span>Thiết lập lịch rảnh/cố định</span>
+            <span>Lịch rảnh / Cố định</span>
           </Link>
         </div>
       </div>
@@ -220,120 +286,186 @@ export function ExpertGoogleCalendarSection({
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-[11px] text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-primary inline-block" /> Đã đặt lịch hẹn
+          <span className="w-3 h-3 rounded-md bg-primary inline-block" /> Đã đặt lịch hẹn
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-primary/15 border border-primary/40 inline-block" /> Khung giờ rảnh (bấm để khóa bận)
+          <span className="w-3 h-3 rounded-md bg-primary/15 border border-primary/40 inline-block" /> Khung giờ rảnh (chạm để khóa bận)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded bg-surface-muted border border-border inline-block" /> Lịch bận (bấm để mở lại)
+          <span className="w-3 h-3 rounded-md bg-surface-muted border border-border inline-block" /> Lịch bận (chạm để mở lại)
         </span>
       </div>
 
       {error && <Alert variant="warning">{error}</Alert>}
       {notice && <Alert variant="info">{notice}</Alert>}
 
-      {/* 7-Day Google Calendar Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
-        {weekDays.map((day, idx) => {
-          const isToday = sameLocalDay(day, today);
-          const dayApts = appointments
-            .filter((a) => {
-              if (!a.scheduled_at) return false;
-              return sameLocalDay(new Date(a.scheduled_at), day);
-            })
-            .sort((a, b) =>
-              (a.scheduled_at || "").localeCompare(b.scheduled_at || "")
-            );
-
-          const daySlots = slots
-            .filter((s) => s.status !== "booked" && sameLocalDay(new Date(s.starts_at), day))
-            .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-
-          return (
+      {/* AGENDA VIEW */}
+      {viewMode === "agenda" ? (
+        <div className="space-y-2.5">
+          {appointments.length === 0 ? (
+            <p className="text-xs text-ink-muted text-center py-8">
+              Chưa có lịch hẹn nào trong danh sách.
+            </p>
+          ) : (
+            appointments.map((apt) => (
+              <button
+                key={apt.id}
+                type="button"
+                onClick={() => openEventDetail(apt)}
+                className="w-full text-left p-4 rounded-2xl bg-surface-muted border border-border hover:border-primary hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 motion-reduce:transition-none flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-primary">
+                      {formatTimeHHMM(apt.scheduled_at)}
+                    </span>
+                    <span className="text-sm font-bold text-ink">
+                      {apt.client_name || "Khách hàng"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-muted">
+                    {apt.scheduled_time || apt.scheduled_at} • {apt.format}
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
+                  {apt.status}
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+      ) : (
+        /* SMOOTH TIME-AXIS GOOGLE CALENDAR GRID (Week or Day) */
+        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+          <div className={viewMode === "week" ? "min-w-[780px]" : "min-w-[320px]"}>
+            {/* Sticky Day Header Row */}
             <div
-              key={day.toISOString()}
-              className={`rounded-xl border p-2.5 min-h-[210px] flex flex-col gap-2 ${
-                isToday
-                  ? "bg-primary/5 border-primary/50"
-                  : "bg-surface border-border"
+              className={`grid border-b border-border bg-surface-muted/70 sticky top-0 z-10 ${
+                viewMode === "week" ? "grid-cols-[64px_repeat(7,minmax(0,1fr))]" : "grid-cols-[64px_1fr]"
               }`}
             >
-              <div className="flex items-center justify-between border-b border-border pb-1.5">
-                <span className="text-[11px] font-bold text-ink-muted">
-                  {DAY_LABELS[idx]}
-                </span>
-                <span
-                  className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                    isToday
-                      ? "bg-primary text-white"
-                      : "text-ink bg-surface-muted"
-                  }`}
-                >
-                  {day.getDate()}/{day.getMonth() + 1}
-                </span>
+              <div className="p-2.5 text-[10px] font-bold text-ink-muted text-center border-r border-border">
+                GIỜ
               </div>
-
-              <div className="space-y-1.5 flex-1">
-                {dayApts.map((apt) => {
-                  const hasNote = Boolean(
-                    apt.summary_shareable || apt.private_notes || apt.follow_up_plan
-                  );
-                  return (
-                    <button
-                      key={apt.id}
-                      type="button"
-                      onClick={() => openEventDetail(apt)}
-                      className="w-full text-left p-2 rounded-lg bg-primary text-white hover:opacity-95 transition-opacity motion-reduce:transition-none space-y-0.5"
-                    >
-                      <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                        <span>{formatTimeHHMM(apt.scheduled_at)}</span>
-                        {hasNote && <FileText className="w-3 h-3 shrink-0" />}
-                      </div>
-                      <p className="text-[11px] font-semibold truncate">
-                        {apt.client_name || "Khách hàng"}
-                      </p>
-                    </button>
-                  );
-                })}
-
-                {daySlots.map((slot) => {
-                  const isBlocked = slot.status === "blocked";
-                  return (
-                    <button
-                      key={slot.id}
-                      type="button"
-                      disabled={busySlotId === slot.id}
-                      onClick={() => handleToggleSlot(slot)}
-                      className={`w-full text-left px-2 py-1.5 rounded-lg border text-[11px] font-medium flex items-center justify-between transition-colors motion-reduce:transition-none ${
-                        isBlocked
-                          ? "bg-surface-muted text-ink-muted border-border line-through"
-                          : "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20"
+              {activeDays.map((day) => {
+                const isToday = sameLocalDay(day, today);
+                const dayIdx = day.getDay() === 0 ? 6 : day.getDay() - 1;
+                return (
+                  <div
+                    key={day.toISOString()}
+                    className={`p-2.5 text-center border-r last:border-r-0 border-border ${
+                      isToday ? "bg-primary/10" : ""
+                    }`}
+                  >
+                    <p className="text-[10px] font-bold text-ink-muted uppercase">
+                      {DAY_LABELS[dayIdx]}
+                    </p>
+                    <span
+                      className={`mt-1 inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
+                        isToday ? "bg-primary text-white shadow-sm" : "text-ink"
                       }`}
                     >
-                      <span>{formatTimeHHMM(slot.starts_at)}</span>
-                      <span className="text-[10px]">
-                        {isBlocked ? "Bận" : "Rảnh"}
-                      </span>
-                    </button>
-                  );
-                })}
-
-                {dayApts.length === 0 && daySlots.length === 0 && (
-                  <p className="text-[10px] text-ink-muted text-center py-6">
-                    Chưa có lịch
-                  </p>
-                )}
-              </div>
+                      {day.getDate()}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
 
-      {/* Selected Event Popover / Detail Panel with Inline Per-Person Notes */}
+            {/* Hourly Rows (08:00 -> 20:00) */}
+            <div className="max-h-[540px] overflow-y-auto divide-y divide-border/60">
+              {HOURS.map((hour) => {
+                const isCurrentHour = hour === nowHour;
+                return (
+                  <div
+                    key={hour}
+                    className={`grid min-h-[62px] relative ${
+                      viewMode === "week" ? "grid-cols-[64px_repeat(7,minmax(0,1fr))]" : "grid-cols-[64px_1fr]"
+                    } ${isCurrentHour ? "bg-primary/5" : ""}`}
+                  >
+                    <div className="px-2 py-2 text-[11px] font-semibold text-ink-muted text-right border-r border-border/70 select-none">
+                      {String(hour).padStart(2, "0")}:00
+                    </div>
+
+                    {activeDays.map((day) => {
+                      const cellApts = appointments.filter((a) => {
+                        if (!a.scheduled_at) return false;
+                        const dt = new Date(a.scheduled_at);
+                        if (!sameLocalDay(dt, day)) return false;
+                        const h = dt.getHours();
+                        // Bucket appointments outside 08-20 into nearest boundary row so nothing is ever hidden
+                        if (h < 8) return hour === 8;
+                        if (h > 20) return hour === 20;
+                        return h === hour;
+                      });
+
+                      const cellSlots = slots.filter((s) => {
+                        if (s.status === "booked") return false;
+                        const dt = new Date(s.starts_at);
+                        return sameLocalDay(dt, day) && dt.getHours() === hour;
+                      });
+
+                      return (
+                        <div
+                          key={`${day.toISOString()}-${hour}`}
+                          className="p-1 border-r last:border-r-0 border-border/50 space-y-1 transition-colors hover:bg-surface-muted/40"
+                        >
+                          {cellApts.map((apt) => {
+                            const hasNote = Boolean(
+                              apt.summary_shareable || apt.private_notes || apt.follow_up_plan
+                            );
+                            return (
+                              <button
+                                key={apt.id}
+                                type="button"
+                                onClick={() => openEventDetail(apt)}
+                                className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
+                              >
+                                <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                                  <span>{formatTimeHHMM(apt.scheduled_at)}</span>
+                                  {hasNote && <FileText className="w-3 h-3 shrink-0" />}
+                                </div>
+                                <p className="text-[11px] font-semibold truncate">
+                                  {apt.client_name || "Khách hàng"}
+                                </p>
+                              </button>
+                            );
+                          })}
+
+                          {cellSlots.map((slot) => {
+                            const isBlocked = slot.status === "blocked";
+                            return (
+                              <button
+                                key={slot.id}
+                                type="button"
+                                disabled={busySlotId === slot.id}
+                                onClick={() => handleToggleSlot(slot)}
+                                className={`w-full text-left px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center justify-between transition-all duration-150 motion-reduce:transition-none ${
+                                  isBlocked
+                                    ? "bg-surface-muted text-ink-muted border-border line-through hover:border-primary"
+                                    : "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20 hover:-translate-y-0.5"
+                                }`}
+                              >
+                                <span>{formatTimeHHMM(slot.starts_at)}</span>
+                                <span>{isBlocked ? "Bận" : "Rảnh"}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Smooth Slide-In Event Detail & Inline Per-Person Notes Drawer */}
       {selectedApt && (
         <div
-          className="rounded-2xl border border-primary/40 bg-surface-muted p-5 space-y-4"
+          className="calendar-drawer-enter rounded-2xl border border-primary/40 bg-surface-muted p-5 space-y-4 shadow-md"
           data-testid="calendar-event-detail"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
@@ -362,7 +494,7 @@ export function ExpertGoogleCalendarSection({
               type="button"
               aria-label="Đóng chi tiết lịch"
               onClick={() => setSelectedApt(null)}
-              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface"
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -371,14 +503,14 @@ export function ExpertGoogleCalendarSection({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/professional/messages"
-              className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface text-primary border border-primary/40 hover:bg-primary hover:text-white inline-flex items-center gap-1.5"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface text-primary border border-primary/40 hover:bg-primary hover:text-white inline-flex items-center gap-1.5 transition-colors"
             >
               <MessageSquare className="w-3.5 h-3.5" />
               <span>Nhắn tin với khách hàng</span>
             </Link>
             <Link
               href={`/professional/clients?userId=${encodeURIComponent(selectedApt.user_id)}`}
-              className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface text-ink border border-border hover:border-primary inline-flex items-center gap-1.5"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface text-ink border border-border hover:border-primary inline-flex items-center gap-1.5 transition-colors"
             >
               <UserCheck className="w-3.5 h-3.5 text-primary" />
               <span>Xem chỉ số & phân tích khách hàng</span>
@@ -426,7 +558,7 @@ export function ExpertGoogleCalendarSection({
               <button
                 type="submit"
                 disabled={savingNotes}
-                className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 hover:opacity-90 transition-opacity"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{savingNotes ? "Đang lưu..." : "Lưu ghi chú lịch hẹn"}</span>

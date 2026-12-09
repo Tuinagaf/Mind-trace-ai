@@ -3,484 +3,305 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
-  ArrowRight,
-  BookOpen,
-  BotMessageSquare,
-  Brain,
-  CheckCircle2,
-  Flame,
-  Frown,
-  Heart,
-  Layers,
-  LayoutDashboard,
-  Lock,
-  LogIn,
-  PhoneCall,
-  PlayCircle,
-  ShieldCheck,
-  Smile,
   Sparkles,
-  Wind,
+  PhoneCall,
+  Brain,
+  BookOpen,
+  Layers,
+  UserCheck,
+  ShieldCheck,
+  ArrowRight,
+  CheckCircle2,
+  BotMessageSquare,
+  Activity,
+  Lock,
+  Smile,
+  Frown,
   Zap,
+  Wind,
+  Flame,
+  PlayCircle,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
-import { Card } from "@/components/ui/Card";
+import { LandingHeader } from "@/components/landing/LandingHeader";
+import { AnimatedLogo3D } from "@/components/landing/AnimatedLogo3D";
+import { DailyTarotExperience } from "@/components/tarot/DailyTarotExperience";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
-import { COPY_VI } from "../../../shared/copy/vi";
+
+const MOODS = [
+  {
+    id: 0,
+    label: "Bình yên & Thư thái",
+    icon: Wind,
+    aiMessage:
+      "Tâm trí bạn đang ở trạng thái cân bằng tuyệt vời. Đây là thời điểm lý tưởng để ghi chép lại những điều biết ơn hoặc rút một lá bài Tarot chiêm nghiệm hướng đi mới.",
+    recommendPath: "/dashboard",
+    recommendAction: "Vào Bảng điều khiển",
+  },
+  {
+    id: 1,
+    label: "Căng thẳng & Áp lực",
+    icon: Zap,
+    aiMessage:
+      "Bạn đang gánh vác nhiều kỳ vọng. Hãy thả lỏng bờ vai, hít sâu 3 nhịp và để Trợ lý AI lắng nghe những vướng bận của bạn hôm nay.",
+    recommendPath: "/companion",
+    recommendAction: "Tâm sự cùng Trợ lý AI",
+  },
+  {
+    id: 2,
+    label: "Mệt mỏi & Buồn bã",
+    icon: Frown,
+    aiMessage:
+      "Cảm xúc buồn bã cũng là một phần tự nhiên cần được tôn trọng. Hãy làm bài sàng lọc DASS-21 hoặc chia sẻ vài dòng nhật ký mã hóa riêng tư.",
+    recommendPath: "/screening",
+    recommendAction: "Sàng lọc Tâm lý DASS-21",
+  },
+  {
+    id: 3,
+    label: "Lo âu & Bồn chồn",
+    icon: Flame,
+    aiMessage:
+      "Cảm giác bất an thường đến khi tâm trí cố kiểm soát những điều chưa xảy ra. Hãy thử lộ trình thích ứng phục hồi năng lượng nhẹ nhàng.",
+    recommendPath: "/wellness-plan",
+    recommendAction: "Mở Lộ trình thích ứng",
+  },
+  {
+    id: 4,
+    label: "Hân hoan & Hy vọng",
+    icon: Smile,
+    aiMessage:
+      "Năng lượng tích cực lan tỏa! Hãy ghi lại khoảnh khắc rạng rỡ này vào Nhật ký cảm xúc để làm điểm tựa tinh thần cho những ngày mưa.",
+    recommendPath: "/journal",
+    recommendAction: "Ghi chép Nhật ký",
+  },
+];
+
+const FEATURE_CARDS = [
+  {
+    title: "Trợ lý AI Tâm sự 24/7",
+    desc: "Lắng nghe thấu cảm bằng tiếng Việt, tích hợp Gemini thật và bảo vệ an toàn khủng hoảng.",
+    icon: BotMessageSquare,
+    badge: "AI 24/7",
+    href: "/companion",
+  },
+  {
+    title: "Sàng lọc DASS-21 & PHQ-9",
+    desc: "Đánh giá chuẩn hóa 3 trục Trầm cảm · Lo âu · Stress, nối liền mạch với chuyên gia.",
+    icon: Brain,
+    badge: "DASS-21",
+    href: "/screening",
+  },
+  {
+    title: "Lộ trình thích ứng 4 nguồn",
+    desc: "Tự điều chỉnh cường độ theo cảm xúc 7 ngày, check-in năng lượng, sàng lọc & thói quen.",
+    icon: Activity,
+    badge: "Wellness",
+    href: "/wellness-plan",
+  },
+  {
+    title: "Kết nối Chuyên gia 1-1",
+    desc: "Đặt lịch khung giờ thực, chia sẻ tóm tắt có đồng thuận và trò chuyện 1-1 mã hóa.",
+    icon: UserCheck,
+    badge: "Chuyên gia",
+    href: "/experts",
+  },
+  {
+    title: "Nhật ký & Cộng đồng ẩn danh",
+    desc: "Mã hóa Fernet từng dòng nhật ký riêng tư; không gian chia sẻ tích cực, tôn trọng ẩn danh.",
+    icon: BookOpen,
+    badge: "Bảo mật",
+    href: "/community",
+  },
+  {
+    title: "Rút bài Tarot 3D hàng ngày",
+    desc: "Chiêm nghiệm nội tâm dịu nhẹ với bộ 5 lá bài lật 3D và câu hỏi phản chiếu sâu sắc.",
+    icon: Layers,
+    badge: "Tarot 3D",
+    href: "/tarot",
+  },
+];
 
 export default function LandingPage() {
-  const { isAuthenticated } = useAuth();
-  const [activeTab, setActiveTab] = useState<"mood" | "experience">("mood");
-  const [selectedMood, setSelectedMood] = useState<number>(0);
+  const { isAuthenticated, adminRoles, expertApplicationStatus } = useAuth();
+  const [selectedMood, setSelectedMood] = useState(0);
+  const currentMood = MOODS[selectedMood];
 
-  const moods = [
-    {
-      id: 0,
-      label: COPY_VI.landing.moodCalmLabel,
-      icon: Wind,
-      aiMessage: COPY_VI.landing.moodCalmMsg,
-      recommendPath: "/dashboard",
-      recommendAction: COPY_VI.landing.moodCalmAction,
-    },
-    {
-      id: 1,
-      label: COPY_VI.landing.moodStressedLabel,
-      icon: Zap,
-      aiMessage: COPY_VI.landing.moodStressedMsg,
-      recommendPath: "/companion",
-      recommendAction: COPY_VI.landing.moodStressedAction,
-    },
-    {
-      id: 2,
-      label: COPY_VI.landing.moodSadLabel,
-      icon: Frown,
-      aiMessage: COPY_VI.landing.moodSadMsg,
-      recommendPath: "/screening",
-      recommendAction: COPY_VI.landing.moodSadAction,
-    },
-    {
-      id: 3,
-      label: COPY_VI.landing.moodAnxiousLabel,
-      icon: Flame,
-      aiMessage: COPY_VI.landing.moodAnxiousMsg,
-      recommendPath: "/screening",
-      recommendAction: COPY_VI.landing.moodAnxiousAction,
-    },
-    {
-      id: 4,
-      label: COPY_VI.landing.moodHopefulLabel,
-      icon: Smile,
-      aiMessage: COPY_VI.landing.moodHopefulMsg,
-      recommendPath: "/journal",
-      recommendAction: COPY_VI.landing.moodHopefulAction,
-    },
-  ];
-
-  const experiences = [
-    {
-      id: "companion",
-      title: COPY_VI.landing.expCompanionTitle,
-      desc: COPY_VI.landing.expCompanionDesc,
-      icon: BotMessageSquare,
-      badge: COPY_VI.landing.expCompanionBadge,
-      href: "/companion",
-    },
-    {
-      id: "screening",
-      title: COPY_VI.landing.expScreeningTitle,
-      desc: COPY_VI.landing.expScreeningDesc,
-      icon: Brain,
-      badge: COPY_VI.landing.expScreeningBadge,
-      href: "/screening",
-    },
-    {
-      id: "analysis",
-      title: COPY_VI.landing.expAnalysisTitle,
-      desc: COPY_VI.landing.expAnalysisDesc,
-      icon: Activity,
-      badge: COPY_VI.landing.expAnalysisBadge,
-      href: "/ai-analysis",
-    },
-    {
-      id: "tarot",
-      title: COPY_VI.landing.expTarotTitle,
-      desc: COPY_VI.landing.expTarotDesc,
-      icon: Layers,
-      badge: COPY_VI.landing.expTarotBadge,
-      href: "/tarot",
-    },
-  ];
-
-  const currentMood = moods[selectedMood];
+  const primaryHref = isAuthenticated
+    ? (adminRoles ?? []).length > 0
+      ? "/admin"
+      : expertApplicationStatus === "approved"
+      ? "/professional"
+      : "/dashboard"
+    : "/register";
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col relative overflow-x-clip">
-      {/* Subtle ambient Calm Wellness glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[720px] h-[320px] rounded-full bg-primary/10 blur-3xl"
-      />
+    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+      <LandingHeader themeSwitcher={<ThemeSwitcher />} />
 
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md transition-colors duration-200 motion-reduce:transition-none">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-18 py-3 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3 shrink-0">
-            <BrandLogo size="md" />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm sm:text-base tracking-wide text-ink">
-                  {COPY_VI.nav.brandName}
+      {/* HERO SECTION (2-column + 3D Animated Logo) */}
+      <section className="relative overflow-x-clip">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[72vh] py-10 lg:py-14 flex items-center">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+            <div className="lg:col-span-6 lg:pr-6 space-y-6 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/15 border border-primary/30 text-primary text-xs font-semibold">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>HỆ SINH THÁI CHĂM SÓC SỨC KHỎE TINH THẦN</span>
+              </div>
+
+              <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold tracking-tight leading-[1.2] text-ink">
+                <span className="block">Lắng Nghe Tâm Trí • Thấu Hiểu Cảm Xúc</span>
+                <span className="block mt-2 text-primary">
+                  Chăm Sóc Sức Khỏe Tinh Thần Cùng AI
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/25">
-                  {COPY_VI.nav.brandBadge}
+              </h1>
+
+              <p className="text-sm sm:text-base text-ink-muted max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                Không gian dịu nhẹ giúp bạn tự theo dõi cảm xúc qua thang đánh giá DASS-21, viết nhật ký mã hóa riêng tư, trò chuyện cùng Trợ lý AI đồng cảm và kết nối chuyên gia tâm lý khi cần.
+              </p>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-1">
+                <Link
+                  href={primaryHref}
+                  className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-primary text-white text-sm font-semibold whitespace-nowrap shadow-sm hover:opacity-90 transition-opacity"
+                >
+                  <span>{isAuthenticated ? "Tiếp tục hành trình của bạn" : "Đăng ký miễn phí ngay"}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </Link>
+
+                <a
+                  href="#how-it-works"
+                  className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-full bg-surface hover:bg-surface-muted border border-border text-ink text-sm font-semibold whitespace-nowrap transition-colors"
+                >
+                  <PlayCircle className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Xem cách hoạt động</span>
+                </a>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-2 text-xs text-ink-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                  Tự đánh giá DASS-21 chuẩn hóa
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="w-4 h-4 text-primary shrink-0" />
+                  Mã hóa Fernet & Identity Vault
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
+                  Hỗ trợ tham khảo, không thay thế chuyên gia
                 </span>
               </div>
-              <p className="text-[11px] text-ink-muted hidden sm:block">
-                {COPY_VI.nav.brandTagline}
-              </p>
             </div>
-          </Link>
 
-          <nav className="hidden md:flex items-center gap-1 text-xs font-medium text-ink-muted">
-            <Link
-              href="/screening"
-              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
-            >
-              {COPY_VI.landing.navScreening}
-            </Link>
-            <Link
-              href="/companion"
-              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
-            >
-              {COPY_VI.landing.navCompanion}
-            </Link>
-            <Link
-              href="/experts"
-              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
-            >
-              {COPY_VI.landing.navExperts}
-            </Link>
-            <Link
-              href="/community"
-              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
-            >
-              {COPY_VI.landing.navCommunity}
-            </Link>
-            <Link
-              href="/knowledge"
-              className="px-3 py-2 rounded-xl hover:bg-surface-muted hover:text-ink transition-colors motion-reduce:transition-none"
-            >
-              {COPY_VI.knowledge.pageTitle}
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <ThemeSwitcher />
-            {isAuthenticated ? (
-              <Link
-                href="/dashboard"
-                className="min-h-[44px] px-4 py-2 rounded-full gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                <LayoutDashboard className="w-4 h-4" />
-                <span>{COPY_VI.landing.enterAppCta}</span>
-              </Link>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="min-h-[44px] px-4 py-2 rounded-full border border-border bg-surface-raised text-xs font-semibold text-ink hover:bg-surface-muted inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
-                >
-                  <LogIn className="w-4 h-4 text-primary" />
-                  <span>{COPY_VI.landing.loginCta}</span>
-                </Link>
-                <Link
-                  href="/register"
-                  className="min-h-[44px] px-4 py-2 rounded-full gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
-                >
-                  <span>{COPY_VI.landing.registerCta}</span>
-                </Link>
-              </>
-            )}
+            <div className="lg:col-span-6 flex items-center justify-center">
+              <AnimatedLogo3D />
+            </div>
           </div>
         </div>
-      </header>
+      </section>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-16 relative z-10">
-        {/* 2-Column Calm Wellness Hero */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface border border-border text-xs font-semibold text-primary">
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              <span>{COPY_VI.landing.badge}</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-ink leading-tight tracking-tight">
-              <span className="block">{COPY_VI.landing.heroTitle}</span>
-              <span className="block mt-1.5 text-primary text-2xl sm:text-3xl font-bold">
-                {COPY_VI.landing.heroHighlight}
-              </span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-xl mx-auto lg:mx-0">
-              {COPY_VI.landing.heroSubtitle}
+      {/* INTERACTIVE 5-MOOD EMOTIONAL WIDGET */}
+      <section className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="astra-card p-6 sm:p-8 space-y-6">
+          <div className="text-center space-y-1">
+            <h2 className="text-xl font-extrabold text-ink">
+              Hôm nay tâm trí bạn đang cảm thấy thế nào?
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Chạm vào một trạng thái để nhận gợi ý dịu nhẹ ngay lập tức.
             </p>
+          </div>
 
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 pt-1">
-              {isAuthenticated ? (
-                <Link
-                  href="/dashboard"
-                  className="min-h-[44px] px-6 py-2.5 rounded-full gradient-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {MOODS.map((m) => {
+              const Icon = m.icon;
+              const active = selectedMood === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSelectedMood(m.id)}
+                  className={`min-h-[42px] px-4 py-2 rounded-full text-xs font-semibold border inline-flex items-center gap-2 transition-all motion-reduce:transition-none ${
+                    active
+                      ? "bg-primary text-white border-primary shadow-sm scale-[1.02]"
+                      : "bg-surface-muted text-ink border-border hover:border-primary"
+                  }`}
                 >
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>{COPY_VI.landing.enterAppCta}</span>
-                </Link>
-              ) : (
-                <>
-                  <Link
-                    href="/register"
-                    className="min-h-[44px] px-6 py-2.5 rounded-full gradient-btn-primary text-xs sm:text-sm font-semibold inline-flex items-center gap-2"
-                  >
-                    <span>{COPY_VI.landing.registerCta}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-                  <Link
-                    href="/login"
-                    className="min-h-[44px] px-5 py-2.5 rounded-full border border-border bg-surface-raised text-xs sm:text-sm font-semibold text-ink hover:bg-surface-muted inline-flex items-center gap-2 transition-colors motion-reduce:transition-none"
-                  >
-                    <span>{COPY_VI.landing.loginCta}</span>
-                  </Link>
-                </>
-              )}
-              <a
-                href="#how-it-works"
-                className="min-h-[44px] px-5 py-2.5 rounded-full border border-border bg-surface text-xs sm:text-sm font-semibold text-ink hover:bg-surface-muted inline-flex items-center gap-2 transition-colors motion-reduce:transition-none"
-              >
-                <PlayCircle className="w-4 h-4 text-primary" />
-                <span>{COPY_VI.landing.howItWorksCta}</span>
-              </a>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 pt-2 text-xs text-ink-muted">
-              <div className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
-                <span>{COPY_VI.landing.trustScreening}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Lock className="w-4 h-4 text-primary shrink-0" />
-                <span>{COPY_VI.landing.trustPrivacy}</span>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
-                <span>{COPY_VI.landing.trustSafety}</span>
-              </div>
-            </div>
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Right Column: Serene Brand Showcase */}
-          <div className="lg:col-span-5 flex items-center justify-center">
-            <div className="relative w-64 h-64 sm:w-80 sm:h-80 flex flex-col items-center justify-center select-none">
-              <div
-                aria-hidden="true"
-                className="absolute inset-4 rounded-full bg-primary/10 blur-2xl"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-3 rounded-full border border-primary/20"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-9 rounded-full border border-border"
-              />
-              <div className="relative z-10 w-40 h-40 sm:w-52 sm:h-52 flex items-center justify-center">
-                <BrandLogo size="xl" className="w-full h-full" />
-              </div>
-              <div
-                aria-hidden="true"
-                className="relative z-10 -mt-2 w-40 h-6 rounded-full bg-surface-muted border border-border shadow-sm"
-              />
-            </div>
+          <div className="rounded-2xl bg-surface-muted border border-primary/30 p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <p className="text-sm text-ink leading-relaxed">{currentMood.aiMessage}</p>
+            <Link
+              href={isAuthenticated ? currentMood.recommendPath : "/login"}
+              className="min-h-[42px] px-5 rounded-full bg-primary text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:opacity-90 shrink-0"
+            >
+              <span>{currentMood.recommendAction}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* Central Interactive Hub */}
-        <section id="how-it-works" className="scroll-mt-24">
-          <Card className="p-6 sm:p-8 space-y-6">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("mood")}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors motion-reduce:transition-none ${
-                  activeTab === "mood"
-                    ? "bg-primary text-white"
-                    : "bg-surface-muted text-ink-muted hover:text-ink border border-border"
-                }`}
+      {/* EMBEDDED DAILY TAROT 3D EXPERIENCE */}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8">
+        <DailyTarotExperience variant="section" />
+      </div>
+
+      {/* HOW IT WORKS / ECOSYSTEM GRID */}
+      <section id="how-it-works" className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-6">
+        <div className="text-center space-y-1">
+          <h2 className="text-2xl font-extrabold text-ink">Hệ sinh thái đồng hành toàn diện</h2>
+          <p className="text-xs sm:text-sm text-ink-muted">
+            Mọi công cụ tự chăm sóc tinh thần, kết nối chuyên gia và bảo mật dữ liệu trong một không gian thống nhất.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {FEATURE_CARDS.map((card) => {
+            const Icon = card.icon;
+            return (
+              <Link
+                key={card.title}
+                href={isAuthenticated ? card.href : "/login"}
+                className="astra-card p-6 space-y-3 group hover:-translate-y-1 transition-all duration-200 motion-reduce:transition-none"
               >
-                {COPY_VI.landing.hubTabMood}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("experience")}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors motion-reduce:transition-none ${
-                  activeTab === "experience"
-                    ? "bg-primary text-white"
-                    : "bg-surface-muted text-ink-muted hover:text-ink border border-border"
-                }`}
-              >
-                {COPY_VI.landing.hubTabExperience}
-              </button>
-            </div>
-
-            {activeTab === "mood" ? (
-              <div className="space-y-6">
-                <div className="text-center space-y-1">
-                  <h2 className="text-lg sm:text-xl font-bold text-ink">
-                    {COPY_VI.landing.hubMoodTitle}
-                  </h2>
-                  <p className="text-xs text-ink-muted">
-                    {COPY_VI.landing.hubMoodSubtitle}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {moods.map((m) => {
-                    const Icon = m.icon;
-                    const isSelected = selectedMood === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSelectedMood(m.id)}
-                        className={`p-3.5 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition-colors motion-reduce:transition-none ${
-                          isSelected
-                            ? "bg-primary/10 border-primary text-ink font-semibold"
-                            : "bg-canvas border-border text-ink-muted hover:bg-surface-muted hover:text-ink"
-                        }`}
-                      >
-                        <div
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                            isSelected ? "bg-primary text-white" : "bg-surface-muted text-primary"
-                          }`}
-                        >
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs leading-snug">{m.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="p-5 rounded-2xl bg-canvas border border-border space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-primary" />
-                      <span className="text-xs font-bold text-ink">
-                        {COPY_VI.landing.hubAiLabel}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-primary">
-                      ● {currentMood.label}
-                    </span>
+                <div className="flex items-center justify-between">
+                  <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                    <Icon className="w-5 h-5" />
                   </div>
-
-                  <p className="text-xs sm:text-sm text-ink leading-relaxed italic bg-surface p-4 rounded-xl border border-border">
-                    &ldquo;{currentMood.aiMessage}&rdquo;
-                  </p>
-
-                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-                    <span className="text-[11px] text-ink-muted">
-                      {COPY_VI.landing.hubFooterNote}
-                    </span>
-                    <Link
-                      href={isAuthenticated ? currentMood.recommendPath : "/login"}
-                      className="w-full sm:w-auto min-h-[44px] gradient-btn-primary px-5 py-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2"
-                    >
-                      <span>{currentMood.recommendAction}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-muted border border-border text-ink-muted">
+                    {card.badge}
+                  </span>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-5">
-                <div className="text-center space-y-1">
-                  <h2 className="text-lg sm:text-xl font-bold text-ink">
-                    {COPY_VI.landing.hubExpTitle}
-                  </h2>
-                  <p className="text-xs text-ink-muted">
-                    {COPY_VI.landing.hubExpSubtitle}
-                  </p>
-                </div>
+                <h3 className="text-base font-bold text-ink group-hover:text-primary transition-colors">
+                  {card.title}
+                </h3>
+                <p className="text-xs text-ink-muted leading-relaxed">{card.desc}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {experiences.map((exp) => {
-                    const Icon = exp.icon;
-                    return (
-                      <Link
-                        key={exp.id}
-                        href={isAuthenticated ? exp.href : "/login"}
-                        className="p-4 rounded-2xl bg-canvas border border-border hover:border-primary/50 transition-colors motion-reduce:transition-none flex items-start gap-3.5 group"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-                          <Icon className="w-5 h-5 text-primary" />
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-ink group-hover:text-primary transition-colors motion-reduce:transition-none">
-                              {exp.title}
-                            </h3>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary/10 text-primary shrink-0">
-                              {exp.badge}
-                            </span>
-                          </div>
-                          <p className="text-xs text-ink-muted leading-relaxed">
-                            {exp.desc}
-                          </p>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary pt-1">
-                            <span>{COPY_VI.landing.hubExpCta}</span>
-                            <ArrowRight className="w-3 h-3" />
-                          </span>
-                        </div>
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </Card>
-        </section>
-
-        {/* Core 3 Feature Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Card className="p-5 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <BookOpen className="w-5 h-5 text-primary" />
-            </div>
-            <h2 className="text-sm font-bold text-ink">{COPY_VI.landing.featureJournalTitle}</h2>
-            <p className="text-xs text-ink-muted leading-relaxed">{COPY_VI.landing.featureJournalDesc}</p>
-          </Card>
-          <Card className="p-5 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Brain className="w-5 h-5 text-primary" />
-            </div>
-            <h2 className="text-sm font-bold text-ink">{COPY_VI.landing.featureScreeningTitle}</h2>
-            <p className="text-xs text-ink-muted leading-relaxed">{COPY_VI.landing.featureScreeningDesc}</p>
-          </Card>
-          <Card className="p-5 space-y-2.5">
-            <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-              <Heart className="w-5 h-5 text-primary" />
-            </div>
-            <h2 className="text-sm font-bold text-ink">{COPY_VI.landing.featureCompanionTitle}</h2>
-            <p className="text-xs text-ink-muted leading-relaxed">{COPY_VI.landing.featureCompanionDesc}</p>
-          </Card>
-        </section>
-      </main>
-
-      <footer className="border-t border-border bg-surface">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-center gap-2 text-xs text-ink-muted">
-          <PhoneCall className="w-4 h-4 text-primary shrink-0" />
-          <span>{COPY_VI.landing.crisisNote}</span>
+      {/* CRISIS SAFETY FOOTER */}
+      <footer className="mt-auto border-t border-border bg-surface py-6 px-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-ink-muted">
+          <div className="flex items-center gap-2 text-ink font-semibold">
+            <PhoneCall className="w-4 h-4 text-accent shrink-0" />
+            <span>
+              Hỗ trợ khẩn cấp 24/7: Đường dây nóng tâm lý 1900 599 930 • Cấp cứu y tế 115
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <BrandLogo size="xs" />
+            <span>Mind Trace AI • Đồng hành sức khỏe tinh thần bằng tiếng Việt</span>
+          </div>
         </div>
       </footer>
     </div>

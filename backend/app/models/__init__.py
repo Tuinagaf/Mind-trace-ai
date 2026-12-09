@@ -37,6 +37,14 @@ from app.models.professional import (
     ProfessionalVerification,
 )
 from app.models.reflection import NumerologyProfile, TarotReading
+from app.models.social_vip import (
+    DirectMessage,
+    ExpertClientNote,
+    ExpertDayOff,
+    FriendRequest,
+    TarotDailyDraw,
+    VipOrder,
+)
 from app.models.system import AIGatewayAudit, AuditLog, Notification
 from app.models.user import (
     DeviceToken,

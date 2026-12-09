@@ -439,6 +439,21 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/professionals/appointments"): (True, {"professional_id": "pro-test-id", "scheduled_time": "2026-11-25 09:00"}),
         ("GET", "/api/v1/professionals/user/appointments"): (True, None),
         ("POST", "/api/v1/tarot/reading"): (True, {"reading_type": "daily", "question": "Hôm nay thế nào?"}),
+        ("GET", "/api/v1/tarot/daily/status"): (False, None),
+        ("POST", "/api/v1/tarot/daily/draw"): (False, None),
+        ("GET", "/api/v1/tarot/history"): (True, None),
+        ("GET", "/api/v1/social/users/search"): (True, None),
+        ("POST", "/api/v1/social/friends/request"): (True, {"receiver_id": "nonexistent-user"}),
+        ("GET", "/api/v1/social/friends/requests"): (True, None),
+        ("PATCH", "/api/v1/social/friends/requests/{request_id}"): (True, {"action": "accept"}),
+        ("GET", "/api/v1/social/friends"): (True, None),
+        ("DELETE", "/api/v1/social/friends/{friend_user_id}"): (True, None),
+        ("GET", "/api/v1/social/messages/{friend_user_id}"): (True, None),
+        ("POST", "/api/v1/social/messages/{friend_user_id}"): (True, {"content": "Xin chào"}),
+        ("GET", "/api/v1/vip/status"): (True, None),
+        ("POST", "/api/v1/vip/orders"): (True, {"plan_code": "monthly"}),
+        ("POST", "/api/v1/vip/simulate-payment"): (True, {"order_id": "nonexistent-order"}),
+        ("GET", "/api/v1/vip/orders"): (True, None),
         ("POST", "/api/v1/numerology/calculate"): (False, {"full_name": "Nguyen Van A", "birth_date": "1995-05-20"}),
         ("GET", "/api/v1/app/config"): (False, None),
         ("POST", "/api/v1/devices/register"): (True, {"platform": "ios", "push_token": "tok-env-cov", "app_version": "1.0.0"}),
@@ -454,6 +469,12 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/professionals/me/appointments/{appointment_id}/notes"): (True, None),
         ("GET", "/api/v1/professionals/me/stats"): (True, None),
         ("GET", "/api/v1/professionals/me/profile"): (True, None),
+        ("PUT", "/api/v1/professionals/me/profile"): (True, {"title": "ThS Tâm lý"}),
+        ("GET", "/api/v1/professionals/me/days-off"): (True, None),
+        ("PUT", "/api/v1/professionals/me/days-off"): (True, {"days_off": ["2099-01-02"]}),
+        ("GET", "/api/v1/professionals/me/clients/{user_id}/notes"): (True, None),
+        ("POST", "/api/v1/professionals/me/clients/{user_id}/notes"): (True, {"content": "Ghi chú mẫu"}),
+        ("DELETE", "/api/v1/professionals/me/clients/notes/{note_id}"): (True, None),
         ("GET", "/api/v1/professionals/me/appointments"): (True, None),
         ("PATCH", "/api/v1/professionals/me/appointments/{appointment_id}"): (True, {"status": "confirmed"}),
         ("GET", "/api/v1/professionals/me/clients"): (True, None),
@@ -491,6 +512,15 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/admin/users"): (True, None),
         ("POST", "/api/v1/admin/users/{user_id}/roles"): (True, {"role": "moderator"}),
         ("DELETE", "/api/v1/admin/users/{user_id}/roles/{role}"): (True, None),
+        ("PATCH", "/api/v1/admin/users/{user_id}/status"): (True, {"is_active": True}),
+        ("POST", "/api/v1/admin/notifications/broadcast"): (True, {"title": "Thông báo", "message": "Nội dung thử nghiệm", "target_role": "ALL"}),
+        ("GET", "/api/v1/admin/appointments"): (True, None),
+        ("GET", "/api/v1/admin/screening/summary"): (True, None),
+        ("GET", "/api/v1/admin/vip/orders"): (True, None),
+        ("GET", "/api/v1/admin/ai/conversations"): (True, None),
+        ("POST", "/api/v1/admin/ai/conversations/{conversation_id}/emergency-access"): (True, {"reason": "Kiểm tra an toàn khẩn cấp hệ thống"}),
+        ("GET", "/api/v1/admin/conversations"): (True, None),
+        ("POST", "/api/v1/admin/conversations/{conversation_id}/emergency-access"): (True, {"reason": "Kiểm tra an toàn khẩn cấp hệ thống"}),
         ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
         ("GET", "/api/v1/knowledge"): (False, None),
         ("POST", "/api/v1/admin/knowledge/{slug}/publish"): (True, None),
@@ -646,6 +676,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{slot_id}", "slot-test-id")
             .replace("{filename}", "nonexistent-avatar.png")
             .replace("{role}", "moderator")
+            .replace("{request_id}", "req-test-id")
+            .replace("{friend_user_id}", "friend-test-id")
+            .replace("{note_id}", "note-test-id")
+            .replace("{conversation_id}", "conv-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -699,6 +733,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/appointments/{appointment_id}/notes",
             "/api/v1/professionals/me/stats",
             "/api/v1/professionals/me/profile",
+            "/api/v1/professionals/me/days-off",
+            "/api/v1/professionals/me/clients/{user_id}/notes",
+            "/api/v1/professionals/me/clients/notes/{note_id}",
             "/api/v1/professionals/me/appointments",
             "/api/v1/professionals/me/appointments/{appointment_id}",
             "/api/v1/professionals/me/clients",
@@ -713,6 +750,16 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/users",
             "/api/v1/admin/users/{user_id}/roles",
             "/api/v1/admin/users/{user_id}/roles/{role}",
+            "/api/v1/admin/users/{user_id}/status",
+            "/api/v1/admin/notifications/broadcast",
+            "/api/v1/admin/appointments",
+            "/api/v1/admin/screening/summary",
+            "/api/v1/admin/vip/orders",
+            "/api/v1/admin/ai/conversations",
+            "/api/v1/admin/ai/conversations/{conversation_id}/emergency-access",
+            "/api/v1/admin/conversations",
+            "/api/v1/admin/conversations/{conversation_id}/emergency-access",
+            "/api/v1/social/messages/{friend_user_id}",
             "/api/v1/admin/experts",
             "/api/v1/admin/experts/{expert_id}/review",
             "/api/v1/admin/experts/{expert_id}/evidence",
@@ -757,6 +804,10 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/auth/sessions/{family_id}",
             "/api/v1/community/posts/{post_id}/hide",
             "/api/v1/me/profile/avatar/{filename}",
+            "/api/v1/social/friends/request",
+            "/api/v1/social/friends/requests/{request_id}",
+            "/api/v1/social/friends/{friend_user_id}",
+            "/api/v1/vip/simulate-payment",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()

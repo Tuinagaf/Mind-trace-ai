@@ -22,7 +22,7 @@ describe("Layout shell sync & MENU_ITEMS", () => {
     expect(hrefs).toContain("/dashboard");
     expect(hrefs).toContain("/admin");
     expect(hrefs).not.toContain("/");
-    for (const forbidden of ["/knowledge", "/chat", "/messages", "/vip"]) {
+    for (const forbidden of ["/knowledge", "/chat"]) {
       expect(hrefs).not.toContain(forbidden);
     }
     for (const href of hrefs) {

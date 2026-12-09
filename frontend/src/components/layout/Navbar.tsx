@@ -55,12 +55,18 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return COPY_VI.consultationChat.pageTitle;
       case "/professional":
         return "Lịch làm việc & Cổng chuyên gia";
+      case "/professional/profile":
+        return "Hồ sơ chuyên môn & Ngày nghỉ";
       case "/professional/availability":
         return "Lịch rảnh / Cố định / Bận";
       case "/professional/clients":
         return "Phân tích & Chỉ số khách hàng";
       case "/professional/messages":
         return "Tin nhắn khách hàng 1-1";
+      case "/messages":
+        return "Tin nhắn & Bạn bè cộng đồng";
+      case "/vip":
+        return "Gói Thành viên VIP (Demo)";
       case "/admin":
         return "Tổng quan quản trị";
       case "/admin/users":
@@ -71,6 +77,10 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return "Xử lý kháng cáo";
       case "/admin/reports":
         return "Kiểm duyệt báo cáo";
+      case "/admin/notifications":
+        return "Phát thông báo hệ thống";
+      case "/admin/operations":
+        return "Vận hành, VIP & Khẩn cấp";
       case "/admin/knowledge":
         return "Quản lý kiến thức";
       case "/admin/audit":

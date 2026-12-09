@@ -2,6 +2,7 @@
 
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DailyTarotExperience } from "@/components/tarot/DailyTarotExperience";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
@@ -54,6 +55,9 @@ export default function TarotPage() {
           {COPY_VI.tarot.s8}
         </p>
       </div>
+
+      {/* Interactive 5-Card 3D Daily Tarot */}
+      <DailyTarotExperience variant="page" />
 
       {/* Mandatory Framing Disclaimer */}
       <div className="p-4 rounded-2xl bg-[var(--terra-soft)] border border-[var(--border-strong)]/30 flex items-start gap-3">
