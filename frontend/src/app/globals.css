@@ -209,3 +209,195 @@
   }
 }
 
+/* ============================================================
+   HERO 3D ANIMATED LOGO KEYFRAMES (GPU transform & opacity only)
+   ============================================================ */
+:root {
+  --hero-float-duration: 6s;
+  --hero-float-distance: 10px;
+  --hero-orbit-duration: 16s;
+  --hero-orbit-slow-duration: 20s;
+  --hero-glow-duration: 9s;
+  --hero-sparkle-duration: 5.5s;
+}
+
+.hero-ambient-surface {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--primary) 26%, transparent),
+    color-mix(in srgb, var(--sage-soft) 50%, transparent) 52%,
+    transparent 76%
+  );
+}
+
+.hero-pedestal-surface {
+  background: radial-gradient(
+    ellipse at 50% 38%,
+    var(--surface-raised) 0%,
+    var(--surface) 62%,
+    var(--surface-muted) 100%
+  );
+  box-shadow: 0 18px 36px -10px color-mix(in srgb, var(--primary) 24%, transparent);
+}
+
+@keyframes heroLogoFloat3D {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotateX(2.5deg) rotateY(-3deg);
+  }
+  50% {
+    transform: translate3d(0, calc(var(--hero-float-distance) * -1), 0) rotateX(-2deg) rotateY(3deg);
+  }
+}
+
+@keyframes heroPlatformShadow {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(0.86);
+    opacity: 0.2;
+  }
+}
+
+@keyframes heroOrbitSpin {
+  0% {
+    transform: rotateX(72deg) rotateY(-12deg) rotateZ(0deg);
+  }
+  100% {
+    transform: rotateX(72deg) rotateY(-12deg) rotateZ(360deg);
+  }
+}
+
+@keyframes heroOrbitSpinReverse {
+  0% {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(360deg);
+  }
+  100% {
+    transform: rotateX(68deg) rotateY(16deg) rotateZ(0deg);
+  }
+}
+
+@keyframes heroAmbientPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+@keyframes heroSparkleFade {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.12);
+  }
+}
+
+.hero-logo-float {
+  animation: heroLogoFloat3D var(--hero-float-duration) ease-in-out infinite;
+  will-change: transform;
+}
+
+.hero-platform-shadow {
+  animation: heroPlatformShadow var(--hero-float-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-orbit-primary {
+  animation: heroOrbitSpin var(--hero-orbit-duration) linear infinite;
+  will-change: transform;
+}
+
+.hero-orbit-secondary {
+  animation: heroOrbitSpinReverse var(--hero-orbit-slow-duration) linear infinite;
+  will-change: transform;
+}
+
+.hero-ambient-glow {
+  animation: heroAmbientPulse var(--hero-glow-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-sparkle {
+  animation: heroSparkleFade var(--hero-sparkle-duration) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.hero-anim-paused .hero-logo-float,
+.hero-anim-paused .hero-platform-shadow,
+.hero-anim-paused .hero-orbit-primary,
+.hero-anim-paused .hero-orbit-secondary,
+.hero-anim-paused .hero-ambient-glow,
+.hero-anim-paused .hero-sparkle {
+  animation-play-state: paused;
+}
+
+/* 3D Tarot Card Flip */
+.tarot-card-3d {
+  perspective: 1000px;
+  cursor: pointer;
+}
+
+.tarot-card-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tarot-flipped .tarot-card-inner {
+  transform: rotateY(180deg);
+}
+
+.tarot-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tarot-card-back {
+  transform: rotateY(180deg);
+}
+
+/* Smooth Google Calendar Slide-Over Drawer */
+@keyframes calendarSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.calendar-drawer-enter {
+  animation: calendarSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-logo-float,
+  .hero-platform-shadow,
+  .hero-orbit-primary,
+  .hero-orbit-secondary,
+  .hero-ambient-glow,
+  .hero-sparkle,
+  .calendar-drawer-enter {
+    animation: none !important;
+  }
+  .tarot-card-inner {
+    transition: none !important;
+  }
+}
+
