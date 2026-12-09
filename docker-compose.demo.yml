@@ -41,6 +41,7 @@ services:
     environment:
       ENV: development
       AUTO_SEED_DEMO: ${AUTO_SEED_DEMO:-true}
+      COMMUNITY_HMAC_KEY: ${COMMUNITY_HMAC_KEY:-mindtrace_demo_community_hmac_key_2026}
       DATABASE_URL: postgresql+psycopg://postgres:${DEMO_PG_PASSWORD:?DEMO_PG_PASSWORD is required}@postgres:5432/mind_trace
       REDIS_URL: redis://redis:6379/0
     ports:

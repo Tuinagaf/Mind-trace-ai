@@ -18,6 +18,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { Alert } from "@/components/ui/Alert";
 import { ProfileSessionsSection } from "@/components/profile/ProfileSessionsSection";
 import { ProfileCommunityActivitySection } from "@/components/profile/ProfileCommunityActivitySection";
+import { ProfilePrivacySettingsSection } from "@/components/profile/ProfilePrivacySettingsSection";
 import { ApiError } from "@/lib/apiClient";
 import { uploadMyAvatar } from "@/lib/accountActivityApi";
 import {
@@ -439,6 +440,9 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {/* Profile Privacy & Per-Friend Visibility Controls */}
+      <ProfilePrivacySettingsSection />
 
       {/* Active Sessions & Devices Card */}
       <ProfileSessionsSection />

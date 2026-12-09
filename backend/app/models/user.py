@@ -53,6 +53,8 @@ class UserProfile(Base):
     avatar_url = Column(String(500), nullable=True)
     bio = Column(Text, nullable=True)
     gender = Column(String(20), nullable=True)
+    profile_visibility = Column(String(20), nullable=False, default="public", server_default="public")
+    field_privacy_json = Column(Text, nullable=True)
     consent_health_data = Column(Boolean, default=True)
     consent_anonymized_analytics = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)

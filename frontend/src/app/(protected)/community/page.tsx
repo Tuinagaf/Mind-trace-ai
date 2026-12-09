@@ -69,6 +69,8 @@ export default function CommunityPage() {
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [feedError, setFeedError] = useState<string | null>(null);
+  const [postNotice, setPostNotice] = useState<string | null>(null);
 
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
@@ -136,12 +138,18 @@ export default function CommunityPage() {
           );
         }
         const safe = Array.isArray(data) ? data : [];
+        setFeedError(null);
         setPosts((prev) => (append ? [...prev, ...safe] : safe));
         setOffset(nextOffset + safe.length);
         setHasMore(safe.length >= PAGE_SIZE);
-      } catch {
+      } catch (err) {
         if (!append) setPosts([]);
         setHasMore(false);
+        setFeedError(
+          err instanceof ApiError && err.message
+            ? err.message
+            : COPY_VI.community.loadFeedError
+        );
       } finally {
         setIsLoading(false);
         setIsLoadingMore(false);
@@ -270,8 +278,13 @@ export default function CommunityPage() {
         finalPost = { ...created, image_url: latestUrl, image_urls: latestUrls };
       }
 
-      if (activeTab === "feed") {
-        setPosts((prev) => [finalPost, ...prev]);
+      if (finalPost.approval_status === "pending_approval") {
+        setPostNotice(COPY_VI.community.knowledgePendingNotice);
+      } else {
+        setPostNotice(null);
+        if (activeTab === "feed") {
+          setPosts((prev) => [finalPost, ...prev]);
+        }
       }
       setTitle("");
       setTopicCode("");
@@ -464,7 +477,12 @@ export default function CommunityPage() {
                         <button
                           key={opt.code}
                           type="button"
-                          onClick={() => setTopicCode(opt.code)}
+                          onClick={() => {
+                            setTopicCode(opt.code);
+                            if (opt.code === "knowledge") {
+                              setIsAnonymous(false);
+                            }
+                          }}
                           className={cn(
                             "px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 motion-reduce:transition-none inline-flex items-center gap-1.5",
                             active
@@ -478,6 +496,9 @@ export default function CommunityPage() {
                       );
                     })}
                   </div>
+                  {topicCode === "knowledge" && (
+                    <Alert variant="info">{COPY_VI.community.knowledgeComposerHint}</Alert>
+                  )}
                 </div>
 
                 {/* Title */}
@@ -738,6 +759,10 @@ export default function CommunityPage() {
             )}
           </Card>
 
+          {/* Knowledge pending notice or Feed load error */}
+          {postNotice && <Alert variant="info">{postNotice}</Alert>}
+          {feedError && <Alert variant="warning">{feedError}</Alert>}
+
           {/* Feed List with Smooth Tab Transition */}
           <div key={feedKey} className="space-y-4 tab-panel-enter">
             {isLoading ? (
@@ -808,12 +833,37 @@ export default function CommunityPage() {
                       {/* Post Meta Header */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                          <div className="w-7 h-7 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center text-xs font-bold shrink-0">
-                            {authorLabel.charAt(0).toUpperCase()}
-                          </div>
-                          <span className="text-xs font-bold text-ink truncate">
-                            {authorLabel}
-                          </span>
+                          {!post.is_anonymous && post.author_id ? (
+                            <Link
+                              href={`/users/${post.author_id}`}
+                              title={COPY_VI.community.viewAuthorProfileTitle}
+                              className="inline-flex items-center gap-2 group min-w-0"
+                            >
+                              {post.author_avatar_url ? (
+                                <img
+                                  src={post.author_avatar_url}
+                                  alt={authorLabel}
+                                  className="w-7 h-7 rounded-full object-cover border border-border shrink-0"
+                                />
+                              ) : (
+                                <div className="w-7 h-7 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                                  {authorLabel.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              <span className="text-xs font-bold text-ink group-hover:text-primary group-hover:underline truncate">
+                                {authorLabel}
+                              </span>
+                            </Link>
+                          ) : (
+                            <>
+                              <div className="w-7 h-7 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                                {authorLabel.charAt(0).toUpperCase()}
+                              </div>
+                              <span className="text-xs font-bold text-ink truncate">
+                                {authorLabel}
+                              </span>
+                            </>
+                          )}
                           <span className="text-[11px] text-ink-muted">•</span>
                           <span className="text-[11px] text-ink-muted">
                             {post.created_at ? formatDateVi(post.created_at) : ""}
@@ -834,6 +884,24 @@ export default function CommunityPage() {
                           )}
                         </div>
                       </div>
+
+                      {/* Approved Knowledge Post Verified Author Attribution */}
+                      {post.author_attribution && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[var(--sage-soft)] border border-primary/25 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                            <ShieldCheck className="w-4 h-4 shrink-0" />
+                            <span>{post.author_attribution}</span>
+                          </span>
+                          {post.author_professional_id && (
+                            <Link
+                              href={`/experts/${post.author_professional_id}`}
+                              className="text-[11px] font-bold text-primary hover:underline"
+                            >
+                              {COPY_VI.community.viewExpertProfileLink} →
+                            </Link>
+                          )}
+                        </div>
+                      )}
 
                       {/* Title */}
                       <Link

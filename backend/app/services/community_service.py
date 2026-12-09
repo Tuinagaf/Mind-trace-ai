@@ -89,6 +89,33 @@ def _build_post_image_urls(post_id: str, refs: List[str]) -> List[str]:
     return urls
 
 
+def _safe_anonymous_label(p: CommunityPost) -> str:
+    if p.anonymous_label:
+        return p.anonymous_label
+    if p.author_hash:
+        return f"Người ẩn danh #{p.author_hash[:4].upper()}"
+    if (settings.COMMUNITY_HMAC_KEY or "").strip():
+        return f"Người ẩn danh #{_compute_author_hash(p.author_id)[:4].upper()}"
+    return "Người ẩn danh"
+
+
+def _build_knowledge_attribution(
+    p: CommunityPost,
+    author_name: str,
+    author_role: Optional[str],
+    pro_title: Optional[str],
+) -> Optional[str]:
+    if p.topic_code != "knowledge" or getattr(p, "approval_status", "approved") != "approved":
+        return None
+    role_badge = (getattr(p, "author_role_badge", None) or author_role or "").upper()
+    if role_badge == "ADMIN":
+        return f"Bài viết Kiến thức • Quản trị viên {author_name}"
+    if role_badge == "PROFESSIONAL":
+        display = pro_title or author_name
+        return f"Bài viết Kiến thức • Chuyên gia {display}"
+    return f"Bài viết Kiến thức đã duyệt • Tác giả {author_name}"
+
+
 def _serialize_post(
     p: CommunityPost,
     current_user_id: Optional[str],
@@ -98,22 +125,47 @@ def _serialize_post(
     is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {p.content}")
     if is_crisis and p.author_id != current_user_id:
         return None
+
+    author_id: Optional[str] = None
+    author_avatar_url: Optional[str] = None
+    author_role: Optional[str] = None
+    author_professional_id: Optional[str] = None
+    pro_title: Optional[str] = None
+
     if p.is_anonymous:
-        label = p.anonymous_label or f"Người ẩn danh #{_compute_author_hash(p.author_id)[:4].upper()}"
+        label = _safe_anonymous_label(p)
         author_name = label
-    elif p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
-        label = None
-        author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Người dùng"
     else:
         label = None
-        author_name = "Người dùng"
+        author_id = p.author_id
+        if p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
+            author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Người dùng"
+        else:
+            author_name = "Người dùng"
+        if p.author and p.author.profile and p.author.profile.avatar_url:
+            author_avatar_url = p.author.profile.avatar_url
+        if p.author:
+            author_role = str(p.author.role or "USER").upper()
+            if p.author.professional_profile and p.author.professional_profile.is_verified:
+                author_professional_id = p.author.professional_profile.id
+                pro_title = p.author.professional_profile.title
+                if author_role == "USER":
+                    author_role = "PROFESSIONAL"
+
     tags = json.loads(p.tags_json) if p.tags_json else []
     refs = _get_post_image_refs(p)
     image_urls = _build_post_image_urls(p.id, refs)
     image_url = image_urls[0] if image_urls else None
+    attribution = _build_knowledge_attribution(p, author_name, author_role, pro_title)
+
     return CommunityPostOut(
         id=p.id,
+        author_id=author_id,
         author_name=author_name,
+        author_avatar_url=author_avatar_url,
+        author_role=author_role,
+        author_professional_id=author_professional_id,
+        author_attribution=attribution,
         is_anonymous=p.is_anonymous,
         anonymous_label=label,
         title=title_str,
@@ -125,6 +177,8 @@ def _serialize_post(
         tags=tags,
         likes_count=reaction_total,
         comments_count=p.comments_count,
+        approval_status=getattr(p, "approval_status", "approved") or "approved",
+        ai_safety_status=getattr(p, "ai_safety_status", None),
         created_at=p.created_at,
         content_warning=is_crisis,
     )
@@ -235,6 +289,12 @@ class CommunityService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy bài viết.",
             )
+        if getattr(post, "approval_status", "approved") != "approved" and post.author_id != current_user_id:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Bài viết đang chờ quản trị viên phê duyệt.",
+            )
         reaction_totals = _reaction_totals_for_posts(db, [post.id])
         item = _serialize_post(
             post,
@@ -308,26 +368,84 @@ class CommunityService:
 
     @staticmethod
     def create_post(db: Session, user_id: str, full_name: str, payload: CommunityPostCreate) -> CommunityPostOut:
+        from datetime import datetime, timezone
+        from app.models.admin_role import UserRole
+        from app.models.professional import Professional
+        from app.services.ai_content_safety_service import scan_post_content
+
+        user_obj = db.query(User).filter(User.id == user_id).first()
+        user_role_upper = str(user_obj.role or "USER").upper() if user_obj else "USER"
+        has_admin_role = user_role_upper == "ADMIN" or (
+            db.query(UserRole)
+            .filter(UserRole.user_id == user_id, UserRole.role == "ADMIN")
+            .first()
+            is not None
+        )
+        verified_pro = (
+            db.query(Professional)
+            .filter(Professional.user_id == user_id, Professional.is_verified.is_(True))
+            .first()
+        )
+
+        # Bài Kiến thức: Admin đăng -> tự động duyệt; Chuyên gia/Người dùng -> chờ Admin duyệt và luôn gắn định danh tác giả
+        is_knowledge = payload.topic_code == "knowledge"
+        effective_anonymous = False if is_knowledge else bool(payload.is_anonymous)
+
         label = None
         ahash = None
-        if payload.is_anonymous:
+        if effective_anonymous:
             ahash = _compute_author_hash(user_id)
             label = f"Người ẩn danh #{ahash[:4].upper()}"
+
         post = CommunityRepository.create_post(
             db=db,
             author_id=user_id,
             title=payload.title,
             content=payload.content,
             tags=payload.tags,
-            is_anonymous=payload.is_anonymous,
+            is_anonymous=effective_anonymous,
             topic_code=payload.topic_code,
             reply_intent=payload.reply_intent,
         )
-        if payload.is_anonymous and ahash and label:
+        if effective_anonymous and ahash and label:
             post.author_hash = ahash
             post.anonymous_label = label
+
+        if has_admin_role:
+            post.author_role_badge = "ADMIN"
+        elif verified_pro:
+            post.author_role_badge = "PROFESSIONAL"
+        else:
+            post.author_role_badge = "USER"
+
+        if is_knowledge:
+            if has_admin_role:
+                post.approval_status = "approved"
+                post.approved_by_id = user_id
+                post.approved_at = datetime.now(timezone.utc)
+            else:
+                post.approval_status = "pending_approval"
+        else:
+            post.approval_status = "approved"
+
         db.commit()
         db.refresh(post)
+
+        # Thông báo Admin nếu bài Kiến thức đang chờ duyệt
+        if post.approval_status == "pending_approval":
+            admin_ids: set[str] = set()
+            for (aid,) in db.query(User.id).filter(User.role.in_(["ADMIN", "MODERATOR"])).all():
+                admin_ids.add(aid)
+            for (aid,) in db.query(UserRole.user_id).filter(UserRole.role.in_(["ADMIN", "MODERATOR"])).all():
+                admin_ids.add(aid)
+            for aid in admin_ids:
+                if aid != user_id:
+                    create_notification_from_template(db, user_id=aid, template_key="knowledge_post_pending")
+            db.commit()
+
+        # Quét an toàn nội dung bằng AI (chỉ chạy khi Admin đã BẬT công tắc quét để tiết kiệm quota)
+        scan_post_content(db, post, force=False, use_llm=True)
+
         is_crisis, _ = CrisisService.detect_crisis_signal(f"{post.title} {post.content}")
         support = (
             {"hotline": "115", "message": "Nếu bạn đang gặp khủng hoảng, hãy gọi 115 hoặc liên hệ hỗ trợ y tế ngay."}
@@ -335,19 +453,31 @@ class CommunityService:
             else None
         )
         author_name = label if post.is_anonymous and label else full_name
+        author_role = post.author_role_badge if not post.is_anonymous else None
+        pro_id = verified_pro.id if (verified_pro and not post.is_anonymous) else None
+        pro_title = verified_pro.title if verified_pro else None
+        attribution = _build_knowledge_attribution(post, author_name, author_role, pro_title)
+
         return CommunityPostOut(
             id=post.id,
+            author_id=None if post.is_anonymous else user_id,
             author_name=author_name,
+            author_role=author_role,
+            author_professional_id=pro_id,
+            author_attribution=attribution,
             is_anonymous=post.is_anonymous,
             anonymous_label=label,
             title=post.title or "",
             topic_code=post.topic_code,
             reply_intent=post.reply_intent,
             image_url=None,
+            image_urls=[],
             content=post.content,
             tags=payload.tags,
             likes_count=0,
             comments_count=post.comments_count,
+            approval_status=post.approval_status or "approved",
+            ai_safety_status=post.ai_safety_status,
             created_at=post.created_at,
             content_warning=is_crisis,
             support=support,

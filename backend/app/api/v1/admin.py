@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session, joinedload
 
@@ -1660,5 +1660,460 @@ def admin_emergency_access_consultation(
                 }
                 for m in msgs
             ],
+        }
+    )
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# DUYỆT BÀI VIẾT KIẾN THỨC CỘNG ĐỒNG, AI QUÉT ĐỘC HẠI (BẬT/TẮT) & BÁO CÁO USER
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+class KnowledgePostReviewRequest(BaseModel):
+    decision: str = Field(..., pattern="^(approve|reject)$")
+    note: Optional[str] = Field(None, max_length=500)
+
+
+class AiSafetyConfigUpdateRequest(BaseModel):
+    enabled: bool
+
+
+class AiSafetyAlertActionRequest(BaseModel):
+    action: str = Field(..., pattern="^(hide|dismiss)$")
+
+
+class AdminUserReportResolveRequest(BaseModel):
+    action: str = Field(..., pattern="^(warn|deactivate|dismiss)$")
+    note: Optional[str] = Field(None, max_length=500)
+
+
+@router.get("/community/knowledge-posts")
+def admin_list_knowledge_community_posts(
+    status_filter: str = Query("pending_approval", alias="status"),
+    limit: int = Query(50, ge=1, le=100),
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách bài viết chủ đề Kiến thức trên Cộng đồng (chờ duyệt / đã duyệt / từ chối)."""
+    from app.core.encryption import decrypt_field
+
+    q = (
+        db.query(CommunityPost)
+        .options(
+            joinedload(CommunityPost.author).joinedload(User.identity_vault),
+            joinedload(CommunityPost.author).joinedload(User.professional_profile),
+        )
+        .filter(CommunityPost.topic_code == "knowledge")
+    )
+    if status_filter != "all":
+        q = q.filter(CommunityPost.approval_status == status_filter)
+    rows = q.order_by(CommunityPost.created_at.desc()).limit(limit).all()
+
+    out = []
+    for p in rows:
+        author_name = "Thành viên"
+        if p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
+            author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or author_name
+        pro_title = (
+            p.author.professional_profile.title
+            if p.author and p.author.professional_profile and p.author.professional_profile.is_verified
+            else None
+        )
+        out.append(
+            {
+                "id": p.id,
+                "title": p.title or "",
+                "content": p.content,
+                "author_id": p.author_id,
+                "author_name": author_name,
+                "author_role_badge": p.author_role_badge or (p.author.role if p.author else "USER"),
+                "professional_title": pro_title,
+                "approval_status": p.approval_status,
+                "approval_note": p.approval_note,
+                "is_hidden": bool(p.is_hidden),
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+                "approved_at": p.approved_at.isoformat() if p.approved_at else None,
+            }
+        )
+    return ok(out)
+
+
+@router.post("/community/knowledge-posts/{post_id}/review")
+def admin_review_knowledge_community_post(
+    post_id: str,
+    payload: KnowledgePostReviewRequest,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Duyệt hoặc từ chối bài viết chủ đề Kiến thức trên Cộng đồng."""
+    post = db.query(CommunityPost).filter(CommunityPost.id == post_id).first()
+    if not post or post.topic_code != "knowledge":
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy bài viết Kiến thức.",
+        )
+
+    now = utc_now()
+    if payload.decision == "approve":
+        post.approval_status = "approved"
+        post.approved_by_id = admin_user.id
+        post.approved_at = now
+        post.approval_note = (payload.note or "").strip() or None
+        post.is_hidden = False
+        create_notification_from_template(db, user_id=post.author_id, template_key="knowledge_post_approved")
+    else:
+        post.approval_status = "rejected"
+        post.approved_by_id = admin_user.id
+        post.approved_at = now
+        post.approval_note = (payload.note or "").strip() or "Nội dung chưa đáp ứng tiêu chuẩn bài viết Kiến thức."
+        create_notification_from_template(db, user_id=post.author_id, template_key="knowledge_post_rejected")
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="review_knowledge_community_post",
+            target_user_id=post.author_id,
+            role="moderator",
+            detail=validate_audit_detail({"source": "community_knowledge", "decision": payload.decision}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    return ok(
+        {
+            "post_id": post.id,
+            "approval_status": post.approval_status,
+            "approval_note": post.approval_note,
+        }
+    )
+
+
+@router.get("/ai-safety/config")
+def admin_get_ai_safety_config(
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Lấy trạng thái công tắc AI quét nội dung độc hại (mặc định TẮT để tiết kiệm quota)."""
+    from app.services.ai_content_safety_service import get_ai_safety_config
+
+    return ok(get_ai_safety_config(db))
+
+
+@router.patch("/ai-safety/config")
+def admin_update_ai_safety_config(
+    payload: AiSafetyConfigUpdateRequest,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Bật/Tắt tính năng AI tự động quét bài viết độc hại trên Cộng đồng."""
+    from app.services.ai_content_safety_service import set_ai_toxicity_scan_enabled
+
+    cfg = set_ai_toxicity_scan_enabled(db, payload.enabled, admin_user.id)
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="toggle_ai_toxicity_scanner",
+            target_user_id=admin_user.id,
+            role="moderator",
+            detail=validate_audit_detail(
+                {"source": "ai_safety", "decision": "enabled" if payload.enabled else "disabled"}
+            ),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    return ok(cfg)
+
+
+@router.get("/ai-safety/alerts")
+def admin_list_ai_safety_alerts(
+    limit: int = Query(50, ge=1, le=100),
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách bài viết bị AI cảnh báo có dấu hiệu độc hại/gây hại."""
+    from app.core.encryption import decrypt_field
+
+    rows = (
+        db.query(CommunityPost)
+        .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
+        .filter(CommunityPost.ai_safety_status == "flagged")
+        .order_by(CommunityPost.ai_safety_score.desc(), CommunityPost.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    out = []
+    for p in rows:
+        author_name = p.anonymous_label or "Người ẩn danh"
+        if not p.is_anonymous and p.author and p.author.identity_vault and p.author.identity_vault.full_name_encrypted:
+            author_name = decrypt_field(p.author.identity_vault.full_name_encrypted) or "Thành viên"
+        out.append(
+            {
+                "post_id": p.id,
+                "title": p.title or "",
+                "content_preview": (p.content or "")[:300],
+                "topic_code": p.topic_code,
+                "author_label": author_name,
+                "is_hidden": bool(p.is_hidden),
+                "ai_safety_status": p.ai_safety_status,
+                "ai_safety_score": int(p.ai_safety_score or 0),
+                "ai_safety_reason": p.ai_safety_reason or "",
+                "ai_scanned_at": p.ai_scanned_at.isoformat() if p.ai_scanned_at else None,
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+            }
+        )
+    return ok(out)
+
+
+@router.post("/ai-safety/scan-recent")
+def admin_scan_recent_posts_with_ai(
+    limit: int = Query(10, ge=1, le=20),
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Quét thủ công tối đa 10-20 bài viết cộng đồng gần nhất chưa được quét."""
+    from app.services.ai_content_safety_service import scan_recent_unscanned_posts
+
+    results = scan_recent_unscanned_posts(db, limit=limit)
+    flagged = sum(1 for r in results if r.get("status") == "flagged")
+    return ok({"scanned_count": len(results), "flagged_count": flagged, "results": results})
+
+
+@router.post("/ai-safety/alerts/{post_id}/action")
+def admin_handle_ai_safety_alert(
+    post_id: str,
+    payload: AiSafetyAlertActionRequest,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xử lý cảnh báo AI: Ẩn bài viết độc hại hoặc Bỏ qua cảnh báo."""
+    post = db.query(CommunityPost).filter(CommunityPost.id == post_id).first()
+    if not post:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy bài viết.")
+
+    if payload.action == "hide":
+        post.is_hidden = True
+        post.ai_safety_status = "dismissed"
+    else:
+        post.ai_safety_status = "safe"
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="resolve_ai_safety_alert",
+            target_user_id=post.author_id,
+            role="moderator",
+            detail=validate_audit_detail({"source": "ai_safety", "decision": payload.action}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    return ok({"post_id": post.id, "is_hidden": bool(post.is_hidden), "ai_safety_status": post.ai_safety_status})
+
+
+@router.get("/user-reports")
+def admin_list_user_reports(
+    status_filter: str = Query("all", alias="status"),
+    limit: int = Query(50, ge=1, le=100),
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách báo cáo người dùng kiểu Messenger (kèm trạng thái ảnh minh chứng & quyền xem chat)."""
+    from app.core.encryption import decrypt_field
+    from app.models.social_vip import UserReport
+
+    q = db.query(UserReport)
+    if status_filter != "all":
+        q = q.filter(UserReport.status == status_filter)
+    rows = q.order_by(UserReport.created_at.desc()).limit(limit).all()
+
+    uids = {r.reporter_id for r in rows} | {r.reported_user_id for r in rows}
+    users_by_id: dict[str, User] = {}
+    if uids:
+        for u in (
+            db.query(User)
+            .options(joinedload(User.identity_vault))
+            .filter(User.id.in_(list(uids)))
+            .all()
+        ):
+            users_by_id[u.id] = u
+
+    def _name(uid: str) -> str:
+        u = users_by_id.get(uid)
+        if u and u.identity_vault and u.identity_vault.full_name_encrypted:
+            return decrypt_field(u.identity_vault.full_name_encrypted) or "Thành viên"
+        return "Thành viên"
+
+    out = []
+    for r in rows:
+        reported_user = users_by_id.get(r.reported_user_id)
+        out.append(
+            {
+                "id": r.id,
+                "reporter_id": r.reporter_id,
+                "reporter_name": _name(r.reporter_id),
+                "reported_user_id": r.reported_user_id,
+                "reported_user_name": _name(r.reported_user_id),
+                "reported_user_is_active": bool(reported_user.is_active) if reported_user else True,
+                "reason": r.reason,
+                "details": r.details,
+                "has_evidence_image": bool(r.evidence_image_ref),
+                "evidence_image_url": (
+                    f"/api/v1/admin/user-reports/{r.id}/evidence" if r.evidence_image_ref else None
+                ),
+                "grant_chat_access": bool(r.grant_chat_access),
+                "status": r.status,
+                "admin_action": r.admin_action,
+                "admin_note": r.admin_note,
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+                "reviewed_at": r.reviewed_at.isoformat() if r.reviewed_at else None,
+            }
+        )
+    return ok(out)
+
+
+@router.get("/user-reports/{report_id}/evidence")
+def admin_get_user_report_evidence(
+    report_id: str,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Trả ảnh minh chứng của báo cáo người dùng cho quản trị viên."""
+    from fastapi import Response as FastAPIResponse
+    from app.models.social_vip import UserReport
+    from app.services.community_service import _media_type_for_ext
+    from app.services.image_storage import get_image_storage
+
+    report = db.query(UserReport).filter(UserReport.id == report_id).first()
+    if not report or not report.evidence_image_ref:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy ảnh minh chứng.")
+    storage = get_image_storage()
+    try:
+        content = storage.read(report.evidence_image_ref)
+    except FileNotFoundError:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp ảnh minh chứng.")
+    return FastAPIResponse(content=content, media_type=_media_type_for_ext(report.evidence_image_ref))
+
+
+@router.get("/user-reports/{report_id}/chat-messages")
+def admin_inspect_reported_chat_messages(
+    report_id: str,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+):
+    """Xem đúng đoạn chat giữa người báo cáo và người bị báo cáo KHI VÀ CHỈ KHI người báo cáo đã cấp quyền."""
+    from sqlalchemy import and_, or_
+    from app.core.encryption import decrypt_field
+    from app.models.social_vip import DirectMessage, UserReport
+
+    report = db.query(UserReport).filter(UserReport.id == report_id).first()
+    if not report:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy báo cáo.")
+    if not report.grant_chat_access:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Người báo cáo chưa cấp quyền truy cập đoạn chat này.",
+        )
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="inspect_reported_user_chat",
+            target_user_id=report.reported_user_id,
+            role="moderator",
+            detail=validate_audit_detail({"source": "user_report_chat", "decision": "granted_access"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+
+    msgs = (
+        db.query(DirectMessage)
+        .filter(
+            or_(
+                and_(
+                    DirectMessage.sender_id == report.reporter_id,
+                    DirectMessage.receiver_id == report.reported_user_id,
+                ),
+                and_(
+                    DirectMessage.sender_id == report.reported_user_id,
+                    DirectMessage.receiver_id == report.reporter_id,
+                ),
+            )
+        )
+        .order_by(DirectMessage.created_at.asc())
+        .limit(100)
+        .all()
+    )
+    return ok(
+        {
+            "report_id": report.id,
+            "audited": True,
+            "messages": [
+                {
+                    "id": m.id,
+                    "sender_id": m.sender_id,
+                    "is_reported_user": m.sender_id == report.reported_user_id,
+                    "message_type": m.message_type or "text",
+                    "content": decrypt_field(m.content_encrypted) or "",
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                }
+                for m in msgs
+            ],
+        }
+    )
+
+
+@router.post("/user-reports/{report_id}/resolve")
+def admin_resolve_user_report(
+    report_id: str,
+    payload: AdminUserReportResolveRequest,
+    admin_user: User = Depends(require_role("moderator")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xử lý báo cáo người dùng: cảnh cáo, tạm khóa tài khoản hoặc đóng báo cáo."""
+    from app.models.social_vip import UserReport
+
+    report = db.query(UserReport).filter(UserReport.id == report_id).first()
+    if not report:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy báo cáo.")
+
+    now = utc_now()
+    report.status = "dismissed" if payload.action == "dismiss" else "resolved"
+    report.admin_action = payload.action
+    report.admin_note = (payload.note or "").strip() or None
+    report.reviewed_by_id = admin_user.id
+    report.reviewed_at = now
+
+    if payload.action == "deactivate":
+        target_u = db.query(User).filter(User.id == report.reported_user_id).first()
+        if target_u and str(target_u.role or "").upper() != "ADMIN":
+            target_u.is_active = False
+
+    create_notification_from_template(db, user_id=report.reporter_id, template_key="user_report_resolved")
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="resolve_user_report",
+            target_user_id=report.reported_user_id,
+            role="moderator",
+            detail=validate_audit_detail({"source": "user_report", "decision": payload.action}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    return ok(
+        {
+            "id": report.id,
+            "status": report.status,
+            "admin_action": report.admin_action,
+            "admin_note": report.admin_note,
         }
     )

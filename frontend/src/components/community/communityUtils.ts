@@ -1,6 +1,14 @@
 import { COPY_VI } from "../../../../shared/copy/vi";
 
-export type CommunityTopicCode = "talk" | "study_work" | "love_family" | "healing";
+export type CommunityTopicCode =
+  | "talk"
+  | "study_work"
+  | "love_family"
+  | "healing"
+  | "knowledge"
+  | "sleep_rest"
+  | "mindfulness"
+  | "relationships";
 export type CommunityReplyIntent = "listen" | "encourage" | "advice" | "experiences";
 export type CommunityReactionKind = "empathy" | "listen" | "encourage";
 
@@ -12,7 +20,12 @@ export interface ReactionCounts {
 
 export interface ApiCommunityPost {
   id: string;
+  author_id?: string | null;
   author_name: string;
+  author_avatar_url?: string | null;
+  author_role?: string | null;
+  author_professional_id?: string | null;
+  author_attribution?: string | null;
   is_anonymous: boolean;
   anonymous_label?: string | null;
   title: string;
@@ -24,6 +37,8 @@ export interface ApiCommunityPost {
   tags: string[];
   likes_count: number;
   comments_count: number;
+  approval_status?: string;
+  ai_safety_status?: string | null;
   created_at: string;
   content_warning?: boolean;
 }
@@ -44,9 +59,13 @@ export const MAX_COMMENT_DEPTH = 2;
 
 export const COMMUNITY_TOPIC_OPTIONS: Array<{ code: CommunityTopicCode; label: string }> = [
   { code: "talk", label: COPY_VI.community.topicTalk },
+  { code: "knowledge", label: COPY_VI.community.topicKnowledge },
   { code: "study_work", label: COPY_VI.community.topicStudyWork },
   { code: "love_family", label: COPY_VI.community.topicLoveFamily },
   { code: "healing", label: COPY_VI.community.topicHealing },
+  { code: "sleep_rest", label: COPY_VI.community.topicSleepRest },
+  { code: "mindfulness", label: COPY_VI.community.topicMindfulness },
+  { code: "relationships", label: COPY_VI.community.topicRelationships },
 ];
 
 export const REPLY_INTENT_OPTIONS: Array<{ code: CommunityReplyIntent | ""; label: string }> = [

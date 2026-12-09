@@ -12,6 +12,7 @@ import {
   MessageSquare,
   Send,
   Share2,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -239,12 +240,21 @@ export default function CommunityPostDetailPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-ink">
-                    {post.anonymous_label || post.author_name}
-                  </span>
+                  {!post.is_anonymous && post.author_id ? (
+                    <Link
+                      href={`/users/${post.author_id}`}
+                      className="text-xs font-bold text-ink hover:text-primary hover:underline"
+                    >
+                      {post.author_name}
+                    </Link>
+                  ) : (
+                    <span className="text-xs font-semibold text-ink">
+                      {post.anonymous_label || post.author_name}
+                    </span>
+                  )}
                   {post.topic_code && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-muted text-primary border border-border">
-                      {getTopicLabel(post.topic_code)}
+                      #{getTopicLabel(post.topic_code)}
                     </span>
                   )}
                 </div>
@@ -276,6 +286,23 @@ export default function CommunityPostDetailPage() {
                 </button>
               </div>
             </div>
+
+            {post.author_attribution && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[var(--sage-soft)] border border-primary/25 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>{post.author_attribution}</span>
+                </span>
+                {post.author_professional_id && (
+                  <Link
+                    href={`/experts/${post.author_professional_id}`}
+                    className="text-[11px] font-bold text-primary hover:underline"
+                  >
+                    {COPY_VI.community.viewExpertProfileLink} →
+                  </Link>
+                )}
+              </div>
+            )}
 
             <h1 className="text-xl font-extrabold text-ink">{post.title}</h1>
             <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">{post.content}</p>

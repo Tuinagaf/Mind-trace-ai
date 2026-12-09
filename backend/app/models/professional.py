@@ -121,6 +121,8 @@ class ExpertAppointmentMessage(Base):
     appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
     sender_role = Column(String(20), nullable=False)  # user | professional
     content = Column(Text, nullable=False)  # encrypted via encrypt_field
+    message_type = Column(String(24), nullable=False, default="text", server_default="text")
+    attachment_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
 

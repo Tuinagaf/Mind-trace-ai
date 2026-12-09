@@ -1,8 +1,8 @@
 """User-facing expert directory (/experts) and slot-based appointment endpoints (/appointments)."""
 
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.models.user import User
+from app.services.chat_media_service import MAX_CHAT_VIDEO_BYTES
 from app.services.expert_slot_service import ExpertSlotService
 
 experts_router = APIRouter(prefix="/experts", tags=["Expert Directory"])
@@ -114,7 +115,9 @@ def confirm_appointment_share(
 
 
 class AppointmentMessageRequest(BaseModel):
-    content: str
+    content: str = ""
+    message_type: str = "text"
+    attachment: Optional[Dict[str, Any]] = None
 
 
 @appointments_router.post("/{appointment_id}/messages", status_code=status.HTTP_201_CREATED)
@@ -125,7 +128,49 @@ def send_appointment_message(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    return ok(ExpertSlotService.send_message(db, appointment_id, current_user, payload.content))
+    return ok(
+        ExpertSlotService.send_message(
+            db,
+            appointment_id,
+            current_user,
+            payload.content,
+            message_type=payload.message_type,
+            attachment=payload.attachment,
+        )
+    )
+
+
+@appointments_router.post("/{appointment_id}/messages/media", status_code=status.HTTP_201_CREATED)
+async def send_appointment_message_media(
+    appointment_id: str,
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    raw = await file.read(MAX_CHAT_VIDEO_BYTES + 1)
+    return ok(
+        ExpertSlotService.send_media_message(
+            db,
+            appointment_id,
+            current_user,
+            data=raw,
+            filename=file.filename or "",
+            caption=caption,
+        )
+    )
+
+
+@appointments_router.get("/{appointment_id}/messages/{message_id}/media")
+def get_appointment_message_media(
+    appointment_id: str,
+    message_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    content, mime = ExpertSlotService.get_message_media(db, appointment_id, message_id, current_user)
+    return Response(content=content, media_type=mime)
 
 
 @appointments_router.get("/{appointment_id}/messages")

@@ -16,11 +16,21 @@ import {
   RefreshCw,
   Bell,
   Lock,
+  Flag,
+  Paperclip,
+  Share2,
+  ExternalLink,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
+import {
+  ChatRichMessageContent,
+  type ChatAttachment,
+} from "@/components/chat/ChatRichMessageContent";
+import { ChatSharePickerModal } from "@/components/chat/ChatSharePickerModal";
+import { ReportUserModal } from "@/components/social/ReportUserModal";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useRealtimeChat } from "@/hooks/useRealtimeChat";
-import { apiClient, ApiError } from "@/lib/apiClient";
+import { apiClient, ApiError, apiRequest } from "@/lib/apiClient";
 import { cn, formatDateVi } from "@/lib/utils";
 
 interface SocialUser {
@@ -54,6 +64,9 @@ interface DmItem {
   id: string;
   sender_id: string;
   content: string;
+  message_type?: string;
+  attachment?: ChatAttachment | null;
+  media_url?: string | null;
   is_mine: boolean;
   created_at: string | null;
 }
@@ -85,7 +98,10 @@ export default function SocialMessagesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
   const [confirmUnfriend, setConfirmUnfriend] = useState(false);
+  const [sharePickerOpen, setSharePickerOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const selectedFriendIdRef = useRef<string | null>(null);
@@ -160,6 +176,9 @@ export default function SocialMessagesPage() {
               id: ev.id,
               sender_id: ev.sender_id,
               content: ev.content,
+              message_type: ev.message_type || "text",
+              attachment: (ev.attachment as ChatAttachment | null | undefined) ?? null,
+              media_url: ev.media_url ?? null,
               is_mine: isMine,
               created_at: ev.created_at,
             },
@@ -219,6 +238,67 @@ export default function SocialMessagesPage() {
         (f.last_message || "").toLowerCase().includes(q)
     );
   }, [friends, filterChatQ]);
+
+  const handleSendMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !selectedFriend || uploadingMedia) return;
+    setUploadingMedia(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("caption", draft.trim());
+      const created = await apiRequest<DmItem>(
+        `/api/v1/social/messages/${selectedFriend.user_id}/media`,
+        { method: "POST", body: fd }
+      );
+      setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+      setFriends((prev) =>
+        prev.map((f) =>
+          f.user_id === selectedFriend.user_id
+            ? { ...f, last_message: created.content, last_message_at: created.created_at }
+            : f
+        )
+      );
+      setDraft("");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể gửi ảnh/video (hỗ trợ ảnh ≤ 5MB, video MP4/WEBM ≤ 20MB)."
+      );
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleShareItemInChat = async (
+    messageType: "share_exercise" | "share_post",
+    attachment: ChatAttachment
+  ) => {
+    if (!selectedFriend) return;
+    setError(null);
+    const created = await apiClient.post<DmItem>(
+      `/api/v1/social/messages/${selectedFriend.user_id}`,
+      {
+        content:
+          messageType === "share_exercise"
+            ? `Gợi ý bài tập cho bạn: ${attachment.title || ""}`
+            : `Chia sẻ bài viết: ${attachment.title || ""}`,
+        message_type: messageType,
+        attachment,
+      }
+    );
+    setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+    setFriends((prev) =>
+      prev.map((f) =>
+        f.user_id === selectedFriend.user_id
+          ? { ...f, last_message: created.content, last_message_at: created.created_at }
+          : f
+      )
+    );
+  };
 
   const handleSearchUsers = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -644,9 +724,12 @@ export default function SocialMessagesPage() {
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-ink truncate">
+                              <Link
+                                href={`/users/${u.id}`}
+                                className="text-xs font-bold text-ink hover:text-primary hover:underline truncate block"
+                              >
                                 {u.display_name}
-                              </p>
+                              </Link>
                               <p className="text-[11px] text-primary font-medium truncate">
                                 {u.suggestion_reason ||
                                   (String(u.role || "").toUpperCase() === "PROFESSIONAL"
@@ -710,14 +793,35 @@ export default function SocialMessagesPage() {
                     <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[var(--card)]" />
                   </div>
                   <div className="min-w-0">
-                    <h2 className="text-sm font-bold text-ink truncate">
+                    <Link
+                      href={`/users/${selectedFriend.user_id}`}
+                      className="text-sm font-bold text-ink hover:text-primary hover:underline truncate block"
+                    >
                       {selectedFriend.display_name}
-                    </h2>
+                    </Link>
                     <p className="text-[11px] text-primary flex items-center gap-1 font-medium">
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>Tin nhắn riêng tư đã mã hóa</span>
                     </p>
                   </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Link
+                    href={`/users/${selectedFriend.user_id}`}
+                    className="px-3 py-1.5 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary text-[11px] font-semibold text-ink inline-flex items-center gap-1"
+                  >
+                    <span>Trang cá nhân</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setReportModalOpen(true)}
+                    title="Báo cáo người dùng này cho Admin"
+                    className="px-3 py-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-rose-500/15"
+                  >
+                    <Flag className="w-3 h-3" />
+                    <span className="hidden sm:inline">Báo cáo</span>
+                  </button>
                 </div>
               </div>
 
@@ -768,13 +872,19 @@ export default function SocialMessagesPage() {
                     >
                       <div
                         className={cn(
-                          "px-4 py-2.5 text-sm leading-relaxed shadow-sm whitespace-pre-wrap break-words",
+                          "px-4 py-2.5 text-sm leading-relaxed shadow-sm",
                           m.is_mine
                             ? "bg-primary text-[var(--primary-foreground)] rounded-2xl rounded-br-md"
                             : "bg-[var(--card)] border border-border text-ink rounded-2xl rounded-bl-md"
                         )}
                       >
-                        {m.content}
+                        <ChatRichMessageContent
+                          content={m.content}
+                          messageType={m.message_type}
+                          attachment={m.attachment}
+                          mediaUrl={m.media_url}
+                          isMine={m.is_mine}
+                        />
                       </div>
                       {m.created_at && (
                         <span className="text-[10px] text-ink-muted mt-1 px-1">
@@ -787,21 +897,50 @@ export default function SocialMessagesPage() {
                 <div ref={bottomRef} />
               </div>
 
-              {/* Pill Composer */}
+              {/* Rich Pill Composer (Text + Image/Video + Share Exercise/Post) */}
               <form
                 onSubmit={handleSendDm}
-                className="p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-2.5"
+                className="p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-2"
               >
+                <label
+                  title="Gửi ảnh (≤5MB) hoặc video (≤20MB)"
+                  className={cn(
+                    "w-10 h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
+                    uploadingMedia && "opacity-50 pointer-events-none"
+                  )}
+                >
+                  <Paperclip className="w-4 h-4" />
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                    onChange={handleSendMedia}
+                    className="hidden"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setSharePickerOpen(true)}
+                  title="Chia sẻ bài tập hoặc bài viết Cộng đồng"
+                  className="w-10 h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+
                 <input
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder={`Nhắn tin cho ${selectedFriend.display_name}...`}
+                  placeholder={
+                    uploadingMedia
+                      ? "Đang tải tệp phương tiện lên..."
+                      : `Nhắn tin cho ${selectedFriend.display_name}...`
+                  }
                   className="flex-1 min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
                 />
                 <button
                   type="submit"
-                  disabled={sending || !draft.trim()}
+                  disabled={sending || uploadingMedia || !draft.trim()}
                   aria-label="Gửi tin nhắn"
                   className="w-11 h-11 rounded-full gradient-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
                 >
@@ -858,7 +997,14 @@ export default function SocialMessagesPage() {
                   )}
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-ink">{selectedFriend.display_name}</h3>
+                  <h3 className="text-sm font-bold text-ink">
+                    <Link
+                      href={`/users/${selectedFriend.user_id}`}
+                      className="hover:text-primary hover:underline"
+                    >
+                      {selectedFriend.display_name}
+                    </Link>
+                  </h3>
                   <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
                     Bạn bè đồng hành
                   </span>
@@ -875,7 +1021,22 @@ export default function SocialMessagesPage() {
                 </p>
               </div>
 
-              <div className="mt-auto pt-4 border-t border-border">
+              <div className="mt-auto pt-4 border-t border-border space-y-2">
+                <Link
+                  href="/profile"
+                  className="w-full min-h-[38px] rounded-xl border border-border bg-[var(--card)] hover:border-primary hover:text-primary text-xs font-semibold text-ink inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Phân quyền xem trang cá nhân</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setReportModalOpen(true)}
+                  className="w-full min-h-[38px] rounded-xl border border-rose-500/30 bg-rose-500/5 hover:bg-rose-500/15 text-xs font-semibold text-rose-600 inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Báo cáo người dùng này</span>
+                </button>
                 {!confirmUnfriend ? (
                   <button
                     type="button"
@@ -919,6 +1080,24 @@ export default function SocialMessagesPage() {
           )}
         </aside>
       </div>
+
+      {/* Share Exercise / Post Picker Modal */}
+      <ChatSharePickerModal
+        open={sharePickerOpen}
+        onClose={() => setSharePickerOpen(false)}
+        onShare={handleShareItemInChat}
+      />
+
+      {/* Messenger-style Report User Modal */}
+      {selectedFriend && (
+        <ReportUserModal
+          open={reportModalOpen}
+          targetUserId={selectedFriend.user_id}
+          targetDisplayName={selectedFriend.display_name}
+          canGrantChatAccess
+          onClose={() => setReportModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
