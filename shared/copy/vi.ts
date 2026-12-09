@@ -90,6 +90,13 @@ export const COPY_VI = {
     passwordMismatch: "Mật khẩu xác nhận không khớp.",
     passwordTooShort: "Mật khẩu phải có độ dài tối thiểu 8 ký tự.",
     mustAcceptTerms: "Bạn cần đồng ý với Điều khoản và Cam kết bảo mật dữ liệu.",
+    demoUserLabel: "Tài khoản Demo (User)",
+    demoUserBtn: "Vào User Demo",
+    demoExpertLabel: "Tài khoản Chuyên gia (Expert)",
+    demoExpertBtn: "Vào Chuyên gia",
+    demoAdminLabel: "Tài khoản Quản trị (Admin)",
+    demoAdminBtn: "Vào Portal Admin",
+    registerSuccess: "Đăng ký tài khoản thành công! Đang chuyển hướng...",
   },
   // chờ chuyên môn duyệt wording
   dashboard: {
