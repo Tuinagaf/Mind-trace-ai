@@ -62,6 +62,33 @@ def _media_type_for_ext(filename: str) -> str:
     return "application/octet-stream"
 
 
+MAX_IMAGES_PER_POST = 6
+
+
+def _get_post_image_refs(p: CommunityPost) -> List[str]:
+    refs: List[str] = []
+    if getattr(p, "images_json", None):
+        try:
+            parsed = json.loads(p.images_json)
+            if isinstance(parsed, list):
+                refs = [str(r) for r in parsed if isinstance(r, str) and r.strip()]
+        except Exception:
+            refs = []
+    if not refs and p.image_path:
+        refs = [p.image_path]
+    return refs
+
+
+def _build_post_image_urls(post_id: str, refs: List[str]) -> List[str]:
+    urls: List[str] = []
+    for idx in range(len(refs)):
+        if idx == 0:
+            urls.append(f"/api/v1/community/posts/{post_id}/image")
+        else:
+            urls.append(f"/api/v1/community/posts/{post_id}/image?index={idx}")
+    return urls
+
+
 def _serialize_post(
     p: CommunityPost,
     current_user_id: Optional[str],
@@ -81,7 +108,9 @@ def _serialize_post(
         label = None
         author_name = "Người dùng"
     tags = json.loads(p.tags_json) if p.tags_json else []
-    image_url = f"/api/v1/community/posts/{p.id}/image" if p.image_path else None
+    refs = _get_post_image_refs(p)
+    image_urls = _build_post_image_urls(p.id, refs)
+    image_url = image_urls[0] if image_urls else None
     return CommunityPostOut(
         id=p.id,
         author_name=author_name,
@@ -91,6 +120,7 @@ def _serialize_post(
         topic_code=p.topic_code,
         reply_intent=p.reply_intent,
         image_url=image_url,
+        image_urls=image_urls,
         content=p.content,
         tags=tags,
         likes_count=reaction_total,
@@ -352,35 +382,56 @@ class CommunityService:
                 message="Định dạng ảnh không hợp lệ (chỉ chấp nhận jpg, png, webp).",
             )
         ext, _media_type = detected
+        existing_refs = _get_post_image_refs(post)
+        if len(existing_refs) >= MAX_IMAGES_PER_POST:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message=f"Mỗi bài viết chỉ hỗ trợ tối đa {MAX_IMAGES_PER_POST} ảnh.",
+            )
         storage = get_image_storage()
         ref = storage.save(data, ext)
 
-        post.image_path = ref
+        updated_refs = [*existing_refs, ref]
+        post.image_path = updated_refs[0]
+        post.images_json = json.dumps(updated_refs)
         db.commit()
+        image_urls = _build_post_image_urls(post.id, updated_refs)
+        new_idx = len(updated_refs) - 1
         return {
             "post_id": post.id,
-            "image_url": f"/api/v1/community/posts/{post.id}/image",
+            "image_index": new_idx,
+            "image_url": image_urls[new_idx],
+            "image_urls": image_urls,
         }
 
     @staticmethod
-    def get_post_image(db: Session, post_id: str) -> Tuple[bytes, str]:
+    def get_post_image(db: Session, post_id: str, index: int = 0) -> Tuple[bytes, str]:
         post = CommunityRepository.get_post(db, post_id)
-        if not post or post.is_hidden or post.is_flagged or not post.image_path:
+        if not post or post.is_hidden or post.is_flagged:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy ảnh bài viết.",
             )
+        refs = _get_post_image_refs(post)
+        if not refs or index < 0 or index >= len(refs):
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy ảnh bài viết.",
+            )
+        target_ref = refs[index]
         storage = get_image_storage()
         try:
-            content = storage.read(post.image_path)
+            content = storage.read(target_ref)
         except FileNotFoundError:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy ảnh bài viết.",
             )
-        return content, _media_type_for_ext(post.image_path)
+        return content, _media_type_for_ext(target_ref)
 
     @staticmethod
     def toggle_reaction(db: Session, post_id: str, user_id: str, kind: str) -> dict:

@@ -12,6 +12,7 @@ from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
+from app.models.community import CommunityPost
 from app.models.social_vip import DirectMessage, FriendRequest
 from app.models.user import User
 from app.services.notification_service import create_notification_from_template
@@ -61,6 +62,132 @@ class DirectMessageCreate(BaseModel):
     content: str = Field(..., min_length=1, max_length=1000)
 
 
+def _user_bio(u: Optional[User]) -> str:
+    if not u or not u.profile or not u.profile.bio:
+        return ""
+    return str(u.profile.bio).strip()[:160]
+
+
+def _get_friend_ids(db: Session, user_id: str) -> set[str]:
+    rows = (
+        db.query(FriendRequest)
+        .filter(
+            FriendRequest.status == "accepted",
+            or_(FriendRequest.sender_id == user_id, FriendRequest.receiver_id == user_id),
+        )
+        .all()
+    )
+    return {r.receiver_id if r.sender_id == user_id else r.sender_id for r in rows}
+
+
+@router.get("/users/suggestions")
+def get_friend_suggestions(
+    limit: int = Query(12, ge=1, le=30),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Đề xuất kết bạn thông minh (dựa trên bạn chung, hoạt động cộng đồng và thành viên cùng nền tảng)."""
+    users = (
+        db.query(User)
+        .options(joinedload(User.identity_vault), joinedload(User.profile))
+        .filter(User.id != current_user.id, User.is_active.is_(True))
+        .order_by(User.created_at.desc())
+        .limit(200)
+        .all()
+    )
+    all_reqs = (
+        db.query(FriendRequest)
+        .filter(
+            or_(
+                FriendRequest.sender_id == current_user.id,
+                FriendRequest.receiver_id == current_user.id,
+            )
+        )
+        .all()
+    )
+    rel_map: dict[str, str] = {}
+    my_friends: set[str] = set()
+    for r in all_reqs:
+        other = r.receiver_id if r.sender_id == current_user.id else r.sender_id
+        if r.status == "accepted":
+            rel_map[other] = "friends"
+            my_friends.add(other)
+        elif r.status == "pending":
+            rel_map[other] = "sent" if r.sender_id == current_user.id else "received"
+
+    # Count public community posts per author
+    post_rows = (
+        db.query(CommunityPost.author_id)
+        .filter(CommunityPost.is_hidden.is_(False), CommunityPost.is_anonymous.is_(False))
+        .all()
+    )
+    posts_count_map: dict[str, int] = {}
+    for (aid,) in post_rows:
+        posts_count_map[aid] = posts_count_map.get(aid, 0) + 1
+
+    # Mutual friends map
+    mutual_map: dict[str, int] = {}
+    if my_friends:
+        accepted_edges = (
+            db.query(FriendRequest)
+            .filter(
+                FriendRequest.status == "accepted",
+                or_(
+                    FriendRequest.sender_id.in_(my_friends),
+                    FriendRequest.receiver_id.in_(my_friends),
+                ),
+            )
+            .all()
+        )
+        for edge in accepted_edges:
+            if edge.sender_id in my_friends and edge.receiver_id != current_user.id:
+                mutual_map[edge.receiver_id] = mutual_map.get(edge.receiver_id, 0) + 1
+            if edge.receiver_id in my_friends and edge.sender_id != current_user.id:
+                mutual_map[edge.sender_id] = mutual_map.get(edge.sender_id, 0) + 1
+
+    scored: list[tuple[int, dict]] = []
+    for u in users:
+        rel = rel_map.get(u.id, "none")
+        if rel == "friends":
+            continue
+        mutual = mutual_map.get(u.id, 0)
+        posts_cnt = posts_count_map.get(u.id, 0)
+        bio = _user_bio(u)
+        role_upper = str(u.role or "USER").upper()
+
+        if mutual > 0:
+            reason = f"Có {mutual} bạn chung trên Mind Trace"
+        elif role_upper == "PROFESSIONAL":
+            reason = "Chuyên gia đồng hành đã xác minh"
+        elif posts_cnt > 0:
+            reason = f"Chia sẻ {posts_cnt} bài viết tại Cộng đồng"
+        elif bio:
+            reason = "Thành viên đang hoạt động trên Mind Trace"
+        else:
+            reason = "Gợi ý kết nối mới cùng hành trình"
+
+        rank_score = mutual * 20 + posts_cnt * 5 + (10 if role_upper == "PROFESSIONAL" else 0) + (3 if bio else 0)
+        scored.append(
+            (
+                rank_score,
+                {
+                    "id": u.id,
+                    "display_name": _user_display_name(u),
+                    "avatar_url": _user_avatar(u),
+                    "role": u.role,
+                    "bio": bio,
+                    "mutual_friends_count": mutual,
+                    "community_posts_count": posts_cnt,
+                    "suggestion_reason": reason,
+                    "relation": rel,
+                },
+            )
+        )
+
+    scored.sort(key=lambda item: (-item[0], item[1]["display_name"].lower()))
+    return ok([item for _, item in scored[:limit]])
+
+
 @router.get("/users/search")
 def search_social_users(
     q: str = Query("", max_length=80),
@@ -74,7 +201,8 @@ def search_social_users(
         db.query(User)
         .options(joinedload(User.identity_vault), joinedload(User.profile))
         .filter(User.id != current_user.id, User.is_active.is_(True))
-        .limit(100)
+        .order_by(User.created_at.desc())
+        .limit(200)
         .all()
     )
     reqs = (
@@ -98,7 +226,8 @@ def search_social_users(
     out = []
     for u in users:
         name = _user_display_name(u)
-        if term and term not in name.lower():
+        bio = _user_bio(u)
+        if term and term not in name.lower() and term not in bio.lower():
             continue
         out.append(
             {
@@ -106,6 +235,7 @@ def search_social_users(
                 "display_name": name,
                 "avatar_url": _user_avatar(u),
                 "role": u.role,
+                "bio": bio,
                 "relation": rel_map.get(u.id, "none"),
             }
         )
@@ -159,7 +289,7 @@ def send_friend_request(
 
     req = FriendRequest(sender_id=current_user.id, receiver_id=target.id, status="pending")
     db.add(req)
-    create_notification_from_template(db, user_id=target.id, template_key="system_update")
+    create_notification_from_template(db, user_id=target.id, template_key="friend_request_received")
     db.commit()
     db.refresh(req)
     realtime_chat_hub.publish_to_users(
@@ -243,7 +373,7 @@ def respond_friend_request(
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy lời mời kết bạn.")
     req.status = "accepted" if payload.action == "accept" else "declined"
     if req.status == "accepted":
-        create_notification_from_template(db, user_id=req.sender_id, template_key="system_update")
+        create_notification_from_template(db, user_id=req.sender_id, template_key="friend_request_accepted")
     db.commit()
     db.refresh(req)
     realtime_chat_hub.publish_to_users(
@@ -388,13 +518,14 @@ def send_direct_message(
         content_encrypted=encrypt_field(text),
     )
     db.add(msg)
-    create_notification_from_template(db, user_id=friend_user_id, template_key="system_update")
+    create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
     db.commit()
     db.refresh(msg)
     event_data = {
         "id": msg.id,
         "sender_id": msg.sender_id,
         "receiver_id": msg.receiver_id,
+        "sender_display_name": _user_display_name(current_user),
         "content": text,
         "created_at": msg.created_at.isoformat() if msg.created_at else None,
     }

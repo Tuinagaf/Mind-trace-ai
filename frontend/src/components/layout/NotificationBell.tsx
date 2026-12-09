@@ -1,13 +1,25 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
+import Link from "next/link";
+import {
+  Bell,
+  Calendar,
+  CheckCheck,
+  ChevronRight,
+  Crown,
+  MessageSquare,
+  ShieldAlert,
+  UserCheck,
+  UserPlus,
+} from "lucide-react";
 import { apiClient, apiRequest } from "@/lib/apiClient";
 import { usePaginatedList } from "@/lib/usePaginatedList";
 import { useSpace } from "@/components/layout/SpaceContext";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export interface NotificationItem {
@@ -15,6 +27,10 @@ export interface NotificationItem {
   title: string;
   message: string;
   notification_type: string;
+  action_url?: string;
+  action_label?: string;
+  category?: string;
+  priority?: string;
   is_read: boolean;
   created_at: string | null;
 }
@@ -22,6 +38,36 @@ export interface NotificationItem {
 export const NOTIFICATIONS_REFRESH_EVENT = "mt:notifications-refresh";
 const NOTIFICATIONS_PAGE_SIZE = 20;
 const POLL_INTERVAL_MS = 30000;
+
+function resolveNotificationTarget(item: NotificationItem, activeSpace: string): string {
+  const base = item.action_url || "/dashboard";
+  if (base === "/consultation-chat" && activeSpace === "expert") {
+    return "/professional/messages";
+  }
+  return base;
+}
+
+function renderCategoryIcon(category?: string) {
+  switch (category) {
+    case "appointment":
+    case "reminder":
+      return <Calendar className="w-4 h-4 text-primary shrink-0" />;
+    case "message":
+      return <MessageSquare className="w-4 h-4 text-primary shrink-0" />;
+    case "social":
+      return <UserPlus className="w-4 h-4 text-primary shrink-0" />;
+    case "admin_expert":
+    case "expert":
+      return <UserCheck className="w-4 h-4 text-primary shrink-0" />;
+    case "admin_appeal":
+    case "admin_report":
+      return <ShieldAlert className="w-4 h-4 text-accent shrink-0" />;
+    case "vip":
+      return <Crown className="w-4 h-4 text-primary shrink-0" />;
+    default:
+      return <Bell className="w-4 h-4 text-primary shrink-0" />;
+  }
+}
 
 export function NotificationBell() {
   const { activeSpace } = useSpace();
@@ -73,8 +119,6 @@ export function NotificationBell() {
     mapError,
   });
 
-  // Đồng bộ badge thông báo ngay khi mount, khi chuyển Mode (User <-> Chuyên gia <-> Admin),
-  // khi quay lại tab trình duyệt và định kỳ mỗi 30 giây.
   useEffect(() => {
     void refreshUnreadCount();
     const timer = setInterval(() => {
@@ -145,9 +189,9 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <Card className="absolute right-0 mt-2 w-80 sm:w-96 p-3 z-50">
-          <div className="flex items-center justify-between pb-2 border-b border-border mb-2 gap-2">
-            <span className="text-xs font-semibold text-ink">
+        <Card className="absolute right-0 mt-2 w-80 sm:w-[400px] p-3.5 z-50 shadow-xl">
+          <div className="flex items-center justify-between pb-2.5 border-b border-border mb-2.5 gap-2">
+            <span className="text-sm font-bold text-ink">
               {COPY_VI.notifications.title}
               {unreadCount > 0 ? ` (${unreadCount})` : ""}
             </span>
@@ -156,7 +200,7 @@ export function NotificationBell() {
                 type="button"
                 disabled={markingAll}
                 onClick={handleMarkAllRead}
-                className="text-[11px] font-semibold text-primary hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>Đánh dấu đã đọc hết</span>
@@ -178,25 +222,70 @@ export function NotificationBell() {
               description={COPY_VI.notifications.emptyDescription}
             />
           ) : (
-            <div className="space-y-2 max-h-80 overflow-y-auto">
-              {items.map((n) => (
-                <div
-                  key={n.id}
-                  className="p-2.5 rounded-xl bg-surface-muted border border-border flex flex-col gap-1 text-left"
-                >
-                  <p className="text-xs font-medium text-ink">{n.title}</p>
-                  <p className="text-[11px] text-ink-muted">{n.message}</p>
-                  {!n.is_read && (
-                    <button
-                      type="button"
-                      onClick={() => handleMarkRead(n.id)}
-                      className="text-[11px] text-primary hover:underline self-start mt-1"
+            <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
+              {items.map((n) => {
+                const href = resolveNotificationTarget(n, activeSpace);
+                return (
+                  <div
+                    key={n.id}
+                    className={cn(
+                      "rounded-2xl border p-3 transition-colors text-left space-y-1.5",
+                      n.is_read
+                        ? "bg-surface-muted/50 border-border hover:border-primary/35"
+                        : "bg-primary/5 border-primary/30 hover:border-primary/60"
+                    )}
+                  >
+                    <Link
+                      href={href}
+                      onClick={() => {
+                        if (!n.is_read) {
+                          void handleMarkRead(n.id);
+                        }
+                        setOpen(false);
+                      }}
+                      className="flex items-start gap-2.5 group"
                     >
-                      {COPY_VI.notifications.markRead}
-                    </button>
-                  )}
-                </div>
-              ))}
+                      <div className="w-8 h-8 rounded-xl bg-surface border border-border flex items-center justify-center shrink-0 mt-0.5">
+                        {renderCategoryIcon(n.category)}
+                      </div>
+                      <div className="flex-1 min-w-0 space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-ink group-hover:text-primary transition-colors line-clamp-1">
+                            {n.title}
+                          </p>
+                          {!n.is_read && (
+                            <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted leading-relaxed">{n.message}</p>
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span className="text-[11px] font-semibold text-primary inline-flex items-center gap-0.5 group-hover:underline">
+                            <span>{n.action_label || "Xem chi tiết"}</span>
+                            <ChevronRight className="w-3 h-3" />
+                          </span>
+                          {n.created_at && (
+                            <span className="text-[10px] text-ink-muted">
+                              {formatDateVi(n.created_at)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+
+                    {!n.is_read && (
+                      <div className="pl-10">
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkRead(n.id)}
+                          className="text-[11px] text-ink-muted hover:text-primary hover:underline"
+                        >
+                          {COPY_VI.notifications.markRead}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
 
               {hasMore && (
                 <button

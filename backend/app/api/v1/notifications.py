@@ -12,6 +12,7 @@ from app.services.notification_service import (
     list_notifications,
     mark_all_notifications_read,
     mark_notification_read,
+    resolve_notification_meta,
 )
 from app.services.reminder_service import sync_upcoming_appointment_reminders
 
@@ -19,11 +20,16 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
 def _serialize_notification(n) -> dict:
+    meta = resolve_notification_meta(n.title, n.notification_type or "info")
     return {
         "id": n.id,
         "title": n.title,
         "message": n.message,
         "notification_type": n.notification_type,
+        "action_url": meta["action_url"],
+        "action_label": meta["action_label"],
+        "category": meta["category"],
+        "priority": meta["priority"],
         "is_read": bool(n.is_read),
         "created_at": n.created_at.isoformat() if n.created_at else None,
     }

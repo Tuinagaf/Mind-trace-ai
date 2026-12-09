@@ -38,6 +38,15 @@ def list_verified_experts(
     )
 
 
+@experts_router.get("/{professional_id}")
+def get_verified_expert_detail(
+    professional_id: str,
+    db: Session = Depends(get_db),
+):
+    """Hồ sơ chi tiết chuyên gia đã xác minh kiểu LinkedIn kèm danh sách khung giờ trống."""
+    return ok(ExpertSlotService.get_expert_detail(db, professional_id))
+
+
 class BookSlotsRequest(BaseModel):
     slot_ids: List[str] = Field(..., min_length=1)
     format: str = Field(...)

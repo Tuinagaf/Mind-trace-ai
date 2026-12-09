@@ -19,6 +19,7 @@ export interface ApiCommunityPost {
   topic_code?: CommunityTopicCode | string | null;
   reply_intent?: CommunityReplyIntent | string | null;
   image_url?: string | null;
+  image_urls?: string[];
   content: string;
   tags: string[];
   likes_count: number;
@@ -37,6 +38,7 @@ export interface CommunityCommentNode {
 }
 
 export const MAX_COMMUNITY_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_COMMUNITY_IMAGES_PER_POST = 6;
 export const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 export const MAX_COMMENT_DEPTH = 2;
 
@@ -81,7 +83,34 @@ export function canReplyAtDepth(depth: number): boolean {
   return depth < MAX_COMMENT_DEPTH;
 }
 
-export function buildCommunityImageUrl(postId: string): string {
+export function resolveCommunityAssetUrl(urlOrPath: string): string {
+  if (/^https?:\/\//i.test(urlOrPath)) {
+    return urlOrPath;
+  }
   const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-  return `${base}/api/v1/community/posts/${postId}/image`;
+  if (urlOrPath.startsWith("/")) {
+    return `${base}${urlOrPath}`;
+  }
+  return `${base}/api/v1/community/posts/${urlOrPath}/image`;
+}
+
+export function buildCommunityImageUrl(postIdOrUrl: string, index?: number): string {
+  if (postIdOrUrl.startsWith("/") || /^https?:\/\//i.test(postIdOrUrl)) {
+    return resolveCommunityAssetUrl(postIdOrUrl);
+  }
+  const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+  const suffix = typeof index === "number" ? `?index=${index}` : "";
+  return `${base}/api/v1/community/posts/${postIdOrUrl}/image${suffix}`;
+}
+
+export function getPostImageUrls(
+  post: Pick<ApiCommunityPost, "id" | "image_url" | "image_urls">
+): string[] {
+  if (Array.isArray(post.image_urls) && post.image_urls.length > 0) {
+    return post.image_urls.map((u) => resolveCommunityAssetUrl(u));
+  }
+  if (post.image_url) {
+    return [resolveCommunityAssetUrl(post.image_url)];
+  }
+  return [];
 }
