@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 
 const SPARKLES = [
   { top: "14%", left: "18%", size: 10, delay: "0s" },
@@ -86,12 +85,13 @@ export function AnimatedLogo3D() {
         className="hero-logo-float relative z-20 w-[210px] h-[210px] sm:w-[270px] sm:h-[270px] lg:w-[320px] lg:h-[320px] -mt-6"
         style={{ transformStyle: "preserve-3d" }}
       >
-        <Image
+        <img
           src="/branding/logotachnen.png"
           alt="Logo Mind Trace AI — Hai bàn tay nâng đỡ tâm trí và chim hạc bình an"
           width={360}
           height={360}
-          priority
+          loading="eager"
+          decoding="async"
           className="w-full h-full object-contain drop-shadow-lg dark:brightness-110"
         />
       </div>
