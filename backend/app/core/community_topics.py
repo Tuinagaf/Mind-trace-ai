@@ -7,6 +7,10 @@ COMMUNITY_TOPICS: Dict[str, str] = {
     "study_work": "Học tập & Công việc",
     "love_family": "Tình cảm & Gia đình",
     "healing": "Chữa lành",
+    "knowledge": "Kiến thức",
+    "sleep_rest": "Giấc ngủ & Nghỉ ngơi",
+    "mindfulness": "Chánh niệm & Tự chăm sóc",
+    "relationships": "Quan hệ & Giao tiếp",
 }
 
 REPLY_INTENTS: frozenset[str] = frozenset(

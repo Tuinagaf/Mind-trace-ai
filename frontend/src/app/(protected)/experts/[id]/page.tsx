@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Award,
   BadgeCheck,
+  BookOpen,
   Briefcase,
   Building2,
   Calendar,
@@ -453,6 +454,54 @@ export default function ExpertDetailPage() {
                   </div>
                 ) : (
                   <p className="text-xs text-ink-muted">Đang cập nhật danh sách lĩnh vực chuyên sâu.</p>
+                )}
+              </Card>
+
+              {/* Approved Knowledge Articles authored by this Expert */}
+              <Card className="p-6 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-primary" />
+                    <span>Bài viết Kiến thức đã duyệt ({expert.knowledge_posts?.length || 0})</span>
+                  </h2>
+                  <Link
+                    href="/community"
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Xem Cộng đồng
+                  </Link>
+                </div>
+                {expert.knowledge_posts && expert.knowledge_posts.length > 0 ? (
+                  <div className="space-y-3">
+                    {expert.knowledge_posts.map((kp) => (
+                      <Link
+                        key={kp.id}
+                        href={`/community/${kp.id}`}
+                        className="block rounded-2xl border border-border bg-[var(--surface-secondary)]/70 hover:border-primary/50 p-4 transition-colors space-y-1.5"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary text-[11px] font-bold">
+                            #Kiến thức
+                          </span>
+                          {kp.created_at && (
+                            <span className="text-[11px] text-ink-muted">
+                              {formatDateVi(kp.created_at)}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="text-sm font-bold text-ink hover:text-primary transition-colors">
+                          {kp.title}
+                        </h3>
+                        <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                          {kp.excerpt}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">
+                    Chuyên gia chưa có bài viết Kiến thức đã duyệt nào trên Cộng đồng.
+                  </p>
                 )}
               </Card>
             </div>

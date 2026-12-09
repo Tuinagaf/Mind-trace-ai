@@ -1,4 +1,5 @@
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, apiRequest } from "@/lib/apiClient";
+import type { ChatAttachment } from "@/components/chat/ChatRichMessageContent";
 
 export interface ConsultationRoom {
   room_id: string;
@@ -23,6 +24,9 @@ export interface ConsultationMessage {
   sender_role: "user" | "professional";
   sender_display_name: string;
   content: string;
+  message_type?: string;
+  attachment?: ChatAttachment | null;
+  media_url?: string | null;
   created_at: string | null;
 }
 
@@ -47,10 +51,32 @@ export async function listConsultationMessages(
 
 export async function sendConsultationMessage(
   roomId: string,
-  content: string
+  content: string,
+  options?: { message_type?: string; attachment?: ChatAttachment }
 ): Promise<ConsultationMessage> {
   return apiClient.post<ConsultationMessage>(
     `/consultation-chat/rooms/${encodeURIComponent(roomId)}/messages`,
-    { content }
+    {
+      content,
+      ...(options?.message_type ? { message_type: options.message_type } : {}),
+      ...(options?.attachment ? { attachment: options.attachment } : {}),
+    }
+  );
+}
+
+export async function sendConsultationMediaMessage(
+  roomId: string,
+  file: File,
+  caption = ""
+): Promise<ConsultationMessage> {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("caption", caption);
+  return apiRequest<ConsultationMessage>(
+    `/api/v1/consultation-chat/rooms/${encodeURIComponent(roomId)}/messages/media`,
+    {
+      method: "POST",
+      body: fd,
+    }
   );
 }

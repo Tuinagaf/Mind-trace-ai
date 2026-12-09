@@ -7,8 +7,10 @@ import {
   CheckCircle2,
   Lock,
   MessageSquare,
+  Paperclip,
   RefreshCw,
   Send,
+  Share2,
   UserCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -16,10 +18,16 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import {
+  ChatRichMessageContent,
+  type ChatAttachment,
+} from "@/components/chat/ChatRichMessageContent";
+import { ChatSharePickerModal } from "@/components/chat/ChatSharePickerModal";
 import { useRealtimeChat } from "@/hooks/useRealtimeChat";
 import {
   listConsultationMessages,
   listConsultationRooms,
+  sendConsultationMediaMessage,
   sendConsultationMessage,
   type ConsultationMessage,
   type ConsultationRoom,
@@ -43,6 +51,8 @@ export default function ConsultationChatPage() {
 
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [sharePickerOpen, setSharePickerOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -112,6 +122,9 @@ export default function ConsultationChatPage() {
               sender_role: ev.sender_role,
               sender_display_name: ev.sender_display_name,
               content: ev.content,
+              message_type: ev.message_type || "text",
+              attachment: (ev.attachment as ChatAttachment | null | undefined) ?? null,
+              media_url: ev.media_url ?? null,
               created_at: ev.created_at,
             },
           ];
@@ -164,6 +177,63 @@ export default function ConsultationChatPage() {
   }, [isRealtimeConnected, selectedRoomId, loadMessages]);
 
   const activeRoom = rooms.find((r) => r.room_id === selectedRoomId) ?? null;
+
+  const handleSendMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !selectedRoomId || uploadingMedia) return;
+    setUploadingMedia(true);
+    setErrorMsg(null);
+    try {
+      const created = await sendConsultationMediaMessage(selectedRoomId, file, draft.trim());
+      setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+      setRooms((prev) =>
+        prev.map((r) =>
+          r.room_id === selectedRoomId
+            ? {
+                ...r,
+                last_message: created.content,
+                last_message_at: created.created_at,
+                message_count: r.message_count + 1,
+              }
+            : r
+        )
+      );
+      setDraft("");
+    } catch {
+      setErrorMsg("Không thể gửi tệp (hỗ trợ ảnh PNG/JPG/WEBP ≤ 5MB, video MP4/WEBM ≤ 20MB).");
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const handleShareItem = async (
+    messageType: "share_exercise" | "share_post",
+    attachment: ChatAttachment
+  ) => {
+    if (!selectedRoomId) return;
+    setErrorMsg(null);
+    const created = await sendConsultationMessage(
+      selectedRoomId,
+      messageType === "share_exercise"
+        ? `Chia sẻ bài tập: ${attachment.title || ""}`
+        : `Chia sẻ bài viết: ${attachment.title || ""}`,
+      { message_type: messageType, attachment }
+    );
+    setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+    setRooms((prev) =>
+      prev.map((r) =>
+        r.room_id === selectedRoomId
+          ? {
+              ...r,
+              last_message: created.content,
+              last_message_at: created.created_at,
+              message_count: r.message_count + 1,
+            }
+          : r
+      )
+    );
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -387,7 +457,13 @@ export default function ConsultationChatPage() {
                             <p className="text-xs font-semibold opacity-80 mb-1">
                               {msg.sender_display_name}
                             </p>
-                            <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                            <ChatRichMessageContent
+                              content={msg.content}
+                              messageType={msg.message_type}
+                              attachment={msg.attachment}
+                              mediaUrl={msg.media_url}
+                              isMine={!isPeer}
+                            />
                           </div>
                           {msg.created_at && (
                             <span className="text-[11px] text-ink-muted mt-1 px-1">
@@ -421,24 +497,49 @@ export default function ConsultationChatPage() {
                   </div>
                 )}
 
-                {/* Composer */}
+                {/* Composer (Text + Image/Video + Share Exercise/Post) */}
                 {activeRoom.can_send ? (
                   <form
                     onSubmit={handleSend}
-                    className="flex items-center gap-3 pt-4 border-t border-border"
+                    className="flex items-center gap-2 pt-4 border-t border-border"
                   >
+                    <label
+                      title="Gửi ảnh (≤5MB) hoặc video (≤20MB)"
+                      className={cn(
+                        "w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
+                        uploadingMedia && "opacity-50 pointer-events-none"
+                      )}
+                    >
+                      <Paperclip className="w-4 h-4" />
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                        onChange={handleSendMedia}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setSharePickerOpen(true)}
+                      title="Chia sẻ bài tập hoặc bài viết"
+                      className="w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
+                    >
+                      <Share2 className="w-4 h-4" />
+                    </button>
                     <input
                       type="text"
                       maxLength={1000}
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
-                      placeholder={c.inputPlaceholder}
+                      placeholder={
+                        uploadingMedia ? "Đang tải tệp phương tiện lên..." : c.inputPlaceholder
+                      }
                       className="flex-1 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                     />
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={sending || !draft.trim()}
+                      disabled={sending || uploadingMedia || !draft.trim()}
                       className="min-h-[44px] px-5 flex items-center gap-2 shrink-0 motion-reduce:transition-none"
                     >
                       <Send className="w-4 h-4" />
@@ -455,6 +556,12 @@ export default function ConsultationChatPage() {
           </Card>
         </div>
       )}
+
+      <ChatSharePickerModal
+        open={sharePickerOpen}
+        onClose={() => setSharePickerOpen(false)}
+        onShare={handleShareItem}
+      />
     </main>
   );
 }

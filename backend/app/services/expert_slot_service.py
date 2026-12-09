@@ -658,6 +658,34 @@ class ExpertSlotService:
             .count()
         )
 
+        from app.models.community import CommunityPost
+
+        knowledge_rows = (
+            db.query(CommunityPost)
+            .filter(
+                CommunityPost.author_id == pro.user_id,
+                CommunityPost.topic_code == "knowledge",
+                CommunityPost.approval_status == "approved",
+                CommunityPost.is_hidden.is_(False),
+                CommunityPost.is_flagged.is_(False),
+                CommunityPost.is_anonymous.is_(False),
+            )
+            .order_by(CommunityPost.created_at.desc())
+            .limit(10)
+            .all()
+        )
+        knowledge_posts = [
+            {
+                "id": kp.id,
+                "title": kp.title or "Bài viết kiến thức",
+                "excerpt": (kp.content or "")[:220],
+                "likes_count": int(kp.likes_count or 0),
+                "comments_count": int(kp.comments_count or 0),
+                "created_at": kp.created_at.isoformat() if kp.created_at else None,
+            }
+            for kp in knowledge_rows
+        ]
+
         display_name = pro.title or "Chuyên gia"
         avatar_url = None
         if pro.user:
@@ -671,6 +699,7 @@ class ExpertSlotService:
         specs = json.loads(pro.specializations_json) if pro.specializations_json else []
         return {
             "id": pro.id,
+            "user_id": pro.user_id,
             "display_name": display_name,
             "avatar_url": avatar_url,
             "title": pro.title,
@@ -693,6 +722,7 @@ class ExpertSlotService:
             "completed_sessions_count": int(completed_count),
             "formats": ["online", "offline"],
             "open_slots": [_serialize_slot(s) for s in open_slots],
+            "knowledge_posts": knowledge_posts,
         }
 
     @staticmethod
@@ -972,11 +1002,41 @@ class ExpertSlotService:
         )
 
     @staticmethod
+    def _serialize_consultation_msg(m: ExpertAppointmentMessage, pro: Professional) -> dict:
+        att = None
+        if getattr(m, "attachment_json", None):
+            try:
+                att = json.loads(m.attachment_json)
+            except Exception:
+                att = None
+        msg_type = getattr(m, "message_type", None) or "text"
+        media_url = (
+            f"/api/v1/appointments/{m.appointment_id}/messages/{m.id}/media"
+            if msg_type in ("image", "video") and att and att.get("media_ref")
+            else None
+        )
+        return {
+            "id": m.id,
+            "appointment_id": m.appointment_id,
+            "room_id": m.appointment_id,
+            "sender_role": m.sender_role,
+            "sender_display_name": pro.title if m.sender_role == "professional" else "Người dùng",
+            "content": decrypt_field(m.content) or "",
+            "message_type": msg_type,
+            "attachment": att,
+            "media_url": media_url,
+            "created_at": _to_utc(m.created_at).isoformat() if m.created_at else None,
+        }
+
+    @staticmethod
     def send_message(
         db: Session,
         appointment_id: str,
         current_user: User,
         content: str,
+        *,
+        message_type: str = "text",
+        attachment: Optional[dict] = None,
     ) -> dict:
         apt, pro, sender_role = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
@@ -987,18 +1047,34 @@ class ExpertSlotService:
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Chỉ có thể nhắn tin khi lịch hẹn đang ở trạng thái requested hoặc accepted.",
             )
+        msg_type = message_type if message_type in ("text", "share_post", "share_exercise") else "text"
         text = (content or "").strip()
-        if not text or len(text) > 1000:
-            raise AppException(
-                status_code=422,
-                code=ErrorCode.VALIDATION_ERROR,
-                message="Nội dung tin nhắn phải có từ 1 đến 1000 ký tự.",
-            )
+        if msg_type == "text":
+            if not text or len(text) > 1000:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Nội dung tin nhắn phải có từ 1 đến 1000 ký tự.",
+                )
+        else:
+            if not attachment or not isinstance(attachment, dict):
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Thiếu dữ liệu đính kèm khi chia sẻ bài tập/bài viết.",
+                )
+            if not text:
+                title = attachment.get("title") or (
+                    "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập tinh thần"
+                )
+                text = f"Đã chia sẻ: {title}"
 
         msg = ExpertAppointmentMessage(
             appointment_id=apt.id,
             sender_role=sender_role,
             content=encrypt_field(text),
+            message_type=msg_type,
+            attachment_json=json.dumps(attachment, ensure_ascii=False) if attachment else None,
         )
         db.add(msg)
         recipient_id = apt.user_id if sender_role == "professional" else pro.user_id
@@ -1008,15 +1084,7 @@ class ExpertSlotService:
             )
         db.commit()
         db.refresh(msg)
-        payload = {
-            "id": msg.id,
-            "appointment_id": msg.appointment_id,
-            "room_id": msg.appointment_id,
-            "sender_role": msg.sender_role,
-            "sender_display_name": pro.title if msg.sender_role == "professional" else "Người dùng",
-            "content": text,
-            "created_at": _to_utc(msg.created_at).isoformat() if msg.created_at else None,
-        }
+        payload = ExpertSlotService._serialize_consultation_msg(msg, pro)
         from app.services.realtime_chat import realtime_chat_hub
 
         realtime_chat_hub.publish_to_users(
@@ -1025,6 +1093,88 @@ class ExpertSlotService:
             payload,
         )
         return payload
+
+    @staticmethod
+    def send_media_message(
+        db: Session,
+        appointment_id: str,
+        current_user: User,
+        *,
+        data: bytes,
+        filename: str = "",
+        caption: str = "",
+    ) -> dict:
+        from app.services.chat_media_service import save_chat_media
+
+        apt, pro, sender_role = ExpertSlotService._resolve_message_participant(
+            db, appointment_id, current_user
+        )
+        if apt.status not in ACTIVE_MESSAGE_STATUSES:
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Chỉ có thể gửi tệp khi lịch hẹn đang hoạt động.",
+            )
+        media_ref, kind, mime = save_chat_media(data)
+        text = (caption or "").strip()[:500] or ("Đã gửi một hình ảnh" if kind == "image" else "Đã gửi một video")
+        att = {
+            "media_ref": media_ref,
+            "media_type": mime,
+            "filename": (filename or "")[:120],
+            "size_bytes": len(data),
+        }
+        msg = ExpertAppointmentMessage(
+            appointment_id=apt.id,
+            sender_role=sender_role,
+            content=encrypt_field(text),
+            message_type=kind,
+            attachment_json=json.dumps(att, ensure_ascii=False),
+        )
+        db.add(msg)
+        recipient_id = apt.user_id if sender_role == "professional" else pro.user_id
+        if recipient_id and recipient_id != current_user.id:
+            create_notification_from_template(
+                db, user_id=recipient_id, template_key="consultation_message_received"
+            )
+        db.commit()
+        db.refresh(msg)
+        payload = ExpertSlotService._serialize_consultation_msg(msg, pro)
+        from app.services.realtime_chat import realtime_chat_hub
+
+        realtime_chat_hub.publish_to_users(
+            [apt.user_id, pro.user_id],
+            "consultation_message",
+            payload,
+        )
+        return payload
+
+    @staticmethod
+    def get_message_media(
+        db: Session,
+        appointment_id: str,
+        message_id: str,
+        current_user: User,
+    ) -> Tuple[bytes, str]:
+        from app.services.chat_media_service import read_chat_media
+
+        apt, _pro, _role = ExpertSlotService._resolve_message_participant(
+            db, appointment_id, current_user
+        )
+        msg = (
+            db.query(ExpertAppointmentMessage)
+            .filter(
+                ExpertAppointmentMessage.id == message_id,
+                ExpertAppointmentMessage.appointment_id == apt.id,
+            )
+            .first()
+        )
+        if not msg or not msg.attachment_json:
+            raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp phương tiện.")
+        att = json.loads(msg.attachment_json)
+        media_ref = att.get("media_ref")
+        if not media_ref:
+            raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Tin nhắn không có tệp đính kèm.")
+        return read_chat_media(media_ref)
 
     @staticmethod
     def list_messages(
@@ -1047,14 +1197,4 @@ class ExpertSlotService:
             .order_by(ExpertAppointmentMessage.created_at.asc(), ExpertAppointmentMessage.id.asc())
             .all()
         )
-        return [
-            {
-                "id": m.id,
-                "appointment_id": m.appointment_id,
-                "sender_role": m.sender_role,
-                "sender_display_name": pro.title if m.sender_role == "professional" else "Người dùng",
-                "content": decrypt_field(m.content) or "",
-                "created_at": _to_utc(m.created_at).isoformat() if m.created_at else None,
-            }
-            for m in rows
-        ]
+        return [ExpertSlotService._serialize_consultation_msg(m, pro) for m in rows]

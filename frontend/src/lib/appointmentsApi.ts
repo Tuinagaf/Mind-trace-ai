@@ -23,8 +23,18 @@ export interface ExpertDirectoryItem {
   open_slots: ExpertSlotItem[];
 }
 
+export interface ExpertKnowledgePostItem {
+  id: string;
+  title: string;
+  excerpt: string;
+  likes_count: number;
+  comments_count: number;
+  created_at: string | null;
+}
+
 export interface ExpertDetailProfile {
   id: string;
+  user_id?: string;
   display_name: string;
   avatar_url: string | null;
   title: string;
@@ -43,6 +53,7 @@ export interface ExpertDetailProfile {
   completed_sessions_count: number;
   formats: AppointmentFormat[];
   open_slots: ExpertSlotItem[];
+  knowledge_posts?: ExpertKnowledgePostItem[];
 }
 
 export interface UserAppointmentItem {

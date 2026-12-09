@@ -31,6 +31,8 @@ class DirectMessage(Base):
     sender_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     receiver_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     content_encrypted = Column(Text, nullable=False)
+    message_type = Column(String(24), nullable=False, default="text", server_default="text")
+    attachment_json = Column(Text, nullable=True)
     is_read = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
@@ -91,3 +93,57 @@ class TarotDailyDraw(Base):
     card_id = Column(Integer, nullable=False)
     card_json = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class FriendPrivacyOverride(Base):
+    """Tùy chỉnh quyền xem trang cá nhân riêng cho từng người bạn."""
+
+    __tablename__ = "friend_privacy_overrides"
+    __table_args__ = (
+        UniqueConstraint("owner_user_id", "friend_user_id", name="uq_friend_privacy_pair"),
+        Index("ix_friend_privacy_owner", "owner_user_id"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    owner_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    friend_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    can_view_profile = Column(Boolean, nullable=False, default=True, server_default="true")
+    show_bio = Column(Boolean, nullable=False, default=True, server_default="true")
+    show_birth_date = Column(Boolean, nullable=False, default=False, server_default="false")
+    show_gender = Column(Boolean, nullable=False, default=True, server_default="true")
+    show_posts = Column(Boolean, nullable=False, default=True, server_default="true")
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class UserReport(Base):
+    """Báo cáo người dùng kiểu Messenger kèm ảnh minh chứng và/hoặc quyền xem đoạn chat cho Admin."""
+
+    __tablename__ = "user_reports"
+    __table_args__ = (
+        Index("ix_user_reports_status_created", "status", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    reporter_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    reported_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    reason = Column(String(120), nullable=False)
+    details = Column(Text, nullable=True)
+    evidence_image_ref = Column(String(255), nullable=True)
+    grant_chat_access = Column(Boolean, nullable=False, default=False, server_default="false")
+    status = Column(String(24), nullable=False, default="pending", server_default="pending")
+    admin_action = Column(String(40), nullable=True)
+    admin_note = Column(Text, nullable=True)
+    reviewed_by_id = Column(String(36), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class SystemSetting(Base):
+    """Cấu hình hệ thống có thể bật/tắt động bởi Admin (ví dụ: AI quét độc hại tiết kiệm quota)."""
+
+    __tablename__ = "system_settings"
+
+    key = Column(String(64), primary_key=True)
+    value_json = Column(Text, nullable=False)
+    updated_by_id = Column(String(36), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)

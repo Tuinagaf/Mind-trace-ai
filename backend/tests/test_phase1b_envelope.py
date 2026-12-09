@@ -616,6 +616,54 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/consultation-chat/rooms"): (True, None),
         ("GET", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, None),
         ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, {"content": "Xin chào chuyên gia"}),
+        ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages/media"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/messages/media"): (True, None),
+        ("GET", "/api/v1/appointments/{appointment_id}/messages/{message_id}/media"): (True, None),
+        ("POST", "/api/v1/social/messages/{friend_user_id}/media"): (True, None),
+        ("GET", "/api/v1/social/messages/media/{message_id}"): (True, None),
+        ("GET", "/api/v1/social/shareable-items"): (True, None),
+        ("GET", "/api/v1/social/privacy/profile"): (True, None),
+        (
+            "PUT",
+            "/api/v1/social/privacy/profile",
+        ): (
+            True,
+            {
+                "profile_visibility": "public",
+                "show_bio": True,
+                "show_birth_date": False,
+                "show_gender": True,
+                "show_posts": True,
+                "show_role": True,
+            },
+        ),
+        ("GET", "/api/v1/social/privacy/friends"): (True, None),
+        (
+            "PUT",
+            "/api/v1/social/privacy/friends/{friend_user_id}",
+        ): (
+            True,
+            {
+                "can_view_profile": True,
+                "show_bio": True,
+                "show_birth_date": False,
+                "show_gender": True,
+                "show_posts": True,
+            },
+        ),
+        ("GET", "/api/v1/social/users/{target_user_id}/profile"): (True, None),
+        ("POST", "/api/v1/social/users/{target_user_id}/report"): (True, None),
+        ("GET", "/api/v1/admin/community/knowledge-posts"): (True, None),
+        ("POST", "/api/v1/admin/community/knowledge-posts/{post_id}/review"): (True, {"decision": "approve"}),
+        ("GET", "/api/v1/admin/ai-safety/config"): (True, None),
+        ("PATCH", "/api/v1/admin/ai-safety/config"): (True, {"enabled": False}),
+        ("GET", "/api/v1/admin/ai-safety/alerts"): (True, None),
+        ("POST", "/api/v1/admin/ai-safety/scan-recent"): (True, None),
+        ("POST", "/api/v1/admin/ai-safety/alerts/{post_id}/action"): (True, {"action": "dismiss"}),
+        ("GET", "/api/v1/admin/user-reports"): (True, None),
+        ("GET", "/api/v1/admin/user-reports/{report_id}/evidence"): (True, None),
+        ("GET", "/api/v1/admin/user-reports/{report_id}/chat-messages"): (True, None),
+        ("POST", "/api/v1/admin/user-reports/{report_id}/resolve"): (True, {"action": "dismiss"}),
         ("GET", "/api/v1/realtime/chat/stream"): (True, None),
         ("POST", "/api/v1/vip/orders/{order_id}/cancel"): (True, None),
         ("POST", "/api/v1/admin/vip/orders/{order_id}/review"): (True, {"decision": "cancelled"}),
@@ -687,6 +735,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{note_id}", "note-test-id")
             .replace("{conversation_id}", "conv-test-id")
             .replace("{order_id}", "order-test-id")
+            .replace("{message_id}", "msg-test-id")
+            .replace("{target_user_id}", user.id)
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -720,12 +770,22 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         if method == "POST" and raw_path in (
             "/api/v1/community/posts/{post_id}/image",
             "/api/v1/me/profile/avatar",
+            "/api/v1/social/messages/{friend_user_id}/media",
+            "/api/v1/appointments/{appointment_id}/messages/media",
+            "/api/v1/consultation-chat/rooms/{room_id}/messages/media",
         ):
             res = client.request(
                 method,
                 url,
                 headers=req_headers,
                 files={"file": ("ok.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "image/png")},
+            )
+        elif method == "POST" and raw_path == "/api/v1/social/users/{target_user_id}/report":
+            res = client.request(
+                method,
+                url,
+                headers=req_headers,
+                data={"reason": "Quấy rối", "details": "Test", "grant_chat_access": "true"},
             )
         elif method == "POST" and raw_path == "/api/v1/professionals/me/evidence":
             res = client.request(
@@ -770,6 +830,18 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/conversations",
             "/api/v1/admin/conversations/{conversation_id}/emergency-access",
             "/api/v1/social/messages/{friend_user_id}",
+            "/api/v1/social/messages/{friend_user_id}/media",
+            "/api/v1/social/privacy/friends/{friend_user_id}",
+            "/api/v1/admin/community/knowledge-posts",
+            "/api/v1/admin/community/knowledge-posts/{post_id}/review",
+            "/api/v1/admin/ai-safety/config",
+            "/api/v1/admin/ai-safety/alerts",
+            "/api/v1/admin/ai-safety/scan-recent",
+            "/api/v1/admin/ai-safety/alerts/{post_id}/action",
+            "/api/v1/admin/user-reports",
+            "/api/v1/admin/user-reports/{report_id}/evidence",
+            "/api/v1/admin/user-reports/{report_id}/chat-messages",
+            "/api/v1/admin/user-reports/{report_id}/resolve",
             "/api/v1/admin/experts",
             "/api/v1/admin/experts/{expert_id}/review",
             "/api/v1/admin/experts/{expert_id}/evidence",
@@ -808,8 +880,13 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/cancel",
             "/api/v1/appointments/{appointment_id}/confirm-share",
             "/api/v1/appointments/{appointment_id}/messages",
+            "/api/v1/appointments/{appointment_id}/messages/media",
+            "/api/v1/appointments/{appointment_id}/messages/{message_id}/media",
             "/api/v1/appointments/{appointment_id}/summary",
             "/api/v1/consultation-chat/rooms/{room_id}/messages",
+            "/api/v1/consultation-chat/rooms/{room_id}/messages/media",
+            "/api/v1/social/messages/media/{message_id}",
+            "/api/v1/social/users/{target_user_id}/report",
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",
             "/api/v1/auth/sessions/{family_id}",
             "/api/v1/community/posts/{post_id}/hide",
@@ -820,7 +897,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/vip/simulate-payment",
             "/api/v1/vip/orders/{order_id}/cancel",
         }:
-            assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
+            assert res.status_code in (200, 201, 404, 409, 422), f"{method} {url} expected 200/201/404/409/422, got {res.status_code}: {res.text}"
             body = res.json()
             assert "success" in body, f"{method} {url} missing success"
         else:

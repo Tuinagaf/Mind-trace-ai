@@ -148,6 +148,36 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Bạn vừa nhận được tin nhắn riêng tư mới từ bạn bè.",
         "message",
     ),
+    "knowledge_post_pending": (
+        "Bài viết Kiến thức chờ duyệt",
+        "Có bài viết chủ đề Kiến thức mới đang chờ quản trị viên thẩm định trước khi hiển thị.",
+        "info",
+    ),
+    "knowledge_post_approved": (
+        "Bài viết Kiến thức đã được duyệt",
+        "Bài viết Kiến thức của bạn đã được phê duyệt và xuất bản công khai trên Cộng đồng.",
+        "info",
+    ),
+    "knowledge_post_rejected": (
+        "Bài viết Kiến thức chưa được duyệt",
+        "Bài viết Kiến thức của bạn chưa được phê duyệt. Bạn có thể xem ghi chú từ quản trị viên trong hồ sơ.",
+        "warning",
+    ),
+    "ai_toxic_post_alert": (
+        "Cảnh báo AI: Bài viết có dấu hiệu độc hại",
+        "Hệ thống AI phát hiện một bài viết cộng đồng có dấu hiệu gây hại cần quản trị viên kiểm tra ngay.",
+        "warning",
+    ),
+    "user_report_created": (
+        "Báo cáo người dùng mới",
+        "Có báo cáo người dùng mới kèm minh chứng đang chờ quản trị viên xử lý.",
+        "warning",
+    ),
+    "user_report_resolved": (
+        "Cập nhật báo cáo người dùng",
+        "Báo cáo người dùng của bạn đã được quản trị viên xem xét và xử lý.",
+        "info",
+    ),
 }
 
 # Ánh xạ điều hướng chi tiết và mức độ ưu tiên pop-up (theo tiêu đề cố định, không chứa PII).
@@ -157,6 +187,42 @@ _TITLE_META_MAP: dict[str, dict[str, str]] = {
         "action_label": "Xem lịch hẹn",
         "category": "appointment",
         "priority": "high",
+    },
+    "Bài viết Kiến thức chờ duyệt": {
+        "action_url": "/admin/knowledge",
+        "action_label": "Duyệt bài Kiến thức",
+        "category": "admin",
+        "priority": "high",
+    },
+    "Bài viết Kiến thức đã được duyệt": {
+        "action_url": "/community",
+        "action_label": "Xem bài viết",
+        "category": "community",
+        "priority": "high",
+    },
+    "Bài viết Kiến thức chưa được duyệt": {
+        "action_url": "/profile",
+        "action_label": "Xem ghi chú",
+        "category": "community",
+        "priority": "normal",
+    },
+    "Cảnh báo AI: Bài viết có dấu hiệu độc hại": {
+        "action_url": "/admin/reports",
+        "action_label": "Kiểm tra ngay",
+        "category": "admin",
+        "priority": "high",
+    },
+    "Báo cáo người dùng mới": {
+        "action_url": "/admin/reports",
+        "action_label": "Xử lý báo cáo",
+        "category": "admin",
+        "priority": "high",
+    },
+    "Cập nhật báo cáo người dùng": {
+        "action_url": "/messages",
+        "action_label": "Xem chi tiết",
+        "category": "social",
+        "priority": "normal",
     },
     "Xác nhận lịch hẹn": {
         "action_url": "/appointments",

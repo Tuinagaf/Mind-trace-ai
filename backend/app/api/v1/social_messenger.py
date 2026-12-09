@@ -1,8 +1,9 @@
 """B5 — Social Messenger & Friends (tìm bạn, gửi/duyệt lời mời kết bạn, nhắn tin 1-1 mã hóa Fernet)."""
 
-from typing import Literal, Optional
+import json
+from typing import Any, Dict, Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session, joinedload
@@ -12,9 +13,18 @@ from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
+from app.models.admin_role import UserRole
 from app.models.community import CommunityPost
-from app.models.social_vip import DirectMessage, FriendRequest
-from app.models.user import User
+from app.models.social_vip import DirectMessage, FriendPrivacyOverride, FriendRequest, UserReport
+from app.models.user import User, UserProfile
+from app.services.chat_media_service import (
+    MAX_CHAT_VIDEO_BYTES,
+    WELLNESS_SHAREABLE_EXERCISES,
+    read_chat_media,
+    save_chat_media,
+)
+from app.services.community_service import _detect_image_magic
+from app.services.image_storage import get_image_storage
 from app.services.notification_service import create_notification_from_template
 from app.services.realtime_chat import realtime_chat_hub
 
@@ -59,7 +69,75 @@ class FriendRequestAction(BaseModel):
 
 
 class DirectMessageCreate(BaseModel):
-    content: str = Field(..., min_length=1, max_length=1000)
+    content: str = Field("", max_length=1000)
+    message_type: Literal["text", "share_post", "share_exercise"] = "text"
+    attachment: Optional[Dict[str, Any]] = None
+
+
+class ProfilePrivacyUpdateRequest(BaseModel):
+    profile_visibility: Literal["public", "friends_only", "private"] = "public"
+    show_bio: bool = True
+    show_birth_date: bool = False
+    show_gender: bool = True
+    show_posts: bool = True
+    show_role: bool = True
+
+
+class FriendPrivacyOverrideRequest(BaseModel):
+    can_view_profile: bool = True
+    show_bio: bool = True
+    show_birth_date: bool = False
+    show_gender: bool = True
+    show_posts: bool = True
+
+
+DEFAULT_FIELD_PRIVACY: Dict[str, bool] = {
+    "show_bio": True,
+    "show_birth_date": False,
+    "show_gender": True,
+    "show_posts": True,
+    "show_role": True,
+}
+
+
+def _parse_field_privacy(raw: Optional[str]) -> Dict[str, bool]:
+    merged = dict(DEFAULT_FIELD_PRIVACY)
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict):
+                for k in DEFAULT_FIELD_PRIVACY:
+                    if k in parsed:
+                        merged[k] = bool(parsed[k])
+        except Exception:
+            pass
+    return merged
+
+
+def _serialize_direct_message(m: DirectMessage, viewer_id: str) -> dict:
+    att = None
+    if getattr(m, "attachment_json", None):
+        try:
+            att = json.loads(m.attachment_json)
+        except Exception:
+            att = None
+    msg_type = getattr(m, "message_type", None) or "text"
+    media_url = (
+        f"/api/v1/social/messages/media/{m.id}"
+        if msg_type in ("image", "video") and att and att.get("media_ref")
+        else None
+    )
+    return {
+        "id": m.id,
+        "sender_id": m.sender_id,
+        "receiver_id": m.receiver_id,
+        "content": decrypt_field(m.content_encrypted) or "",
+        "message_type": msg_type,
+        "attachment": att,
+        "media_url": media_url,
+        "is_mine": m.sender_id == viewer_id,
+        "created_at": m.created_at.isoformat() if m.created_at else None,
+    }
 
 
 def _user_bio(u: Optional[User]) -> str:
@@ -484,19 +562,7 @@ def list_direct_messages(
         .limit(limit)
         .all()
     )
-    return ok(
-        [
-            {
-                "id": m.id,
-                "sender_id": m.sender_id,
-                "receiver_id": m.receiver_id,
-                "content": decrypt_field(m.content_encrypted) or "",
-                "is_mine": m.sender_id == current_user.id,
-                "created_at": m.created_at.isoformat() if m.created_at else None,
-            }
-            for m in rows
-        ]
-    )
+    return ok([_serialize_direct_message(m, current_user.id) for m in rows])
 
 
 @router.post("/messages/{friend_user_id}", status_code=status.HTTP_201_CREATED)
@@ -509,34 +575,516 @@ def send_direct_message(
 ):
     if not _are_friends(db, current_user.id, friend_user_id):
         raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ có thể nhắn tin sau khi kết bạn.")
-    text = payload.content.strip()
-    if not text:
+    msg_type = payload.message_type or "text"
+    text = (payload.content or "").strip()
+    attachment_data = payload.attachment
+
+    if msg_type == "text" and not text:
         raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Nội dung tin nhắn không được trống.")
+    if msg_type in ("share_post", "share_exercise"):
+        if not attachment_data or not isinstance(attachment_data, dict):
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Thiếu thông tin nội dung chia sẻ.")
+        if not text:
+            label = attachment_data.get("title") or (
+                "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập chăm sóc tinh thần"
+            )
+            text = f"Đã chia sẻ: {label}"
+
     msg = DirectMessage(
         sender_id=current_user.id,
         receiver_id=friend_user_id,
         content_encrypted=encrypt_field(text),
+        message_type=msg_type,
+        attachment_json=json.dumps(attachment_data, ensure_ascii=False) if attachment_data else None,
     )
     db.add(msg)
     create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
     db.commit()
     db.refresh(msg)
+    serialized = _serialize_direct_message(msg, current_user.id)
     event_data = {
-        "id": msg.id,
-        "sender_id": msg.sender_id,
-        "receiver_id": msg.receiver_id,
+        **serialized,
         "sender_display_name": _user_display_name(current_user),
-        "content": text,
-        "created_at": msg.created_at.isoformat() if msg.created_at else None,
     }
+    event_data.pop("is_mine", None)
     realtime_chat_hub.publish_to_users(
         [msg.sender_id, msg.receiver_id],
         "social_message",
         event_data,
     )
+    return ok(serialized)
+
+
+@router.post("/messages/{friend_user_id}/media", status_code=status.HTTP_201_CREATED)
+async def send_direct_message_media(
+    friend_user_id: str,
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Gửi ảnh (≤5MB) hoặc video (≤20MB) trong đoạn chat bạn bè và đồng bộ realtime SSE."""
+    if not _are_friends(db, current_user.id, friend_user_id):
+        raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ có thể gửi tệp sau khi kết bạn.")
+    raw = await file.read(MAX_CHAT_VIDEO_BYTES + 1)
+    media_ref, kind, mime = save_chat_media(raw)
+    caption_clean = (caption or "").strip()[:500]
+    fallback_text = caption_clean or ("Đã gửi một hình ảnh" if kind == "image" else "Đã gửi một video")
+    att = {
+        "media_ref": media_ref,
+        "media_type": mime,
+        "filename": (file.filename or "")[:120],
+        "size_bytes": len(raw),
+    }
+    msg = DirectMessage(
+        sender_id=current_user.id,
+        receiver_id=friend_user_id,
+        content_encrypted=encrypt_field(fallback_text),
+        message_type=kind,
+        attachment_json=json.dumps(att, ensure_ascii=False),
+    )
+    db.add(msg)
+    create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
+    db.commit()
+    db.refresh(msg)
+
+    serialized = _serialize_direct_message(msg, current_user.id)
+    event_data = {**serialized, "sender_display_name": _user_display_name(current_user)}
+    event_data.pop("is_mine", None)
+    realtime_chat_hub.publish_to_users([msg.sender_id, msg.receiver_id], "social_message", event_data)
+    return ok(serialized)
+
+
+@router.get("/messages/media/{message_id}")
+def get_direct_message_media(
+    message_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Tải ảnh/video của tin nhắn bạn bè (chỉ 2 bên tham gia mới xem được)."""
+    msg = db.query(DirectMessage).filter(DirectMessage.id == message_id).first()
+    if not msg or current_user.id not in (msg.sender_id, msg.receiver_id):
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp phương tiện.")
+    att = json.loads(msg.attachment_json) if msg.attachment_json else {}
+    media_ref = att.get("media_ref")
+    if not media_ref:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Tin nhắn không có tệp đính kèm.")
+    content, mime = read_chat_media(media_ref)
+    return Response(content=content, media_type=mime)
+
+
+@router.get("/shareable-items")
+def list_shareable_chat_items(
+    q: str = Query("", max_length=80),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Danh sách Bài tập tinh thần và Bài viết Cộng đồng/Kiến thức để chia sẻ nhanh vào đoạn chat."""
+    term = q.strip().lower()
+    exercises = [
+        ex
+        for ex in WELLNESS_SHAREABLE_EXERCISES
+        if not term or term in ex["title"].lower() or term in ex["category"].lower()
+    ]
+    post_rows = (
+        db.query(CommunityPost)
+        .filter(
+            CommunityPost.is_hidden.is_(False),
+            CommunityPost.is_flagged.is_(False),
+            CommunityPost.approval_status == "approved",
+        )
+        .order_by(CommunityPost.created_at.desc())
+        .limit(30)
+        .all()
+    )
+    posts = []
+    for p in post_rows:
+        title = p.title or "Bài chia sẻ cộng đồng"
+        if term and term not in title.lower() and term not in (p.content or "").lower():
+            continue
+        posts.append(
+            {
+                "post_id": p.id,
+                "title": title,
+                "topic_code": p.topic_code or "talk",
+                "excerpt": (p.content or "")[:140],
+                "url": f"/community/{p.id}",
+            }
+        )
+        if len(posts) >= 12:
+            break
+    return ok({"exercises": exercises, "posts": posts})
+
+
+@router.get("/privacy/profile")
+def get_my_profile_privacy(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Lấy cài đặt quyền riêng tư trang cá nhân của tôi."""
+    prof = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    visibility = (prof.profile_visibility if prof and prof.profile_visibility else "public")
+    fields = _parse_field_privacy(prof.field_privacy_json if prof else None)
+    return ok({"profile_visibility": visibility, "fields": fields})
+
+
+@router.put("/privacy/profile")
+def update_my_profile_privacy(
+    payload: ProfilePrivacyUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cập nhật mức độ công khai và quyền ẩn/hiện từng mục thông tin trên trang cá nhân."""
+    prof = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    if not prof:
+        prof = UserProfile(user_id=current_user.id)
+        db.add(prof)
+    prof.profile_visibility = payload.profile_visibility
+    fields = {
+        "show_bio": payload.show_bio,
+        "show_birth_date": payload.show_birth_date,
+        "show_gender": payload.show_gender,
+        "show_posts": payload.show_posts,
+        "show_role": payload.show_role,
+    }
+    prof.field_privacy_json = json.dumps(fields)
+    db.commit()
+    return ok({"profile_visibility": prof.profile_visibility, "fields": fields})
+
+
+@router.get("/privacy/friends")
+def list_friend_privacy_settings(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Lấy danh sách bạn bè kèm quyền xem trang cá nhân riêng cho từng người bạn."""
+    friend_ids = list(_get_friend_ids(db, current_user.id))
+    if not friend_ids:
+        return ok([])
+    prof = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    defaults = _parse_field_privacy(prof.field_privacy_json if prof else None)
+    overrides = {
+        ov.friend_user_id: ov
+        for ov in db.query(FriendPrivacyOverride)
+        .filter(
+            FriendPrivacyOverride.owner_user_id == current_user.id,
+            FriendPrivacyOverride.friend_user_id.in_(friend_ids),
+        )
+        .all()
+    }
+    users = (
+        db.query(User)
+        .options(joinedload(User.identity_vault), joinedload(User.profile))
+        .filter(User.id.in_(friend_ids))
+        .all()
+    )
+    out = []
+    for u in users:
+        ov = overrides.get(u.id)
+        out.append(
+            {
+                "friend_user_id": u.id,
+                "display_name": _user_display_name(u),
+                "avatar_url": _user_avatar(u),
+                "has_custom_override": ov is not None,
+                "can_view_profile": bool(ov.can_view_profile) if ov else True,
+                "show_bio": bool(ov.show_bio) if ov else defaults["show_bio"],
+                "show_birth_date": bool(ov.show_birth_date) if ov else defaults["show_birth_date"],
+                "show_gender": bool(ov.show_gender) if ov else defaults["show_gender"],
+                "show_posts": bool(ov.show_posts) if ov else defaults["show_posts"],
+            }
+        )
+    return ok(out)
+
+
+@router.put("/privacy/friends/{friend_user_id}")
+def upsert_friend_privacy_override(
+    friend_user_id: str,
+    payload: FriendPrivacyOverrideRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tùy chỉnh quyền xem trang cá nhân riêng cho một người bạn cụ thể."""
+    if not _are_friends(db, current_user.id, friend_user_id):
+        raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ có thể thiết lập quyền riêng cho bạn bè.")
+    ov = (
+        db.query(FriendPrivacyOverride)
+        .filter(
+            FriendPrivacyOverride.owner_user_id == current_user.id,
+            FriendPrivacyOverride.friend_user_id == friend_user_id,
+        )
+        .first()
+    )
+    if not ov:
+        ov = FriendPrivacyOverride(owner_user_id=current_user.id, friend_user_id=friend_user_id)
+        db.add(ov)
+    ov.can_view_profile = payload.can_view_profile
+    ov.show_bio = payload.show_bio
+    ov.show_birth_date = payload.show_birth_date
+    ov.show_gender = payload.show_gender
+    ov.show_posts = payload.show_posts
+    db.commit()
     return ok(
         {
-            **event_data,
-            "is_mine": True,
+            "friend_user_id": friend_user_id,
+            "has_custom_override": True,
+            "can_view_profile": bool(ov.can_view_profile),
+            "show_bio": bool(ov.show_bio),
+            "show_birth_date": bool(ov.show_birth_date),
+            "show_gender": bool(ov.show_gender),
+            "show_posts": bool(ov.show_posts),
+        }
+    )
+
+
+@router.get("/users/{target_user_id}/profile")
+def get_public_user_profile(
+    target_user_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Trang cá nhân của một thành viên (tôn trọng quyền riêng tư tổng & tùy chỉnh riêng cho từng bạn bè)."""
+    target = (
+        db.query(User)
+        .options(
+            joinedload(User.identity_vault),
+            joinedload(User.profile),
+            joinedload(User.professional_profile),
+        )
+        .filter(User.id == target_user_id, User.is_active.is_(True))
+        .first()
+    )
+    if not target:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy trang cá nhân.")
+
+    is_self = target.id == current_user.id
+    relation = "self"
+    if not is_self:
+        req = (
+            db.query(FriendRequest)
+            .filter(
+                or_(
+                    and_(FriendRequest.sender_id == current_user.id, FriendRequest.receiver_id == target.id),
+                    and_(FriendRequest.sender_id == target.id, FriendRequest.receiver_id == current_user.id),
+                )
+            )
+            .first()
+        )
+        if req and req.status == "accepted":
+            relation = "friends"
+        elif req and req.status == "pending":
+            relation = "sent" if req.sender_id == current_user.id else "received"
+        else:
+            relation = "none"
+
+    prof = target.profile
+    visibility = (prof.profile_visibility if prof and prof.profile_visibility else "public")
+    defaults = _parse_field_privacy(prof.field_privacy_json if prof else None)
+
+    override = None
+    if relation == "friends":
+        override = (
+            db.query(FriendPrivacyOverride)
+            .filter(
+                FriendPrivacyOverride.owner_user_id == target.id,
+                FriendPrivacyOverride.friend_user_id == current_user.id,
+            )
+            .first()
+        )
+
+    display_name = _user_display_name(target)
+    avatar_url = _user_avatar(target)
+
+    # Kiểm tra quyền xem toàn trang cá nhân
+    if not is_self:
+        if visibility == "private":
+            return ok(
+                {
+                    "id": target.id,
+                    "display_name": display_name,
+                    "avatar_url": avatar_url,
+                    "relation": relation,
+                    "is_self": False,
+                    "is_profile_hidden": True,
+                    "hidden_reason": "Thành viên này đang đặt trang cá nhân ở chế độ riêng tư.",
+                    "posts": [],
+                }
+            )
+        if visibility == "friends_only" and relation != "friends":
+            return ok(
+                {
+                    "id": target.id,
+                    "display_name": display_name,
+                    "avatar_url": avatar_url,
+                    "relation": relation,
+                    "is_self": False,
+                    "is_profile_hidden": True,
+                    "hidden_reason": "Trang cá nhân này chỉ hiển thị với bạn bè. Hãy gửi lời mời kết bạn để xem thêm.",
+                    "posts": [],
+                }
+            )
+        if override is not None and not override.can_view_profile:
+            return ok(
+                {
+                    "id": target.id,
+                    "display_name": display_name,
+                    "avatar_url": avatar_url,
+                    "relation": relation,
+                    "is_self": False,
+                    "is_profile_hidden": True,
+                    "hidden_reason": "Thành viên này đã giới hạn quyền xem trang cá nhân đối với tài khoản của bạn.",
+                    "posts": [],
+                }
+            )
+
+    can_bio = True if is_self else (bool(override.show_bio) if override else defaults["show_bio"])
+    can_birth = True if is_self else (bool(override.show_birth_date) if override else defaults["show_birth_date"])
+    can_gender = True if is_self else (bool(override.show_gender) if override else defaults["show_gender"])
+    can_posts = True if is_self else (bool(override.show_posts) if override else defaults["show_posts"])
+    can_role = True if is_self else defaults["show_role"]
+
+    birth_date_val = None
+    if can_birth and target.identity_vault and target.identity_vault.date_of_birth_encrypted:
+        birth_date_val = decrypt_field(target.identity_vault.date_of_birth_encrypted)
+
+    posts_out = []
+    if can_posts:
+        post_rows = (
+            db.query(CommunityPost)
+            .filter(
+                CommunityPost.author_id == target.id,
+                CommunityPost.is_anonymous.is_(False),
+                CommunityPost.is_hidden.is_(False),
+                CommunityPost.is_flagged.is_(False),
+                CommunityPost.approval_status == "approved",
+            )
+            .order_by(CommunityPost.created_at.desc())
+            .limit(20)
+            .all()
+        )
+        for p in post_rows:
+            posts_out.append(
+                {
+                    "id": p.id,
+                    "title": p.title or "",
+                    "content": p.content,
+                    "topic_code": p.topic_code,
+                    "likes_count": int(p.likes_count or 0),
+                    "comments_count": int(p.comments_count or 0),
+                    "created_at": p.created_at.isoformat() if p.created_at else None,
+                }
+            )
+
+    pro_id = (
+        target.professional_profile.id
+        if target.professional_profile and target.professional_profile.is_verified
+        else None
+    )
+    pro_title = (
+        target.professional_profile.title
+        if target.professional_profile and target.professional_profile.is_verified
+        else None
+    )
+
+    return ok(
+        {
+            "id": target.id,
+            "display_name": display_name,
+            "avatar_url": avatar_url,
+            "relation": relation,
+            "is_self": is_self,
+            "is_profile_hidden": False,
+            "profile_visibility": visibility if is_self else None,
+            "role": target.role if can_role else None,
+            "professional_id": pro_id if can_role else None,
+            "professional_title": pro_title if can_role else None,
+            "bio": (prof.bio if prof and can_bio else None),
+            "gender": (prof.gender if prof and can_gender else None),
+            "birth_date": birth_date_val,
+            "joined_at": target.created_at.isoformat() if target.created_at else None,
+            "posts_visible": can_posts,
+            "posts": posts_out,
+            "visible_fields": {
+                "bio": can_bio,
+                "birth_date": can_birth,
+                "gender": can_gender,
+                "posts": can_posts,
+                "role": can_role,
+            },
+        }
+    )
+
+
+@router.post("/users/{target_user_id}/report", status_code=status.HTTP_201_CREATED)
+async def report_social_user(
+    target_user_id: str,
+    reason: str = Form(..., min_length=2, max_length=120),
+    details: str = Form(""),
+    grant_chat_access: bool = Form(False),
+    evidence_image: Optional[UploadFile] = File(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Báo cáo người dùng kiểu Messenger kèm ảnh minh chứng và/hoặc cấp quyền Admin xem đoạn chat."""
+    if target_user_id == current_user.id:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Không thể tự báo cáo chính mình.")
+    target = db.query(User).filter(User.id == target_user_id).first()
+    if not target:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy người dùng cần báo cáo.")
+
+    evidence_ref: Optional[str] = None
+    if evidence_image is not None and evidence_image.filename:
+        raw = await evidence_image.read(5 * 1024 * 1024 + 1)
+        if len(raw) > 5 * 1024 * 1024:
+            raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh minh chứng tối đa 5 MB.")
+        detected = _detect_image_magic(raw)
+        if detected is None:
+            raise AppException(status_code=415, code=ErrorCode.VALIDATION_ERROR, message="Ảnh minh chứng chỉ chấp nhận PNG, JPG hoặc WEBP.")
+        ext, _ = detected
+        storage = get_image_storage()
+        evidence_ref = storage.save(raw, ext)
+
+    if not evidence_ref and not grant_chat_access:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Vui lòng đính kèm ảnh minh chứng hoặc cấp quyền cho Quản trị viên xem đoạn chat để xử lý báo cáo.",
+        )
+
+    report = UserReport(
+        reporter_id=current_user.id,
+        reported_user_id=target_user_id,
+        reason=reason.strip(),
+        details=details.strip()[:1000] or None,
+        evidence_image_ref=evidence_ref,
+        grant_chat_access=bool(grant_chat_access),
+        status="pending",
+    )
+    db.add(report)
+
+    admin_ids: set[str] = set()
+    for (aid,) in db.query(User.id).filter(User.role.in_(["ADMIN", "MODERATOR"])).all():
+        admin_ids.add(aid)
+    for (aid,) in db.query(UserRole.user_id).filter(UserRole.role.in_(["ADMIN", "MODERATOR"])).all():
+        admin_ids.add(aid)
+    for aid in admin_ids:
+        if aid != current_user.id:
+            create_notification_from_template(db, user_id=aid, template_key="user_report_created")
+
+    db.commit()
+    db.refresh(report)
+    return ok(
+        {
+            "id": report.id,
+            "reported_user_id": report.reported_user_id,
+            "reason": report.reason,
+            "has_evidence_image": bool(report.evidence_image_ref),
+            "grant_chat_access": bool(report.grant_chat_access),
+            "status": report.status,
+            "created_at": report.created_at.isoformat() if report.created_at else None,
         }
     )

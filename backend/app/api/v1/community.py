@@ -177,6 +177,8 @@ def list_my_posts(
                 "topic_code": p.topic_code,
                 "is_anonymous": bool(p.is_anonymous),
                 "is_hidden": bool(p.is_hidden),
+                "approval_status": getattr(p, "approval_status", "approved") or "approved",
+                "approval_note": getattr(p, "approval_note", None),
                 "likes_count": int(p.likes_count or 0),
                 "comments_count": int(p.comments_count or 0),
                 "created_at": p.created_at.isoformat() if p.created_at else None,

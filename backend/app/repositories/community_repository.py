@@ -24,8 +24,16 @@ class CommunityRepository:
     ) -> List[CommunityPost]:
         q = (
             db.query(CommunityPost)
-            .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
-            .filter(CommunityPost.is_flagged == False, CommunityPost.is_hidden == False)  # noqa: E712
+            .options(
+                joinedload(CommunityPost.author).joinedload(User.identity_vault),
+                joinedload(CommunityPost.author).joinedload(User.profile),
+                joinedload(CommunityPost.author).joinedload(User.professional_profile),
+            )
+            .filter(
+                CommunityPost.is_flagged == False,  # noqa: E712
+                CommunityPost.is_hidden == False,  # noqa: E712
+                CommunityPost.approval_status == "approved",
+            )
         )
         if topic:
             q = q.filter(CommunityPost.topic_code == topic)
@@ -83,7 +91,11 @@ class CommunityRepository:
     def get_post(db: Session, post_id: str) -> Optional[CommunityPost]:
         return (
             db.query(CommunityPost)
-            .options(joinedload(CommunityPost.author).joinedload(User.identity_vault))
+            .options(
+                joinedload(CommunityPost.author).joinedload(User.identity_vault),
+                joinedload(CommunityPost.author).joinedload(User.profile),
+                joinedload(CommunityPost.author).joinedload(User.professional_profile),
+            )
             .filter(CommunityPost.id == post_id)
             .first()
         )

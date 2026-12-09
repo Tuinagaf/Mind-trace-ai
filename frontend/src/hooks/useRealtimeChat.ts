@@ -9,6 +9,9 @@ export interface RealtimeSocialMessagePayload {
   receiver_id: string;
   sender_display_name?: string;
   content: string;
+  message_type?: string;
+  attachment?: Record<string, unknown> | null;
+  media_url?: string | null;
   created_at: string | null;
 }
 
@@ -39,6 +42,9 @@ export interface RealtimeConsultationMessagePayload {
   sender_role: "user" | "professional";
   sender_display_name: string;
   content: string;
+  message_type?: string;
+  attachment?: Record<string, unknown> | null;
+  media_url?: string | null;
   created_at: string;
 }
 

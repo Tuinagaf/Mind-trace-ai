@@ -220,7 +220,12 @@ class CommunityPostCreate(BaseModel):
 class CommunityPostOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
+    author_profile_id: Optional[str] = None
     author_name: str
+    author_avatar_url: Optional[str] = None
+    author_role: Optional[str] = None
+    author_professional_id: Optional[str] = None
+    author_attribution: Optional[str] = None
     is_anonymous: bool
     title: str
     topic_code: Optional[str] = None
@@ -231,6 +236,8 @@ class CommunityPostOut(BaseModel):
     tags: List[str]
     likes_count: int
     comments_count: int
+    approval_status: str = "approved"
+    ai_safety_status: Optional[str] = None
     created_at: datetime
     anonymous_label: Optional[str] = None
     content_warning: bool = False

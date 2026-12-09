@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -24,6 +24,7 @@ from app.core.encryption import decrypt_field
 from app.core.responses import ok
 from app.models.professional import Appointment, ExpertAppointmentMessage, Professional
 from app.models.user import User
+from app.services.chat_media_service import MAX_CHAT_VIDEO_BYTES
 from app.services.expert_slot_service import ACTIVE_MESSAGE_STATUSES, ExpertSlotService
 
 router = APIRouter(prefix="/consultation-chat", tags=["Consultation Chat"])
@@ -38,7 +39,9 @@ def _to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
 
 
 class ConsultationChatMessageCreate(BaseModel):
-    content: str = Field(..., min_length=1, max_length=1000)
+    content: str = Field("", max_length=1000)
+    message_type: str = "text"
+    attachment: Optional[Dict[str, Any]] = None
 
 
 @router.get("/rooms")
@@ -162,5 +165,37 @@ def send_consultation_room_message(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Gửi tin nhắn 1-1 mã hóa vào phòng lịch hẹn đang hoạt động."""
-    return ok(ExpertSlotService.send_message(db, room_id, current_user, payload.content))
+    """Gửi tin nhắn 1-1 mã hóa (hoặc thẻ chia sẻ bài tập/bài viết) vào phòng lịch hẹn đang hoạt động."""
+    return ok(
+        ExpertSlotService.send_message(
+            db,
+            room_id,
+            current_user,
+            payload.content,
+            message_type=payload.message_type,
+            attachment=payload.attachment,
+        )
+    )
+
+
+@router.post("/rooms/{room_id}/messages/media", status_code=status.HTTP_201_CREATED)
+async def send_consultation_room_media(
+    room_id: str,
+    file: UploadFile = File(...),
+    caption: str = Form(""),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Gửi ảnh (≤5MB) hoặc video (≤20MB) trong phòng tư vấn 1-1."""
+    raw = await file.read(MAX_CHAT_VIDEO_BYTES + 1)
+    return ok(
+        ExpertSlotService.send_media_message(
+            db,
+            room_id,
+            current_user,
+            data=raw,
+            filename=file.filename or "",
+            caption=caption,
+        )
+    )

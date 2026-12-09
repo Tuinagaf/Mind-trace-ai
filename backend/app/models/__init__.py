@@ -41,8 +41,11 @@ from app.models.social_vip import (
     DirectMessage,
     ExpertClientNote,
     ExpertDayOff,
+    FriendPrivacyOverride,
     FriendRequest,
+    SystemSetting,
     TarotDailyDraw,
+    UserReport,
     VipOrder,
 )
 from app.models.system import AIGatewayAudit, AuditLog, Notification
@@ -119,4 +122,7 @@ __all__ = [
     "AdminAuditLog",
     "ActivityEvent",
     "KnowledgeArticle",
+    "FriendPrivacyOverride",
+    "UserReport",
+    "SystemSetting",
 ]
