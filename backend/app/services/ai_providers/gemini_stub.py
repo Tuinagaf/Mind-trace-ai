@@ -66,7 +66,12 @@ class GeminiRestProvider:
                 "Cấu hình không hợp lệ: yêu cầu xác nhận D-04 (GEMINI_D04_APPROVED=true)."
             )
 
-        self._api_key = (settings.GEMINI_API_KEY if api_key is None else api_key).strip()
+        if api_key is not None:
+            cleaned_key = api_key.strip()
+            self._api_keys: List[str] = [cleaned_key] if cleaned_key else []
+        else:
+            self._api_keys = list(settings.get_gemini_api_keys())
+        self._api_key = self._api_keys[0] if self._api_keys else ""
         self.model = (settings.GEMINI_MODEL if model is None else model).strip() or "gemini-1.5-flash"
         c_timeout = float(
             settings.GEMINI_CONNECT_TIMEOUT if connect_timeout is None else connect_timeout
@@ -87,14 +92,10 @@ class GeminiRestProvider:
         self._client = client
 
     def generate(self, *, task_type: str, prompt: str, context: List[str]) -> str:
-        if not self._api_key:
+        if not self._api_keys:
             raise GeminiProviderError("Thiếu cấu hình khóa API Gemini.")
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
-        headers = {
-            "x-goog-api-key": self._api_key,
-            "Content-Type": "application/json",
-        }
         parts: List[dict[str, str]] = [{"text": item} for item in context if item]
         parts.append({"text": prompt})
         body: dict[str, Any] = {
@@ -102,36 +103,49 @@ class GeminiRestProvider:
             "generationConfig": {"maxOutputTokens": self.max_output_tokens},
         }
 
-        try:
-            if self._client is not None:
-                response = self._client.post(url, headers=headers, json=body)
-            else:
-                with httpx.Client(
-                    timeout=self.timeout,
-                    follow_redirects=False,
-                    transport=self._transport,
-                ) as client:
-                    response = client.post(url, headers=headers, json=body)
-        except (httpx.TimeoutException, httpx.HTTPError) as exc:
-            raise GeminiProviderError("Lỗi kết nối tới nhà cung cấp AI.") from exc
+        last_quota_error: Optional[GeminiProviderError] = None
+        for key in self._api_keys:
+            headers = {
+                "x-goog-api-key": key,
+                "Content-Type": "application/json",
+            }
+            try:
+                if self._client is not None:
+                    response = self._client.post(url, headers=headers, json=body)
+                else:
+                    with httpx.Client(
+                        timeout=self.timeout,
+                        follow_redirects=False,
+                        transport=self._transport,
+                    ) as client:
+                        response = client.post(url, headers=headers, json=body)
+            except (httpx.TimeoutException, httpx.HTTPError) as exc:
+                raise GeminiProviderError("Lỗi kết nối tới nhà cung cấp AI.") from exc
 
-        if response.status_code == 429:
-            raise GeminiProviderError(
-                "Nhà cung cấp AI tạm hết hạn mức.",
-                status_code=429,
-                is_quota=True,
-            )
-        if response.status_code >= 400:
-            raise GeminiProviderError(
-                "Nhà cung cấp AI trả về lỗi.",
-                status_code=response.status_code,
-            )
+            if response.status_code == 429:
+                last_quota_error = GeminiProviderError(
+                    "Nhà cung cấp AI tạm hết hạn mức.",
+                    status_code=429,
+                    is_quota=True,
+                )
+                continue
+            if response.status_code >= 400:
+                raise GeminiProviderError(
+                    "Nhà cung cấp AI trả về lỗi.",
+                    status_code=response.status_code,
+                )
 
-        try:
-            data = response.json()
-            text = data["candidates"][0]["content"]["parts"][0]["text"]
-            if not isinstance(text, str) or not text.strip():
-                raise ValueError("Empty candidate text")
-            return text
-        except (ValueError, KeyError, IndexError, TypeError) as exc:
-            raise GeminiProviderError("Phản hồi từ nhà cung cấp AI không hợp lệ.") from exc
+            try:
+                data = response.json()
+                text = data["candidates"][0]["content"]["parts"][0]["text"]
+                if not isinstance(text, str) or not text.strip():
+                    raise ValueError("Empty candidate text")
+                return text
+            except (ValueError, KeyError, IndexError, TypeError) as exc:
+                raise GeminiProviderError("Phản hồi từ nhà cung cấp AI không hợp lệ.") from exc
+
+        raise last_quota_error or GeminiProviderError(
+            "Nhà cung cấp AI tạm hết hạn mức.",
+            status_code=429,
+            is_quota=True,
+        )

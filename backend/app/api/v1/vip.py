@@ -126,6 +126,24 @@ def create_vip_order(
     )
 
 
+def compute_extended_vip_expiry(db: Session, user_id: str, duration_days: int) -> datetime:
+    """Tính mốc hết hạn VIP cộng dồn từ thời điểm hiện tại hoặc hạn VIP đang còn hiệu lực."""
+    now = datetime.now(timezone.utc)
+    base_time = now
+    paid_orders = (
+        db.query(VipOrder)
+        .filter(VipOrder.user_id == user_id, VipOrder.status == "paid")
+        .all()
+    )
+    for o in paid_orders:
+        if o.expires_at is None:
+            continue
+        exp = o.expires_at if o.expires_at.tzinfo else o.expires_at.replace(tzinfo=timezone.utc)
+        if exp > base_time:
+            base_time = exp
+    return base_time + timedelta(days=duration_days)
+
+
 @router.post("/simulate-payment")
 def simulate_vip_payment(
     payload: VipSimulatePaymentRequest,
@@ -133,7 +151,7 @@ def simulate_vip_payment(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Mô phỏng thanh toán thành công ở chế độ demo (sẵn sàng thay bằng webhook thanh toán thật)."""
+    """Mô phỏng thanh toán thành công ở chế độ demo (chống thanh toán trùng lặp, cộng dồn thời hạn)."""
     order = (
         db.query(VipOrder)
         .filter(VipOrder.id == payload.order_id, VipOrder.user_id == current_user.id)
@@ -141,10 +159,16 @@ def simulate_vip_payment(
     )
     if not order:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy đơn hàng VIP.")
+    if order.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Đơn hàng VIP này không còn ở trạng thái chờ thanh toán.",
+        )
     plan = VIP_PLANS.get(order.plan_code, VIP_PLANS["monthly"])
     order.status = "paid"
-    order.expires_at = datetime.now(timezone.utc) + timedelta(days=plan["duration_days"])
-    create_notification_from_template(db, user_id=current_user.id, template_key="system_update")
+    order.expires_at = compute_extended_vip_expiry(db, current_user.id, plan["duration_days"])
+    create_notification_from_template(db, user_id=current_user.id, template_key="vip_order_activated")
     db.commit()
     db.refresh(order)
     return ok(
@@ -154,6 +178,40 @@ def simulate_vip_payment(
             "plan_code": order.plan_code,
             "expires_at": order.expires_at.isoformat() if order.expires_at else None,
             "is_vip": True,
+        }
+    )
+
+
+@router.post("/orders/{order_id}/cancel")
+def cancel_my_vip_order(
+    order_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Hủy đơn hàng VIP đang ở trạng thái chờ thanh toán (pending)."""
+    order = (
+        db.query(VipOrder)
+        .filter(VipOrder.id == order_id, VipOrder.user_id == current_user.id)
+        .first()
+    )
+    if not order:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy đơn hàng VIP.")
+    if order.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Chỉ có thể hủy đơn hàng đang chờ thanh toán.",
+        )
+    order.status = "cancelled"
+    create_notification_from_template(db, user_id=current_user.id, template_key="vip_order_cancelled")
+    db.commit()
+    db.refresh(order)
+    return ok(
+        {
+            "order_id": order.id,
+            "status": order.status,
+            "plan_code": order.plan_code,
         }
     )
 

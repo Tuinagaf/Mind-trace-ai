@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Sparkles,
@@ -14,11 +14,46 @@ import {
   AlertTriangle,
   History,
   CheckCircle2,
-  Server
+  Server,
+  BotMessageSquare,
+  BookOpen,
+  HeartHandshake,
+  Clock,
 } from "lucide-react";
 import { AIEmotionAnalysis } from "@/types";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { formatDateVi } from "@/lib/utils";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
+
+interface PersistedAIAnalysis extends AIEmotionAnalysis {
+  id: string;
+  created_at?: string | null;
+}
+
+function sentimentMeta(sentiment: string): { label: string; badgeClass: string } {
+  switch (sentiment) {
+    case "positive":
+      return {
+        label: "Tích cực / Hân hoan",
+        badgeClass: "bg-primary/10 text-primary border-primary/30",
+      };
+    case "neutral":
+      return {
+        label: "Bình ổn / Trung tính",
+        badgeClass: "bg-surface-muted text-ink border-border",
+      };
+    case "mixed":
+      return {
+        label: "Cảm xúc đan xen",
+        badgeClass: "bg-surface-muted text-accent border-accent/60",
+      };
+    default:
+      return {
+        label: "Trầm lắng / Căng thẳng",
+        badgeClass: "bg-surface-muted text-accent border-accent",
+      };
+  }
+}
 
 export default function AIAnalysisPage() {
   const [inputText, setInputText] = useState(
@@ -27,6 +62,7 @@ export default function AIAnalysisPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<AIEmotionAnalysis | null>(null);
+  const [recentHistory, setRecentHistory] = useState<PersistedAIAnalysis[]>([]);
   const [isUsingApi, setIsUsingApi] = useState(false);
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
@@ -36,6 +72,22 @@ export default function AIAnalysisPage() {
     "Hôm nay mình hoàn thành tốt bài thuyết trình và nhận được lời khen từ đồng nghiệp. Thấy nhẹ nhõm và tự tin hơn rất nhiều!",
     "Tôi hay bị hồi hộp, tim đập nhanh mỗi khi mở hòm thư email vào buổi sáng, sợ có việc gì phát sinh ngoài ý muốn.",
   ];
+
+  const loadRecentHistory = useCallback(async () => {
+    try {
+      const rows = await apiClient.get<PersistedAIAnalysis[]>("/ai/user/results?limit=6");
+      if (Array.isArray(rows)) {
+        setRecentHistory(rows);
+        setIsUsingApi(true);
+      }
+    } catch {
+      // Ignore unauthenticated or transient history fetch error
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRecentHistory();
+  }, [loadRecentHistory]);
 
   const handleAnalyze = async () => {
     if (!inputText.trim()) {
@@ -55,100 +107,73 @@ export default function AIAnalysisPage() {
       setAnalysisResult(data);
       setIsUsingApi(true);
       setIsLoading(false);
+      void loadRecentHistory();
       return;
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.is_crisis_signal) {
           setCrisisMessage(err.message);
           setCrisisOpen(true);
-        } else {
-          setErrorMsg(err.message);
+          setIsLoading(false);
+          return;
         }
-      }
-    }
-
-    // Local verified NLP simulation fallback
-    setIsUsingApi(false);
-    setTimeout(() => {
-      const textLower = inputText.toLowerCase();
-      const isPositive = ["vui", "hạnh phúc", "bình yên", "thư giãn", "tốt", "biết ơn", "tự tin", "nhẹ nhõm"].some((w) =>
-        textLower.includes(w)
-      );
-
-      if (isPositive) {
-        setAnalysisResult({
-          sentiment: "positive",
-          emotions: [
-            { name: "Nhẹ nhõm & An tâm (Relief)", confidence: 0.88 },
-            { name: "Tự tin & Lạc quan (Confidence)", confidence: 0.79 },
-            { name: "Hài lòng & Vui vẻ (Contentment)", confidence: 0.72 },
-          ],
-          topics: ["Thành tựu công việc", "Cảm xúc tích cực"],
-          stress_signals: [],
-          summary:
-            "Văn bản thể hiện tâm trạng hân hoan, phấn chấn và sự giải tỏa sau khi đạt kết quả tích cực trong công việc.",
-          supportive_response:
-            "Thật tuyệt vời khi thấy bạn có những khoảnh khắc trọn vẹn và tự tin như vậy! Hãy ghi nhận sự nỗ lực của chính mình và lưu giữ nguồn năng lượng tích cực này.",
-          disclaimer:
-            "LƯU Ý: Đây là phân tích xử lý ngôn ngữ tự nhiên (NLP) hỗ trợ nhận thức cảm xúc cá nhân, KHÔNG PHẢI là chẩn đoán y khoa hay kết luận bệnh lý.",
-          is_mock: true,
-        });
+        setErrorMsg(err.message);
       } else {
-        setAnalysisResult({
-          sentiment: "negative",
-          emotions: [
-            { name: "Mệt mỏi & Buồn bã (Sadness/Fatigue)", confidence: 0.82 },
-            { name: "Lo âu & Căng thẳng (Anxiety)", confidence: 0.71 },
-            { name: "Quá tải (Overwhelmed)", confidence: 0.64 },
-          ],
-          topics: ["Áp lực công việc / Đời sống", "Thu mình xã hội"],
-          stress_signals: ["Cảm giác áp lực kéo dài", "Mệt mỏi suy giảm năng lượng"],
-          summary:
-            "Nội dung phản ánh cảm giác kiệt sức và căng thẳng rõ rệt kèm xu hướng thu mình lại khỏi các giao tiếp xã hội hàng ngày.",
-          supportive_response:
-            "Thấu hiểu bạn đang trải qua khoảng thời gian nhiều áp lực. Bạn có thể cân nhắc nghỉ ngơi ngắn hạn, giảm bớt kỳ vọng cho bản thân hôm nay và chia sẻ cùng một người bạn đáng tin cậy.",
-          disclaimer:
-            "LƯU Ý: Đây là phân tích xử lý ngôn ngữ tự nhiên (NLP) hỗ trợ nhận thức cảm xúc cá nhân, KHÔNG PHẢI là chẩn đoán y khoa hay kết luận bệnh lý.",
-          is_mock: true,
-        });
+        setErrorMsg("Không thể kết nối máy chủ phân tích AI lúc này. Vui lòng thử lại sau.");
       }
+    } finally {
       setIsLoading(false);
-    }, 600);
+    }
   };
+
+  const activeMeta = analysisResult ? sentimentMeta(analysisResult.sentiment) : null;
+  const primaryTopic = analysisResult?.topics?.[0] || "Căng thẳng";
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto pb-12">
       {/* Header */}
-      <div className="border-b border-border pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
+      <div className="border-b border-border pb-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary text-xs font-semibold">
             <Sparkles className="w-4 h-4 text-accent" />
             <span>PHÂN TÍCH CẢM XÚC & SẮC THÁI NGÔN NGỮ AI</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-ink">Phân tích Cảm xúc Văn bản</h1>
-          <p className="text-xs text-ink-muted mt-1">
-            Nhập văn bản chia sẻ tự do tiếng Việt để nhận diện phổ cảm xúc, chủ đề tiềm ẩn, tín hiệu áp lực và tóm tắt nội dung.
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+            Phân tích Cảm xúc Văn bản
+          </h1>
+          <p className="text-sm text-ink-muted leading-relaxed">
+            Nhập văn bản chia sẻ tự do tiếng Việt để nhận diện phổ cảm xúc, chủ đề tiềm ẩn, tín hiệu áp lực và gợi ý tự chăm sóc.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start md:self-center">
           <span
-            className={`text-[10px] px-2.5 py-1 rounded-full border flex items-center gap-1.5 ${
-              isUsingApi
-                ? "bg-surface-muted/15 text-primary border-border/30"
-                : "bg-surface-muted/10 text-accent border-accent"
+            className={`text-xs font-semibold px-3 py-1.5 rounded-full border flex items-center gap-1.5 whitespace-nowrap ${
+              analysisResult && !analysisResult.is_mock
+                ? "bg-primary/10 text-primary border-primary/30"
+                : isUsingApi
+                  ? "bg-surface-muted/40 text-primary border-border"
+                  : "bg-surface-muted/20 text-accent border-accent/60"
             }`}
           >
-            <Server className="w-3 h-3" />
-            <span>{isUsingApi ? "API Backend Đang Hoạt Động" : "Dữ liệu minh họa (Demo NLP)"}</span>
+            <Server className="w-3.5 h-3.5" />
+            <span>
+              {analysisResult
+                ? analysisResult.is_mock
+                  ? "Chế độ phân tích cục bộ"
+                  : "Gemini AI Đang Hoạt Động"
+                : isUsingApi
+                  ? "API Backend Sẵn Sàng"
+                  : "Chờ kết nối phân tích"}
+            </span>
           </span>
         </div>
       </div>
 
       {/* Input Form */}
-      <div className="astra-card p-6 space-y-4">
-        <div>
-          <label className="text-xs text-ink-muted font-semibold block mb-2">
+      <div className="astra-card p-6 md:p-7 space-y-5">
+        <div className="space-y-2">
+          <label className="text-sm text-ink font-semibold block">
             Nhập văn bản hoặc suy nghĩ của bạn (Tiếng Việt tự do):
           </label>
           <textarea
@@ -159,21 +184,23 @@ export default function AIAnalysisPage() {
               if (errorMsg) setErrorMsg(null);
             }}
             placeholder="Chia sẻ những gì bạn đang trải qua hoặc cảm thấy hôm nay..."
-            className="w-full bg-canvas border border-border rounded-xl p-4 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
+            className="w-full bg-canvas border border-[var(--border-strong)] rounded-xl p-4 text-sm leading-relaxed text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
           />
         </div>
 
         {/* Error reporting alert */}
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-surface-muted border border-accent flex items-center gap-2.5 text-xs text-accent animate-in fade-in duration-200">
+          <div className="p-4 rounded-xl bg-surface-muted border border-accent flex items-center gap-2.5 text-sm text-accent animate-in fade-in duration-200">
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {/* Sample text chips */}
-        <div className="space-y-1.5">
-          <span className="text-[10px] text-ink-muted">Hoặc chọn nhanh câu mẫu để thử nghiệm:</span>
+        <div className="space-y-2">
+          <span className="text-xs font-medium text-ink-muted block">
+            Hoặc chọn nhanh câu mẫu để thử nghiệm:
+          </span>
           <div className="flex flex-wrap gap-2">
             {sampleTexts.map((sample, idx) => (
               <button
@@ -183,30 +210,30 @@ export default function AIAnalysisPage() {
                   setInputText(sample);
                   setErrorMsg(null);
                 }}
-                className="text-[10px] px-2.5 py-1 rounded-lg bg-surface-muted text-ink-muted border border-border hover:border-primary hover:text-ink transition-colors truncate max-w-md text-left"
+                className="text-xs px-3 py-1.5 rounded-xl bg-surface-muted text-ink-muted border border-border hover:border-primary hover:text-ink transition-colors truncate max-w-md text-left"
               >
-                "{sample}"
+                &ldquo;{sample}&rdquo;
               </button>
             ))}
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-border">
-          <span className="text-[11px] text-ink-muted">Độ dài: {inputText.length} ký tự</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+          <span className="text-xs text-ink-muted">Độ dài: {inputText.length} ký tự</span>
           <button
             type="button"
             onClick={handleAnalyze}
             disabled={isLoading || !inputText.trim()}
-            className="px-6 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-40 transition-opacity"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl gradient-btn-primary text-sm font-semibold flex items-center gap-2 disabled:opacity-40 transition-opacity"
           >
             {isLoading ? (
               <>
-                <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
+                <RefreshCw className="w-4 h-4 animate-spin motion-reduce:animate-none" />
                 <span>Đang phân tích cảm xúc...</span>
               </>
             ) : (
               <>
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-4 h-4" />
                 <span>Phân tích ngay</span>
               </>
             )}
@@ -215,45 +242,48 @@ export default function AIAnalysisPage() {
       </div>
 
       {/* Result Section */}
-      {analysisResult && (
+      {analysisResult && activeMeta && (
         <div className="astra-card p-6 md:p-8 space-y-6 animate-in fade-in duration-300">
-          <div className="flex items-center justify-between pb-4 border-b border-border">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-ink-muted">Sắc thái chủ đạo:</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-sm font-medium text-ink-muted">Sắc thái chủ đạo:</span>
               <span
-                className={`px-3 py-1 rounded-full text-xs font-bold uppercase border ${
-                  analysisResult.sentiment === "positive"
-                    ? "bg-surface-muted/20 text-primary border-border/40"
-                    : "bg-surface-muted text-accent border-accent"
-                }`}
+                className={`px-3.5 py-1 rounded-full text-xs font-bold border ${activeMeta.badgeClass}`}
               >
-                {analysisResult.sentiment === "positive" ? "Tích cực / Hân hoan" : "Trầm lắng / Căng thẳng"}
+                {activeMeta.label}
               </span>
             </div>
-            {analysisResult.is_mock && (
-              <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-surface-muted/10 text-accent border border-accent">
-                Dữ liệu minh họa
+            {analysisResult.is_mock ? (
+              <span className="text-xs px-3 py-1 rounded-full bg-surface-muted text-accent border border-accent/60 font-medium">
+                Phân tích cục bộ (Dự phòng)
+              </span>
+            ) : (
+              <span className="text-xs px-3 py-1 rounded-full bg-primary/10 text-primary border border-primary/30 font-semibold inline-flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Phân tích bởi Gemini AI</span>
               </span>
             )}
           </div>
 
           {/* Emotions Spectrum */}
-          <div>
-            <h4 className="text-xs font-bold text-ink mb-3 flex items-center gap-2">
+          <div className="space-y-3.5">
+            <h4 className="text-sm font-bold text-ink flex items-center gap-2">
               <Activity className="w-4 h-4 text-primary" />
-              <span>Phổ cảm xúc phát hiện & Độ tin cậy (Confidence):</span>
+              <span>Phổ cảm xúc phát hiện &amp; Độ tin cậy (Confidence):</span>
             </h4>
             <div className="space-y-3">
               {analysisResult.emotions.map((emo, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-ink">{emo.name}</span>
-                    <span className="text-primary font-semibold">{Math.round(emo.confidence * 100)}%</span>
+                <div key={idx} className="space-y-1.5">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-ink font-medium">{emo.name}</span>
+                    <span className="text-primary font-bold">
+                      {Math.round(emo.confidence * 100)}%
+                    </span>
                   </div>
-                  <div className="w-full bg-canvas h-2 rounded-full overflow-hidden border border-border">
+                  <div className="w-full bg-canvas h-2.5 rounded-full overflow-hidden border border-border">
                     <div
                       className="bg-primary h-full rounded-full transition-all duration-500 motion-reduce:transition-none"
-                      style={{ width: `${emo.confidence * 100}%` }}
+                      style={{ width: `${Math.round(emo.confidence * 100)}%` }}
                     />
                   </div>
                 </div>
@@ -262,47 +292,51 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Summary Box */}
-          <div className="p-4 rounded-xl bg-canvas border border-border space-y-2">
+          <div className="p-5 rounded-2xl bg-canvas border border-border space-y-2">
             <h4 className="text-xs font-bold text-primary flex items-center gap-2 uppercase tracking-wider">
               <FileText className="w-4 h-4 text-primary" />
               <span>Tóm tắt nội dung phân tích:</span>
             </h4>
-            <p className="text-xs text-ink leading-relaxed">
-              {analysisResult.summary}
-            </p>
+            <p className="text-sm text-ink leading-relaxed">{analysisResult.summary}</p>
           </div>
 
           {/* Topics and Stress Signals */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-canvas border border-border">
-              <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 mb-2">
+            <div className="p-5 rounded-2xl bg-canvas border border-border space-y-3">
+              <span className="text-xs font-bold text-ink-muted flex items-center gap-1.5 uppercase tracking-wider">
                 <Tag className="w-3.5 h-3.5 text-primary" />
                 Chủ đề liên quan:
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {analysisResult.topics.map((t, idx) => (
-                  <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-surface-muted text-ink border border-border">
+                  <span
+                    key={idx}
+                    className="text-xs font-medium px-3 py-1 rounded-lg bg-surface-muted text-ink border border-border"
+                  >
                     #{t}
                   </span>
                 ))}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-canvas border border-border">
-              <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 mb-2">
+            <div className="p-5 rounded-2xl bg-canvas border border-border space-y-3">
+              <span className="text-xs font-bold text-ink-muted flex items-center gap-1.5 uppercase tracking-wider">
                 <AlertCircle className="w-3.5 h-3.5 text-accent" />
                 Tín hiệu căng thẳng nhận diện:
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {analysisResult.stress_signals.length > 0 ? (
                   analysisResult.stress_signals.map((s, idx) => (
-                    <span key={idx} className="text-xs px-2.5 py-1 rounded-lg bg-surface-muted text-accent border border-accent">
+                    <span
+                      key={idx}
+                      className="text-xs font-medium px-3 py-1 rounded-lg bg-surface-muted text-accent border border-accent"
+                    >
                       ⚠️ {s}
                     </span>
                   ))
                 ) : (
-                  <span className="text-xs text-primary flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Không có tín hiệu căng thẳng nguy hiểm.
+                  <span className="text-sm text-primary flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="w-4 h-4" /> Không có tín hiệu căng thẳng nguy hiểm.
                   </span>
                 )}
               </div>
@@ -310,46 +344,130 @@ export default function AIAnalysisPage() {
           </div>
 
           {/* Supportive response */}
-          <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 space-y-2">
-            <h4 className="text-xs font-bold text-ink flex items-center gap-2">
+          <div className="p-5 rounded-2xl bg-surface-muted border border-primary/35 space-y-2">
+            <h4 className="text-sm font-bold text-ink flex items-center gap-2">
               <ThumbsUp className="w-4 h-4 text-accent" />
-              Phản hồi gợi ý thấu cảm từ AI:
+              <span>Phản hồi gợi ý thấu cảm từ AI:</span>
             </h4>
-            <p className="text-xs text-ink-muted leading-relaxed">
+            <p className="text-sm text-ink-muted leading-relaxed">
               {analysisResult.supportive_response}
             </p>
           </div>
 
-          {/* Actions & History link */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-            <Link
-              href="/history"
-              className="text-xs text-primary hover:text-primary flex items-center gap-1.5 transition-colors"
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Xem lịch sử phân tích</span>
-            </Link>
+          {/* Next-step seamless actions */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/companion"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-muted border border-border hover:border-primary text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors"
+              >
+                <BotMessageSquare className="w-4 h-4 text-primary" />
+                <span>Tâm sự tiếp với AI</span>
+              </Link>
+              <Link
+                href="/journal"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-muted border border-border hover:border-primary text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors"
+              >
+                <BookOpen className="w-4 h-4 text-primary" />
+                <span>Ghi nhật ký cảm xúc</span>
+              </Link>
+              {analysisResult.stress_signals.length > 0 && (
+                <Link
+                  href={`/experts?topic=${encodeURIComponent(primaryTopic)}`}
+                  className="min-h-[44px] px-4 py-2 rounded-xl gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <HeartHandshake className="w-4 h-4" />
+                  <span>Kết nối chuyên gia</span>
+                </Link>
+              )}
+            </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setInputText("");
-                setAnalysisResult(null);
-              }}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink hover:bg-surface-muted flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Phân tích đoạn văn khác</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <Link
+                href="/history"
+                className="min-h-[44px] text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1.5"
+              >
+                <History className="w-4 h-4" />
+                <span>Xem toàn bộ lịch sử</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setInputText("");
+                  setAnalysisResult(null);
+                }}
+                className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--border-strong)] text-ink hover:bg-surface-muted inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Phân tích đoạn khác</span>
+              </button>
+            </div>
           </div>
 
           {/* Mandatory Safety Disclaimer */}
-          <div className="p-3 rounded-xl bg-canvas border border-border text-[10px] text-ink-muted flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-canvas border border-border text-xs text-ink-muted flex items-center gap-2.5">
             <AlertCircle className="w-4 h-4 text-accent flex-shrink-0" />
             <span>{analysisResult.disclaimer}</span>
           </div>
         </div>
       )}
+
+      {/* Recent Persisted History Section */}
+      {recentHistory.length > 0 && (
+        <section className="astra-card p-6 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <History className="w-4 h-4 text-primary" />
+              <span>Các lần phân tích gần đây ({recentHistory.length})</span>
+            </h2>
+            <Link
+              href="/history"
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Xem trong Lịch sử →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {recentHistory.map((item) => {
+              const meta = sentimentMeta(item.sentiment);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAnalysisResult(item)}
+                  className="text-left p-4 rounded-2xl bg-canvas border border-border hover:border-primary/50 transition-colors space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}>
+                      {meta.label}
+                    </span>
+                    {item.created_at && (
+                      <span className="text-[11px] text-ink-muted inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {formatDateVi(item.created_at)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-ink leading-relaxed line-clamp-2">{item.summary}</p>
+                  {item.topics.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {item.topics.slice(0, 3).map((t) => (
+                        <span
+                          key={t}
+                          className="text-[11px] px-2 py-0.5 rounded-md bg-surface-muted text-ink-muted border border-border"
+                        >
+                          #{t}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <CrisisAlertModal isOpen={crisisOpen} onClose={() => setCrisisOpen(false)} message={crisisMessage} />
     </div>
   );

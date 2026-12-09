@@ -519,6 +519,9 @@ class ExpertSlotService:
             )
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
+        create_notification_from_template(
+            db, user_id=apt.user_id, template_key="appointment_cancelled"
+        )
         db.commit()
         db.refresh(apt)
         return _serialize_appointment_for_pro(apt)
@@ -816,6 +819,10 @@ class ExpertSlotService:
 
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
+        if apt.professional and apt.professional.user_id:
+            create_notification_from_template(
+                db, user_id=apt.professional.user_id, template_key="appointment_cancelled"
+            )
         db.commit()
         db.refresh(apt)
         return _serialize_appointment_for_user(apt, apt.professional)

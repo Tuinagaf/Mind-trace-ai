@@ -114,17 +114,35 @@ export function AIAnalysisCard() {
         {/* Output Visualization */}
         {result && (
           <div className="bg-surface-muted border border-border rounded-xl p-4 space-y-3 animate-in fade-in duration-300">
-            {/* Top row: Sentiment & Mock indicator */}
-            <div className="flex items-center justify-between">
+            {/* Top row: Sentiment & Engine indicator */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-ink-muted">{COPY_VI.dashboard.aiDominantSentiment}</span>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-surface-muted text-accent border border-accent uppercase">
-                  {result.sentiment === "negative" ? COPY_VI.dashboard.aiNegativeLabel : result.sentiment}
+                <span
+                  className={`px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                    result.sentiment === "positive"
+                      ? "bg-primary/10 text-primary border-primary/30"
+                      : result.sentiment === "neutral"
+                        ? "bg-surface-raised text-ink border-border"
+                        : "bg-surface-muted text-accent border-accent"
+                  }`}
+                >
+                  {result.sentiment === "positive"
+                    ? COPY_VI.dashboard.aiPositiveLabel
+                    : result.sentiment === "neutral"
+                      ? COPY_VI.dashboard.aiNeutralLabel
+                      : result.sentiment === "mixed"
+                        ? COPY_VI.dashboard.aiMixedLabel
+                        : COPY_VI.dashboard.aiNegativeLabel}
                 </span>
               </div>
-              {result.is_mock && (
+              {result.is_mock ? (
                 <span className="text-[10px] text-accent bg-accent/10 border border-accent px-2 py-0.5 rounded">
                   {COPY_VI.dashboard.aiDemoBadge}
+                </span>
+              ) : (
+                <span className="text-[10px] text-primary bg-primary/10 border border-primary/30 px-2 py-0.5 rounded font-semibold">
+                  {COPY_VI.dashboard.aiLiveBadge}
                 </span>
               )}
             </div>
