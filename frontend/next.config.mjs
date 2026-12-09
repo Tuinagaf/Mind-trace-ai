@@ -3,6 +3,7 @@ const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
   images: {
+    unoptimized: true,
     domains: ["images.unsplash.com", "api.dicebear.com"],
   },
   async rewrites() {
