@@ -223,3 +223,118 @@ def test_deep_questions_forbidden_words_replaced_and_max_8_rounds_persists_resul
         assert insight is not None
     finally:
         db.close()
+
+
+def test_conversational_adaptive_deep_questions_custom_text_early_finish_and_unified_history(monkeypatch):
+    """Hỏi sâu tâm sự: nhận JSON bọc markdown có empathy_vi + dimension, ghi nhớ mạch hội thoại & custom_text,
+    tổng hợp sớm sau >=2 vòng với bộ chỉ số 5 chiều và lưu đồng bộ vào deep-questions/history + ai/user/results."""
+    _uid, headers = _make_user("dq_adaptive", grant_deep=True)
+
+    captured_prompts: list[str] = []
+
+    class ConversationalAdaptiveProvider(ai_provider.AIProvider):
+        def __init__(self):
+            self.turn = 0
+
+        def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+            captured_prompts.append(f"{context}\n---\n{user_message}")
+            if "tổng kết buổi tâm sự sâu" in system_prompt:
+                return (
+                    "```json\n"
+                    + json.dumps(
+                        {
+                            "dominant_sentiment": "negative",
+                            "emotions": [
+                                {"name": "Áp lực kéo dài", "confidence": 0.85},
+                                {"name": "Mệt mỏi giấc ngủ", "confidence": 0.74},
+                            ],
+                            "topics": ["Công việc", "Giấc ngủ"],
+                            "stress_signals": ["Thức giấc giữa đêm vì lo deadline"],
+                            "summary": "Bạn đang gánh áp lực công việc kéo dài ảnh hưởng trực tiếp tới giấc ngủ.",
+                            "supportive_response": "Hãy thử ngắt công việc trước giờ ngủ 30 phút và trao đổi cùng chuyên gia nếu tình trạng kéo dài.",
+                        },
+                        ensure_ascii=False,
+                    )
+                    + "\n```"
+                )
+            self.turn += 1
+            dim = "sleep_body" if self.turn == 2 else "stress_load"
+            return (
+                "```json\n"
+                + json.dumps(
+                    {
+                        "empathy_vi": f"Mình nghe thấy bạn đang phải chịu nhiều áp lực ở vòng {self.turn}.",
+                        "dimension": dim,
+                        "question_vi": f"Cụ thể hơn ở vòng {self.turn}, điều đó ảnh hưởng thế nào đến nhịp sinh hoạt của bạn?",
+                        "options": [
+                            {"option_code": "c_0", "label_vi": "Chưa ảnh hưởng gì đáng kể", "score": 0},
+                            {"option_code": "c_1", "label_vi": "Hơi bận tâm nhẹ vào buổi tối", "score": 1},
+                            {"option_code": "c_2", "label_vi": "Thỉnh thoảng mất tập trung và khó ngủ", "score": 2},
+                            {"option_code": "c_3", "label_vi": "Thường xuyên căng thẳng và tỉnh giấc", "score": 3},
+                            {"option_code": "c_4", "label_vi": "Ảnh hưởng nặng mỗi ngày, cảm thấy quá tải", "score": 3},
+                        ],
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n```"
+            )
+
+    monkeypatch.setattr(ai_provider, "get_ai_provider", lambda: ConversationalAdaptiveProvider())
+
+    r_start = client.post(
+        "/api/v1/chat/deep-questions/start",
+        headers=headers,
+        json={"statement": "Mấy hôm nay deadline dí liên tục khiến mình rất căng thẳng."},
+    )
+    assert r_start.status_code == 201, r_start.text
+    start_data = r_start.json()["data"]
+    sid = start_data["session_id"]
+    assert start_data["question"]["is_ai_generated"] is True
+    assert "empathy_vi" in start_data["question"]
+    assert start_data["question"]["dimension"] == "stress_load"
+
+    # Vòng 1: chọn option tùy biến + viết thêm tâm sự custom_text
+    r_a1 = client.post(
+        f"/api/v1/chat/deep-questions/{sid}/answer",
+        headers=headers,
+        json={
+            "option_code": "c_3",
+            "custom_text": "Đêm nào mình cũng thức giấc lúc 3h sáng nghĩ về báo cáo.",
+        },
+    )
+    assert r_a1.status_code == 200, r_a1.text
+    a1_data = r_a1.json()["data"]
+    assert a1_data["completed"] is False
+    assert a1_data["round"] == 2
+    assert "3h sáng" in captured_prompts[1]
+
+    # Vòng 2: trả lời hoàn toàn bằng custom_text + finish_early=True -> tổng hợp 5 chỉ số chi tiết
+    r_a2 = client.post(
+        f"/api/v1/chat/deep-questions/{sid}/answer",
+        headers=headers,
+        json={
+            "custom_text": "Mình thấy rất mệt mỏi và kiệt sức vì mất ngủ nhiều đêm.",
+            "finish_early": True,
+        },
+    )
+    assert r_a2.status_code == 200, r_a2.text
+    a2_data = r_a2.json()["data"]
+    assert a2_data["completed"] is True
+    res = a2_data["result"]
+    assert res["level_code"] == "elevated"
+    assert len(res["dimensions"]) == 5
+    assert 0 <= res["overall_stress_index"] <= 100
+    assert 0 <= res["overall_wellbeing_index"] <= 100
+    assert res["is_mock"] is False
+    assert "áp lực công việc" in res["summary"].lower()
+
+    # Kiểm lịch sử hợp nhất: có trong cả /chat/deep-questions/history lẫn /ai/user/results
+    r_hist = client.get("/api/v1/chat/deep-questions/history", headers=headers)
+    assert r_hist.status_code == 200
+    hist_items = r_hist.json()["data"]
+    assert any(it["session_id"] == sid and len(it["dimensions"]) == 5 for it in hist_items)
+
+    r_ai_res = client.get("/api/v1/ai/user/results", headers=headers)
+    assert r_ai_res.status_code == 200
+    ai_items = r_ai_res.json()["data"]
+    assert any(it["source_type"] == "deep_reflection" for it in ai_items)

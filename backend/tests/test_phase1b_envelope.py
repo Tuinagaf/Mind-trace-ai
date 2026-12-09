@@ -555,6 +555,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             {"item_code": "sleep", "option_code": "never"},
         ),
         ("GET", "/api/v1/chat/screening/sessions/{session_id}/result"): (True, None),
+        ("GET", "/api/v1/chat/deep-questions/history"): (True, None),
         ("POST", "/api/v1/chat/deep-questions/start"): (True, {"statement": "Hôm nay hơi mệt mỏi."}),
         ("POST", "/api/v1/chat/deep-questions/{session_id}/answer"): (True, {"option_code": "never"}),
         ("GET", "/api/v1/chat/deep-questions/{session_id}/result"): (True, None),
