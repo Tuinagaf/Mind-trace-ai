@@ -29,20 +29,20 @@ describe("Theme tokens & WCAG AA contrast", () => {
     expect(css).toMatch(/--primary:\s*#326F65/i);
   });
 
-  it("defines dark mode block with --bg #1E2421 and --primary #8FC3B3 in globals.css", () => {
+  it("defines dark mode block with Calm Wellness Deep Slate --bg #111B27 and --primary #75B8AC in globals.css", () => {
     const css = fs.readFileSync(globalsPath, "utf-8");
     expect(css).toMatch(/(html\[data-theme="dark"\]|\.dark)/);
-    expect(css).toMatch(/--bg:\s*#1E2421/i);
-    expect(css).toMatch(/--primary:\s*#8FC3B3/i);
+    expect(css).toMatch(/--bg:\s*#111B27/i);
+    expect(css).toMatch(/--primary:\s*#75B8AC/i);
   });
 
   it("meets WCAG AA (>= 4.5:1) contrast for light and dark pairs", () => {
-    expect(contrastRatio("#232925", "#F7F4EC")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#646D67", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#2F3532", "#F7F4EC")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#52645D", "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio("#FFFFFF", "#326F65")).toBeGreaterThanOrEqual(4.5);
 
-    expect(contrastRatio("#E8E4DA", "#1E2421")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#B9C2B8", "#283029")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio("#1E2421", "#8FC3B3")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#EDF5F2", "#111B27")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#B5C8C5", "#1A2933")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio("#111B27", "#75B8AC")).toBeGreaterThanOrEqual(4.5);
   });
 });

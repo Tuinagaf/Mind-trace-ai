@@ -62,7 +62,7 @@ export default function RootLayout({
       lang="vi"
       data-theme={theme}
       suppressHydrationWarning
-      className={`${quicksandSans.variable} ${quicksandHeading.variable}`}
+      className={`${theme === "dark" ? "dark " : ""}${quicksandSans.variable} ${quicksandHeading.variable}`}
     >
       <body className="bg-background text-foreground antialiased selection:bg-primary selection:text-white font-sans">
         <QueryProvider>

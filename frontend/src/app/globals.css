@@ -2,179 +2,287 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   LOCAL BE VIETNAM PRO (OFFLINE BUNDLED — VIETNAMESE + LATIN)
+   ============================================================ */
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-400-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-400-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-500-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-500-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-600-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-600-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-700-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-700-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @layer base {
+  /* ============================================================
+     CALM WELLNESS DESIGN SYSTEM — LIGHT MODE (WCAG AA VERIFIED)
+     Exact palette from Mind Trace Calm Wellness reference
+     ============================================================ */
   :root {
     --bg: #F7F4EC;
     --background: #F7F4EC;
-    --foreground: #232925;
-    --sidebar: #FFFFFF;
+    --canvas: #F7F4EC;
+    --foreground: #2F3532;
+    --sidebar: #FBF9F4;
     --card: #FFFFFF;
-    --surface-secondary: #F3EFE9;
-    --primary: #326F65;
-    --primary-hover: #2A5C54;
-    --primary-foreground: #FFFFFF;
-    --accent-gold: #C98A6B;
-    --accent-cyan: #6B8CAE;
-    --text-primary: #232925;
-    --text-secondary: #646D67;
-    --border: #E6E1D8;
-
-    /* Warm Soft Palette tokens */
-    --sage-600: var(--primary);
-    --sage-800: #2E3A33;
-    --terra-600: #9A5D3F;
-    --canvas: #EAE5DB;
-    --surface: #F7F4EE;
+    --surface: #FFFFFF;
     --surface-raised: #FFFFFF;
-    --surface-muted: #E1DACD;
-    --sidebar: #DDE4DD;
-    --border-token: #E4DDD1;
-    --border-strong: #7A7267;
-    --text-muted: #4E5A53;
+    --surface-secondary: #FAFCFA;
+    --surface-muted: #F1F6F3;
+    --primary: #326F65;
+    --primary-hover: #285A52;
+    --primary-foreground: #FFFFFF;
+    --soft-green: #DCEDE6;
+    --soft-green-text: #28594F;
+    --soft-blue: #D5E7F2;
+    --soft-blue-text: #244F68;
+    --blue-accent: #5B92B8;
+    --accent-gold: #C98A6B;
+    --accent-cyan: #5B92B8;
+    --text-primary: #2F3532;
+    --text-secondary: #52645D;
+    --text-muted: #586B64;
+    --border: #DCE7E1;
+    --border-token: #DCE7E1;
+    --border-strong: #B6C9C0;
+    --shadow-card: 0 10px 30px -12px rgba(47, 53, 50, 0.08);
+    --shadow-card-hover: 0 16px 36px -14px rgba(50, 111, 101, 0.14);
+    color-scheme: light;
+
+    /* Semantic aliases */
+    --sage-600: var(--primary);
+    --sage-800: #28594F;
+    --terra-600: #9A5D3F;
     --text-on-accent: var(--primary-foreground);
-    --sage-soft: #E3EBE6;
-    --terra-soft: #F1E4DA;
-    --sand-deep: #D9CDBB;
-    --slate-info: #6B8CAE;
+    --sage-soft: #DCEDE6;
+    --terra-soft: #F5E9E0;
+    --sand-deep: #E4DDD1;
+    --slate-info: #5B92B8;
   }
 
+  /* ============================================================
+     CALM WELLNESS DESIGN SYSTEM — DEEP OCEAN SLATE DARK MODE
+     WCAG AA verified: text >= 8.8:1, primary 6.8:1, borders >= 3.26:1
+     ============================================================ */
   html[data-theme="dark"],
   html.dark {
-    --bg: #1E2421;
-    --background: #1E2421;
-    --canvas: #1E2421;
-    --surface: #283029;
-    --surface-raised: #283029;
-    --card: #283029;
-    --surface-secondary: #323B34;
-    --surface-muted: #323B34;
-    --primary: #8FC3B3;
-    --primary-hover: #7AB0A0;
-    --primary-foreground: #1E2421;
-    --accent-gold: #DFA585;
-    --text-primary: #E8E4DA;
-    --foreground: #E8E4DA;
-    --text-secondary: #B9C2B8;
-    --text-muted: #B9C2B8;
-    --border: #6F7E73;
-    --border-token: #6F7E73;
-    --border-strong: #6F7E73;
+    --bg: #111B27;
+    --background: #111B27;
+    --canvas: #111B27;
+    --foreground: #EDF5F2;
+    --sidebar: #14202B;
+    --card: #1A2933;
+    --surface: #1A2933;
+    --surface-raised: #1A2933;
+    --surface-secondary: #233741;
+    --surface-muted: #233741;
+    --primary: #75B8AC;
+    --primary-hover: #5FA699;
+    --primary-foreground: #111B27;
+    --soft-green: #1E3634;
+    --soft-green-text: #CBEAE2;
+    --soft-blue: #1C3140;
+    --soft-blue-text: #CBE4F5;
+    --blue-accent: #8DBDDC;
+    --accent-gold: #E6B593;
+    --accent-cyan: #8DBDDC;
+    --text-primary: #EDF5F2;
+    --text-secondary: #B5C8C5;
+    --text-muted: #B5C8C5;
+    --border: #5F7B85;
+    --border-token: #5F7B85;
+    --border-strong: #73909A;
+    --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.46);
+    --shadow-card-hover: 0 20px 44px -14px rgba(0, 0, 0, 0.62);
     --sage-600: var(--primary);
-    --sage-800: #E8E4DA;
+    --sage-800: #EDF5F2;
+    --sage-soft: #1E3634;
+    --terra-soft: #2E2724;
     --text-on-accent: var(--primary-foreground);
+    color-scheme: dark;
   }
 
   * {
-    border-color: #E6E1D8;
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     background-color: var(--canvas);
     color: var(--text-primary);
-    font-family: var(--font-sans), 'Quicksand', system-ui, -apple-system, sans-serif;
-    font-size: 16px;
-    font-weight: 500;
+    font-family: "Be Vietnam Pro", var(--font-sans), "Quicksand", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 400;
     line-height: 1.6;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
     min-height: 100vh;
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1), color 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   h1, h2, h3, h4 {
-    font-family: var(--font-heading), 'Quicksand', system-ui, -apple-system, sans-serif;
+    font-family: "Be Vietnam Pro", var(--font-heading), "Quicksand", system-ui, -apple-system, sans-serif;
     font-weight: 700;
+    letter-spacing: -0.02em;
   }
 }
 
-/* Custom scrollbars */
+/* Custom calm scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #FAF8F5;
+  background: var(--bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #E6E1D8;
-  border-radius: 4px;
+  background: var(--border);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4A6B5D;
+  background: var(--primary);
 }
 
-/* Glow effects & custom cards */
+/* ============================================================
+   SHARED CALM WELLNESS COMPONENT PRIMITIVES
+   ============================================================ */
 .astra-card {
-  background: var(--surface-raised);
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  box-shadow: 0 1px 2px rgba(46, 58, 51, 0.06);
-
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms ease;
 }
 
 .astra-card:hover {
-  border-color: #4A6B5D;
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  box-shadow: var(--shadow-card-hover);
 }
 
-.astra-card-gold:hover {
-  border-color: #C98A6B;
-}
-
+.astra-card-gold:hover,
 .astra-card-cyan:hover {
-  border-color: #6B8CAE;
+  border-color: var(--blue-accent);
 }
 
 .gradient-btn-primary {
-  background: var(--sage-600);
-  color: var(--text-on-accent);
-  border-radius: 12px;
-  font-weight: 500;
-  transition: all 0.22s ease;
+  background: var(--primary);
+  color: var(--primary-foreground) !important;
+  border-radius: 14px;
+  font-weight: 600;
+  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--primary) 35%, transparent);
+  transition: background-color 200ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, opacity 180ms ease;
 }
 
 .gradient-btn-primary:hover {
-  background: #3E5B4F;
+  background: var(--primary-hover);
   transform: translateY(-1px);
+  box-shadow: 0 10px 22px -6px color-mix(in srgb, var(--primary) 42%, transparent);
+}
+
+.gradient-btn-primary:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .gradient-btn-gold {
-  background: var(--surface-raised);
-  color: var(--sage-800);
+  background: var(--surface);
+  color: var(--text-primary);
   border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  border-radius: 14px;
   font-weight: 600;
-  transition: all 0.22s ease;
+  transition: background-color 200ms ease, border-color 200ms ease, transform 180ms ease;
 }
 
 .gradient-btn-gold:hover {
-  background: #F3EFE9;
+  background: var(--sage-soft);
+  border-color: var(--primary);
   transform: translateY(-1px);
 }
 
-.gradient-text-gold {
-  color: #9A5D3F;
-}
-
+.gradient-text-gold,
 .gradient-text-purple {
-  color: #4A6B5D;
+  color: var(--primary);
 }
 
-/* Cosmic background glow */
+/* Theme-aware clean solid backdrop (fixes dark mode bleed) */
 .warm-daylight-bg {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, #ECE7DD 0%, #E7E1D6 100%);
+  background: var(--bg);
   z-index: 0;
+  transition: background-color 240ms ease;
 }
 
 .soft-input {
-  border-radius: 12px;
+  border-radius: 14px;
 }
 
 .soft-chip {
@@ -183,24 +291,40 @@
 
 .text-secondary-soft {
   font-size: max(14px, 0.875rem);
-  font-weight: 600;
-  line-height: 1.5;
-  color: var(--text-muted);
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 
 .font-ai-reply {
-  font-family: var(--font-sans), 'Quicksand', system-ui, -apple-system, sans-serif;
+  font-family: "Be Vietnam Pro", var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
+/* Smooth Route & Card Transitions */
 @media (prefers-reduced-motion: no-preference) {
   .soft-fade-in {
-    animation: softFadeIn 220ms ease-out both;
+    animation: softFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .page-transition-enter {
+    animation: pageTransitionEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes softFadeIn {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pageTransitionEnter {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
     }
     to {
       opacity: 1;
@@ -387,17 +511,24 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .hero-logo-float,
   .hero-platform-shadow,
   .hero-orbit-primary,
   .hero-orbit-secondary,
   .hero-ambient-glow,
   .hero-sparkle,
-  .calendar-drawer-enter {
+  .calendar-drawer-enter,
+  .page-transition-enter,
+  .soft-fade-in {
     animation: none !important;
   }
-  .tarot-card-inner {
+  .tarot-card-inner,
+  .astra-card,
+  .gradient-btn-primary {
     transition: none !important;
+    transform: none !important;
   }
 }
-
