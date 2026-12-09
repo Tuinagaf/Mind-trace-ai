@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BatteryLow,
+  BotMessageSquare,
   Calendar,
   CheckCircle2,
   Clock,
@@ -12,6 +13,7 @@ import {
   PauseCircle,
   PlayCircle,
   ShieldAlert,
+  ShieldCheck,
   Sliders,
   Sparkles,
   XCircle,
@@ -274,31 +276,36 @@ export default function WellnessPlanPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-12">
-      {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
-          <BrandLogo size="sm" showGlow />
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-ink">{c.pageTitle}</h1>
-              {overview && (
-                <>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/25">
-                    {c.versionPrefix}
-                    {overview.plan.current_version}
-                  </span>
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-muted text-ink-muted border border-border">
-                    {isPaused
-                      ? c.statusPaused
-                      : isLowEnergy
-                        ? c.statusLowEnergy
-                        : c.statusActive}
-                  </span>
-                </>
-              )}
+      {/* Header & Action Toolbar (synced with live workers.dev calm layout) */}
+      <header className="space-y-4 border-b border-border pb-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <BrandLogo size="sm" showGlow />
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                LỘ TRÌNH TỰ CHĂM SÓC THÍCH ỨNG
+              </p>
+              <h1 className="text-2xl font-extrabold text-ink mt-0.5">{c.pageTitle}</h1>
+              <p className="text-xs text-ink-muted mt-1">{c.pageSubtitle}</p>
             </div>
-            <p className="text-xs text-ink-muted mt-1">{c.pageSubtitle}</p>
           </div>
+
+          {overview && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary border border-primary/25 text-xs font-semibold shrink-0 self-start">
+              <span>
+                {isPaused
+                  ? c.statusPaused
+                  : isLowEnergy
+                    ? c.statusLowEnergy
+                    : c.statusActive}
+              </span>
+              <span>•</span>
+              <span>
+                {c.versionPrefix}
+                {overview.plan.current_version}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -307,25 +314,56 @@ export default function WellnessPlanPage() {
             variant="secondary"
             disabled={busy}
             onClick={handleLowEnergy}
-            className="min-h-[44px] flex items-center gap-1.5 motion-reduce:transition-none"
+            className="min-h-[44px] flex items-center gap-1.5 rounded-xl bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 hover:bg-sky-500/20 motion-reduce:transition-none"
           >
-            <BatteryLow className="w-4 h-4 text-primary" />
+            <BatteryLow className="w-4 h-4" />
             <span>{c.lowEnergyBtn}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={busy}
+            onClick={() => setActiveTab("baseline")}
+            className="min-h-[44px] flex items-center gap-1.5 rounded-xl motion-reduce:transition-none"
+          >
+            <Sliders className="w-4 h-4" />
+            <span>Điều chỉnh kế hoạch</span>
           </Button>
           <Button
             type="button"
             variant="ghost"
             disabled={busy}
             onClick={handleTogglePause}
-            className="min-h-[44px] flex items-center gap-1.5 border border-border motion-reduce:transition-none"
+            className="min-h-[44px] flex items-center gap-1.5 rounded-xl bg-[var(--sage-soft)]/70 border border-primary/25 text-primary motion-reduce:transition-none"
           >
             {isPaused ? (
               <PlayCircle className="w-4 h-4 text-primary" />
             ) : (
-              <PauseCircle className="w-4 h-4 text-ink-muted" />
+              <PauseCircle className="w-4 h-4 text-primary" />
             )}
             <span>{isPaused ? c.resumeBtn : c.pauseBtn}</span>
           </Button>
+          <Link
+            href="/companion"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          >
+            <BotMessageSquare className="w-4 h-4 text-primary" />
+            <span>Trò chuyện với AI</span>
+          </Link>
+          <Link
+            href="/experts"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          >
+            <HeartHandshake className="w-4 h-4 text-primary" />
+            <span>Tìm chuyên gia</span>
+          </Link>
+          <Link
+            href="/support-centers"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+          >
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            <span>Cơ sở hỗ trợ tâm lý</span>
+          </Link>
         </div>
       </header>
 

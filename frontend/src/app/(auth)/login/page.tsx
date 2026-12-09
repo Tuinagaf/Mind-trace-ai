@@ -7,14 +7,19 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  Eye,
+  EyeOff,
   Lock,
   Mail,
   ShieldCheck,
+  Sparkles,
   Stethoscope,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
+import { AnimatedLogo3D } from "@/components/landing/AnimatedLogo3D";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
 const DEMO_ACCOUNTS = {
@@ -38,22 +43,24 @@ const DEMO_ACCOUNTS = {
 export default function LoginPage() {
   const router = useRouter();
   const { login } = useAuth();
-  const [email, setEmail] = useState<string>(DEMO_ACCOUNTS.user.email);
-  const [password, setPassword] = useState<string>(DEMO_ACCOUNTS.user.password);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showDemoQuick, setShowDemoQuick] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError(COPY_VI.auth.missingCredentials);
       return;
     }
 
     setIsSubmitting(true);
     try {
-      const res = await login(email, password);
+      const res = await login(email.trim(), password);
       if (res.ok) {
         router.replace(res.redirectTo || "/dashboard");
       } else {
@@ -85,179 +92,244 @@ export default function LoginPage() {
   const handleQuickDemo = () => handleQuickLogin("user");
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)] flex items-center justify-center p-4 relative transition-colors duration-200 motion-reduce:transition-none">
-      <div className="fixed top-4 left-4 z-20">
-        <Link
-          href="/"
-          className="min-h-[44px] px-3 py-1.5 rounded-xl bg-[var(--card)]/90 border border-[var(--border)] inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--primary)]/40 transition-colors motion-reduce:transition-none backdrop-blur-sm"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>{COPY_VI.landing.backHome}</span>
-        </Link>
-      </div>
+    <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text-primary)] transition-colors duration-200 motion-reduce:transition-none">
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--sage-soft)] hover:text-[var(--primary)] transition-colors motion-reduce:transition-none"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>{COPY_VI.landing.backHome}</span>
+            </Link>
 
-      <div className="fixed top-4 right-4 z-20">
-        <ThemeSwitcher />
-      </div>
-
-      <div className="w-full max-w-md astra-card p-7 sm:p-8 relative overflow-hidden my-14">
-        <div className="text-center mb-6 flex flex-col items-center">
-          <div className="inline-flex w-16 h-16 mb-3 items-center justify-center">
-            <BrandLogo size="lg" />
+            <Link href="/" className="hidden sm:inline-flex items-center">
+              <BrandLogo size="sm" />
+            </Link>
           </div>
-          <h2 className="text-xl font-bold text-[var(--text-primary)]">
-            {COPY_VI.auth.loginTitle}
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            {COPY_VI.auth.loginSubtitle}
-          </p>
+
+          <div className="flex items-center gap-2.5">
+            <ThemeSwitcher />
+            <Link
+              href="/register"
+              className="min-h-[44px] inline-flex items-center rounded-full px-4 py-2 text-xs sm:text-sm font-semibold bg-[var(--sage-soft)] text-[var(--primary)] hover:opacity-90 transition-opacity motion-reduce:transition-none"
+            >
+              {COPY_VI.auth.registerTopBtn}
+            </Link>
+          </div>
         </div>
+      </header>
 
-        {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs">
-            {error}
+      {/* Main 2-Column Split Layout */}
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          {/* Left: Animated 3D Logo & Calm Wellness Welcome */}
+          <div className="lg:col-span-6 flex flex-col items-center text-center space-y-4 order-2 lg:order-1">
+            <div className="w-full max-w-[360px] sm:max-w-[420px]">
+              <AnimatedLogo3D />
+            </div>
+            <div className="max-w-md space-y-2">
+              <div className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold border border-[var(--border)] bg-[var(--sage-soft)] text-[var(--primary)]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{COPY_VI.auth.loginWelcomeBadge}</span>
+              </div>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                {COPY_VI.auth.loginWelcomeDesc}
+              </p>
+            </div>
           </div>
-        )}
 
-        {/* Demo, Expert & Admin Fast Login Pills (synced with thuanga12) */}
-        <div className="space-y-2 mb-5">
-          <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--primary)]/35 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[var(--text-primary)] truncate">
-                  {COPY_VI.auth.demoUserLabel}
-                </p>
-                <p className="text-[10px] text-[var(--text-secondary)] truncate">
-                  {DEMO_ACCOUNTS.user.email}
+          {/* Right: Clean Login Card */}
+          <div className="lg:col-span-6 flex justify-center order-1 lg:order-2">
+            <div className="w-full max-w-md rounded-3xl border border-[var(--border)] bg-[var(--card)] p-7 sm:p-8 shadow-sm">
+              <div className="text-center mb-6">
+                <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+                  {COPY_VI.auth.loginTitle}
+                </h1>
+                <p className="text-sm mt-1.5 text-[var(--text-secondary)]">
+                  {COPY_VI.auth.loginWelcomeSubtitle}
                 </p>
               </div>
-            </div>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={handleQuickDemo}
-              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90 transition-opacity motion-reduce:transition-none shrink-0 disabled:opacity-50"
-            >
-              {COPY_VI.auth.demoUserBtn}
-            </button>
-          </div>
 
-          <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-emerald-500/35 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Stethoscope className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-[var(--text-primary)] truncate">
-                  {COPY_VI.auth.demoExpertLabel}
-                </p>
-                <p className="text-[10px] text-[var(--text-secondary)] truncate">
-                  {DEMO_ACCOUNTS.expert.email}
-                </p>
+              {error && (
+                <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-400/40 text-rose-600 dark:text-rose-300 text-xs font-medium">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="text-xs font-semibold block mb-1.5 text-[var(--text-primary)]">
+                    {COPY_VI.auth.emailLabel}
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      autoComplete="email"
+                      placeholder="name@example.com"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] pl-10 pr-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--primary)] focus:bg-[var(--card)] transition-colors motion-reduce:transition-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="text-xs font-semibold text-[var(--text-primary)]">
+                      {COPY_VI.auth.passwordLabel}
+                    </label>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-secondary)] pl-10 pr-10 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--primary)] focus:bg-[var(--card)] transition-colors motion-reduce:transition-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={
+                        showPassword
+                          ? COPY_VI.auth.hidePasswordAria
+                          : COPY_VI.auth.showPasswordAria
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors motion-reduce:transition-none"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full min-h-[44px] h-11 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-center gap-2 transition-colors motion-reduce:transition-none mt-2 disabled:opacity-60"
+                >
+                  <span>
+                    {isSubmitting ? COPY_VI.auth.submittingLogin : COPY_VI.auth.loginSubmit}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </form>
+
+              <div className="mt-6 pt-5 border-t border-[var(--border)] text-center text-sm text-[var(--text-secondary)]">
+                {COPY_VI.auth.noAccount}{" "}
+                <Link
+                  href="/register"
+                  className="min-h-[44px] inline-flex items-center font-semibold text-[var(--primary)] hover:underline"
+                >
+                  {COPY_VI.auth.registerFree}
+                </Link>
+              </div>
+
+              <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
+                <span>{COPY_VI.auth.privacyNotice}</span>
+              </div>
+
+              {/* Collapsible Quick Demo Strip (keeps card clean like live workers.dev while allowing 1-click Docker testing) */}
+              <div className="mt-4 pt-3 border-t border-[var(--border)]/70">
+                <button
+                  type="button"
+                  onClick={() => setShowDemoQuick((v) => !v)}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--primary)] transition-colors motion-reduce:transition-none"
+                >
+                  <span>{COPY_VI.auth.demoQuickToggle}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform motion-reduce:transition-none ${
+                      showDemoQuick ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {showDemoQuick && (
+                  <div className="mt-2 space-y-2">
+                    <div className="p-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold truncate">
+                            {COPY_VI.auth.demoUserLabel}
+                          </p>
+                          <p className="text-[10px] text-[var(--text-secondary)] truncate">
+                            {DEMO_ACCOUNTS.user.email}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={handleQuickDemo}
+                        className="min-h-[44px] px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90 shrink-0 disabled:opacity-50"
+                      >
+                        {COPY_VI.auth.demoUserBtn}
+                      </button>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <Stethoscope className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold truncate">
+                            {COPY_VI.auth.demoExpertLabel}
+                          </p>
+                          <p className="text-[10px] text-[var(--text-secondary)] truncate">
+                            {DEMO_ACCOUNTS.expert.email}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => handleQuickLogin("expert")}
+                        className="min-h-[44px] px-3 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 shrink-0 disabled:opacity-50"
+                      >
+                        {COPY_VI.auth.demoExpertBtn}
+                      </button>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold truncate">
+                            {COPY_VI.auth.demoAdminLabel}
+                          </p>
+                          <p className="text-[10px] text-[var(--text-secondary)] truncate">
+                            {DEMO_ACCOUNTS.admin.email}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => handleQuickLogin("admin")}
+                        className="min-h-[44px] px-3 py-1 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold hover:bg-amber-500 shrink-0 disabled:opacity-50"
+                      >
+                        {COPY_VI.auth.demoAdminBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => handleQuickLogin("expert")}
-              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 transition-colors motion-reduce:transition-none shrink-0 disabled:opacity-50"
-            >
-              {COPY_VI.auth.demoExpertBtn}
-            </button>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-[var(--surface-secondary)] border border-amber-500/45 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 truncate">
-                  {COPY_VI.auth.demoAdminLabel}
-                </p>
-                <p className="text-[10px] text-[var(--text-secondary)] truncate">
-                  {DEMO_ACCOUNTS.admin.email}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => handleQuickLogin("admin")}
-              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-[11px] font-bold hover:bg-amber-500 transition-colors motion-reduce:transition-none shrink-0 disabled:opacity-50"
-            >
-              {COPY_VI.auth.demoAdminBtn}
-            </button>
           </div>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-xs text-[var(--text-secondary)] font-medium block mb-1.5">
-              {COPY_VI.auth.emailLabel}
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                placeholder="name@example.com"
-                className="w-full bg-[var(--surface-secondary)] border border-[var(--border)] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:border-[var(--primary)] transition-colors motion-reduce:transition-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between items-center mb-1.5">
-              <label className="text-xs text-[var(--text-secondary)] font-medium">
-                {COPY_VI.auth.passwordLabel}
-              </label>
-              <a
-                href="#"
-                className="min-h-[44px] inline-flex items-center text-[11px] text-[var(--primary)] font-medium hover:underline"
-              >
-                {COPY_VI.auth.forgotPassword}
-              </a>
-            </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                placeholder="••••••••"
-                className="w-full bg-[var(--surface-secondary)] border border-[var(--border)] rounded-xl pl-9 pr-3 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:border-[var(--primary)] transition-colors motion-reduce:transition-none"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
-          >
-            <span>
-              {isSubmitting ? COPY_VI.auth.submittingLogin : COPY_VI.auth.loginSubmit}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </form>
-
-        <div className="mt-6 pt-4 border-t border-[var(--border)] text-center text-xs text-[var(--text-secondary)]">
-          {COPY_VI.auth.noAccount}{" "}
-          <Link
-            href="/register"
-            className="min-h-[44px] inline-flex items-center text-[var(--primary)] font-semibold hover:underline"
-          >
-            {COPY_VI.auth.registerFree}
-          </Link>
-        </div>
-
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[10px] text-[var(--text-secondary)]">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{COPY_VI.auth.privacyNotice}</span>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }

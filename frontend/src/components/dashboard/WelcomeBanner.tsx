@@ -1,16 +1,54 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, Brain, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
+import { apiClient } from "@/lib/apiClient";
 import { Card } from "@/components/ui/Card";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
+interface CalmOverviewResp {
+  weekly_mood_average?: number | null;
+  checkins_count?: number;
+  mood_trends?: Array<{ date: string; mood: number | null }>;
+}
+
 export function WelcomeBanner() {
   const { user } = useAuth();
   const userName = user?.fullName || COPY_VI.dashboard.welcomeDefaultName;
+  const [calmIndex, setCalmIndex] = useState<number | null>(null);
+  const [checkinsCount, setCheckinsCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    async function loadCalm() {
+      if (!user?.id) return;
+      try {
+        const res = await apiClient.get<CalmOverviewResp>("/dashboard/overview");
+        if (!active || !res) return;
+        const count = Number(res.checkins_count ?? 0);
+        setCheckinsCount(count);
+        if (count > 0 && typeof res.weekly_mood_average === "number") {
+          const moodPct = (res.weekly_mood_average / 5) * 75;
+          const activeDays = Array.isArray(res.mood_trends)
+            ? res.mood_trends.filter((t) => typeof t.mood === "number").length
+            : 1;
+          const consistencyPct = (Math.min(7, activeDays) / 7) * 25;
+          setCalmIndex(Math.max(0, Math.min(100, Math.round(moodPct + consistencyPct))));
+        } else {
+          setCalmIndex(null);
+        }
+      } catch {
+        // Keep empty state gracefully
+      }
+    }
+    void loadCalm();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   return (
     <Card className="relative overflow-hidden p-6 lg:p-8">
@@ -60,15 +98,20 @@ export function WelcomeBanner() {
           </div>
         </div>
 
-        {/* Quick status badge on the right */}
-        <div className="hidden lg:flex flex-col items-center justify-center p-5 rounded-2xl bg-surface-raised border border-border min-w-[200px] text-center shadow-sm">
+        {/* Real Weekly Calm Index card */}
+        <div className="hidden lg:flex flex-col items-center justify-center p-5 rounded-2xl bg-surface-raised border border-border min-w-[210px] text-center shadow-sm">
           <BrandLogo size="md" showGlow className="mb-2.5" />
           <p className="text-xs text-ink-muted">{COPY_VI.dashboard.welcomeWeeklyIndex}</p>
-          <p className="text-2xl font-bold text-primary mt-0.5">78 / 100</p>
-          <span className="text-[10px] text-primary mt-1">{COPY_VI.dashboard.welcomeWeeklyDelta}</span>
+          <p className="text-2xl font-bold text-primary mt-0.5">
+            {calmIndex !== null ? `${calmIndex} / 100` : "— / 100"}
+          </p>
+          <span className="text-[10px] text-ink-muted mt-1">
+            {calmIndex !== null && checkinsCount > 0
+              ? `${COPY_VI.dashboard.welcomeCalmFromPrefix} ${checkinsCount} ${COPY_VI.dashboard.welcomeCalmFromSuffix}`
+              : COPY_VI.dashboard.welcomeCalmEmpty}
+          </span>
         </div>
       </div>
     </Card>
   );
 }
-

@@ -6,11 +6,31 @@ import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { cn } from "@/lib/utils";
-import { filterMenuItemsByRole, getMenuItemsForSpace, MENU_ITEMS } from "@/components/layout/menuItems";
+import {
+  type BadgeTone,
+  filterMenuItemsByRole,
+  getMenuItemsForSpace,
+  MENU_ITEMS,
+  SIDEBAR_SECTIONS,
+} from "@/components/layout/menuItems";
 import { useSpace } from "@/components/layout/SpaceContext";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { COPY_VI } from "../../../../shared/copy/vi";
+
+function getBadgeToneClasses(tone?: BadgeTone): string {
+  switch (tone) {
+    case "mint":
+      return "bg-[var(--sage-soft)] text-[var(--primary)] border border-[var(--primary)]/20";
+    case "info":
+      return "bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/25";
+    case "amber":
+      return "bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/25";
+    case "primary":
+    default:
+      return "bg-[var(--primary)] text-[var(--primary-foreground)]";
+  }
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -26,10 +46,12 @@ export function Sidebar() {
   const visibleItems = getMenuItemsForSpace(activeSpace, roleCtx, roleAllowedItems);
 
   const sectionOrder = [
-    COPY_VI.nav.sectionOverview,
-    COPY_VI.nav.sectionMentalHealth,
-    COPY_VI.nav.sectionCommunityExperts,
-    COPY_VI.nav.sectionExploreAccount,
+    SIDEBAR_SECTIONS.overview,
+    SIDEBAR_SECTIONS.mentalHealth,
+    SIDEBAR_SECTIONS.community,
+    SIDEBAR_SECTIONS.tarotAndConsult,
+    SIDEBAR_SECTIONS.account,
+    SIDEBAR_SECTIONS.expertWorkspace,
   ];
 
   return (
@@ -83,7 +105,7 @@ export function Sidebar() {
                         className={cn(
                           "flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors motion-reduce:transition-none group",
                           isActive
-                            ? "bg-primary/10 text-ink border border-primary/40 font-semibold"
+                            ? "bg-[var(--sage-soft)] text-ink border border-primary/35 font-semibold"
                             : "text-ink-muted hover:bg-surface-muted hover:text-ink"
                         )}
                       >
@@ -97,7 +119,12 @@ export function Sidebar() {
                           <span className="truncate">{item.name}</span>
                         </div>
                         {item.badge && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded font-bold uppercase bg-primary text-white shrink-0">
+                          <span
+                            className={cn(
+                              "text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shrink-0",
+                              getBadgeToneClasses(item.badgeTone)
+                            )}
+                          >
                             {item.badge}
                           </span>
                         )}
@@ -113,7 +140,7 @@ export function Sidebar() {
 
       {/* User Profile Footer */}
       <div className="p-3 border-t border-border bg-canvas">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/50 flex-shrink-0">
               {user?.avatarUrl ? (
@@ -128,6 +155,9 @@ export function Sidebar() {
               <p className="text-xs font-medium text-ink truncate">
                 {user?.fullName || COPY_VI.nav.guest}
               </p>
+              {user?.email && (
+                <p className="text-[10px] text-ink-muted truncate">{user.email}</p>
+              )}
             </div>
           </div>
           <button
@@ -135,7 +165,7 @@ export function Sidebar() {
             onClick={logout}
             title={COPY_VI.nav.logout}
             aria-label={COPY_VI.nav.logout}
-            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors motion-reduce:transition-none"
+            className="p-1.5 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors motion-reduce:transition-none shrink-0"
           >
             <LogOut className="w-4 h-4" />
           </button>
