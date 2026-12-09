@@ -726,7 +726,9 @@ def _message_for_level(level_code: str) -> str:
 def _serialize_deep_result(db: Session, result: ScreeningSessionResult) -> Dict[str, Any]:
     items_map = dict(result.items_json or {})
     meta: Dict[str, Any] = {}
-    if result.scale_note:
+    if isinstance(items_map.get("_deep_report"), dict):
+        meta = dict(items_map["_deep_report"])
+    elif result.scale_note:
         try:
             parsed_meta = json.loads(result.scale_note)
             if isinstance(parsed_meta, dict):
@@ -734,13 +736,14 @@ def _serialize_deep_result(db: Session, result: ScreeningSessionResult) -> Dict[
         except Exception:
             meta = {}
 
+    rounds_completed = sum(1 for k in items_map if not str(k).startswith("_"))
     payload: Dict[str, Any] = {
         "session_id": result.session_id,
         "level_code": result.level_code,
         "referral_recommended": bool(result.referral_recommended),
         "message": _message_for_level(result.level_code),
         "disclaimer": SCREENING_DISCLAIMER_VI,
-        "rounds_completed": len(items_map),
+        "rounds_completed": rounds_completed,
         "created_at": result.created_at.isoformat() if result.created_at else None,
         "overall_wellbeing_index": meta.get("overall_wellbeing_index"),
         "overall_stress_index": meta.get("overall_stress_index"),
@@ -946,14 +949,16 @@ def answer_deep_question(
             sentiment_score = 0.4
 
         detailed = _compute_detailed_metrics(all_answers, turns, known_name=known_name)
+        items_payload: Dict[str, Any] = dict(items_map)
+        items_payload["_deep_report"] = detailed
 
         result = ScreeningSessionResult(
             session_id=session.id,
             total_score=total_score,
             level_code=level_code,
             referral_recommended=(level_code == "elevated"),
-            items_json=items_map,
-            scale_note=json.dumps(detailed, ensure_ascii=False),
+            items_json=items_payload,
+            scale_note=None,
             created_at=now,
         )
         db.add(result)
