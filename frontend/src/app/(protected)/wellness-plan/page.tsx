@@ -496,6 +496,8 @@ export default function WellnessPlanPage() {
         })}
       </nav>
 
+      {/* Smooth keyed tab transition */}
+      <div key={activeTab} className="tab-panel-enter space-y-6">
       {/* TAB 1: TODAY */}
       {activeTab === "today" && overview && (
         <div className="space-y-6">
@@ -879,6 +881,7 @@ export default function WellnessPlanPage() {
           )}
         </Card>
       )}
+      </div>
     </main>
   );
 }

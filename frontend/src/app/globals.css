@@ -69,6 +69,22 @@
   src: url("/fonts/BeVietnamPro-700-latin.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-800-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/BeVietnamPro-800-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
 @layer base {
   /* ============================================================
@@ -102,8 +118,8 @@
     --border: #DCE7E1;
     --border-token: #DCE7E1;
     --border-strong: #B6C9C0;
-    --shadow-card: 0 10px 30px -12px rgba(47, 53, 50, 0.08);
-    --shadow-card-hover: 0 16px 36px -14px rgba(50, 111, 101, 0.14);
+    --shadow-card: 0 1px 2px rgba(47, 53, 50, 0.04), 0 12px 28px -12px rgba(47, 53, 50, 0.09);
+    --shadow-card-hover: 0 2px 6px rgba(50, 111, 101, 0.08), 0 18px 36px -14px rgba(50, 111, 101, 0.16);
     color-scheme: light;
 
     /* Semantic aliases */
@@ -149,8 +165,8 @@
     --border: #5F7B85;
     --border-token: #5F7B85;
     --border-strong: #73909A;
-    --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.46);
-    --shadow-card-hover: 0 20px 44px -14px rgba(0, 0, 0, 0.62);
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3), 0 14px 36px -12px rgba(0, 0, 0, 0.48);
+    --shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.4), 0 22px 46px -14px rgba(0, 0, 0, 0.64);
     --sage-600: var(--primary);
     --sage-800: #EDF5F2;
     --sage-soft: #1E3634;
@@ -165,16 +181,24 @@
 
   html {
     scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 17px;
+    }
   }
 
   body {
     background-color: var(--canvas);
     color: var(--text-primary);
     font-family: "Be Vietnam Pro", var(--font-sans), "Quicksand", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 15px;
+    font-size: 0.95rem;
     font-weight: 400;
-    line-height: 1.6;
-    letter-spacing: -0.005em;
+    line-height: 1.62;
+    letter-spacing: -0.006em;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -185,7 +209,7 @@
   h1, h2, h3, h4 {
     font-family: "Be Vietnam Pro", var(--font-heading), "Quicksand", system-ui, -apple-system, sans-serif;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
   }
 }
 
@@ -300,14 +324,18 @@
   font-family: "Be Vietnam Pro", var(--font-sans), system-ui, -apple-system, sans-serif;
 }
 
-/* Smooth Route & Card Transitions */
+/* Smooth Route, Tab & Card Transitions */
 @media (prefers-reduced-motion: no-preference) {
   .soft-fade-in {
     animation: softFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .page-transition-enter {
-    animation: pageTransitionEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pageTransitionEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .tab-panel-enter {
+    animation: tabPanelEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   @keyframes softFadeIn {
@@ -329,6 +357,17 @@
     to {
       opacity: 1;
       transform: translateY(0);
+    }
+  }
+
+  @keyframes tabPanelEnter {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.996);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
     }
   }
 }
@@ -522,6 +561,7 @@
   .hero-sparkle,
   .calendar-drawer-enter,
   .page-transition-enter,
+  .tab-panel-enter,
   .soft-fade-in {
     animation: none !important;
   }

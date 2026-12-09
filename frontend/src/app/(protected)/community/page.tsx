@@ -17,6 +17,12 @@ import {
   Image as ImageIcon,
   Ear,
   Sparkles,
+  Flame,
+  Clock,
+  EyeOff,
+  Hash,
+  ArrowUp,
+  Send,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
@@ -64,7 +70,7 @@ export default function CommunityPage() {
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [reactionCountsByPost, setReactionCountsByPost] = useState<Record<string, ReactionCounts>>({});
 
-  // Create post modal/form state
+  // Reddit-style composer state
   const [isPosting, setIsPosting] = useState(false);
   const [title, setTitle] = useState("");
   const [topicCode, setTopicCode] = useState<CommunityTopicCode | "">("");
@@ -72,6 +78,7 @@ export default function CommunityPage() {
   const [isAnonymous, setIsAnonymous] = useState(true);
   const [replyIntent, setReplyIntent] = useState<CommunityReplyIntent | "">("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -79,6 +86,16 @@ export default function CommunityPage() {
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
   const [reportSuccess, setReportSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setImagePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
 
   const loadPosts = useCallback(
     async (nextOffset: number, append: boolean) => {
@@ -101,13 +118,15 @@ export default function CommunityPage() {
             });
           }
         } else {
+          const sortParam = sortBy === "popular" ? "sort=popular" : "sort=new";
           const params = new URLSearchParams();
-          params.set("sort", sortBy);
           params.set("limit", String(PAGE_SIZE));
           params.set("offset", String(nextOffset));
           if (selectedTopic) params.set("topic", selectedTopic);
           if (debouncedSearch) params.set("search", debouncedSearch);
-          data = await apiRequest<ApiCommunityPost[]>(`/api/v1/community/posts?${params.toString()}`);
+          data = await apiRequest<ApiCommunityPost[]>(
+            `/api/v1/community/posts?${sortParam}&${params.toString()}`
+          );
         }
         const safe = Array.isArray(data) ? data : [];
         setPosts((prev) => (append ? [...prev, ...safe] : safe));
@@ -241,7 +260,7 @@ export default function CommunityPage() {
         );
       }
     } catch {
-      // Bỏ qua lỗi tạm thời
+      // Ignore transient error
     }
   };
 
@@ -256,7 +275,18 @@ export default function CommunityPage() {
         setPosts((prev) => prev.filter((p) => p.id !== postId));
       }
     } catch {
-      // Bỏ qua lỗi tạm thời
+      // Ignore transient error
+    }
+  };
+
+  const handleHidePost = async (postId: string) => {
+    try {
+      await apiRequest(`/api/v1/community/posts/${postId}/hide`, {
+        method: "POST",
+      });
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    } catch {
+      // Ignore transient error
     }
   };
 
@@ -272,494 +302,761 @@ export default function CommunityPage() {
         setReportingPostId(null);
         setReportSuccess(false);
         setReportReason("");
-      }, 1500);
+      }, 1400);
     } catch {
-      // Bỏ qua lỗi tạm thời
+      // Ignore transient error
     }
   };
 
   const renderReactionIcon = (kind: CommunityReactionKind) => {
-    if (kind === "empathy") return <Heart className="w-3.5 h-3.5" />;
-    if (kind === "listen") return <Ear className="w-3.5 h-3.5" />;
-    return <Sparkles className="w-3.5 h-3.5" />;
+    if (kind === "empathy") return <Heart className="w-4 h-4" />;
+    if (kind === "listen") return <Ear className="w-4 h-4" />;
+    return <Sparkles className="w-4 h-4" />;
   };
 
+  const feedKey = `${activeTab}-${sortBy}-${selectedTopic}`;
+
   return (
-    <div className="space-y-5 max-w-4xl mx-auto pb-12">
-      {/* Top Bar: Title + Search + Create Post CTA */}
-      <div className="flex flex-col gap-4 border-b border-border pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-primary text-xs font-semibold mb-1">
-              <Users className="w-4 h-4" />
-              <span>{COPY_VI.community.s5}</span>
-            </div>
-            <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.community.s6}</h1>
-            <p className="text-xs text-ink-muted mt-1">{COPY_VI.community.s7}</p>
+    <div className="max-w-7xl mx-auto pb-14 space-y-6">
+      {/* Top Social Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold mb-2">
+            <Users className="w-3.5 h-3.5" />
+            <span>{COPY_VI.community.s5}</span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setFormError(null);
-              setIsPosting((v) => !v);
-            }}
-            className="px-4 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{COPY_VI.community.createPostBtn}</span>
-          </button>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+            {COPY_VI.community.s6}
+          </h1>
+          <p className="text-sm text-ink-muted mt-1">{COPY_VI.community.s7}</p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={COPY_VI.community.searchPlaceholder}
-              className="w-full bg-surface border border-border rounded-xl pl-9 pr-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
-            />
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-surface-muted p-1 rounded-xl border border-border">
-            <button
-              type="button"
-              onClick={() => setActiveTab("feed")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors",
-                activeTab === "feed" ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-              )}
-            >
-              {COPY_VI.community.tabFeed}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("saved")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1",
-                activeTab === "saved" ? "bg-surface text-ink shadow-sm" : "text-ink-muted hover:text-ink"
-              )}
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span>{COPY_VI.community.tabSaved}</span>
-            </button>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setFormError(null);
+            setIsPosting((v) => !v);
+          }}
+          className="min-h-[44px] px-5 py-2.5 rounded-full gradient-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-2 self-start sm:self-auto shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{COPY_VI.community.createPostBtn}</span>
+        </button>
       </div>
 
-      {/* Guidelines Banner */}
-      <div className="p-3.5 rounded-2xl bg-surface-muted border border-border flex items-center gap-3 text-xs text-ink-muted">
-        <ShieldCheck className="w-5 h-5 text-primary flex-shrink-0" />
-        <p>{COPY_VI.community.s10}</p>
-      </div>
-
-      {/* Sort & Topic Filters (Feed tab) */}
-      {activeTab === "feed" && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setSelectedTopic("")}
-              className={cn(
-                "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
-                selectedTopic === ""
-                  ? "bg-primary text-white border-primary"
-                  : "bg-surface text-ink-muted border-border hover:text-ink"
-              )}
-            >
-              {COPY_VI.community.topicAll}
-            </button>
-            {COMMUNITY_TOPIC_OPTIONS.map((t) => (
+      {/* 2-Column Reddit-Inspired Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* MAIN FEED COLUMN */}
+        <div className="lg:col-span-8 space-y-5 min-w-0">
+          {/* Quick Reddit-style Create Post Trigger OR Expanded Pro Composer */}
+          {!isPosting ? (
+            <Card className="p-4 flex items-center gap-3 hover:border-primary/40 cursor-pointer">
+              <div className="w-10 h-10 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center font-bold text-sm shrink-0">
+                <Users className="w-5 h-5" />
+              </div>
               <button
-                key={t.code}
                 type="button"
-                onClick={() => setSelectedTopic(t.code)}
-                className={cn(
-                  "px-3 py-1.5 rounded-full text-xs font-medium border transition-colors",
-                  selectedTopic === t.code
-                    ? "bg-primary text-white border-primary"
-                    : "bg-surface text-ink-muted border-border hover:text-ink"
-                )}
+                onClick={() => {
+                  setFormError(null);
+                  setIsPosting(true);
+                }}
+                className="flex-1 min-h-[44px] text-left px-4 py-2.5 rounded-full bg-[var(--surface-secondary)] border border-border hover:border-primary/45 text-sm text-ink-muted transition-all duration-200 motion-reduce:transition-none"
               >
-                {t.label}
+                {COPY_VI.community.quickTriggerPlaceholder}
               </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              data-sort="sort=new"
-              onClick={() => setSortBy("new")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors",
-                sortBy === "new"
-                  ? "bg-surface-muted text-primary border-primary"
-                  : "bg-surface text-ink-muted border-border hover:text-ink"
-              )}
-            >
-              {COPY_VI.community.sortNew}
-            </button>
-            <button
-              type="button"
-              data-sort="sort=popular"
-              onClick={() => setSortBy("popular")}
-              className={cn(
-                "px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors",
-                sortBy === "popular"
-                  ? "bg-surface-muted text-primary border-primary"
-                  : "bg-surface text-ink-muted border-border hover:text-ink"
-              )}
-            >
-              {COPY_VI.community.sortPopular}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Create Post Form */}
-      {isPosting && (
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-ink">{COPY_VI.community.s11}</h2>
-            <button
-              type="button"
-              onClick={() => setIsPosting(false)}
-              className="text-ink-muted hover:text-ink"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {formError && <Alert variant="warning">{formError}</Alert>}
-
-          <form onSubmit={handleCreatePost} className="space-y-3">
-            <div>
-              <label className="text-xs font-semibold text-ink-muted block mb-1">
-                {COPY_VI.community.s12}
-              </label>
-              <input
-                type="text"
-                maxLength={120}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={COPY_VI.community.s13}
-                className="w-full bg-surface border border-border rounded-xl px-3.5 py-2 text-xs text-ink focus:outline-none focus:border-primary"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  {COPY_VI.community.topicLabel}
-                </label>
-                <select
-                  value={topicCode}
-                  onChange={(e) => setTopicCode(e.target.value as CommunityTopicCode | "")}
-                  required
-                  className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
-                >
-                  <option value="">-- {COPY_VI.community.topicLabel} --</option>
-                  {COMMUNITY_TOPIC_OPTIONS.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  {COPY_VI.community.replyIntentLabel}
-                </label>
-                <select
-                  value={replyIntent}
-                  onChange={(e) => setReplyIntent(e.target.value as CommunityReplyIntent | "")}
-                  className="w-full bg-surface border border-border rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
-                >
-                  {REPLY_INTENT_OPTIONS.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-ink-muted block mb-1">
-                {COPY_VI.community.s14}
-              </label>
-              <textarea
-                maxLength={5000}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder={COPY_VI.community.s15}
-                rows={4}
-                className="w-full bg-surface border border-border rounded-xl px-3.5 py-2 text-xs text-ink focus:outline-none focus:border-primary resize-none"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-ink-muted flex items-center gap-1.5 mb-1">
-                <ImageIcon className="w-3.5 h-3.5" />
-                <span>{COPY_VI.community.imageLabel}</span>
-              </label>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageSelect}
-                className="block w-full text-xs text-ink-muted file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-border file:text-xs file:font-semibold file:bg-surface-muted file:text-ink"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isAnonymous}
-                  onChange={(e) => setIsAnonymous(e.target.checked)}
-                />
-                <span>{COPY_VI.community.anonymousCheckbox}</span>
-              </label>
               <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-4 py-2 rounded-xl gradient-btn-primary text-xs font-semibold disabled:opacity-50"
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setIsPosting(true);
+                }}
+                aria-label={COPY_VI.community.quickImageAria}
+                className="min-h-[44px] min-w-[44px] rounded-full bg-[var(--surface-secondary)] border border-border hover:bg-[var(--sage-soft)] hover:text-primary flex items-center justify-center text-ink-muted transition-colors motion-reduce:transition-none"
               >
-                {COPY_VI.community.s20}
+                <ImageIcon className="w-4 h-4" />
               </button>
-            </div>
-          </form>
-        </Card>
-      )}
-
-      {/* Feed List */}
-      {isLoading ? (
-        <div className="space-y-4">
-          {[1, 2].map((i) => (
-            <Card key={i} className="p-6 motion-safe:animate-pulse">
-              <div className="h-4 w-1/3 bg-surface-muted rounded mb-3" />
-              <div className="h-3 w-full bg-surface-muted rounded mb-2" />
-              <div className="h-3 w-2/3 bg-surface-muted rounded" />
             </Card>
-          ))}
-        </div>
-      ) : filteredPosts.length === 0 ? (
-        <Card className="p-6">
-          <EmptyState
-            title={
-              activeTab === "saved"
-                ? COPY_VI.community.savedEmptyTitle
-                : COPY_VI.community.emptyTitle
-            }
-            description={
-              activeTab === "saved"
-                ? COPY_VI.community.savedEmptyDesc
-                : COPY_VI.community.emptyDescription
-            }
-          />
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {filteredPosts.map((post) => {
-            const isHidden = Boolean(post.content_warning) && !revealedIds[post.id];
-            const counts = reactionCountsByPost[post.id];
-            const isSaved = Boolean(savedIds[post.id]);
-            const excerpt =
-              post.content.length > 260 ? `${post.content.slice(0, 260)}...` : post.content;
-
-            return (
-              <Card key={post.id} className="p-5 space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-ink">
-                        {post.anonymous_label || post.author_name}
-                      </span>
-                      {post.topic_code && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-muted text-primary border border-border">
-                          {getTopicLabel(post.topic_code)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-ink-muted">{formatDateVi(post.created_at)}</p>
+          ) : (
+            <Card className="p-6 space-y-5 border-primary/35 tab-panel-enter">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl bg-[var(--sage-soft)] text-primary flex items-center justify-center">
+                    <Plus className="w-5 h-5" />
                   </div>
+                  <div>
+                    <h2 className="text-base font-bold text-ink">{COPY_VI.community.createPostTitle}</h2>
+                    <p className="text-xs text-ink-muted">{COPY_VI.community.composerHint}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsPosting(false)}
+                  aria-label={COPY_VI.community.closeComposerAria}
+                  className="min-h-[40px] min-w-[40px] rounded-full hover:bg-surface-muted flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setReportingPostId(post.id)}
-                    className="text-xs text-ink-muted hover:text-ink inline-flex items-center gap-1"
-                  >
-                    <Flag className="w-3.5 h-3.5" />
-                    <span>{COPY_VI.community.s22}</span>
-                  </button>
+              {formError && <Alert variant="warning">{formError}</Alert>}
+
+              <form onSubmit={handleCreatePost} className="space-y-4">
+                {/* Step 1: Flair Topic Selector Pills */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                    {COPY_VI.community.topicLabel} <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {COMMUNITY_TOPIC_OPTIONS.map((opt) => {
+                      const active = topicCode === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => setTopicCode(opt.code)}
+                          className={cn(
+                            "px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all duration-150 motion-reduce:transition-none inline-flex items-center gap-1.5",
+                            active
+                              ? "bg-primary text-[var(--primary-foreground)] border-primary shadow-sm"
+                              : "bg-[var(--surface-secondary)] text-ink-muted border-border hover:border-primary/50 hover:text-ink"
+                          )}
+                        >
+                          <Hash className="w-3 h-3 opacity-80" />
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {isHidden ? (
-                  <div className="p-3.5 rounded-xl bg-surface-muted border border-border space-y-2">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                      <AlertTriangle className="w-4 h-4 text-accent" />
-                      <span>{COPY_VI.community.contentWarningTitle}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setRevealedIds((prev) => ({ ...prev, [post.id]: true }))}
-                      className="text-xs text-primary hover:underline font-medium"
-                    >
-                      {COPY_VI.community.viewContentBtn}
-                    </button>
+                {/* Title */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                      {COPY_VI.community.titleLabel}
+                    </label>
+                    <span className="text-[11px] text-ink-muted">{title.length}/140</span>
                   </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <Link
-                      href={`/community/${post.id}`}
-                      className="block text-base font-bold text-ink hover:text-primary transition-colors"
-                    >
-                      {post.title}
-                    </Link>
-                    <p className="text-xs text-ink-muted leading-relaxed whitespace-pre-wrap">
-                      {excerpt}
-                    </p>
-                    {post.image_url && (
-                      <div className="rounded-xl overflow-hidden border border-border max-h-72 bg-surface-muted">
-                        <img
-                          src={buildCommunityImageUrl(post.id)}
-                          alt={post.title}
-                          className="w-full max-h-72 object-cover"
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
+                  <input
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    maxLength={140}
+                    required
+                    placeholder={COPY_VI.community.titlePlaceholder}
+                    className="w-full bg-[var(--surface-secondary)] border border-border rounded-2xl px-4 py-3 text-sm font-semibold text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
+                  />
+                </div>
 
-                {/* Actions bar: 3 reactions + Save + Comments/Detail */}
-                <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {REACTION_OPTIONS.map((rx) => (
+                {/* Content */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                    {COPY_VI.community.contentLabel}
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    required
+                    placeholder={COPY_VI.community.contentPlaceholder}
+                    className="w-full bg-[var(--surface-secondary)] border border-border rounded-2xl px-4 py-3 text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors resize-y leading-relaxed"
+                  />
+                </div>
+
+                {/* Reply Intent Pills */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                    {COPY_VI.community.replyIntentLabel}
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {REPLY_INTENT_OPTIONS.map((opt) => {
+                      const active = replyIntent === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => setReplyIntent(active ? "" : opt.code)}
+                          className={cn(
+                            "px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all duration-150",
+                            active
+                              ? "bg-[var(--soft-blue)] text-[var(--soft-blue-text)] border-[var(--blue-accent)] font-semibold"
+                              : "bg-[var(--surface-secondary)] text-ink-muted border-border hover:border-primary/40"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Image Upload Dropzone & Preview */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
+                    {COPY_VI.community.imageUploadLabel}
+                  </label>
+                  {imagePreviewUrl ? (
+                    <div className="relative rounded-2xl overflow-hidden border border-border bg-[var(--surface-secondary)]">
+                      <img
+                        src={imagePreviewUrl}
+                        alt={COPY_VI.community.imagePreviewAlt}
+                        className="w-full max-h-72 object-cover"
+                      />
                       <button
-                        key={rx.kind}
                         type="button"
-                        onClick={() => void handleToggleReaction(post.id, rx.kind)}
-                        className="px-2.5 py-1.5 rounded-lg bg-surface-muted hover:bg-canvas border border-border text-[11px] font-medium text-ink inline-flex items-center gap-1 transition-colors"
+                        onClick={() => setImageFile(null)}
+                        aria-label={COPY_VI.community.removeImageAria}
+                        className="absolute top-3 right-3 p-2 rounded-full bg-black/65 text-white hover:bg-black/80 transition-colors"
                       >
-                        {renderReactionIcon(rx.kind)}
-                        <span>{rx.label}</span>
-                        {counts && counts[rx.kind] > 0 && (
-                          <span className="font-bold text-primary">{counts[rx.kind]}</span>
-                        )}
+                        <X className="w-4 h-4" />
                       </button>
-                    ))}
-                  </div>
+                    </div>
+                  ) : (
+                    <label className="flex items-center justify-center gap-2.5 p-4 rounded-2xl border border-dashed border-border hover:border-primary/60 bg-[var(--surface-secondary)]/70 cursor-pointer text-xs text-ink-muted hover:text-primary transition-colors">
+                      <ImageIcon className="w-4 h-4" />
+                      <span>{COPY_VI.community.imageDropHint}</span>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={handleImageSelect}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
 
-                  <div className="flex items-center gap-3 text-xs text-ink-muted">
-                    <span>
-                      {post.likes_count} {COPY_VI.community.s23}
-                    </span>
-                    <Link
-                      href={`/community/${post.id}`}
-                      className="inline-flex items-center gap-1 text-ink-muted hover:text-primary font-medium"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>
-                        {post.comments_count} {COPY_VI.community.s24}
-                      </span>
-                    </Link>
+                {/* Anonymous Identity Card + Submit */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-border">
+                  <label className="inline-flex items-center gap-2.5 text-xs text-ink cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isAnonymous}
+                      onChange={(e) => setIsAnonymous(e.target.checked)}
+                      className="h-4 w-4 rounded accent-[var(--primary)] cursor-pointer"
+                    />
+                    <span className="font-medium">{COPY_VI.community.anonymousToggle}</span>
+                  </label>
+
+                  <div className="flex items-center gap-2.5 justify-end">
                     <button
                       type="button"
-                      onClick={() => void handleToggleSave(post.id)}
-                      className={cn(
-                        "inline-flex items-center gap-1 text-xs font-medium transition-colors",
-                        isSaved ? "text-primary" : "text-ink-muted hover:text-ink"
-                      )}
+                      onClick={() => setIsPosting(false)}
+                      className="min-h-[44px] px-4 py-2 rounded-full border border-border text-xs font-semibold text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
                     >
-                      <Bookmark className="w-3.5 h-3.5" />
-                      <span>{isSaved ? COPY_VI.community.savedBtn : COPY_VI.community.saveBtn}</span>
+                      {COPY_VI.community.cancelBtn}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="min-h-[44px] px-5 py-2 rounded-full gradient-btn-primary text-xs font-semibold inline-flex items-center gap-2 disabled:opacity-60"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{isSubmitting ? COPY_VI.community.submitting : COPY_VI.community.publishBtn}</span>
                     </button>
                   </div>
                 </div>
-              </Card>
-            );
-          })}
-
-          {hasMore && (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                disabled={isLoadingMore}
-                onClick={() => void loadPosts(offset, true)}
-                className="px-5 py-2.5 rounded-xl bg-surface border border-border text-xs font-semibold text-ink hover:bg-surface-muted transition-colors disabled:opacity-50"
-              >
-                {COPY_VI.community.loadMoreBtn}
-              </button>
-            </div>
+              </form>
+            </Card>
           )}
+
+          {/* Reddit-Style Sort, Tabs & Search Bar */}
+          <Card className="p-3.5 space-y-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              {/* Feed / Sort Pills */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("feed");
+                    setSortBy("new");
+                  }}
+                  className={cn(
+                    "min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 motion-reduce:transition-none",
+                    activeTab === "feed" && sortBy === "new"
+                      ? "bg-[var(--sage-soft)] text-primary border border-primary/30"
+                      : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  )}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>{COPY_VI.community.sortNew}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("feed");
+                    setSortBy("popular");
+                  }}
+                  className={cn(
+                    "min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 motion-reduce:transition-none",
+                    activeTab === "feed" && sortBy === "popular"
+                      ? "bg-[var(--sage-soft)] text-primary border border-primary/30"
+                      : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  )}
+                >
+                  <Flame className="w-3.5 h-3.5" />
+                  <span>{COPY_VI.community.sortPopular}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("saved")}
+                  className={cn(
+                    "min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 motion-reduce:transition-none",
+                    activeTab === "saved"
+                      ? "bg-[var(--sage-soft)] text-primary border border-primary/30"
+                      : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                  )}
+                >
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>{COPY_VI.community.tabSaved}</span>
+                </button>
+              </div>
+
+              {/* Search Input */}
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={COPY_VI.community.searchPlaceholder}
+                  className="w-full bg-[var(--surface-secondary)] border border-border rounded-full pl-10 pr-4 py-2 text-xs text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Horizontal Topic Flair Filter Strip */}
+            {activeTab === "feed" && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-border/70">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTopic("")}
+                  className={cn(
+                    "px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-colors",
+                    selectedTopic === ""
+                      ? "bg-primary text-[var(--primary-foreground)]"
+                      : "bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
+                  )}
+                >
+                  {COPY_VI.community.topicAll}
+                </button>
+                {COMMUNITY_TOPIC_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setSelectedTopic(selectedTopic === opt.code ? "" : opt.code)}
+                    className={cn(
+                      "px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap transition-colors",
+                      selectedTopic === opt.code
+                        ? "bg-primary text-[var(--primary-foreground)] font-semibold"
+                        : "bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
+                    )}
+                  >
+                    #{opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          {/* Feed List with Smooth Tab Transition */}
+          <div key={feedKey} className="space-y-4 tab-panel-enter">
+            {isLoading ? (
+              <div className="space-y-4">
+                {[1, 2, 3].map((n) => (
+                  <Card key={n} className="p-6 animate-pulse space-y-3">
+                    <div className="h-4 w-40 rounded-full bg-surface-muted" />
+                    <div className="h-5 w-3/4 rounded-lg bg-surface-muted" />
+                    <div className="h-16 w-full rounded-xl bg-surface-muted" />
+                  </Card>
+                ))}
+              </div>
+            ) : filteredPosts.length === 0 ? (
+              <EmptyState
+                title={
+                  activeTab === "saved"
+                    ? COPY_VI.community.savedEmptyTitle
+                    : COPY_VI.community.emptyTitle
+                }
+                description={
+                  activeTab === "saved"
+                    ? COPY_VI.community.savedEmptyDesc
+                    : COPY_VI.community.emptyDesc
+                }
+              />
+            ) : (
+              filteredPosts.map((post) => {
+                const isWarning = Boolean(post.content_warning) && !revealedIds[post.id];
+                const counts = reactionCountsByPost[post.id];
+                const authorLabel = post.is_anonymous
+                  ? post.anonymous_label || COPY_VI.community.anonymousAuthor
+                  : post.author_name || COPY_VI.community.anonymousAuthor;
+                const imgSrc = post.image_url ? buildCommunityImageUrl(post.image_url) : null;
+                const intentObj = REPLY_INTENT_OPTIONS.find((r) => r.code === post.reply_intent);
+                const isSaved = Boolean(savedIds[post.id]);
+
+                return (
+                  <article
+                    key={post.id}
+                    className="astra-card overflow-hidden flex flex-col sm:flex-row"
+                  >
+                    {/* Reddit-Style Left Empathy Vote Rail (Desktop) */}
+                    <div className="hidden sm:flex flex-col items-center justify-start gap-1.5 w-14 py-5 bg-[var(--surface-secondary)]/70 border-r border-border/70 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleReaction(post.id, "empathy")}
+                        aria-label={COPY_VI.community.voteUpAria}
+                        className="w-9 h-9 rounded-xl flex items-center justify-center text-ink-muted hover:text-primary hover:bg-[var(--sage-soft)] transition-all duration-150"
+                      >
+                        <ArrowUp className="w-5 h-5" />
+                      </button>
+                      <span className="text-xs font-extrabold text-ink">
+                        {post.likes_count || 0}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleReaction(post.id, "encourage")}
+                        aria-label={COPY_VI.community.voteEncourageAria}
+                        className="w-8 h-8 rounded-xl flex items-center justify-center text-ink-muted hover:text-amber-500 hover:bg-amber-500/10 transition-all duration-150"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Main Post Content */}
+                    <div className="flex-1 p-5 sm:p-6 space-y-3.5 min-w-0">
+                      {/* Post Meta Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
+                          <div className="w-7 h-7 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center text-xs font-bold shrink-0">
+                            {authorLabel.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-xs font-bold text-ink truncate">
+                            {authorLabel}
+                          </span>
+                          <span className="text-[11px] text-ink-muted">•</span>
+                          <span className="text-[11px] text-ink-muted">
+                            {post.created_at ? formatDateVi(post.created_at) : ""}
+                          </span>
+                          {post.topic_code && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedTopic(post.topic_code as CommunityTopicCode)}
+                              className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--sage-soft)] text-primary hover:opacity-85 transition-opacity"
+                            >
+                              #{getTopicLabel(post.topic_code)}
+                            </button>
+                          )}
+                          {intentObj && (
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--soft-blue)] text-[var(--soft-blue-text)]">
+                              {intentObj.label}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Title */}
+                      <Link
+                        href={`/community/${post.id}`}
+                        className="block group"
+                      >
+                        <h3 className="text-lg font-bold text-ink group-hover:text-primary transition-colors leading-snug">
+                          {post.title}
+                        </h3>
+                      </Link>
+
+                      {/* Content Warning Gate OR Body */}
+                      {isWarning ? (
+                        <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-start gap-2.5 text-xs text-ink-muted">
+                            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                            <span>{COPY_VI.community.contentWarningNotice}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedIds((prev) => ({ ...prev, [post.id]: true }))
+                            }
+                            className="px-3.5 py-1.5 rounded-full bg-surface border border-border text-xs font-semibold text-ink hover:border-primary shrink-0"
+                          >
+                            {COPY_VI.community.revealWarningBtn}
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-sm text-ink/90 leading-relaxed whitespace-pre-line">
+                            {post.content}
+                          </p>
+                          {imgSrc && (
+                            <Link
+                              href={`/community/${post.id}`}
+                              className="block overflow-hidden rounded-2xl border border-border bg-[var(--surface-secondary)]"
+                            >
+                              <img
+                                src={imgSrc}
+                                alt={post.title}
+                                className="w-full max-h-96 object-cover hover:scale-[1.01] transition-transform duration-300 motion-reduce:transition-none"
+                              />
+                            </Link>
+                          )}
+                        </>
+                      )}
+
+                      {/* Reddit-Style Bottom Action Strip */}
+                      <div className="pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {REACTION_OPTIONS.map((opt) => {
+                            const cnt = counts ? counts[opt.kind] : undefined;
+                            return (
+                              <button
+                                key={opt.kind}
+                                type="button"
+                                onClick={() => handleToggleReaction(post.id, opt.kind)}
+                                className="min-h-[36px] px-3 py-1 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--sage-soft)] text-ink-muted hover:text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+                              >
+                                {renderReactionIcon(opt.kind)}
+                                <span>{opt.label}</span>
+                                {typeof cnt === "number" && cnt > 0 && (
+                                  <span className="font-bold text-primary">{cnt}</span>
+                                )}
+                              </button>
+                            );
+                          })}
+
+                          <Link
+                            href={`/community/${post.id}`}
+                            className="min-h-[36px] px-3 py-1 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--soft-blue)] text-ink-muted hover:text-[var(--soft-blue-text)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>
+                              {post.comments_count || 0} {COPY_VI.community.commentsCountSuffix}
+                            </span>
+                          </Link>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleSave(post.id)}
+                            aria-label={COPY_VI.community.savePostAria}
+                            className={cn(
+                              "min-h-[36px] px-2.5 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1 transition-colors",
+                              isSaved
+                                ? "bg-[var(--sage-soft)] text-primary"
+                                : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                            )}
+                          >
+                            <Bookmark className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">
+                              {isSaved ? COPY_VI.community.savedBtn : COPY_VI.community.saveBtn}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleHidePost(post.id)}
+                            aria-label={COPY_VI.community.hidePostAria}
+                            title={COPY_VI.community.hidePostAria}
+                            className="min-h-[36px] px-2 py-1 rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink transition-colors inline-flex items-center"
+                          >
+                            <EyeOff className="w-3.5 h-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReportingPostId(post.id);
+                              setReportReason("");
+                              setReportSuccess(false);
+                            }}
+                            aria-label={COPY_VI.community.reportPostAria}
+                            title={COPY_VI.community.reportShort}
+                            className="min-h-[36px] px-2 py-1 rounded-full text-ink-muted hover:bg-rose-500/10 hover:text-rose-600 transition-colors inline-flex items-center"
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+
+            {hasMore && !isLoading && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  disabled={isLoadingMore}
+                  onClick={() => void loadPosts(offset, true)}
+                  className="min-h-[44px] px-6 py-2.5 rounded-full border border-border bg-[var(--card)] text-xs font-semibold text-ink hover:border-primary hover:text-primary transition-colors disabled:opacity-60"
+                >
+                  {isLoadingMore ? COPY_VI.community.loadingMore : COPY_VI.community.loadMoreBtn}
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      )}
+
+        {/* RIGHT REDDIT-STYLE COMMUNITY SIDEBAR */}
+        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+          {/* Community About Banner Card */}
+          <Card className="p-0 overflow-hidden">
+            <div className="h-14 bg-gradient-to-r from-[var(--primary)] to-[var(--blue-accent)]" />
+            <div className="p-5 -mt-6 space-y-3.5">
+              <div className="flex items-end gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-[var(--card)] border-2 border-[var(--card)] shadow-md flex items-center justify-center text-primary">
+                  <Users className="w-6 h-6" />
+                </div>
+                <div className="pb-0.5">
+                  <h2 className="text-base font-extrabold text-ink">c/MindTrace</h2>
+                  <p className="text-xs text-ink-muted">{COPY_VI.community.sidebarSubtitle}</p>
+                </div>
+              </div>
+              <p className="text-xs text-ink-muted leading-relaxed">
+                {COPY_VI.community.s10}
+              </p>
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormError(null);
+                    setIsPosting(true);
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="w-full min-h-[42px] rounded-full gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>{COPY_VI.community.sidebarCreateBtn}</span>
+                </button>
+                <Link
+                  href="/messages"
+                  className="w-full min-h-[42px] rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary text-xs font-semibold text-ink flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <MessageSquare className="w-4 h-4 text-primary" />
+                  <span>{COPY_VI.community.sidebarMessagesBtn}</span>
+                </Link>
+              </div>
+            </div>
+          </Card>
+
+          {/* Trending Topics Card */}
+          <Card className="p-5 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+              <Hash className="w-3.5 h-3.5 text-primary" />
+              <span>{COPY_VI.community.sidebarTopicsHeading}</span>
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {COMMUNITY_TOPIC_OPTIONS.map((opt) => {
+                const active = selectedTopic === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab("feed");
+                      setSelectedTopic(active ? "" : opt.code);
+                    }}
+                    className={cn(
+                      "px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors",
+                      active
+                        ? "bg-primary text-[var(--primary-foreground)] border-primary"
+                        : "bg-[var(--surface-secondary)] text-ink border-border hover:border-primary/50"
+                    )}
+                  >
+                    #{opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          {/* Community Norms */}
+          <Card className="p-5 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-primary" />
+              <span>{COPY_VI.community.sidebarNormsHeading}</span>
+            </h3>
+            <ol className="space-y-2 text-xs text-ink-muted leading-relaxed">
+              <li className="flex gap-2">
+                <span className="font-bold text-primary">1.</span>
+                <span>{COPY_VI.community.sidebarNorm1}</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="font-bold text-primary">2.</span>
+                <span>{COPY_VI.community.sidebarNorm2}</span>
+              </li>
+              <li className="flex gap-2">
+                <span className="font-bold text-primary">3.</span>
+                <span>{COPY_VI.community.sidebarNorm3}</span>
+              </li>
+            </ol>
+          </Card>
+        </aside>
+      </div>
 
       {/* Report Modal */}
       {reportingPostId && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <Card className="w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <Card className="w-full max-w-md p-6 space-y-4 tab-panel-enter">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                <Flag className="w-4 h-4 text-rose-500" />
+                <span>{COPY_VI.community.reportTitle}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setReportingPostId(null)}
+                className="p-1.5 rounded-full hover:bg-surface-muted text-ink-muted"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
             {reportSuccess ? (
-              <div className="text-center space-y-2 py-4">
-                <CheckCircle2 className="w-10 h-10 text-primary mx-auto" />
-                <h3 className="text-sm font-bold text-ink">{COPY_VI.community.s28}</h3>
-                <p className="text-xs text-ink-muted">{COPY_VI.community.s29}</p>
+              <div className="p-4 rounded-2xl bg-[var(--sage-soft)] text-primary text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{COPY_VI.community.reportSubmitted}</span>
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-ink">{COPY_VI.community.s30}</h3>
-                  <button
-                    type="button"
-                    onClick={() => setReportingPostId(null)}
-                    className="text-ink-muted hover:text-ink"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <p className="text-xs text-ink-muted">{COPY_VI.community.s31}</p>
                 <div className="space-y-2">
                   {[
-                    COPY_VI.community.s32,
-                    COPY_VI.community.s33,
-                    COPY_VI.community.s34,
-                    COPY_VI.community.s35,
+                    COPY_VI.community.reportReason1,
+                    COPY_VI.community.reportReason2,
+                    COPY_VI.community.reportReason3,
                   ].map((reason) => (
-                    <label
+                    <button
                       key={reason}
-                      className="flex items-center gap-2.5 p-2.5 rounded-xl border border-border bg-surface-muted text-xs text-ink cursor-pointer"
+                      type="button"
+                      onClick={() => setReportReason(reason)}
+                      className={cn(
+                        "w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-medium transition-colors",
+                        reportReason === reason
+                          ? "bg-[var(--sage-soft)] border-primary text-ink font-semibold"
+                          : "bg-[var(--surface-secondary)] border-border text-ink-muted hover:text-ink"
+                      )}
                     >
-                      <input
-                        type="radio"
-                        name="report_reason"
-                        checked={reportReason === reason}
-                        onChange={() => setReportReason(reason)}
-                      />
-                      <span>{reason}</span>
-                    </label>
+                      {reason}
+                    </button>
                   ))}
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
                     onClick={() => setReportingPostId(null)}
-                    className="px-4 py-2 rounded-xl border border-border text-xs font-medium text-ink-muted hover:text-ink"
+                    className="min-h-[40px] px-4 py-2 rounded-full border border-border text-xs font-semibold text-ink-muted"
                   >
-                    {COPY_VI.community.s36}
+                    {COPY_VI.community.reportCancel}
                   </button>
                   <button
                     type="button"
                     disabled={!reportReason}
-                    onClick={() => void submitReport()}
-                    className="px-4 py-2 rounded-xl gradient-btn-primary text-xs font-semibold disabled:opacity-50"
+                    onClick={submitReport}
+                    className="min-h-[40px] px-4 py-2 rounded-full bg-rose-600 text-white text-xs font-semibold disabled:opacity-50"
                   >
-                    {COPY_VI.community.s37}
+                    {COPY_VI.community.reportSubmit}
                   </button>
                 </div>
               </>

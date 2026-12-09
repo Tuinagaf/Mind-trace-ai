@@ -1,10 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { MessageSquare, Search, UserPlus, Check, X, Send, Users } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  MessageSquare,
+  Search,
+  UserPlus,
+  Check,
+  X,
+  Send,
+  Users,
+  ShieldCheck,
+  Sparkles,
+  UserMinus,
+  RefreshCw,
+  Bell,
+  Lock,
+} from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
-import { Card } from "@/components/ui/Card";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { cn, formatDateVi } from "@/lib/utils";
 
 interface SocialUser {
   id: string;
@@ -37,17 +52,32 @@ interface DmItem {
   created_at: string | null;
 }
 
+const ICEBREAKERS = [
+  "Chào bạn, hôm nay của bạn thế nào?",
+  "Rất vui được kết nối và đồng hành cùng bạn!",
+  "Hôm nay bạn có điều gì muốn chia sẻ không?",
+];
+
 export default function SocialMessagesPage() {
+  const [leftTab, setLeftTab] = useState<"chats" | "requests" | "discover">("chats");
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [incoming, setIncoming] = useState<FriendReqItem[]>([]);
+  const [outgoing, setOutgoing] = useState<FriendReqItem[]>([]);
+  const [filterChatQ, setFilterChatQ] = useState("");
   const [searchQ, setSearchQ] = useState("");
   const [searchResults, setSearchResults] = useState<SocialUser[]>([]);
+  const [searchingUsers, setSearchingUsers] = useState(false);
+
   const [selectedFriend, setSelectedFriend] = useState<FriendItem | null>(null);
   const [messages, setMessages] = useState<DmItem[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [confirmUnfriend, setConfirmUnfriend] = useState(false);
+
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   const loadSocial = useCallback(async () => {
     try {
@@ -57,10 +87,16 @@ export default function SocialMessagesPage() {
           "/api/v1/social/friends/requests"
         ),
       ]);
-      setFriends(Array.isArray(frList) ? frList : []);
+      const safeFriends = Array.isArray(frList) ? frList : [];
+      setFriends(safeFriends);
       setIncoming(Array.isArray(reqs?.incoming) ? reqs.incoming : []);
+      setOutgoing(Array.isArray(reqs?.outgoing) ? reqs.outgoing : []);
+      setSelectedFriend((prev) => {
+        if (!prev) return safeFriends[0] ?? null;
+        return safeFriends.find((f) => f.user_id === prev.user_id) ?? safeFriends[0] ?? null;
+      });
     } catch {
-      // Ignore initial errors
+      // Ignore initial load error gracefully
     }
   }, []);
 
@@ -69,6 +105,7 @@ export default function SocialMessagesPage() {
   }, [loadSocial]);
 
   const loadMessages = useCallback(async (friendId: string) => {
+    setLoadingMsgs(true);
     try {
       const rows = await apiClient.get<DmItem[]>(
         `/api/v1/social/messages/${encodeURIComponent(friendId)}`
@@ -76,25 +113,47 @@ export default function SocialMessagesPage() {
       setMessages(Array.isArray(rows) ? rows : []);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể tải tin nhắn.");
+    } finally {
+      setLoadingMsgs(false);
     }
   }, []);
 
   useEffect(() => {
+    setConfirmUnfriend(false);
     if (selectedFriend) {
       void loadMessages(selectedFriend.user_id);
+    } else {
+      setMessages([]);
     }
   }, [selectedFriend, loadMessages]);
 
-  const handleSearch = async (e: React.FormEvent) => {
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length]);
+
+  const filteredFriends = useMemo(() => {
+    const q = filterChatQ.trim().toLowerCase();
+    if (!q) return friends;
+    return friends.filter(
+      (f) =>
+        f.display_name.toLowerCase().includes(q) ||
+        (f.last_message || "").toLowerCase().includes(q)
+    );
+  }, [friends, filterChatQ]);
+
+  const handleSearchUsers = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSearchingUsers(true);
     try {
       const rows = await apiClient.get<SocialUser[]>(
-        `/api/v1/social/users/search?q=${encodeURIComponent(searchQ)}`
+        `/api/v1/social/users/search?q=${encodeURIComponent(searchQ.trim())}`
       );
       setSearchResults(Array.isArray(rows) ? rows : []);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể tìm người dùng.");
+    } finally {
+      setSearchingUsers(false);
     }
   };
 
@@ -107,6 +166,7 @@ export default function SocialMessagesPage() {
       setSearchResults((prev) =>
         prev.map((u) => (u.id === uid ? { ...u, relation: "sent" } : u))
       );
+      void loadSocial();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể gửi lời mời kết bạn.");
     }
@@ -117,24 +177,42 @@ export default function SocialMessagesPage() {
     try {
       await apiClient.patch(`/api/v1/social/friends/requests/${reqId}`, { action });
       await loadSocial();
-      setNotice(action === "accept" ? "Đã chấp nhận lời mời kết bạn." : "Đã từ chối lời mời.");
+      setNotice(action === "accept" ? "Đã chấp nhận lời mời kết bạn!" : "Đã từ chối lời mời.");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể xử lý lời mời.");
     }
   };
 
-  const handleSendDm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFriend || !draft.trim() || sending) return;
+  const handleUnfriend = async (friendId: string) => {
+    setError(null);
+    try {
+      await apiClient.delete(`/api/v1/social/friends/${encodeURIComponent(friendId)}`);
+      setConfirmUnfriend(false);
+      setNotice("Đã hủy kết bạn.");
+      await loadSocial();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không thể hủy kết bạn.");
+    }
+  };
+
+  const sendMessageContent = async (text: string) => {
+    if (!selectedFriend || !text.trim() || sending) return;
     setSending(true);
     setError(null);
     try {
       const msg = await apiClient.post<DmItem>(
         `/api/v1/social/messages/${encodeURIComponent(selectedFriend.user_id)}`,
-        { content: draft.trim() }
+        { content: text.trim() }
       );
       setMessages((prev) => [...prev, msg]);
       setDraft("");
+      setFriends((prev) =>
+        prev.map((f) =>
+          f.user_id === selectedFriend.user_id
+            ? { ...f, last_message: msg.content, last_message_at: msg.created_at }
+            : f
+        )
+      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể gửi tin nhắn.");
     } finally {
@@ -142,179 +220,533 @@ export default function SocialMessagesPage() {
     }
   };
 
+  const handleSendDm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendMessageContent(draft);
+  };
+
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      <header className="border-b border-border pb-4 space-y-1">
-        <h1 className="text-2xl font-extrabold text-ink flex items-center gap-2">
-          <MessageSquare className="w-6 h-6 text-primary" />
-          <span>Tin nhắn & Bạn bè cộng đồng</span>
-        </h1>
-        <p className="text-xs text-ink-muted">
-          Tìm kiếm, kết bạn và trò chuyện 1-1 mã hóa Fernet cùng những người đồng hành tích cực.
-        </p>
+    <div className="max-w-7xl mx-auto space-y-5 pb-10">
+      {/* Compact Social Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--soft-blue)] text-[var(--soft-blue-text)] text-xs font-bold mb-1.5">
+            <Lock className="w-3 h-3" />
+            <span>KẾT NỐI BẠN BÈ • MÃ HÓA RIÊNG TƯ</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+            Tin nhắn &amp; Bạn bè
+          </h1>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void loadSocial()}
+          className="min-h-[42px] px-4 py-2 rounded-full border border-border bg-[var(--card)] hover:border-primary text-xs font-semibold text-ink inline-flex items-center gap-2 self-start sm:self-auto transition-colors"
+        >
+          <RefreshCw className="w-3.5 h-3.5 text-primary" />
+          <span>Làm mới</span>
+        </button>
       </header>
 
       {error && <Alert variant="warning">{error}</Alert>}
       {notice && <Alert variant="info">{notice}</Alert>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Search + Requests + Friends */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card className="p-4 space-y-3">
-            <form onSubmit={handleSearch} className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                  placeholder="Tìm bạn theo tên..."
-                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl pl-9 pr-3 text-xs text-ink"
-                />
-              </div>
+      {/* Unified 3-Pane Social Messenger Shell */}
+      <div className="rounded-[24px] border border-border bg-[var(--card)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px]">
+        {/* LEFT PANE: Conversations / Requests / Discover */}
+        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-border flex flex-col bg-[var(--sidebar)]/70">
+          {/* Segmented Tabs */}
+          <div className="p-3.5 border-b border-border space-y-3">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--surface-secondary)] border border-border">
               <button
-                type="submit"
-                className="min-h-[40px] px-3 rounded-xl bg-primary text-white text-xs font-semibold"
+                type="button"
+                onClick={() => setLeftTab("chats")}
+                className={cn(
+                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150",
+                  leftTab === "chats"
+                    ? "bg-[var(--card)] text-primary shadow-sm"
+                    : "text-ink-muted hover:text-ink"
+                )}
               >
-                Tìm
+                Chat ({friends.length})
               </button>
-            </form>
+              <button
+                type="button"
+                onClick={() => setLeftTab("requests")}
+                className={cn(
+                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150 relative inline-flex items-center justify-center gap-1",
+                  leftTab === "requests"
+                    ? "bg-[var(--card)] text-primary shadow-sm"
+                    : "text-ink-muted hover:text-ink"
+                )}
+              >
+                <span>Lời mời</span>
+                {incoming.length > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                    {incoming.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeftTab("discover")}
+                className={cn(
+                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150",
+                  leftTab === "discover"
+                    ? "bg-[var(--card)] text-primary shadow-sm"
+                    : "text-ink-muted hover:text-ink"
+                )}
+              >
+                Tìm bạn
+              </button>
+            </div>
+          </div>
 
-            {searchResults.length > 0 && (
-              <ul className="space-y-2 pt-2 border-t border-border">
-                {searchResults.map((u) => (
-                  <li key={u.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-ink truncate">{u.display_name}</span>
-                    {u.relation === "none" ? (
-                      <button
-                        type="button"
-                        onClick={() => handleSendRequest(u.id)}
-                        className="px-2.5 py-1 rounded-lg bg-primary/15 text-primary font-semibold inline-flex items-center gap-1"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" /> Kết bạn
-                      </button>
-                    ) : (
-                      <span className="text-[11px] text-ink-muted">{u.relation}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+          {/* Left Pane Tab Body */}
+          <div key={leftTab} className="flex-1 overflow-y-auto p-3 space-y-2.5 tab-panel-enter">
+            {leftTab === "chats" && (
+              <>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={filterChatQ}
+                    onChange={(e) => setFilterChatQ(e.target.value)}
+                    placeholder="Lọc cuộc trò chuyện..."
+                    className="w-full rounded-full bg-[var(--card)] border border-border pl-9 pr-3 py-2 text-xs text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary"
+                  />
+                </div>
+
+                {filteredFriends.length === 0 ? (
+                  <div className="py-10 px-4 text-center space-y-3">
+                    <div className="w-12 h-12 mx-auto rounded-2xl bg-[var(--sage-soft)] text-primary flex items-center justify-center">
+                      <Users className="w-6 h-6" />
+                    </div>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      Chưa có cuộc trò chuyện nào. Hãy tìm kiếm thành viên để kết nối nhé!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setLeftTab("discover")}
+                      className="px-4 py-2 rounded-full bg-primary text-[var(--primary-foreground)] text-xs font-semibold"
+                    >
+                      Tìm bạn ngay
+                    </button>
+                  </div>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {filteredFriends.map((f) => {
+                      const active = selectedFriend?.user_id === f.user_id;
+                      return (
+                        <li key={f.user_id}>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedFriend(f)}
+                            className={cn(
+                              "w-full text-left p-3 rounded-2xl border transition-all duration-150 flex items-center gap-3",
+                              active
+                                ? "bg-[var(--sage-soft)] border-primary/35 shadow-sm"
+                                : "bg-transparent border-transparent hover:bg-[var(--surface-secondary)]"
+                            )}
+                          >
+                            <div className="relative shrink-0">
+                              <div className="w-11 h-11 rounded-full overflow-hidden bg-[var(--card)] border border-primary/35 flex items-center justify-center font-bold text-sm text-primary">
+                                {f.avatar_url ? (
+                                  <img
+                                    src={f.avatar_url}
+                                    alt={f.display_name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : (
+                                  f.display_name.charAt(0).toUpperCase()
+                                )}
+                              </div>
+                              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--card)]" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-sm font-bold text-ink truncate">
+                                  {f.display_name}
+                                </p>
+                              </div>
+                              <p className="text-xs text-ink-muted truncate mt-0.5">
+                                {f.last_message || "Bắt đầu cuộc trò chuyện mới..."}
+                              </p>
+                            </div>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </>
             )}
-          </Card>
 
-          {incoming.length > 0 && (
-            <Card className="p-4 space-y-2.5">
-              <h2 className="text-xs font-bold text-ink">Lời mời kết bạn ({incoming.length})</h2>
-              {incoming.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-2 p-2 rounded-xl bg-surface-muted">
-                  <span className="text-xs font-semibold text-ink truncate">{r.display_name}</span>
-                  <div className="flex gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleRespond(r.id, "accept")}
-                      className="p-1.5 rounded-lg bg-primary text-white"
-                      aria-label="Chấp nhận"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRespond(r.id, "decline")}
-                      className="p-1.5 rounded-lg bg-surface border border-border text-ink-muted"
-                      aria-label="Từ chối"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+            {leftTab === "requests" && (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5 text-primary" />
+                    <span>Lời mời đến ({incoming.length})</span>
+                  </p>
+                  {incoming.length === 0 ? (
+                    <p className="p-4 rounded-2xl bg-[var(--card)] border border-border text-xs text-ink-muted text-center">
+                      Chưa có lời mời kết bạn nào đang chờ.
+                    </p>
+                  ) : (
+                    incoming.map((r) => (
+                      <div
+                        key={r.id}
+                        className="p-3 rounded-2xl bg-[var(--card)] border border-border space-y-2.5"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                            {r.display_name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-ink truncate">{r.display_name}</p>
+                            <p className="text-[11px] text-ink-muted">Muốn kết bạn với bạn</p>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleRespond(r.id, "accept")}
+                            className="min-h-[38px] rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center justify-center gap-1"
+                          >
+                            <Check className="w-3.5 h-3.5" /> Chấp nhận
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRespond(r.id, "decline")}
+                            className="min-h-[38px] rounded-xl bg-[var(--surface-secondary)] border border-border text-xs font-semibold text-ink-muted hover:text-ink inline-flex items-center justify-center gap-1"
+                          >
+                            <X className="w-3.5 h-3.5" /> Từ chối
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {outgoing.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-border">
+                    <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                      Đã gửi ({outgoing.length})
+                    </p>
+                    {outgoing.map((o) => (
+                      <div
+                        key={o.id}
+                        className="p-2.5 rounded-xl bg-[var(--card)] border border-border flex items-center justify-between text-xs"
+                      >
+                        <span className="font-semibold text-ink truncate">{o.display_name}</span>
+                        <span className="text-[11px] text-ink-muted">Đang chờ</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {leftTab === "discover" && (
+              <div className="space-y-3">
+                <form onSubmit={handleSearchUsers} className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQ}
+                      onChange={(e) => setSearchQ(e.target.value)}
+                      placeholder="Nhập tên thành viên..."
+                      className="w-full min-h-[40px] rounded-full bg-[var(--card)] border border-border pl-9 pr-3 text-xs text-ink focus:outline-none focus:border-primary"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={searchingUsers}
+                    className="min-h-[40px] px-4 rounded-full bg-primary text-[var(--primary-foreground)] text-xs font-semibold shrink-0"
+                  >
+                    Tìm
+                  </button>
+                </form>
+
+                {searchResults.length === 0 ? (
+                  <p className="p-4 rounded-2xl bg-[var(--card)] border border-border text-xs text-ink-muted text-center">
+                    Gõ tên hoặc để trống rồi bấm <strong>Tìm</strong> để xem gợi ý thành viên.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {searchResults.map((u) => (
+                      <li
+                        key={u.id}
+                        className="p-3 rounded-2xl bg-[var(--card)] border border-border flex items-center justify-between gap-2.5"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-[var(--sage-soft)] text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                            {u.display_name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-ink truncate">{u.display_name}</p>
+                            <p className="text-[10.5px] text-ink-muted uppercase">{u.role}</p>
+                          </div>
+                        </div>
+                        {u.relation === "none" ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSendRequest(u.id)}
+                            className="px-3 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary hover:bg-primary hover:text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1 transition-colors shrink-0"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" /> Kết bạn
+                          </button>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--surface-secondary)] text-[11px] font-semibold text-ink-muted shrink-0">
+                            {u.relation === "friends"
+                              ? "Bạn bè"
+                              : u.relation === "sent"
+                                ? "Đã gửi"
+                                : "Chờ duyệt"}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* CENTER PANE: Active Social Chat Window */}
+        <section className="lg:col-span-8 xl:col-span-6 flex flex-col min-h-[540px] bg-[var(--card)]">
+          {selectedFriend ? (
+            <>
+              {/* Chat Header */}
+              <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 bg-[var(--card)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative shrink-0">
+                    <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--sage-soft)] border border-primary/35 flex items-center justify-center font-bold text-sm text-primary">
+                      {selectedFriend.avatar_url ? (
+                        <img
+                          src={selectedFriend.avatar_url}
+                          alt={selectedFriend.display_name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        selectedFriend.display_name.charAt(0).toUpperCase()
+                      )}
+                    </div>
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[var(--card)]" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-bold text-ink truncate">
+                      {selectedFriend.display_name}
+                    </h2>
+                    <p className="text-[11px] text-primary flex items-center gap-1 font-medium">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Tin nhắn riêng tư đã mã hóa</span>
+                    </p>
                   </div>
                 </div>
-              ))}
-            </Card>
-          )}
-
-          <Card className="p-4 space-y-2.5">
-            <h2 className="text-xs font-bold text-ink flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-primary" />
-              <span>Bạn bè ({friends.length})</span>
-            </h2>
-            {friends.length === 0 ? (
-              <p className="text-xs text-ink-muted">Chưa có bạn bè. Hãy tìm kiếm ở trên để kết nối.</p>
-            ) : (
-              <ul className="space-y-1.5">
-                {friends.map((f) => {
-                  const active = selectedFriend?.user_id === f.user_id;
-                  return (
-                    <li key={f.user_id}>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedFriend(f)}
-                        className={`w-full text-left p-3 rounded-xl border transition-colors ${
-                          active
-                            ? "bg-primary/10 border-primary text-ink"
-                            : "bg-surface-muted border-border text-ink-muted hover:text-ink"
-                        }`}
-                      >
-                        <p className="text-xs font-bold text-ink truncate">{f.display_name}</p>
-                        {f.last_message && (
-                          <p className="text-[11px] text-ink-muted truncate mt-0.5">{f.last_message}</p>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-        </div>
-
-        {/* Right: Chat Box */}
-        <Card className="lg:col-span-8 p-5 flex flex-col min-h-[460px]">
-          {!selectedFriend ? (
-            <div className="flex-1 flex items-center justify-center text-xs text-ink-muted">
-              Chọn một người bạn bên trái để bắt đầu trò chuyện mã hóa 1-1.
-            </div>
-          ) : (
-            <>
-              <div className="border-b border-border pb-3 mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-bold text-ink">{selectedFriend.display_name}</h2>
-                <span className="text-[11px] text-primary font-semibold">Mã hóa Fernet</span>
               </div>
 
-              <div className="flex-1 space-y-2.5 overflow-y-auto max-h-[340px] pr-1">
-                {messages.map((m) => (
-                  <div key={m.id} className={`flex ${m.is_mine ? "justify-end" : "justify-start"}`}>
-                    <div
-                      className={`max-w-[78%] px-3.5 py-2.5 rounded-2xl text-xs ${
-                        m.is_mine
-                          ? "bg-primary text-white rounded-br-sm"
-                          : "bg-surface-muted text-ink border border-border rounded-bl-sm"
-                      }`}
-                    >
-                      {m.content}
+              {/* Message Feed */}
+              <div
+                key={selectedFriend.user_id}
+                className="flex-1 overflow-y-auto p-5 space-y-3 bg-[var(--bg)]/45 tab-panel-enter"
+              >
+                {loadingMsgs ? (
+                  <div className="space-y-3 animate-pulse">
+                    <div className="h-10 w-2/3 rounded-2xl bg-surface-muted" />
+                    <div className="h-10 w-1/2 rounded-2xl bg-surface-muted ml-auto" />
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-center py-10 space-y-4">
+                    <div className="w-14 h-14 rounded-3xl bg-[var(--sage-soft)] text-primary flex items-center justify-center">
+                      <Sparkles className="w-7 h-7" />
+                    </div>
+                    <div className="space-y-1 max-w-sm">
+                      <p className="text-sm font-bold text-ink">
+                        Gửi lời chào đến {selectedFriend.display_name}
+                      </p>
+                      <p className="text-xs text-ink-muted">
+                        Chọn nhanh một câu mở lời bên dưới hoặc tự gõ tin nhắn của bạn:
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap justify-center gap-2 max-w-md">
+                      {ICEBREAKERS.map((line) => (
+                        <button
+                          key={line}
+                          type="button"
+                          onClick={() => void sendMessageContent(line)}
+                          className="px-3.5 py-2 rounded-full bg-[var(--card)] border border-border hover:border-primary hover:text-primary text-xs font-medium text-ink transition-colors shadow-sm"
+                        >
+                          {line}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                ))}
+                ) : (
+                  messages.map((m) => (
+                    <div
+                      key={m.id}
+                      className={cn(
+                        "flex flex-col max-w-[82%] soft-fade-in",
+                        m.is_mine ? "ml-auto items-end" : "mr-auto items-start"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "px-4 py-2.5 text-sm leading-relaxed shadow-sm whitespace-pre-wrap break-words",
+                          m.is_mine
+                            ? "bg-primary text-[var(--primary-foreground)] rounded-2xl rounded-br-md"
+                            : "bg-[var(--card)] border border-border text-ink rounded-2xl rounded-bl-md"
+                        )}
+                      >
+                        {m.content}
+                      </div>
+                      {m.created_at && (
+                        <span className="text-[10px] text-ink-muted mt-1 px-1">
+                          {formatDateVi(m.created_at)}
+                        </span>
+                      )}
+                    </div>
+                  ))
+                )}
+                <div ref={bottomRef} />
               </div>
 
-              <form onSubmit={handleSendDm} className="mt-4 pt-3 border-t border-border flex gap-2">
+              {/* Pill Composer */}
+              <form
+                onSubmit={handleSendDm}
+                className="p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-2.5"
+              >
                 <input
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Nhập tin nhắn..."
-                  className="flex-1 min-h-[42px] bg-surface-muted border border-border rounded-xl px-3.5 text-xs text-ink"
+                  placeholder={`Nhắn tin cho ${selectedFriend.display_name}...`}
+                  className="flex-1 min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={sending || !draft.trim()}
-                  className="min-h-[42px] px-4 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50"
+                  aria-label="Gửi tin nhắn"
+                  className="w-11 h-11 rounded-full gradient-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Gửi</span>
+                  <Send className="w-4 h-4" />
                 </button>
               </form>
             </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4">
+              <div className="w-16 h-16 rounded-3xl bg-[var(--sage-soft)] text-primary flex items-center justify-center">
+                <MessageSquare className="w-8 h-8" />
+              </div>
+              <div className="space-y-1.5 max-w-sm">
+                <h2 className="text-base font-bold text-ink">
+                  Chọn một cuộc trò chuyện để bắt đầu
+                </h2>
+                <p className="text-xs text-ink-muted leading-relaxed">
+                  Kết nối bạn bè từ cộng đồng để lắng nghe, chia sẻ và động viên nhau trong không gian riêng tư được mã hóa.
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setLeftTab("discover")}
+                  className="min-h-[42px] px-5 py-2 rounded-full gradient-btn-primary text-xs font-semibold"
+                >
+                  Tìm bạn mới
+                </button>
+                <Link
+                  href="/community"
+                  className="min-h-[42px] px-5 py-2 rounded-full border border-border bg-[var(--surface-secondary)] text-xs font-semibold text-ink hover:border-primary inline-flex items-center"
+                >
+                  Ghé Cộng đồng chia sẻ
+                </Link>
+              </div>
+            </div>
           )}
-        </Card>
+        </section>
+
+        {/* RIGHT PANE: Friend Profile & Safety Info (XL desktop) */}
+        <aside className="hidden xl:flex xl:col-span-3 border-l border-border flex-col p-5 bg-[var(--sidebar)]/50 space-y-5">
+          {selectedFriend ? (
+            <>
+              <div className="text-center space-y-2.5 pt-2">
+                <div className="w-16 h-16 mx-auto rounded-full overflow-hidden bg-[var(--sage-soft)] border-2 border-primary/40 flex items-center justify-center font-extrabold text-xl text-primary">
+                  {selectedFriend.avatar_url ? (
+                    <img
+                      src={selectedFriend.avatar_url}
+                      alt={selectedFriend.display_name}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    selectedFriend.display_name.charAt(0).toUpperCase()
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-ink">{selectedFriend.display_name}</h3>
+                  <span className="inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                    Bạn bè đồng hành
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--card)] border border-border space-y-2 text-xs text-ink-muted leading-relaxed">
+                <p className="font-bold text-ink flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <span>Quyền riêng tư</span>
+                </p>
+                <p>
+                  Toàn bộ tin nhắn giữa hai bạn được mã hóa Fernet trên máy chủ và chỉ hai bạn mới có thể đọc.
+                </p>
+              </div>
+
+              <div className="mt-auto pt-4 border-t border-border">
+                {!confirmUnfriend ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmUnfriend(true)}
+                    className="w-full min-h-[40px] rounded-xl border border-border hover:border-rose-400 hover:text-rose-600 text-xs font-semibold text-ink-muted inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <UserMinus className="w-3.5 h-3.5" />
+                    <span>Hủy kết bạn</span>
+                  </button>
+                ) : (
+                  <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 space-y-2 text-xs">
+                    <p className="font-semibold text-rose-700 dark:text-rose-300">
+                      Xác nhận hủy kết bạn?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleUnfriend(selectedFriend.user_id)}
+                        className="flex-1 py-1.5 rounded-lg bg-rose-600 text-white font-semibold"
+                      >
+                        Đồng ý
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmUnfriend(false)}
+                        className="flex-1 py-1.5 rounded-lg bg-[var(--card)] border border-border text-ink font-semibold"
+                      >
+                        Giữ lại
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="my-auto text-center space-y-2 text-xs text-ink-muted">
+              <ShieldCheck className="w-8 h-8 mx-auto text-primary/70" />
+              <p className="font-semibold text-ink">Không gian trò chuyện an toàn</p>
+              <p>Chọn một người bạn để xem thông tin chi tiết và tùy chọn kết nối.</p>
+            </div>
+          )}
+        </aside>
       </div>
     </div>
   );

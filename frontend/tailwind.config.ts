@@ -72,8 +72,8 @@ const config: Config = {
         "slate-info": PALETTE["slate-info"],
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
-        heading: ["var(--font-heading)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
+        sans: ['"Be Vietnam Pro"', "var(--font-sans)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
+        heading: ['"Be Vietnam Pro"', "var(--font-heading)", "Quicksand", "system-ui", "-apple-system", "sans-serif"],
       },
       boxShadow: {
         glow: "0 0 25px -5px rgba(100, 87, 232, 0.25)",

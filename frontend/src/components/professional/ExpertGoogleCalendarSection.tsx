@@ -301,7 +301,7 @@ export function ExpertGoogleCalendarSection({
 
       {/* AGENDA VIEW */}
       {viewMode === "agenda" ? (
-        <div className="space-y-2.5">
+        <div key="agenda" className="space-y-2.5 tab-panel-enter">
           {appointments.length === 0 ? (
             <p className="text-xs text-ink-muted text-center py-8">
               Chưa có lịch hẹn nào trong danh sách.
