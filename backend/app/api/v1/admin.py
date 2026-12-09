@@ -345,6 +345,15 @@ def review_expert_verification(
             created_at=now,
         )
     )
+    create_notification_from_template(
+        db,
+        user_id=pro.user_id,
+        template_key=(
+            "expert_application_approved"
+            if payload.decision == "approved"
+            else "expert_application_rejected"
+        ),
+    )
     db.commit()
     db.refresh(ver)
     return ok(
@@ -1085,6 +1094,15 @@ def decide_expert_appeal(
             created_at=now,
         )
     )
+    create_notification_from_template(
+        db,
+        user_id=pro.user_id,
+        template_key=(
+            "expert_appeal_overturned"
+            if payload.decision == "overturned"
+            else "expert_appeal_upheld"
+        ),
+    )
     db.commit()
     db.refresh(ver)
     return ok(
@@ -1397,6 +1415,71 @@ def admin_list_vip_orders(
             }
             for o in rows
         ]
+    )
+
+
+class AdminVipOrderReviewRequest(BaseModel):
+    decision: Literal["paid", "cancelled"]
+
+
+@router.post("/vip/orders/{order_id}/review")
+def admin_review_vip_order(
+    order_id: str,
+    payload: AdminVipOrderReviewRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Duyệt kích hoạt hoặc hủy đơn hàng VIP đang ở trạng thái pending (chỉ ops_admin, có Audit Log)."""
+    from app.api.v1.vip import VIP_PLANS, compute_extended_vip_expiry
+    from app.models.social_vip import VipOrder
+
+    order = db.query(VipOrder).filter(VipOrder.id == order_id).first()
+    if not order:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy đơn hàng VIP.",
+        )
+    if order.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Đơn hàng VIP đã được xử lý trước đó.",
+        )
+
+    now = utc_now()
+    if payload.decision == "paid":
+        plan = VIP_PLANS.get(order.plan_code, VIP_PLANS["monthly"])
+        order.status = "paid"
+        order.expires_at = compute_extended_vip_expiry(db, order.user_id, plan["duration_days"])
+        notif_key = "vip_order_activated"
+    else:
+        order.status = "cancelled"
+        notif_key = "vip_order_cancelled"
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="vip_order_review",
+            target_user_id=order.user_id,
+            role="ops_admin",
+            detail=validate_audit_detail(
+                {"source": "service", "role": "ops_admin", "decision": payload.decision}
+            ),
+            created_at=now,
+        )
+    )
+    create_notification_from_template(db, user_id=order.user_id, template_key=notif_key)
+    db.commit()
+    db.refresh(order)
+    return ok(
+        {
+            "id": order.id,
+            "status": order.status,
+            "plan_code": order.plan_code,
+            "expires_at": order.expires_at.isoformat() if order.expires_at else None,
+        }
     )
 
 

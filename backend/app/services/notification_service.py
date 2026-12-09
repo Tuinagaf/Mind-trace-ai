@@ -91,6 +91,46 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Buổi tư vấn đã hoàn tất. Bạn có thể xem lại bản tóm tắt trong mục Lịch hẹn.",
         "info",
     ),
+    "appointment_cancelled": (
+        "Lịch hẹn đã bị hủy",
+        "Một lịch hẹn tư vấn của bạn vừa được hủy và khung giờ liên quan đã được giải phóng.",
+        "warning",
+    ),
+    "expert_application_approved": (
+        "Hồ sơ chuyên gia đã được duyệt",
+        "Chúc mừng! Hồ sơ chuyên gia của bạn đã được phê duyệt. Bạn có thể chuyển sang không gian Chuyên gia để quản lý lịch hẹn.",
+        "info",
+    ),
+    "expert_application_rejected": (
+        "Cập nhật hồ sơ chuyên gia",
+        "Hồ sơ đăng ký chuyên gia của bạn chưa được phê duyệt. Bạn có thể xem lý do phản hồi và cập nhật nộp lại.",
+        "warning",
+    ),
+    "expert_appeal_submitted": (
+        "Đơn kháng nghị chuyên gia mới",
+        "Có đơn kháng nghị tạm ngưng chuyên gia mới đang chờ quản trị viên xem xét.",
+        "warning",
+    ),
+    "expert_appeal_overturned": (
+        "Kết quả kháng nghị hồ sơ",
+        "Đơn kháng nghị của bạn đã được chấp nhận và hồ sơ chuyên gia đã được khôi phục.",
+        "info",
+    ),
+    "expert_appeal_upheld": (
+        "Kết quả kháng nghị hồ sơ",
+        "Đơn kháng nghị của bạn đã được xem xét và quyết định tạm ngưng vẫn được giữ nguyên.",
+        "warning",
+    ),
+    "vip_order_activated": (
+        "Kích hoạt gói thành viên",
+        "Đơn hàng gói thành viên Đồng Hành của bạn đã được kích hoạt thành công.",
+        "info",
+    ),
+    "vip_order_cancelled": (
+        "Hủy đơn hàng thành viên",
+        "Đơn hàng gói thành viên đang chờ xử lý của bạn đã được hủy.",
+        "info",
+    ),
 }
 
 

@@ -614,6 +614,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, None),
         ("POST", "/api/v1/consultation-chat/rooms/{room_id}/messages"): (True, {"content": "Xin chào chuyên gia"}),
         ("GET", "/api/v1/realtime/chat/stream"): (True, None),
+        ("POST", "/api/v1/vip/orders/{order_id}/cancel"): (True, None),
+        ("POST", "/api/v1/admin/vip/orders/{order_id}/review"): (True, {"decision": "cancelled"}),
         ("GET", "/api/v1/admin/knowledge"): (True, None),
         (
             "POST",
@@ -681,6 +683,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{friend_user_id}", "friend-test-id")
             .replace("{note_id}", "note-test-id")
             .replace("{conversation_id}", "conv-test-id")
+            .replace("{order_id}", "order-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -758,6 +761,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/appointments",
             "/api/v1/admin/screening/summary",
             "/api/v1/admin/vip/orders",
+            "/api/v1/admin/vip/orders/{order_id}/review",
             "/api/v1/admin/ai/conversations",
             "/api/v1/admin/ai/conversations/{conversation_id}/emergency-access",
             "/api/v1/admin/conversations",
@@ -811,6 +815,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/social/friends/requests/{request_id}",
             "/api/v1/social/friends/{friend_user_id}",
             "/api/v1/vip/simulate-payment",
+            "/api/v1/vip/orders/{order_id}/cancel",
         }:
             assert res.status_code in (200, 201, 404, 409), f"{method} {url} expected 200/201/404/409, got {res.status_code}: {res.text}"
             body = res.json()

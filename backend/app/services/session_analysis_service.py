@@ -27,6 +27,10 @@ POSITIVE_KEYWORDS: Tuple[str, ...] = (
     "khỏe",
     "ổn hơn",
     "suôn sẻ",
+    "an tâm",
+    "tự tin",
+    "thư giãn",
+    "phấn chấn",
 )
 
 NEGATIVE_KEYWORDS: Tuple[str, ...] = (
@@ -44,6 +48,11 @@ NEGATIVE_KEYWORDS: Tuple[str, ...] = (
     "khủng hoảng",
     "lo lắng",
     "kiệt sức",
+    "hồi hộp",
+    "bất an",
+    "quá tải",
+    "trống rỗng",
+    "bế tắc",
 )
 
 TOPIC_KEYWORDS: Dict[str, Tuple[str, ...]] = {

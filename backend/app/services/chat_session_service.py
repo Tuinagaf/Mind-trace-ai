@@ -8,8 +8,11 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
+from app.core.redaction import redact, scan
 from app.models.base import generate_uuid, utc_now
 from app.models.companion import ChatSession, Conversation, Message, SessionInsight, UserMemory
+from app.models.user import IdentityVault
+from app.repositories.ai_audit_repository import AIAuditRepository
 from app.services import ai_provider
 from app.services.context_builder import build_context
 from app.services.crisis_service import CrisisService
@@ -72,9 +75,18 @@ def create_session(db: Session, user_id: str, mode: str) -> ChatSession:
         )
         .all()
     )
+    auto_closed_with_messages: list[str] = []
     for old in open_existing:
         old.status = "closed"
         old.closed_at = now
+        has_msg = (
+            db.query(Message.id)
+            .filter(Message.session_id == old.id, Message.sender_type == "user")
+            .first()
+            is not None
+        )
+        if has_msg:
+            auto_closed_with_messages.append(old.id)
     db.flush()
 
     sid = generate_uuid()
@@ -96,6 +108,11 @@ def create_session(db: Session, user_id: str, mode: str) -> ChatSession:
     db.add(conv)
     db.commit()
     db.refresh(session)
+    for closed_sid in auto_closed_with_messages:
+        try:
+            enqueue_session_analysis(closed_sid)
+        except Exception:
+            logger.warning("auto_close_session_analysis_failed session_id=%s", closed_sid)
     return session
 
 
@@ -136,12 +153,39 @@ def send_session_message(
     if session.mode == "counsel":
         is_crisis, _ = CrisisService.detect_crisis_signal(content)
         ctx = build_context(db=db, user_id=user_id, session_id=session.id)
+        vault = db.query(IdentityVault).filter(IdentityVault.user_id == user_id).first()
+        known_names: list[str] = []
+        if vault and vault.full_name_encrypted:
+            try:
+                plain_name = decrypt_field(vault.full_name_encrypted)
+                if plain_name and plain_name.strip():
+                    known_names = [plain_name.strip()]
+            except Exception:
+                known_names = []
+        detected_types = list(scan(content, known_names=known_names))
+        redacted_content = redact(content, known_names=known_names)
+        redacted_context = redact(ctx["text"], known_names=known_names)
         provider = ai_provider.get_ai_provider()
-        reply_text = provider.generate(
+        provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
+        raw_reply = provider.generate(
             system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-            context=ctx["text"],
-            user_message=content,
+            context=redacted_context,
+            user_message=redacted_content,
         )
+        reply_text = redact(raw_reply, known_names=known_names)
+        try:
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="chat",
+                provider="none" if is_crisis else provider_name,
+                status="crisis_local" if is_crisis else "ok",
+                detected_types=detected_types or None,
+                sent_fields=["message"],
+            )
+        except Exception:
+            logger.warning("counsel_audit_record_failed session_id=%s", session.id)
     else:
         gateway_res = PrivacyGateway.process_chat(
             db=db,

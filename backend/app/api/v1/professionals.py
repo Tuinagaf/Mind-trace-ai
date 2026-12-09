@@ -25,6 +25,7 @@ from app.models.professional import (
 from app.models.user import User
 from app.schemas.schemas import AppointmentCreate, AppointmentOut
 from app.services.expert_slot_service import ExpertSlotService, _serialize_appointment_for_pro
+from app.services.notification_service import notify_users_with_roles
 
 router = APIRouter(prefix="/professionals", tags=["Professional Directory & Consultation"])
 
@@ -998,6 +999,11 @@ def register_professional(
         submitted_at=now,
     )
     db.add(ver)
+    notify_users_with_roles(
+        db,
+        roles=("expert_reviewer", "ops_admin"),
+        template_key="expert_application_submitted",
+    )
     db.commit()
     db.refresh(pro)
 
@@ -1178,6 +1184,7 @@ def submit_my_suspension_appeal(
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
         .first()
     )
     now = datetime.now(timezone.utc)
@@ -1207,6 +1214,11 @@ def submit_my_suspension_appeal(
 
     ver.appeal_text = text_clean
     ver.appeal_status = "open"
+    notify_users_with_roles(
+        db,
+        roles=("ops_admin",),
+        template_key="expert_appeal_submitted",
+    )
     db.commit()
     db.refresh(ver)
     return ok(

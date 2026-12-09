@@ -96,22 +96,76 @@ export default function HistoryPage() {
       setIsLoading(true);
       setErrorMsg(null);
       try {
-        const data = await apiClient.get<any[]>("/questionnaires/user/results");
-        if (Array.isArray(data) && data.length > 0 && isMounted) {
-          const apiItems: HistoryEntry[] = data.map((d: any) => ({
-            id: d.id,
-            type: "screening",
-            questionnaireCode: d.questionnaire_code,
-            title: `${COPY_VI.history.screeningPrefix} ${d.questionnaire_code}`,
-            score: `${d.score} / ${d.max_score}`,
-            result: d.severity_label_vi || d.severity_level,
-            color: d.score >= 15 ? "text-accent" : d.score >= 10 ? "text-accent" : "text-primary",
-            date: d.created_at,
-            desc: d.interpretation_vi || COPY_VI.history.s10,
-            isMock: false,
-            isCrisis: d.is_crisis_signal,
-          }));
-          setHistoryList([...apiItems, ...defaultHistory]);
+        const [screeningRes, aiRes] = await Promise.allSettled([
+          apiClient.get<any[]>("/questionnaires/user/results"),
+          apiClient.get<any[]>("/ai/user/results?limit=50"),
+        ]);
+
+        const combined: HistoryEntry[] = [];
+        let syncedAny = false;
+
+        if (screeningRes.status === "fulfilled" && Array.isArray(screeningRes.value)) {
+          syncedAny = true;
+          for (const d of screeningRes.value) {
+            combined.push({
+              id: d.id,
+              type: "screening",
+              questionnaireCode: d.questionnaire_code,
+              title: `${COPY_VI.history.screeningPrefix} ${d.questionnaire_code}`,
+              score: `${d.score} / ${d.max_score}`,
+              result: d.severity_label_vi || d.severity_level,
+              color: d.score >= 10 ? "text-accent" : "text-primary",
+              date: d.created_at,
+              desc: d.interpretation_vi || COPY_VI.history.s10,
+              isMock: false,
+              isCrisis: Boolean(d.is_crisis_signal),
+            });
+          }
+        } else if (screeningRes.status === "rejected" && screeningRes.reason instanceof ApiError && isMounted) {
+          if (screeningRes.reason.is_crisis_signal) {
+            setCrisisMessage(screeningRes.reason.message);
+            setCrisisOpen(true);
+          } else {
+            setErrorMsg(screeningRes.reason.message);
+          }
+        }
+
+        if (aiRes.status === "fulfilled" && Array.isArray(aiRes.value)) {
+          syncedAny = true;
+          for (const r of aiRes.value) {
+            const topEmos = Array.isArray(r.emotions)
+              ? r.emotions
+                  .slice(0, 2)
+                  .map((e: any) => `${e.name} ${Math.round((Number(e.confidence) || 0) * 100)}%`)
+                  .join(", ")
+              : "";
+            const sentiment = String(r.sentiment || "neutral").toLowerCase();
+            const resultLabel =
+              sentiment === "positive"
+                ? COPY_VI.history.aiPositiveResult
+                : sentiment === "neutral"
+                  ? COPY_VI.history.aiNeutralResult
+                  : sentiment === "mixed"
+                    ? COPY_VI.history.aiMixedResult
+                    : COPY_VI.history.aiNegativeResult;
+            combined.push({
+              id: r.id,
+              type: "ai",
+              title: COPY_VI.history.aiLiveTitle,
+              score: topEmos || resultLabel,
+              result: resultLabel,
+              color: sentiment === "positive" || sentiment === "neutral" ? "text-primary" : "text-accent",
+              date: r.created_at || new Date().toISOString(),
+              desc: r.summary || r.supportive_response || COPY_VI.history.s10,
+              isMock: Boolean(r.is_mock),
+              isCrisis: Array.isArray(r.stress_signals) && r.stress_signals.includes("crisis_signal"),
+            });
+          }
+        }
+
+        if (syncedAny && isMounted) {
+          combined.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          setHistoryList(combined);
           setIsUsingApi(true);
           setIsLoading(false);
           return;
@@ -125,7 +179,6 @@ export default function HistoryPage() {
             setErrorMsg(err.message);
           }
         }
-        // Fallback to default demonstration history
       }
 
       if (isMounted) {
