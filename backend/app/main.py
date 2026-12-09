@@ -24,7 +24,9 @@ from app.api.v1.numerology import router as numerology_router
 from app.api.v1.professionals import router as professionals_router
 from app.api.v1.appointments import appointments_router, experts_router
 from app.api.v1.questionnaires import router as questionnaires_router
+from app.api.v1.social_messenger import router as social_messenger_router
 from app.api.v1.tarot import router as tarot_router
+from app.api.v1.vip import router as vip_router
 from app.api.v1.wellness import router as wellness_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -81,6 +83,8 @@ app.include_router(experts_router, prefix=settings.API_V1_STR)
 app.include_router(appointments_router, prefix=settings.API_V1_STR)
 app.include_router(consultation_chat_router, prefix=settings.API_V1_STR)
 app.include_router(tarot_router, prefix=settings.API_V1_STR)
+app.include_router(social_messenger_router, prefix=settings.API_V1_STR)
+app.include_router(vip_router, prefix=settings.API_V1_STR)
 app.include_router(numerology_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)
 app.include_router(knowledge_router, prefix=settings.API_V1_STR)

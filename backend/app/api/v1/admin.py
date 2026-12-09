@@ -1191,3 +1191,391 @@ def list_admin_appeals(
             for v in rows
         ]
     )
+
+
+class AdminBroadcastRequest(BaseModel):
+    title: str
+    message: str
+    target_role: Literal["ALL", "USER", "PROFESSIONAL"] = "ALL"
+
+
+class AdminUserStatusPatchRequest(BaseModel):
+    is_active: bool
+
+
+class AdminEmergencyAccessRequest(BaseModel):
+    reason: str
+
+
+@router.post("/notifications/broadcast", status_code=status.HTTP_201_CREATED)
+def admin_broadcast_notification(
+    payload: AdminBroadcastRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B2 — Phát thông báo hệ thống hàng loạt theo nhóm vai trò (chỉ ops_admin, ghi audit log)."""
+    from app.models.system import Notification
+
+    title = (payload.title or "").strip()
+    msg = (payload.message or "").strip()
+    if len(title) < 2 or len(title) > 160 or len(msg) < 2 or len(msg) > 1000:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tiêu đề (2–160 ký tự) và nội dung thông báo (2–1000 ký tự) không hợp lệ.",
+        )
+
+    q = db.query(User.id).filter(User.is_active.is_(True))
+    if payload.target_role == "USER":
+        q = q.filter(func.upper(User.role) == "USER")
+    elif payload.target_role == "PROFESSIONAL":
+        q = q.filter(func.upper(User.role) == "PROFESSIONAL")
+    user_ids = [row[0] for row in q.all()]
+
+    for uid in user_ids:
+        db.add(
+            Notification(
+                user_id=uid,
+                title=title,
+                message=msg,
+                notification_type="broadcast",
+            )
+        )
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="broadcast_notification",
+            target_user_id=None,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "admin_api", "decision": payload.target_role}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    return ok({"sent_count": len(user_ids), "target_role": payload.target_role})
+
+
+@router.patch("/users/{user_id}/status")
+def admin_toggle_user_status(
+    user_id: str,
+    payload: AdminUserStatusPatchRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B3 — Khóa hoặc mở khóa tài khoản (chặn tự khóa chính mình, thu hồi toàn bộ phiên khi khóa)."""
+    from app.models.user import RefreshToken
+
+    if user_id == admin_user.id and not payload.is_active:
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự khóa tài khoản quản trị của chính bạn.",
+        )
+    target = db.query(User).filter(User.id == user_id).first()
+    if not target:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tài khoản.")
+
+    target.is_active = bool(payload.is_active)
+    if not target.is_active:
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == target.id,
+            RefreshToken.revoked_at.is_(None),
+        ).update({"revoked_at": utc_now()}, synchronize_session=False)
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="user_status_update",
+            target_user_id=target.id,
+            role="ops_admin",
+            detail=validate_audit_detail(
+                {"source": "admin_api", "decision": "activate" if target.is_active else "lock"}
+            ),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    return ok({"user_id": target.id, "is_active": bool(target.is_active)})
+
+
+@router.get("/appointments")
+def admin_list_appointments(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """B3 — Tổng quan lịch hẹn tham vấn ẩn danh (chỉ ops_admin, không lộ PII/ghi chú)."""
+    from app.models.professional import Appointment
+
+    rows = (
+        db.query(Appointment)
+        .order_by(Appointment.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    pro_ids = {a.professional_id for a in rows}
+    pros_by_id = {}
+    if pro_ids:
+        for p in db.query(Professional).filter(Professional.id.in_(pro_ids)).all():
+            pros_by_id[p.id] = p.title
+    return ok(
+        [
+            {
+                "id": a.id,
+                "professional_title": pros_by_id.get(a.professional_id, "Chuyên gia"),
+                "scheduled_at": a.scheduled_at.isoformat() if a.scheduled_at else None,
+                "scheduled_time": a.scheduled_time,
+                "format": a.format,
+                "status": a.status,
+                "agreed_share": bool(a.agreed_share),
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+            for a in rows
+        ]
+    )
+
+
+@router.get("/screening/summary")
+def admin_screening_summary(
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """B3 — Tổng hợp ẩn danh kết quả sàng lọc theo thang đo và mức độ (chỉ ops_admin)."""
+    from app.models.models import ScreeningResult
+
+    rows = db.query(ScreeningResult).all()
+    by_scale: dict[str, int] = {}
+    by_severity: dict[str, int] = {}
+    crisis_count = 0
+    for r in rows:
+        code = r.questionnaire_code or "OTHER"
+        sev = r.severity_level or "unknown"
+        by_scale[code] = by_scale.get(code, 0) + 1
+        by_severity[sev] = by_severity.get(sev, 0) + 1
+        if r.is_crisis_signal:
+            crisis_count += 1
+    return ok(
+        {
+            "total_submissions": len(rows),
+            "crisis_signals": crisis_count,
+            "by_scale": by_scale,
+            "by_severity": by_severity,
+        }
+    )
+
+
+@router.get("/vip/orders")
+def admin_list_vip_orders(
+    limit: int = Query(50, ge=1, le=100),
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """B6 — Quản trị đơn hàng VIP demo (chỉ ops_admin)."""
+    from app.models.social_vip import VipOrder
+
+    rows = (
+        db.query(VipOrder)
+        .order_by(VipOrder.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return ok(
+        [
+            {
+                "id": o.id,
+                "user_id": o.user_id,
+                "plan_code": o.plan_code,
+                "amount_vnd": o.amount_vnd,
+                "status": o.status,
+                "payment_ref": o.payment_ref,
+                "expires_at": o.expires_at.isoformat() if o.expires_at else None,
+                "created_at": o.created_at.isoformat() if o.created_at else None,
+            }
+            for o in rows
+        ]
+    )
+
+
+@router.get("/ai/conversations")
+def admin_list_ai_conversations(
+    limit: int = Query(50, ge=1, le=100),
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """B7 — Danh sách metadata hội thoại AI (không giải mã nội dung cho tới khi có emergency-access)."""
+    from app.models.companion import Conversation, Message
+
+    convs = (
+        db.query(Conversation)
+        .order_by(Conversation.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    out = []
+    for c in convs:
+        msg_count = db.query(Message).filter(Message.conversation_id == c.id).count()
+        out.append(
+            {
+                "id": c.id,
+                "user_id": c.user_id,
+                "title": c.title,
+                "message_count": msg_count,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+            }
+        )
+    return ok(out)
+
+
+@router.post("/ai/conversations/{conversation_id}/emergency-access")
+def admin_emergency_access_ai_conversation(
+    conversation_id: str,
+    payload: AdminEmergencyAccessRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B7 — Truy cập khẩn cấp có kiểm toán bắt buộc vào hội thoại AI (chỉ ops_admin, bắt buộc lý do ≥ 10 ký tự)."""
+    from app.core.encryption import decrypt_field
+    from app.models.companion import Conversation, Message
+
+    reason = (payload.reason or "").strip()
+    if len(reason) < 10:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Vui lòng nhập lý do truy cập khẩn cấp tối thiểu 10 ký tự để lưu Nhật ký Audit.",
+        )
+    conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+    if not conv:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy hội thoại AI.")
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="emergency_access_ai",
+            target_user_id=conv.user_id,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "emergency_access", "decision": "ai_conversation"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+
+    msgs = (
+        db.query(Message)
+        .filter(Message.conversation_id == conv.id)
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    return ok(
+        {
+            "conversation_id": conv.id,
+            "audited": True,
+            "messages": [
+                {
+                    "id": m.id,
+                    "role": m.role,
+                    "content": decrypt_field(m.content) if m.content else "",
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                }
+                for m in msgs
+            ],
+        }
+    )
+
+
+@router.get("/conversations")
+def admin_list_consultation_conversations(
+    limit: int = Query(50, ge=1, le=100),
+    _admin: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """B7 — Danh sách metadata hội thoại tư vấn 1-1 (không trả nội dung tin nhắn)."""
+    from app.models.professional import Appointment, ExpertAppointmentMessage
+
+    apts = (
+        db.query(Appointment)
+        .order_by(Appointment.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    out = []
+    for a in apts:
+        cnt = (
+            db.query(ExpertAppointmentMessage)
+            .filter(ExpertAppointmentMessage.appointment_id == a.id)
+            .count()
+        )
+        out.append(
+            {
+                "id": a.id,
+                "status": a.status,
+                "format": a.format,
+                "message_count": cnt,
+                "scheduled_time": a.scheduled_time,
+                "created_at": a.created_at.isoformat() if a.created_at else None,
+            }
+        )
+    return ok(out)
+
+
+@router.post("/conversations/{conversation_id}/emergency-access")
+def admin_emergency_access_consultation(
+    conversation_id: str,
+    payload: AdminEmergencyAccessRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B7 — Truy cập khẩn cấp có kiểm toán bắt buộc vào hội thoại tư vấn 1-1 (chỉ ops_admin, lý do ≥ 10 ký tự)."""
+    from app.core.encryption import decrypt_field
+    from app.models.professional import Appointment, ExpertAppointmentMessage
+
+    reason = (payload.reason or "").strip()
+    if len(reason) < 10:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Vui lòng nhập lý do truy cập khẩn cấp tối thiểu 10 ký tự để lưu Nhật ký Audit.",
+        )
+    apt = db.query(Appointment).filter(Appointment.id == conversation_id).first()
+    if not apt:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy hội thoại tư vấn.")
+
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="emergency_access_consultation",
+            target_user_id=apt.user_id,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "emergency_access", "decision": "consultation"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+
+    msgs = (
+        db.query(ExpertAppointmentMessage)
+        .filter(ExpertAppointmentMessage.appointment_id == apt.id)
+        .order_by(ExpertAppointmentMessage.created_at.asc())
+        .all()
+    )
+    return ok(
+        {
+            "conversation_id": apt.id,
+            "audited": True,
+            "messages": [
+                {
+                    "id": m.id,
+                    "sender_role": m.sender_role,
+                    "content": decrypt_field(m.content) if m.content else "",
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                }
+                for m in msgs
+            ],
+        }
+    )

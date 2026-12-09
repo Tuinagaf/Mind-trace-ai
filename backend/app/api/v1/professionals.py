@@ -1216,3 +1216,196 @@ def submit_my_suspension_appeal(
             "appeal_deadline": ver.appeal_deadline.isoformat() if ver.appeal_deadline else None,
         }
     )
+
+
+class ProfessionalProfileUpdateRequest(BaseModel):
+    title: Optional[str] = Field(None, min_length=2, max_length=150)
+    bio: Optional[str] = Field(None, max_length=2000)
+    hourly_rate: Optional[str] = Field(None, max_length=64)
+    specializations: Optional[List[str]] = None
+    experience_years: Optional[int] = Field(None, ge=0, le=60)
+
+
+class ExpertDaysOffUpdateRequest(BaseModel):
+    days_off: List[str] = Field(default_factory=list, max_length=60)
+    reason: Optional[str] = Field(None, max_length=200)
+
+
+class ExpertClientNoteCreateRequest(BaseModel):
+    content: str = Field(..., min_length=1, max_length=2000)
+    category: str = Field("general", max_length=32)
+
+
+@router.put("/me/profile")
+def update_my_professional_profile(
+    payload: ProfessionalProfileUpdateRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B4 — Chuyên gia cập nhật hồ sơ chuyên môn (tiêu đề, giới thiệu, phí, chuyên môn, năm kinh nghiệm)."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    if payload.title is not None:
+        pro.title = payload.title.strip()
+    if payload.bio is not None:
+        pro.bio = payload.bio.strip()
+    if payload.hourly_rate is not None:
+        pro.hourly_rate = payload.hourly_rate.strip()
+    if payload.specializations is not None:
+        clean_specs = [s.strip() for s in payload.specializations if s and s.strip()][:12]
+        pro.specializations_json = json.dumps(clean_specs, ensure_ascii=False)
+    if payload.experience_years is not None:
+        pro.experience_years = payload.experience_years
+    db.commit()
+    db.refresh(pro)
+    return ok(
+        {
+            "id": pro.id,
+            "title": pro.title,
+            "bio": pro.bio,
+            "hourly_rate": pro.hourly_rate,
+            "specializations": json.loads(pro.specializations_json or "[]"),
+            "experience_years": pro.experience_years,
+            "is_verified": bool(pro.is_verified),
+        }
+    )
+
+
+@router.get("/me/days-off")
+def list_my_days_off(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    from app.models.social_vip import ExpertDayOff
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    rows = (
+        db.query(ExpertDayOff)
+        .filter(ExpertDayOff.professional_id == pro.id)
+        .order_by(ExpertDayOff.day_off.asc())
+        .all()
+    )
+    return ok(
+        [
+            {"id": r.id, "day_off": r.day_off, "reason": r.reason}
+            for r in rows
+        ]
+    )
+
+
+@router.put("/me/days-off")
+def replace_my_days_off(
+    payload: ExpertDaysOffUpdateRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B4 — Lưu danh sách ngày nghỉ cố định của chuyên gia (định dạng YYYY-MM-DD)."""
+    import re
+    from app.models.social_vip import ExpertDayOff
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    clean_days = sorted({d.strip() for d in payload.days_off if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d.strip())})
+    db.query(ExpertDayOff).filter(ExpertDayOff.professional_id == pro.id).delete()
+    created = []
+    for d in clean_days:
+        row = ExpertDayOff(professional_id=pro.id, day_off=d, reason=(payload.reason or "").strip() or None)
+        db.add(row)
+        created.append(row)
+    db.commit()
+    return ok([{"id": r.id, "day_off": r.day_off, "reason": r.reason} for r in created])
+
+
+@router.get("/me/clients/{user_id}/notes")
+def list_my_client_notes(
+    user_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """B4 — Xem ghi chú độc lập đã mã hóa của chuyên gia cho từng khách hàng."""
+    from app.models.social_vip import ExpertClientNote
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    rows = (
+        db.query(ExpertClientNote)
+        .filter(
+            ExpertClientNote.professional_id == pro.id,
+            ExpertClientNote.client_user_id == user_id,
+        )
+        .order_by(ExpertClientNote.created_at.desc())
+        .all()
+    )
+    return ok(
+        [
+            {
+                "id": n.id,
+                "client_user_id": n.client_user_id,
+                "category": n.category,
+                "content": decrypt_field(n.content_encrypted) or "",
+                "created_at": n.created_at.isoformat() if n.created_at else None,
+            }
+            for n in rows
+        ]
+    )
+
+
+@router.post("/me/clients/{user_id}/notes", status_code=status.HTTP_201_CREATED)
+def create_my_client_note(
+    user_id: str,
+    payload: ExpertClientNoteCreateRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """B4 — Tạo ghi chú riêng tư mã hóa Fernet cho từng khách hàng."""
+    from app.core.encryption import encrypt_field
+    from app.models.social_vip import ExpertClientNote
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    has_apt = (
+        db.query(Appointment)
+        .filter(Appointment.professional_id == pro.id, Appointment.user_id == user_id)
+        .first()
+    )
+    if not has_apt:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy khách hàng thuộc danh sách lịch hẹn của bạn.")
+    note = ExpertClientNote(
+        professional_id=pro.id,
+        client_user_id=user_id,
+        category=(payload.category or "general").strip()[:32],
+        content_encrypted=encrypt_field(payload.content.strip()),
+    )
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return ok(
+        {
+            "id": note.id,
+            "client_user_id": note.client_user_id,
+            "category": note.category,
+            "content": payload.content.strip(),
+            "created_at": note.created_at.isoformat() if note.created_at else None,
+        }
+    )
+
+
+@router.delete("/me/clients/notes/{note_id}")
+def delete_my_client_note(
+    note_id: str,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    from app.models.social_vip import ExpertClientNote
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    note = (
+        db.query(ExpertClientNote)
+        .filter(ExpertClientNote.id == note_id, ExpertClientNote.professional_id == pro.id)
+        .first()
+    )
+    if not note:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy ghi chú.")
+    db.delete(note)
+    db.commit()
+    return ok({"deleted": True})
