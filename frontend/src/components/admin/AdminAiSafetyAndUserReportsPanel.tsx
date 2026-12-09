@@ -21,7 +21,7 @@ import {
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { apiRequest } from "@/lib/apiClient";
+import { apiClient, apiRequest } from "@/lib/apiClient";
 import { cn, formatDateVi } from "@/lib/utils";
 
 interface AiSafetyConfig {
@@ -73,11 +73,6 @@ interface InspectedChatMessage {
   created_at: string | null;
 }
 
-function buildApiAssetUrl(path: string): string {
-  const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-  return path.startsWith("http") ? path : `${base}${path}`;
-}
-
 export function AdminAiSafetyAndUserReportsPanel() {
   // AI Safety state
   const [aiConfig, setAiConfig] = useState<AiSafetyConfig | null>(null);
@@ -96,11 +91,36 @@ export function AdminAiSafetyAndUserReportsPanel() {
 
   // Evidence / Chat Inspection Modals
   const [previewEvidenceUrl, setPreviewEvidenceUrl] = useState<string | null>(null);
+  const [loadingEvidenceId, setLoadingEvidenceId] = useState<string | null>(null);
   const [inspectedChat, setInspectedChat] = useState<{
     report: AdminUserReportItem;
     messages: InspectedChatMessage[];
   } | null>(null);
   const [chatLoadingId, setChatLoadingId] = useState<string | null>(null);
+
+  const handleOpenEvidenceImage = async (rep: AdminUserReportItem) => {
+    if (!rep.evidence_image_url) return;
+    setLoadingEvidenceId(rep.id);
+    setReportError(null);
+    try {
+      const blobUrl = await apiClient.fetchBlobUrl(rep.evidence_image_url);
+      setPreviewEvidenceUrl((prev) => {
+        if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+        return blobUrl;
+      });
+    } catch {
+      setReportError("Không thể tải ảnh minh chứng báo cáo.");
+    } finally {
+      setLoadingEvidenceId(null);
+    }
+  };
+
+  const handleCloseEvidenceImage = () => {
+    setPreviewEvidenceUrl((prev) => {
+      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
 
   const loadAiSafety = useCallback(async () => {
     try {
@@ -473,11 +493,14 @@ export function AdminAiSafetyAndUserReportsPanel() {
                   {rep.has_evidence_image && rep.evidence_image_url && (
                     <button
                       type="button"
-                      onClick={() => setPreviewEvidenceUrl(buildApiAssetUrl(rep.evidence_image_url!))}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-[var(--card)] hover:border-primary text-xs font-semibold text-ink transition-colors"
+                      disabled={loadingEvidenceId === rep.id}
+                      onClick={() => void handleOpenEvidenceImage(rep)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-[var(--card)] hover:border-primary text-xs font-semibold text-ink transition-colors disabled:opacity-60"
                     >
                       <ImageIcon className="w-3.5 h-3.5 text-primary" />
-                      <span>Xem ảnh minh chứng</span>
+                      <span>
+                        {loadingEvidenceId === rep.id ? "Đang tải ảnh..." : "Xem ảnh minh chứng"}
+                      </span>
                     </button>
                   )}
 
@@ -559,12 +582,12 @@ export function AdminAiSafetyAndUserReportsPanel() {
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPreviewEvidenceUrl(null)}
+          onClick={handleCloseEvidenceImage}
         >
           <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
-              onClick={() => setPreviewEvidenceUrl(null)}
+              onClick={handleCloseEvidenceImage}
               className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"
               aria-label="Đóng ảnh minh chứng"
             >

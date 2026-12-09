@@ -518,6 +518,40 @@ export class ApiClient {
       handlers.onClose?.();
     }
   }
+
+  public async fetchBlobUrl(path: string, signal?: AbortSignal): Promise<string> {
+    const url = buildUrl(path);
+    const runFetch = async (accessToken?: string | null) => {
+      const headers = this.buildHeaders({
+        method: "GET",
+        accessToken: accessToken ?? undefined,
+      }) as Record<string, string>;
+      delete headers["Content-Type"];
+      return fetch(url, {
+        method: "GET",
+        headers,
+        credentials: "include",
+        signal,
+      });
+    };
+
+    let token = this.inMemoryAccessToken;
+    if (!token) {
+      token = await this.performRefresh();
+    }
+    let response = await runFetch(token);
+    if (response.status === 401) {
+      const refreshed = await this.performRefresh();
+      if (refreshed) {
+        response = await runFetch(refreshed);
+      }
+    }
+    if (!response.ok) {
+      throw new Error(`Không thể tải tệp phương tiện (${response.status})`);
+    }
+    const blob = await response.blob();
+    return URL.createObjectURL(blob);
+  }
 }
 
 export function createApiClient(): ApiClient {
