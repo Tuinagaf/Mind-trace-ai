@@ -219,21 +219,51 @@ export interface MyConsentsResponse {
   items?: ConsentSettingSummary[];
 }
 
+export interface DeepQuestionItem extends ScreeningQuestion {
+  dimension?: string;
+  dimension_label_vi?: string;
+  empathy_vi?: string;
+  is_ai_generated?: boolean;
+}
+
+export interface DeepDimensionMetric {
+  code: string;
+  label_vi: string;
+  score_pct: number;
+  wellbeing_pct: number;
+  level: "low" | "moderate" | "elevated" | string;
+  measured_rounds?: number;
+  insight_vi: string;
+}
+
 export interface DeepQuestionStartResponse {
   session_id: string;
   round: number;
   max_rounds: number;
+  can_finish_early?: boolean;
   disclaimer?: string;
-  question: ScreeningQuestion;
+  question: DeepQuestionItem;
 }
 
 export interface DeepQuestionResult {
   session_id: string;
+  title?: string;
   level_code: "low" | "moderate" | "elevated" | string;
   referral_recommended: boolean;
   message: string;
   disclaimer: string;
   rounds_completed: number;
+  created_at?: string | null;
+  overall_wellbeing_index?: number | null;
+  overall_stress_index?: number | null;
+  dominant_sentiment?: string | null;
+  dimensions?: DeepDimensionMetric[];
+  emotions?: Array<{ name: string; confidence: number }>;
+  topics?: string[];
+  stress_signals?: string[];
+  summary?: string;
+  supportive_response?: string;
+  is_mock?: boolean;
   suggested_professionals?: SuggestedProfessional[];
 }
 
@@ -242,13 +272,26 @@ export interface DeepQuestionAnswerResponse {
   session_id: string;
   round: number;
   max_rounds: number;
+  can_finish_early?: boolean;
   disclaimer?: string;
-  question?: ScreeningQuestion | null;
+  question?: DeepQuestionItem | null;
   result?: DeepQuestionResult;
+}
+
+export interface DeepQuestionAnswerPayload {
+  option_code?: string;
+  custom_text?: string;
+  finish_early?: boolean;
 }
 
 export function getMyConsents(): Promise<MyConsentsResponse> {
   return apiClient.get<MyConsentsResponse>("/me/consents");
+}
+
+export function updateMyConsent(key: string, granted: boolean): Promise<ConsentSettingSummary> {
+  return apiClient.put<ConsentSettingSummary>(`/me/consents/${encodeURIComponent(key)}`, {
+    granted,
+  });
 }
 
 export function startDeepQuestions(statement: string): Promise<DeepQuestionStartResponse> {
@@ -257,11 +300,15 @@ export function startDeepQuestions(statement: string): Promise<DeepQuestionStart
 
 export function answerDeepQuestion(
   sessionId: string,
-  optionCode: string
+  optionCodeOrPayload: string | DeepQuestionAnswerPayload
 ): Promise<DeepQuestionAnswerResponse> {
+  const body =
+    typeof optionCodeOrPayload === "string"
+      ? { option_code: optionCodeOrPayload }
+      : optionCodeOrPayload;
   return apiClient.post<DeepQuestionAnswerResponse>(
     `/chat/deep-questions/${encodeURIComponent(sessionId)}/answer`,
-    { option_code: optionCode }
+    body
   );
 }
 
@@ -269,4 +316,8 @@ export function getDeepQuestionsResult(sessionId: string): Promise<DeepQuestionR
   return apiClient.get<DeepQuestionResult>(
     `/chat/deep-questions/${encodeURIComponent(sessionId)}/result`
   );
+}
+
+export function listDeepQuestionsHistory(limit = 15): Promise<DeepQuestionResult[]> {
+  return apiClient.get<DeepQuestionResult[]>(`/chat/deep-questions/history?limit=${limit}`);
 }

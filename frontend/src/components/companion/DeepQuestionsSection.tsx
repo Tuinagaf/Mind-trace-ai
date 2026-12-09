@@ -7,8 +7,8 @@ import { ApiError } from "@/lib/apiClient";
 import { LoadingSkeleton } from "@/components/ui/EmptyState";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import {
+  DeepQuestionItem,
   DeepQuestionResult,
-  ScreeningQuestion,
   getMyConsents,
   startDeepQuestions,
   answerDeepQuestion,
@@ -25,7 +25,7 @@ export function DeepQuestionsSection() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [maxRounds, setMaxRounds] = useState(8);
-  const [question, setQuestion] = useState<ScreeningQuestion | null>(null);
+  const [question, setQuestion] = useState<DeepQuestionItem | null>(null);
   const [result, setResult] = useState<DeepQuestionResult | null>(null);
   const [starting, setStarting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -182,9 +182,15 @@ export function DeepQuestionsSection() {
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>
               {copy.roundPrefix} {round} / {maxRounds}
+              {question.dimension_label_vi ? ` • ${question.dimension_label_vi}` : ""}
             </span>
             {submitting && <span>{copy.submittingBtn}</span>}
           </div>
+          {question.empathy_vi && (
+            <p className="text-xs italic text-ink-muted bg-surface-muted rounded-xl px-3.5 py-2.5 border border-border leading-relaxed">
+              {question.empathy_vi}
+            </p>
+          )}
           <p className="text-xs font-semibold text-ink leading-relaxed">{question.question_vi}</p>
           <div className="grid grid-cols-1 gap-2">
             {(question.options || []).map((opt) => (
