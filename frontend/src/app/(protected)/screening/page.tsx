@@ -322,67 +322,75 @@ export default function ScreeningPage() {
         <div className="space-y-6">
           <ScreeningV2Section onStartTier2={handleStartTier2FromQuick} />
 
-          <div className="flex items-center justify-between pt-2 border-t border-border">
-            <h2 className="text-sm font-bold text-ink">{COPY_VI.screening.listHeading}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border">
+            <h2 className="text-base font-bold text-ink">{COPY_VI.screening.listHeading}</h2>
             <Link
               href="/history"
-              className="text-xs text-primary hover:text-primary flex items-center gap-1 transition-colors"
+              className="min-h-[44px] text-sm font-medium text-primary hover:underline inline-flex items-center gap-1.5 transition-colors"
             >
-              <History className="w-3.5 h-3.5" />
+              <History className="w-4 h-4" />
               <span>{COPY_VI.screening.historyLink}</span>
             </Link>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* PHQ-9 Card */}
-            <div className="astra-card p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-surface-muted text-primary border border-border">
+            <div className="astra-card p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 whitespace-nowrap">
                     Thang PHQ-9
                   </span>
-                  <span className="text-xs text-ink-muted">{COPY_VI.screening.phqMeta}</span>
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    {COPY_VI.screening.phqMeta}
+                  </span>
                 </div>
-                <h3 className="text-base font-bold text-ink mb-2">{questionnaires[0]?.title ?? "PHQ-9"}</h3>
-                <p className="text-xs text-ink-muted leading-relaxed mb-4">
-                  {questionnaires[0]?.description ?? ""}
-                </p>
-                <div className="text-[11px] text-primary bg-primary/10 p-2.5 rounded-lg border border-primary mb-4">
+                <h3 className="text-lg font-bold text-ink">{questionnaires[0]?.title ?? "PHQ-9"}</h3>
+                {questionnaires[0]?.description && (
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    {questionnaires[0].description}
+                  </p>
+                )}
+                <div className="text-xs text-ink bg-primary/5 p-3.5 rounded-xl border border-primary/20 leading-relaxed">
                   {COPY_VI.screening.phqRec}
                 </div>
               </div>
               <button
                 onClick={() => questionnaires[0] && startTest(questionnaires[0])}
-                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-sm font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startPhq}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
             {/* GAD-7 Card */}
-            <div className="astra-card p-6 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/20 text-primary border border-primary">
+            <div className="astra-card p-6 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/25 whitespace-nowrap">
                     Thang GAD-7
                   </span>
-                  <span className="text-xs text-ink-muted">{COPY_VI.screening.gadMeta}</span>
+                  <span className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                    {COPY_VI.screening.gadMeta}
+                  </span>
                 </div>
-                <h3 className="text-base font-bold text-ink mb-2">{questionnaires[1]?.title ?? "GAD-7"}</h3>
-                <p className="text-xs text-ink-muted leading-relaxed mb-4">
-                  {questionnaires[1]?.description ?? ""}
-                </p>
-                <div className="text-[11px] text-primary bg-surface-muted/10 p-2.5 rounded-lg border border-border/20 mb-4">
+                <h3 className="text-lg font-bold text-ink">{questionnaires[1]?.title ?? "GAD-7"}</h3>
+                {questionnaires[1]?.description && (
+                  <p className="text-sm text-ink-muted leading-relaxed">
+                    {questionnaires[1].description}
+                  </p>
+                )}
+                <div className="text-xs text-ink bg-primary/5 p-3.5 rounded-xl border border-primary/20 leading-relaxed">
                   {COPY_VI.screening.gadRec}
                 </div>
               </div>
               <button
                 onClick={() => questionnaires[1] && startTest(questionnaires[1])}
-                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center justify-center gap-2"
+                className="w-full min-h-[44px] py-2.5 rounded-xl gradient-btn-primary text-sm font-semibold flex items-center justify-center gap-2"
               >
                 <span>{COPY_VI.screening.startGad}</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </div>

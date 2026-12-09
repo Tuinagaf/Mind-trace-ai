@@ -277,21 +277,23 @@ export default function WellnessPlanPage() {
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-12">
       {/* Header & Action Toolbar (synced with live workers.dev calm layout) */}
-      <header className="space-y-4 border-b border-border pb-5">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
+      <header className="space-y-5 border-b border-border pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="flex items-start gap-3.5">
             <BrandLogo size="sm" showGlow />
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+            <div className="space-y-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-primary">
                 LỘ TRÌNH TỰ CHĂM SÓC THÍCH ỨNG
               </p>
-              <h1 className="text-2xl font-extrabold text-ink mt-0.5">{c.pageTitle}</h1>
-              <p className="text-xs text-ink-muted mt-1">{c.pageSubtitle}</p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+                {c.pageTitle}
+              </h1>
+              <p className="text-sm text-ink-muted leading-relaxed">{c.pageSubtitle}</p>
             </div>
           </div>
 
           {overview && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary border border-primary/25 text-xs font-semibold shrink-0 self-start">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary border border-primary/25 text-xs font-semibold shrink-0 self-start whitespace-nowrap">
               <span>
                 {isPaused
                   ? c.statusPaused
@@ -308,13 +310,13 @@ export default function WellnessPlanPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <Button
             type="button"
             variant="secondary"
             disabled={busy}
             onClick={handleLowEnergy}
-            className="min-h-[44px] flex items-center gap-1.5 rounded-xl bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 hover:bg-sky-500/20 motion-reduce:transition-none"
+            className="min-h-[44px] flex items-center gap-2 rounded-xl bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 hover:bg-sky-500/20 text-sm motion-reduce:transition-none"
           >
             <BatteryLow className="w-4 h-4" />
             <span>{c.lowEnergyBtn}</span>
@@ -324,7 +326,7 @@ export default function WellnessPlanPage() {
             variant="primary"
             disabled={busy}
             onClick={() => setActiveTab("baseline")}
-            className="min-h-[44px] flex items-center gap-1.5 rounded-xl motion-reduce:transition-none"
+            className="min-h-[44px] flex items-center gap-2 rounded-xl text-sm motion-reduce:transition-none"
           >
             <Sliders className="w-4 h-4" />
             <span>Điều chỉnh kế hoạch</span>
@@ -334,7 +336,7 @@ export default function WellnessPlanPage() {
             variant="ghost"
             disabled={busy}
             onClick={handleTogglePause}
-            className="min-h-[44px] flex items-center gap-1.5 rounded-xl bg-[var(--sage-soft)]/70 border border-primary/25 text-primary motion-reduce:transition-none"
+            className="min-h-[44px] flex items-center gap-2 rounded-xl bg-[var(--sage-soft)]/70 border border-primary/25 text-primary text-sm motion-reduce:transition-none"
           >
             {isPaused ? (
               <PlayCircle className="w-4 h-4 text-primary" />
@@ -345,21 +347,21 @@ export default function WellnessPlanPage() {
           </Button>
           <Link
             href="/companion"
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border text-sm font-medium text-ink hover:border-primary inline-flex items-center gap-2 transition-colors motion-reduce:transition-none"
           >
             <BotMessageSquare className="w-4 h-4 text-primary" />
             <span>Trò chuyện với AI</span>
           </Link>
           <Link
             href="/experts"
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border text-sm font-medium text-ink hover:border-primary inline-flex items-center gap-2 transition-colors motion-reduce:transition-none"
           >
             <HeartHandshake className="w-4 h-4 text-primary" />
             <span>Tìm chuyên gia</span>
           </Link>
           <Link
             href="/support-centers"
-            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-raised border border-border text-xs font-medium text-ink hover:border-primary inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-surface-raised border border-border text-sm font-medium text-ink hover:border-primary inline-flex items-center gap-2 transition-colors motion-reduce:transition-none"
           >
             <ShieldCheck className="w-4 h-4 text-primary" />
             <span>Cơ sở hỗ trợ tâm lý</span>
@@ -369,7 +371,7 @@ export default function WellnessPlanPage() {
 
       {/* Non-diagnostic disclaimer */}
       {overview?.disclaimer_vi && (
-        <Alert variant="info" className="text-xs leading-relaxed">
+        <Alert variant="info" className="text-sm leading-relaxed">
           {overview.disclaimer_vi}
         </Alert>
       )}
@@ -403,34 +405,34 @@ export default function WellnessPlanPage() {
 
       {/* Multi-signal transparent decision card (Đợt 2) */}
       {overview?.signal_decision && (
-        <Card className="p-5 space-y-3 border-primary/25 bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-ink flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
+        <Card className="p-6 space-y-4 border-primary/25 bg-surface">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary shrink-0" />
               <span>{c.signalCardTitle}</span>
             </h2>
             <Link
               href="/settings"
-              className="text-[11px] font-semibold text-primary hover:underline"
+              className="text-xs font-semibold text-primary hover:underline whitespace-nowrap"
             >
               {c.signalManageConsentLink}
             </Link>
           </div>
 
-          <p className="text-xs text-ink leading-relaxed">
+          <p className="text-sm text-ink leading-relaxed">
             {overview.signal_decision.reason_vi}
           </p>
 
           {overview.signal_decision.signals_used.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-ink-muted">
+            <div className="space-y-2.5">
+              <p className="text-xs font-semibold text-ink-muted">
                 {c.signalSourcesLabel}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {overview.signal_decision.signals_used.map((sig) => (
                   <div
                     key={sig.source}
-                    className="rounded-xl border border-border bg-surface-muted px-3 py-2 text-[11px]"
+                    className="rounded-xl border border-border bg-surface-muted px-4 py-3 text-xs leading-relaxed"
                   >
                     <span className="font-bold text-ink">{sig.label_vi}: </span>
                     <span className="text-ink-muted">{sig.summary_vi}</span>
@@ -441,7 +443,7 @@ export default function WellnessPlanPage() {
           )}
 
           {overview.signal_decision.preferred_categories.length > 0 && (
-            <p className="text-[11px] text-ink-muted">
+            <p className="text-xs text-ink-muted">
               <strong className="text-ink">{c.signalPreferredLabel}</strong>{" "}
               {overview.signal_decision.preferred_categories.join(", ")}
             </p>
@@ -453,7 +455,7 @@ export default function WellnessPlanPage() {
                 href={`/experts?topic=${encodeURIComponent("Căng thẳng")}&reason=${encodeURIComponent(
                   overview.signal_decision.reason_vi
                 )}`}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-opacity hover:opacity-90 motion-reduce:transition-none"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold inline-flex items-center gap-2 transition-opacity hover:opacity-90 motion-reduce:transition-none"
               >
                 <HeartHandshake className="w-4 h-4" />
                 <span>{c.encourageExpertBtn}</span>
@@ -467,7 +469,7 @@ export default function WellnessPlanPage() {
       {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
 
       {/* Tab Navigation */}
-      <nav className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+      <nav className="flex flex-wrap items-center gap-2.5 border-b border-border pb-4">
         {(
           [
             { id: "today", label: c.tabToday, icon: Sparkles },
@@ -483,9 +485,9 @@ export default function WellnessPlanPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-colors motion-reduce:transition-none ${
+              className={`min-h-[44px] px-4 py-2 rounded-xl text-sm font-semibold inline-flex items-center gap-2 transition-colors motion-reduce:transition-none ${
                 isActive
-                  ? "bg-primary text-white"
+                  ? "bg-primary text-white shadow-sm"
                   : "bg-surface text-ink-muted border border-border hover:bg-surface-muted hover:text-ink"
               }`}
             >
@@ -539,36 +541,44 @@ export default function WellnessPlanPage() {
           )}
 
           {/* Today's Activities */}
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold text-ink">{c.todayActivitiesTitle}</h2>
+          <section className="space-y-4">
+            <h2 className="text-base font-bold text-ink">{c.todayActivitiesTitle}</h2>
             {overview.daily_plan.activities.length === 0 ? (
               <EmptyState
                 title={c.emptyActivitiesTitle}
                 description={c.emptyActivitiesDesc}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div
+                className={
+                  overview.daily_plan.activities.length === 1
+                    ? "grid grid-cols-1 gap-5"
+                    : "grid grid-cols-1 md:grid-cols-2 gap-5"
+                }
+              >
                 {overview.daily_plan.activities.map((act) => (
-                  <Card key={act.id} className="p-5 flex flex-col justify-between gap-4">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-bold text-ink">{act.title}</h3>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-muted text-primary border border-border shrink-0">
-                          <Clock className="w-3 h-3" />
+                  <Card key={act.id} className="p-6 flex flex-col justify-between gap-5">
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <h3 className="text-base font-bold text-ink leading-snug">
+                          {act.title}
+                        </h3>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-surface-muted text-primary border border-border shrink-0 whitespace-nowrap">
+                          <Clock className="w-3.5 h-3.5" />
                           {act.duration_minutes} {c.durationSuffix}
                         </span>
                       </div>
-                      <p className="text-xs text-ink-muted leading-relaxed">
+                      <p className="text-sm text-ink-muted leading-relaxed">
                         {act.description_vi}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+                    <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-border">
                       <Button
                         type="button"
                         variant="primary"
                         disabled={busy}
                         onClick={() => handleActivityFeedback(act.id, "completed")}
-                        className="min-h-[44px] flex items-center gap-1.5 motion-reduce:transition-none"
+                        className="min-h-[44px] px-5 flex items-center gap-2 text-sm motion-reduce:transition-none"
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>{c.completeBtn}</span>
@@ -578,7 +588,7 @@ export default function WellnessPlanPage() {
                         variant="ghost"
                         disabled={busy}
                         onClick={() => handleActivityFeedback(act.id, "skipped")}
-                        className="min-h-[44px] flex items-center gap-1.5 border border-border motion-reduce:transition-none"
+                        className="min-h-[44px] px-5 flex items-center gap-2 border border-border text-sm motion-reduce:transition-none"
                       >
                         <XCircle className="w-4 h-4" />
                         <span>{c.skipBtn}</span>
@@ -591,27 +601,27 @@ export default function WellnessPlanPage() {
           </section>
 
           {/* Daily Check-in Form */}
-          <Card className="p-6 space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-ink">{c.checkinTitle}</h2>
-              <p className="text-xs text-ink-muted mt-0.5">{c.checkinSubtitle}</p>
+          <Card className="p-6 md:p-7 space-y-5">
+            <div className="space-y-1">
+              <h2 className="text-base font-bold text-ink">{c.checkinTitle}</h2>
+              <p className="text-sm text-ink-muted leading-relaxed">{c.checkinSubtitle}</p>
             </div>
-            <form onSubmit={handleDailyCheckin} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-ink-muted block mb-1.5">
+            <form onSubmit={handleDailyCheckin} className="space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                <div className="p-4 rounded-2xl bg-surface-muted/60 border border-border space-y-3">
+                  <label className="text-sm font-semibold text-ink block">
                     {c.moodLabel}
                   </label>
-                  <div className="flex gap-1.5">
+                  <div className="grid grid-cols-5 gap-2">
                     {[1, 2, 3, 4, 5].map((score) => (
                       <button
                         key={score}
                         type="button"
                         onClick={() => setMoodScore(score)}
-                        className={`flex-1 min-h-[44px] rounded-xl text-xs font-bold border transition-colors motion-reduce:transition-none ${
+                        className={`h-11 min-h-[44px] rounded-xl text-sm font-bold border transition-colors motion-reduce:transition-none ${
                           moodScore === score
-                            ? "bg-primary text-white border-primary"
-                            : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                            ? "bg-primary text-white border-primary shadow-sm"
+                            : "bg-surface text-ink-muted border-border hover:border-primary hover:text-ink"
                         }`}
                       >
                         {score}
@@ -620,20 +630,20 @@ export default function WellnessPlanPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-medium text-ink-muted block mb-1.5">
+                <div className="p-4 rounded-2xl bg-surface-muted/60 border border-border space-y-3">
+                  <label className="text-sm font-semibold text-ink block">
                     {c.energyLabel}
                   </label>
-                  <div className="flex gap-1.5">
+                  <div className="grid grid-cols-5 gap-2">
                     {[1, 2, 3, 4, 5].map((lvl) => (
                       <button
                         key={lvl}
                         type="button"
                         onClick={() => setEnergyLevel(lvl)}
-                        className={`flex-1 min-h-[44px] rounded-xl text-xs font-bold border transition-colors motion-reduce:transition-none ${
+                        className={`h-11 min-h-[44px] rounded-xl text-sm font-bold border transition-colors motion-reduce:transition-none ${
                           energyLevel === lvl
-                            ? "bg-primary text-white border-primary"
-                            : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                            ? "bg-primary text-white border-primary shadow-sm"
+                            : "bg-surface text-ink-muted border-border hover:border-primary hover:text-ink"
                         }`}
                       >
                         {lvl}
@@ -642,8 +652,8 @@ export default function WellnessPlanPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-medium text-ink-muted block mb-1.5">
+                <div className="p-4 rounded-2xl bg-surface-muted/60 border border-border space-y-3 flex flex-col justify-between">
+                  <label className="text-sm font-semibold text-ink block">
                     {c.minutesLabel}
                   </label>
                   <input
@@ -652,14 +662,14 @@ export default function WellnessPlanPage() {
                     max={60}
                     value={availableMinutes}
                     onChange={(e) => setAvailableMinutes(Number(e.target.value) || 10)}
-                    className="w-full min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+                    className="w-full h-11 min-h-[44px] bg-surface border border-[var(--border-strong)] rounded-xl px-4 text-sm font-medium text-ink focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-medium text-ink-muted block mb-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-ink block">
                     {c.moodTextLabel}
                   </label>
                   <input
@@ -667,11 +677,11 @@ export default function WellnessPlanPage() {
                     value={moodLabel}
                     onChange={(e) => setMoodLabel(e.target.value)}
                     placeholder={c.moodTextPlaceholder}
-                    className="w-full min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+                    className="w-full h-11 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-4 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                   />
                 </div>
-                <div>
-                  <label className="text-xs font-medium text-ink-muted block mb-1.5">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-ink block">
                     {c.noteLabel}
                   </label>
                   <input
@@ -679,7 +689,7 @@ export default function WellnessPlanPage() {
                     value={checkinNote}
                     onChange={(e) => setCheckinNote(e.target.value)}
                     placeholder={c.notePlaceholder}
-                    className="w-full min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+                    className="w-full h-11 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-4 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                   />
                 </div>
               </div>

@@ -423,6 +423,101 @@ export class ApiClient {
 
     return response.blob();
   }
+
+  public async openEventStream(
+    path: string,
+    handlers: {
+      onEvent: (eventName: string, payload: unknown) => void;
+      onOpen?: () => void;
+      onClose?: () => void;
+      signal: AbortSignal;
+    },
+    options: ApiRequestOptions = {}
+  ): Promise<void> {
+    const url = buildUrl(path);
+    const headers = this.buildHeaders({ ...options, method: "GET" }) as Record<string, string>;
+    delete headers["Content-Type"];
+    headers["Accept"] = "text/event-stream";
+    headers["Cache-Control"] = "no-cache";
+
+    const response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      headers,
+      signal: handlers.signal,
+    });
+
+    if (response.status === 401 && !options._isRetry) {
+      const hasActiveSession =
+        Boolean(this.inMemoryAccessToken) ||
+        Boolean(options.accessToken) ||
+        this.platform.readCookie("session_hint") === "1";
+      if (hasActiveSession) {
+        const freshToken = await this.performRefresh();
+        if (freshToken && !handlers.signal.aborted) {
+          return this.openEventStream(path, handlers, {
+            ...options,
+            accessToken: freshToken,
+            _isRetry: true,
+          });
+        }
+      }
+    }
+
+    if (!response.ok || !response.body) {
+      handlers.onClose?.();
+      return;
+    }
+
+    handlers.onOpen?.();
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    const flushBlock = (rawBlock: string) => {
+      const lines = rawBlock.split(/\r?\n/);
+      let eventName = "message";
+      const dataLines: string[] = [];
+      for (const line of lines) {
+        if (!line || line.startsWith(":")) continue;
+        if (line.startsWith("event:")) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith("data:")) {
+          dataLines.push(line.slice(5).trimStart());
+        }
+      }
+      if (dataLines.length === 0) return;
+      const rawData = dataLines.join("\n");
+      try {
+        handlers.onEvent(eventName, JSON.parse(rawData));
+      } catch {
+        handlers.onEvent(eventName, rawData);
+      }
+    };
+
+    try {
+      while (!handlers.signal.aborted) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parts = buffer.split(/\r?\n\r?\n/);
+        buffer = parts.pop() ?? "";
+        for (const part of parts) {
+          if (part.trim()) flushBlock(part);
+        }
+      }
+    } catch {
+      // Stream aborted or disconnected; caller handles reconnect
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // Ignore lock release errors
+      }
+      handlers.onClose?.();
+    }
+  }
 }
 
 export function createApiClient(): ApiClient {

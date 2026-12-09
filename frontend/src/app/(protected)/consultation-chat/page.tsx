@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Calendar,
@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { useRealtimeChat } from "@/hooks/useRealtimeChat";
 import {
   listConsultationMessages,
   listConsultationRooms,
@@ -23,6 +24,7 @@ import {
   type ConsultationMessage,
   type ConsultationRoom,
 } from "@/lib/consultationChatApi";
+import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
 const ROOMS_PAGE_SIZE = 20;
@@ -42,6 +44,10 @@ export default function ConsultationChatPage() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const selectedRoomIdRef = useRef<string | null>(null);
+  selectedRoomIdRef.current = selectedRoomId;
 
   const loadRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -78,20 +84,57 @@ export default function ConsultationChatPage() {
   };
 
   const loadMessages = useCallback(
-    async (roomId: string) => {
-      setLoadingMessages(true);
-      setErrorMsg(null);
+    async (roomId: string, silent = false) => {
+      if (!silent) setLoadingMessages(true);
+      if (!silent) setErrorMsg(null);
       try {
         const data = await listConsultationMessages(roomId, 50, 0);
         setMessages(Array.isArray(data) ? data : []);
       } catch {
-        setErrorMsg(c.loadError);
+        if (!silent) setErrorMsg(c.loadError);
       } finally {
-        setLoadingMessages(false);
+        if (!silent) setLoadingMessages(false);
       }
     },
     [c.loadError]
   );
+
+  const { isConnected: isRealtimeConnected } = useRealtimeChat({
+    onConsultationMessage: (ev) => {
+      if (selectedRoomIdRef.current === ev.room_id) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === ev.id)) return prev;
+          return [
+            ...prev,
+            {
+              id: ev.id,
+              appointment_id: ev.appointment_id,
+              sender_role: ev.sender_role,
+              sender_display_name: ev.sender_display_name,
+              content: ev.content,
+              created_at: ev.created_at,
+            },
+          ];
+        });
+      }
+
+      setRooms((prev) => {
+        const idx = prev.findIndex((r) => r.room_id === ev.room_id);
+        if (idx === -1) {
+          void loadRooms();
+          return prev;
+        }
+        const target = prev[idx];
+        const updated: ConsultationRoom = {
+          ...target,
+          last_message: ev.content,
+          last_message_at: ev.created_at,
+          message_count: target.message_count + 1,
+        };
+        return [updated, ...prev.filter((_, i) => i !== idx)];
+      });
+    },
+  });
 
   useEffect(() => {
     void loadRooms();
@@ -105,6 +148,21 @@ export default function ConsultationChatPage() {
     }
   }, [selectedRoomId, loadMessages]);
 
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
+  }, [messages.length]);
+
+  // Fallback silent refresh when SSE is temporarily disconnected
+  useEffect(() => {
+    if (isRealtimeConnected || !selectedRoomId) return;
+    const roomId = selectedRoomId;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void loadMessages(roomId, true);
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isRealtimeConnected, selectedRoomId, loadMessages]);
+
   const activeRoom = rooms.find((r) => r.room_id === selectedRoomId) ?? null;
 
   const handleSend = async (e: React.FormEvent) => {
@@ -116,7 +174,9 @@ export default function ConsultationChatPage() {
     setErrorMsg(null);
     try {
       const created = await sendConsultationMessage(selectedRoomId, content);
-      setMessages((prev) => [...prev, created]);
+      setMessages((prev) =>
+        prev.some((m) => m.id === created.id) ? prev : [...prev, created]
+      );
       setRooms((prev) =>
         prev.map((r) =>
           r.room_id === selectedRoomId
@@ -140,24 +200,44 @@ export default function ConsultationChatPage() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-12">
       {/* Header */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
+        <div className="flex items-center gap-3.5">
           <BrandLogo size="sm" showGlow />
           <div>
-            <h1 className="text-2xl font-bold text-ink">{c.pageTitle}</h1>
-            <p className="text-xs text-ink-muted mt-0.5">{c.pageSubtitle}</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+              {c.pageTitle}
+            </h1>
+            <p className="text-sm text-ink-muted mt-1">{c.pageSubtitle}</p>
           </div>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={loadingRooms}
-          onClick={() => void loadRooms()}
-          className="min-h-[44px] flex items-center gap-1.5 motion-reduce:transition-none"
-        >
-          <RefreshCw className="w-4 h-4" />
-          <span>{c.refreshBtn}</span>
-        </Button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border",
+              isRealtimeConnected
+                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25"
+                : "bg-surface-muted text-ink-muted border-border"
+            )}
+          >
+            <span
+              className={cn(
+                "w-2 h-2 rounded-full",
+                isRealtimeConnected ? "bg-emerald-500 animate-pulse" : "bg-ink-muted/50"
+              )}
+            />
+            <span>{isRealtimeConnected ? "Trực tiếp" : "Đang kết nối..."}</span>
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={loadingRooms}
+            onClick={() => void loadRooms()}
+            className="min-h-[44px] flex items-center gap-2 motion-reduce:transition-none"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>{c.refreshBtn}</span>
+          </Button>
+        </div>
       </header>
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
@@ -172,12 +252,12 @@ export default function ConsultationChatPage() {
           </div>
         </div>
       ) : rooms.length === 0 ? (
-        <Card className="p-8 text-center space-y-4">
+        <Card className="p-8 text-center space-y-5">
           <EmptyState title={c.emptyRoomsTitle} description={c.emptyRoomsDesc} />
           <div>
             <Link
               href="/experts"
-              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold"
+              className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl gradient-btn-primary text-sm font-semibold"
             >
               <UserCheck className="w-4 h-4" />
               <span>{c.bookExpertBtn}</span>
@@ -185,14 +265,14 @@ export default function ConsultationChatPage() {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Rooms Inbox */}
-          <Card className="lg:col-span-4 p-4 space-y-3 flex flex-col">
+          <Card className="lg:col-span-4 p-5 space-y-4 flex flex-col">
             <h2 className="text-xs font-bold text-ink-muted uppercase tracking-wider px-1">
               {c.roomsTitle} ({rooms.length})
             </h2>
 
-            <div className="space-y-2 flex-1">
+            <div className="space-y-2.5 flex-1">
               {rooms.map((room) => {
                 const isSelected = room.room_id === selectedRoomId;
                 return (
@@ -200,26 +280,35 @@ export default function ConsultationChatPage() {
                     key={room.room_id}
                     type="button"
                     onClick={() => setSelectedRoomId(room.room_id)}
-                    className={`w-full text-left p-3.5 rounded-xl border transition-colors motion-reduce:transition-none space-y-1.5 ${
+                    className={`w-full min-h-[44px] text-left p-4 rounded-2xl border transition-all motion-reduce:transition-none space-y-2 ${
                       isSelected
-                        ? "bg-primary/10 border-primary text-ink"
+                        ? "bg-primary/10 border-primary text-ink shadow-sm"
                         : "bg-surface-muted border-border text-ink-muted hover:text-ink hover:border-primary/40"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-ink truncate">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <span className="text-sm font-bold text-ink leading-snug line-clamp-1">
                         {room.peer_display_name}
                       </span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface border border-border text-primary shrink-0">
+                      <span
+                        className={cn(
+                          "text-xs font-semibold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap",
+                          room.can_send
+                            ? "bg-primary/10 border-primary/25 text-primary"
+                            : "bg-surface border-border text-ink-muted"
+                        )}
+                      >
                         {room.can_send ? c.statusActive : c.statusClosed}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
-                      <Calendar className="w-3 h-3 shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+                      <Calendar className="w-3.5 h-3.5 shrink-0 text-primary/80" />
                       <span className="truncate">{room.scheduled_time}</span>
                     </div>
                     {room.last_message && (
-                      <p className="text-[11px] text-ink-muted truncate">{room.last_message}</p>
+                      <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed pt-0.5">
+                        {room.last_message}
+                      </p>
                     )}
                   </button>
                 );
@@ -240,44 +329,46 @@ export default function ConsultationChatPage() {
           </Card>
 
           {/* Right Column: Active Encrypted Thread */}
-          <Card className="lg:col-span-8 p-5 flex flex-col min-h-[460px] space-y-4">
+          <Card className="lg:col-span-8 p-6 flex flex-col min-h-[540px] space-y-5">
             {activeRoom && (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
-                      <MessageSquare className="w-4 h-4 text-primary" />
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-b border-border pb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
+                      <MessageSquare className="w-5 h-5 text-primary" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-sm font-bold text-ink truncate">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold text-ink truncate">
                           {activeRoom.peer_display_name}
                         </h2>
                         {activeRoom.peer_is_verified && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary">
-                            <CheckCircle2 className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary whitespace-nowrap">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
                             {c.verifiedBadge}
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-ink-muted">{activeRoom.scheduled_time}</p>
+                      <p className="text-xs text-ink-muted">{activeRoom.scheduled_time}</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted bg-surface-muted px-2.5 py-1 rounded-full border border-border">
-                    <Lock className="w-3 h-3 text-primary" />
+                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border self-start sm:self-center shrink-0">
+                    <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
                     <span>{c.encryptedNotice}</span>
                   </span>
                 </div>
 
                 {/* Messages List */}
-                <div className="flex-1 overflow-y-auto space-y-3 py-2 max-h-[380px]">
+                <div className="flex-1 overflow-y-auto space-y-4 p-4 rounded-2xl bg-surface-muted/45 border border-border/60 min-h-[260px] max-h-[420px]">
                   {loadingMessages ? (
                     <LoadingSkeleton lines={4} />
                   ) : messages.length === 0 ? (
-                    <EmptyState
-                      title={c.emptyMessagesTitle}
-                      description={c.emptyMessagesDesc}
-                    />
+                    <div className="py-8">
+                      <EmptyState
+                        title={c.emptyMessagesTitle}
+                        description={c.emptyMessagesDesc}
+                      />
+                    </div>
                   ) : (
                     messages.map((msg) => {
                       const isPeer = msg.sender_role === activeRoom.peer_role;
@@ -287,26 +378,32 @@ export default function ConsultationChatPage() {
                           className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
                         >
                           <div
-                            className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed border ${
+                            className={`max-w-[82%] px-4 py-3 text-sm leading-relaxed border shadow-sm ${
                               isPeer
-                                ? "bg-surface-muted border-border text-ink"
-                                : "bg-primary text-white border-primary"
+                                ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md"
+                                : "bg-primary text-white border-primary rounded-2xl rounded-br-md"
                             }`}
                           >
-                            <p className="text-[10px] font-semibold opacity-80 mb-0.5">
+                            <p className="text-xs font-semibold opacity-80 mb-1">
                               {msg.sender_display_name}
                             </p>
                             <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                           </div>
+                          {msg.created_at && (
+                            <span className="text-[11px] text-ink-muted mt-1 px-1">
+                              {formatDateVi(msg.created_at)}
+                            </span>
+                          )}
                         </div>
                       );
                     })
                   )}
+                  <div ref={bottomRef} />
                 </div>
 
                 {/* Consultation Summary when available */}
                 {(activeRoom.summary_shareable || activeRoom.follow_up_plan) && (
-                  <div className="space-y-1.5 rounded-xl border border-primary/30 bg-primary/5 p-3.5 text-xs">
+                  <div className="space-y-2 rounded-2xl border border-primary/25 bg-primary/5 p-4 text-sm">
                     <p className="font-bold text-primary">
                       {COPY_VI.appointmentsFlow.expertSummaryTitle}
                     </p>
@@ -315,7 +412,9 @@ export default function ConsultationChatPage() {
                     )}
                     {activeRoom.follow_up_plan && (
                       <p className="text-ink-muted leading-relaxed">
-                        <strong>{COPY_VI.appointmentsFlow.followUpPlanLabel}</strong>{" "}
+                        <strong className="text-ink">
+                          {COPY_VI.appointmentsFlow.followUpPlanLabel}
+                        </strong>{" "}
                         {activeRoom.follow_up_plan}
                       </p>
                     )}
@@ -324,27 +423,30 @@ export default function ConsultationChatPage() {
 
                 {/* Composer */}
                 {activeRoom.can_send ? (
-                  <form onSubmit={handleSend} className="flex items-center gap-2 pt-3 border-t border-border">
+                  <form
+                    onSubmit={handleSend}
+                    className="flex items-center gap-3 pt-4 border-t border-border"
+                  >
                     <input
                       type="text"
                       maxLength={1000}
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       placeholder={c.inputPlaceholder}
-                      className="flex-1 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3.5 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+                      className="flex-1 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                     />
                     <Button
                       type="submit"
                       variant="primary"
                       disabled={sending || !draft.trim()}
-                      className="min-h-[44px] px-4 flex items-center gap-1.5 motion-reduce:transition-none"
+                      className="min-h-[44px] px-5 flex items-center gap-2 shrink-0 motion-reduce:transition-none"
                     >
                       <Send className="w-4 h-4" />
                       <span>{sending ? c.sendingBtn : c.sendBtn}</span>
                     </Button>
                   </form>
                 ) : (
-                  <Alert variant="info" className="text-xs">
+                  <Alert variant="info" className="text-sm">
                     {c.readonlyNotice}
                   </Alert>
                 )}

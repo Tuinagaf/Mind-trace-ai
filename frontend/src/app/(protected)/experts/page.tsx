@@ -178,22 +178,26 @@ export default function ExpertsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12">
-      <header className="border-b border-strong pb-4">
-        <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-ink">
+      <header className="border-b border-strong pb-5 space-y-1">
+        <div className="flex items-center gap-2 text-xs font-semibold text-ink">
           <UserCheck className="h-4 w-4 text-primary" />
           <span>{COPY_VI.appointmentsFlow.searchPageEyebrow}</span>
         </div>
-        <h1 className="text-2xl font-extrabold text-ink">{COPY_VI.appointmentsFlow.searchPageTitle}</h1>
-        <p className="mt-1 text-xs text-ink-muted">{COPY_VI.appointmentsFlow.searchPageSubtitle}</p>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">
+          {COPY_VI.appointmentsFlow.searchPageTitle}
+        </h1>
+        <p className="text-sm text-ink-muted leading-relaxed">
+          {COPY_VI.appointmentsFlow.searchPageSubtitle}
+        </p>
       </header>
 
-      <Card className="p-4">
+      <Card className="p-5">
         <form
           onSubmit={handleFilterSubmit}
-          className="grid grid-cols-1 gap-3 md:grid-cols-4 md:items-end"
+          className="grid grid-cols-1 gap-4 md:grid-cols-4 md:items-end"
         >
-          <div className="space-y-1">
-            <label htmlFor="expert-filter-topic" className="block text-xs font-semibold text-ink">
+          <div className="space-y-2">
+            <label htmlFor="expert-filter-topic" className="block text-sm font-semibold text-ink">
               {COPY_VI.appointmentsFlow.filterTopicLabel}
             </label>
             <input
@@ -202,19 +206,19 @@ export default function ExpertsPage() {
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder={COPY_VI.appointmentsFlow.filterTopicPlaceholder}
-              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full h-11 min-h-[44px] rounded-xl border border-strong bg-surface px-3.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="expert-filter-format" className="block text-xs font-semibold text-ink">
+          <div className="space-y-2">
+            <label htmlFor="expert-filter-format" className="block text-sm font-semibold text-ink">
               {COPY_VI.appointmentsFlow.filterFormatLabel}
             </label>
             <select
               id="expert-filter-format"
               value={formatFilter}
               onChange={(e) => setFormatFilter(e.target.value)}
-              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full h-11 min-h-[44px] rounded-xl border border-strong bg-surface px-3.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="">{COPY_VI.appointmentsFlow.filterFormatAll}</option>
               <option value="online">{COPY_VI.appointmentsFlow.filterFormatOnline}</option>
@@ -222,22 +226,26 @@ export default function ExpertsPage() {
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label htmlFor="expert-filter-sort" className="block text-xs font-semibold text-ink">
+          <div className="space-y-2">
+            <label htmlFor="expert-filter-sort" className="block text-sm font-semibold text-ink">
               {COPY_VI.appointmentsFlow.filterSortLabel}
             </label>
             <select
               id="expert-filter-sort"
               value={sort}
               onChange={(e) => setSort(e.target.value === "price" ? "price" : "fit")}
-              className="w-full rounded-xl border border-strong bg-surface px-3 py-2 text-xs text-ink focus:outline-none focus:ring-2 focus:ring-primary"
+              className="w-full h-11 min-h-[44px] rounded-xl border border-strong bg-surface px-3.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="fit">{COPY_VI.appointmentsFlow.filterSortFit}</option>
               <option value="price">{COPY_VI.appointmentsFlow.filterSortPrice}</option>
             </select>
           </div>
 
-          <Button type="submit" variant="primary" className="motion-reduce:transition-none">
+          <Button
+            type="submit"
+            variant="primary"
+            className="h-11 min-h-[44px] w-full text-sm font-semibold motion-reduce:transition-none"
+          >
             {COPY_VI.appointmentsFlow.searchBtn}
           </Button>
         </form>
