@@ -220,7 +220,7 @@ class CommunityPostCreate(BaseModel):
 class CommunityPostOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
-    author_id: Optional[str] = None
+    author_profile_id: Optional[str] = None
     author_name: str
     author_avatar_url: Optional[str] = None
     author_role: Optional[str] = None

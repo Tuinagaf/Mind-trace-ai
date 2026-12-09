@@ -833,9 +833,9 @@ export default function CommunityPage() {
                       {/* Post Meta Header */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                          {!post.is_anonymous && post.author_id ? (
+                          {!post.is_anonymous && post.author_profile_id ? (
                             <Link
-                              href={`/users/${post.author_id}`}
+                              href={`/users/${post.author_profile_id}`}
                               title={COPY_VI.community.viewAuthorProfileTitle}
                               className="inline-flex items-center gap-2 group min-w-0"
                             >

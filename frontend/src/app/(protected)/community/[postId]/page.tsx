@@ -240,9 +240,9 @@ export default function CommunityPostDetailPage() {
             <div className="flex items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  {!post.is_anonymous && post.author_id ? (
+                  {!post.is_anonymous && post.author_profile_id ? (
                     <Link
-                      href={`/users/${post.author_id}`}
+                      href={`/users/${post.author_profile_id}`}
                       className="text-xs font-bold text-ink hover:text-primary hover:underline"
                     >
                       {post.author_name}

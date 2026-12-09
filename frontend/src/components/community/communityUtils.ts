@@ -20,7 +20,7 @@ export interface ReactionCounts {
 
 export interface ApiCommunityPost {
   id: string;
-  author_id?: string | null;
+  author_profile_id?: string | null;
   author_name: string;
   author_avatar_url?: string | null;
   author_role?: string | null;

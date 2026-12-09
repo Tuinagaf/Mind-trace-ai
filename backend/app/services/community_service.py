@@ -160,7 +160,7 @@ def _serialize_post(
 
     return CommunityPostOut(
         id=p.id,
-        author_id=author_id,
+        author_profile_id=author_id,
         author_name=author_name,
         author_avatar_url=author_avatar_url,
         author_role=author_role,
@@ -460,7 +460,7 @@ class CommunityService:
 
         return CommunityPostOut(
             id=post.id,
-            author_id=None if post.is_anonymous else user_id,
+            author_profile_id=None if post.is_anonymous else user_id,
             author_name=author_name,
             author_role=author_role,
             author_professional_id=pro_id,

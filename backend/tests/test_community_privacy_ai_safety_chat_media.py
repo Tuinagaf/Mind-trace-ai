@@ -124,7 +124,8 @@ def test_knowledge_post_approval_attribution_and_expert_profile():
     assert found is not None
     assert "Chuyên gia" in (found.get("author_attribution") or "")
     assert found["author_professional_id"] == pro_id
-    assert found["author_id"] == expert_uid
+    assert found["author_profile_id"] == expert_uid
+    assert "author_id" not in found
 
     # Expert detail LinkedIn page includes the approved knowledge post!
     r_pro = client.get(f"/api/v1/experts/{pro_id}")
