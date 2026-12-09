@@ -45,6 +45,8 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         return "Nhật ký cảm xúc riêng tư";
       case "/history":
         return "Lịch sử phân tích & Sàng lọc";
+      case "/support-centers":
+        return "Tìm cơ sở hỗ trợ tâm lý";
       case "/community":
         return "Cộng đồng chia sẻ tích cực";
       case "/experts":
@@ -135,22 +137,22 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         {/* Center: Search input */}
         <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
           <div className="relative w-full">
-            <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-surface border border-[var(--border-strong)] text-ink placeholder:text-ink-muted text-xs rounded-xl pl-9 pr-4 py-2 focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+              className="w-full bg-[var(--surface-secondary)] border border-[var(--border)] text-ink placeholder:text-ink-muted text-xs rounded-full pl-10 pr-4 py-2 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-all duration-200 motion-reduce:transition-none"
             />
           </div>
         </div>
 
         {/* Right Action Icons */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {/* Crisis Hotline Button */}
           <button
             type="button"
             onClick={() => setShowCrisisModal(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-muted border border-accent text-accent text-xs font-semibold hover:bg-surface-muted transition-colors motion-reduce:transition-none"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--terra-soft)] border border-accent/40 text-accent text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none"
           >
             <PhoneCall className="w-3.5 h-3.5 animate-pulse motion-reduce:animate-none" />
             <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>
@@ -160,9 +162,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* AI Shortcut Button */}
           <Link
             href="/companion"
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-muted border border-border text-ink text-xs font-medium hover:border-primary transition-colors"
+            className="hidden sm:flex min-h-[44px] items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--sage-soft)] border border-primary/25 text-primary text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none"
           >
-            <Sparkles className="w-3.5 h-3.5 text-accent" />
+            <Sparkles className="w-3.5 h-3.5" />
             <span>Trợ lý AI</span>
           </Link>
 

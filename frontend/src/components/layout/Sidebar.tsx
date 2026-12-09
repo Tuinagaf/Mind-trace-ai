@@ -55,7 +55,7 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="fixed inset-y-0 left-0 w-64 bg-surface border-r border-border flex flex-col z-30 select-none transition-colors duration-200 motion-reduce:transition-none">
+    <aside className="fixed inset-y-0 left-0 w-64 bg-[var(--sidebar)] border-r border-border flex flex-col z-30 select-none transition-colors duration-200 motion-reduce:transition-none">
       {/* Brand */}
       <Link
         href="/dashboard"
@@ -139,7 +139,7 @@ export function Sidebar() {
       </div>
 
       {/* User Profile Footer */}
-      <div className="p-3 border-t border-border bg-canvas">
+      <div className="p-3 border-t border-border bg-[var(--bg)]/70">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/50 flex-shrink-0">

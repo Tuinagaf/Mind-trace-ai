@@ -16,21 +16,26 @@ function readThemeFromCookie(): "light" | "dark" {
   return parseThemeCookie(document.cookie);
 }
 
+function applyThemeToDocument(mode: "light" | "dark") {
+  if (typeof document === "undefined") return;
+  document.documentElement.setAttribute("data-theme", mode);
+  document.documentElement.classList.toggle("dark", mode === "dark");
+}
+
 export function ThemeSwitcher() {
   const [theme, setTheme] = useState<"light" | "dark">(readThemeFromCookie);
 
   useEffect(() => {
-    if (typeof document === "undefined") return;
     const initial = readThemeFromCookie();
     setTheme(initial);
-    document.documentElement.setAttribute("data-theme", initial);
+    applyThemeToDocument(initial);
   }, []);
 
   const toggleTheme = () => {
     const next = theme === "light" ? "dark" : "light";
     setTheme(next);
+    applyThemeToDocument(next);
     if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-theme", next);
       document.cookie = `mt_theme=${next}; path=/; max-age=31536000; SameSite=Lax`;
     }
   };
@@ -40,9 +45,15 @@ export function ThemeSwitcher() {
       type="button"
       onClick={toggleTheme}
       aria-label={COPY_VI.theme.toggleLabel}
-      className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
+      title={COPY_VI.theme.toggleLabel}
+      className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--text-primary)] hover:bg-[var(--sage-soft)] hover:border-[var(--primary)]/40 text-xs font-semibold transition-all duration-200 motion-reduce:transition-none shadow-sm"
     >
-      {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      {theme === "dark" ? (
+        <Moon className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+      ) : (
+        <Sun className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />
+      )}
+      <span className="hidden sm:inline">{theme === "dark" ? "Tối" : "Sáng"}</span>
     </button>
   );
 }

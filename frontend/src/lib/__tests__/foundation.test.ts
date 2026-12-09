@@ -148,7 +148,7 @@ describe("Phase 4 Foundation: Warm Daylight Tokens & Vietnamese Copy", () => {
     const globalsPath = path.join(FRONTEND_SRC, "app", "globals.css");
     const content = fs.readFileSync(globalsPath, "utf-8");
     const bgMatch = content.match(/\.warm-daylight-bg[^{]*\{[^}]+\}/g) || [];
-    const hasApprovedV2Grad = bgMatch.some((b) => /#ECE7DD/i.test(b) && /#E7E1D6/i.test(b));
-    expect(hasApprovedV2Grad).toBe(true);
+    const usesThemeBg = bgMatch.some((b) => /background:\s*var\(--bg\)/i.test(b));
+    expect(usesThemeBg).toBe(true);
   });
 });
