@@ -9,8 +9,8 @@ from typing import List, Optional, Tuple
 from app.core.config import settings
 from app.core.exceptions import AppException, ErrorCode
 
-MAX_CHAT_IMAGE_BYTES = 5 * 1024 * 1024   # 5 MB
-MAX_CHAT_VIDEO_BYTES = 20 * 1024 * 1024  # 20 MB
+MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
+MAX_CHAT_VIDEO_BYTES = 50 * 1024 * 1024  # 50 MB
 
 WELLNESS_SHAREABLE_EXERCISES: List[dict] = [
     {
@@ -64,6 +64,8 @@ def detect_chat_media_magic(data: bytes) -> Optional[Tuple[str, str, str]]:
         return "image", ".png", "image/png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image", ".webp", "image/webp"
+    if data.startswith(b"GIF87a") or data.startswith(b"GIF89a"):
+        return "image", ".gif", "image/gif"
     # MP4 / MOV ISO Base Media File Format: bytes 4..8 == b'ftyp'
     if len(data) >= 12 and data[4:8] == b"ftyp":
         return "video", ".mp4", "video/mp4"
@@ -120,6 +122,7 @@ def read_chat_media(ref: str) -> Tuple[bytes, str]:
         ".jpg": "image/jpeg",
         ".png": "image/png",
         ".webp": "image/webp",
+        ".gif": "image/gif",
         ".mp4": "video/mp4",
         ".webm": "video/webm",
     }

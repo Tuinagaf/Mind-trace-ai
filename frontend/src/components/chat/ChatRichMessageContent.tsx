@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Clock, ExternalLink, Sparkles, X } from "lucide-react";
+import { BookOpen, Clock, ExternalLink, ImageOff, Sparkles, X } from "lucide-react";
+import { apiClient } from "@/lib/apiClient";
 import { cn } from "@/lib/utils";
 
 export interface ChatAttachment {
@@ -29,10 +30,66 @@ interface ChatRichMessageContentProps {
   isMine?: boolean;
 }
 
-function resolveApiUrl(url: string): string {
-  if (/^https?:\/\//i.test(url)) return url;
-  const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-  return `${base}${url.startsWith("/") ? url : `/${url}`}`;
+function useAuthenticatedMediaUrl(mediaUrl?: string | null): {
+  blobUrl: string | null;
+  loading: boolean;
+  failed: boolean;
+} {
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(Boolean(mediaUrl));
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!mediaUrl) {
+      setBlobUrl(null);
+      setLoading(false);
+      setFailed(false);
+      return;
+    }
+
+    if (mediaUrl.startsWith("blob:") || mediaUrl.startsWith("data:")) {
+      setBlobUrl(mediaUrl);
+      setLoading(false);
+      setFailed(false);
+      return;
+    }
+
+    let cancelled = false;
+    let createdObjectUrl: string | null = null;
+    const controller = new AbortController();
+
+    setLoading(true);
+    setFailed(false);
+
+    apiClient
+      .fetchBlobUrl(mediaUrl, controller.signal)
+      .then((objUrl) => {
+        if (cancelled) {
+          URL.revokeObjectURL(objUrl);
+          return;
+        }
+        createdObjectUrl = objUrl;
+        setBlobUrl(objUrl);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBlobUrl(null);
+          setLoading(false);
+          setFailed(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (createdObjectUrl) {
+        URL.revokeObjectURL(createdObjectUrl);
+      }
+    };
+  }, [mediaUrl]);
+
+  return { blobUrl, loading, failed };
 }
 
 export function ChatRichMessageContent({
@@ -43,27 +100,41 @@ export function ChatRichMessageContent({
   isMine = false,
 }: ChatRichMessageContentProps) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const isMedia = (messageType === "image" || messageType === "video") && Boolean(mediaUrl);
+  const { blobUrl, loading, failed } = useAuthenticatedMediaUrl(isMedia ? mediaUrl : null);
 
   if (messageType === "image" && mediaUrl) {
-    const fullUrl = resolveApiUrl(mediaUrl);
     return (
       <div className="space-y-2">
-        <button
-          type="button"
-          onClick={() => setLightboxOpen(true)}
-          className="block rounded-xl overflow-hidden border border-white/20 focus:outline-none"
-          aria-label="Xem ảnh phóng to"
-        >
-          <img
-            src={fullUrl}
-            alt={attachment?.filename || "Hình ảnh đính kèm"}
-            className="max-h-64 max-w-full rounded-xl object-cover hover:opacity-95 transition-opacity"
-          />
-        </button>
+        {loading ? (
+          <div className="w-52 h-36 rounded-xl bg-black/15 animate-pulse flex items-center justify-center text-xs opacity-75">
+            Đang tải ảnh...
+          </div>
+        ) : failed || !blobUrl ? (
+          <div className="w-52 p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
+            <ImageOff className="w-4 h-4 shrink-0" />
+            <span>Không thể hiển thị ảnh</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            className="block rounded-xl overflow-hidden border border-white/20 focus:outline-none"
+            aria-label="Xem ảnh phóng to"
+          >
+            <img
+              src={blobUrl}
+              alt={attachment?.filename || "Hình ảnh đính kèm"}
+              className="max-h-64 max-w-full rounded-xl object-cover hover:opacity-95 transition-opacity"
+            />
+          </button>
+        )}
+
         {content && content !== "Đã gửi một hình ảnh" && (
           <p className="whitespace-pre-wrap break-words text-sm">{content}</p>
         )}
-        {lightboxOpen && (
+
+        {lightboxOpen && blobUrl && (
           <div
             role="dialog"
             aria-modal="true"
@@ -79,7 +150,7 @@ export function ChatRichMessageContent({
               <X className="w-5 h-5" />
             </button>
             <img
-              src={fullUrl}
+              src={blobUrl}
               alt={attachment?.filename || "Hình ảnh đính kèm"}
               className="max-h-[85vh] max-w-[92vw] object-contain rounded-xl"
               onClick={(e) => e.stopPropagation()}
@@ -91,15 +162,26 @@ export function ChatRichMessageContent({
   }
 
   if (messageType === "video" && mediaUrl) {
-    const fullUrl = resolveApiUrl(mediaUrl);
     return (
       <div className="space-y-2">
-        <video
-          src={fullUrl}
-          controls
-          playsInline
-          className="max-h-64 w-full rounded-xl bg-black border border-white/15"
-        />
+        {loading ? (
+          <div className="w-60 h-40 rounded-xl bg-black/20 animate-pulse flex items-center justify-center text-xs opacity-75">
+            Đang tải video...
+          </div>
+        ) : failed || !blobUrl ? (
+          <div className="w-60 p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
+            <ImageOff className="w-4 h-4 shrink-0" />
+            <span>Không thể phát video</span>
+          </div>
+        ) : (
+          <video
+            src={blobUrl}
+            controls
+            playsInline
+            preload="metadata"
+            className="max-h-64 w-full min-w-[220px] rounded-xl bg-black border border-white/15"
+          />
+        )}
         {content && content !== "Đã gửi một video" && (
           <p className="whitespace-pre-wrap break-words text-sm">{content}</p>
         )}

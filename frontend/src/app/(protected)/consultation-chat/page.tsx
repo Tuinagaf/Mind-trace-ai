@@ -201,7 +201,7 @@ export default function ConsultationChatPage() {
       );
       setDraft("");
     } catch {
-      setErrorMsg("Không thể gửi tệp (hỗ trợ ảnh PNG/JPG/WEBP ≤ 5MB, video MP4/WEBM ≤ 20MB).");
+      setErrorMsg("Không thể gửi tệp (hỗ trợ ảnh ≤ 10MB, video MP4/MOV/WEBM ≤ 50MB).");
     } finally {
       setUploadingMedia(false);
     }
@@ -504,7 +504,7 @@ export default function ConsultationChatPage() {
                     className="flex items-center gap-2 pt-4 border-t border-border"
                   >
                     <label
-                      title="Gửi ảnh (≤5MB) hoặc video (≤20MB)"
+                      title="Gửi ảnh (≤10MB) hoặc video (≤50MB)"
                       className={cn(
                         "w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
                         uploadingMedia && "opacity-50 pointer-events-none"
@@ -513,7 +513,7 @@ export default function ConsultationChatPage() {
                       <Paperclip className="w-4 h-4" />
                       <input
                         type="file"
-                        accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                         onChange={handleSendMedia}
                         className="hidden"
                       />

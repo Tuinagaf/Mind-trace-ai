@@ -266,7 +266,7 @@ export default function SocialMessagesPage() {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Không thể gửi ảnh/video (hỗ trợ ảnh ≤ 5MB, video MP4/WEBM ≤ 20MB)."
+          : "Không thể gửi ảnh/video (hỗ trợ ảnh ≤ 10MB, video MP4/MOV/WEBM ≤ 50MB)."
       );
     } finally {
       setUploadingMedia(false);
@@ -903,7 +903,7 @@ export default function SocialMessagesPage() {
                 className="p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-2"
               >
                 <label
-                  title="Gửi ảnh (≤5MB) hoặc video (≤20MB)"
+                  title="Gửi ảnh (≤10MB) hoặc video (≤50MB)"
                   className={cn(
                     "w-10 h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
                     uploadingMedia && "opacity-50 pointer-events-none"
@@ -912,7 +912,7 @@ export default function SocialMessagesPage() {
                   <Paperclip className="w-4 h-4" />
                   <input
                     type="file"
-                    accept="image/png,image/jpeg,image/webp,video/mp4,video/webm"
+                    accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
                     onChange={handleSendMedia}
                     className="hidden"
                   />
