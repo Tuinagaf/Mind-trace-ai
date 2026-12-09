@@ -1,7 +1,7 @@
 """Add knowledge post approval, AI safety scan fields, profile privacy, friend privacy overrides,
 user reports (Messenger-style), system settings, and rich chat media/share attachments.
 
-Revision ID: 0033_community_privacy_ai_safety_chat_media
+Revision ID: 0033_community_privacy_chat
 Revises: 0032_community_multi_images
 Create Date: 2026-12-10
 """
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy import inspect
 
 
-revision = "0033_community_privacy_ai_safety_chat_media"
+revision = "0033_community_privacy_chat"
 down_revision = "0032_community_multi_images"
 branch_labels = None
 depends_on = None
