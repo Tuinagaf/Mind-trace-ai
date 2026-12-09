@@ -30,6 +30,7 @@ import type React from "react";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export type MenuRoleScope = "user" | "professional" | "admin";
+export type BadgeTone = "primary" | "mint" | "info" | "amber";
 
 export type ExpertApplicationStatus =
   | "pending"
@@ -51,9 +52,19 @@ export interface MenuItem {
   icon: React.ElementType;
   section: string;
   badge?: string;
+  badgeTone?: BadgeTone;
   roleScope?: MenuRoleScope;
   allowedAdminRoles?: string[];
 }
+
+export const SIDEBAR_SECTIONS = {
+  overview: COPY_VI.nav.sectionOverview,
+  mentalHealth: COPY_VI.nav.sectionMentalHealth,
+  community: "Kết nối cộng đồng",
+  tarotAndConsult: "Tarot & Tư vấn 1-1",
+  account: "Tài khoản",
+  expertWorkspace: COPY_VI.nav.sectionCommunityExperts,
+} as const;
 
 const ADMIN_ROLE_SET = new Set([
   "ops_admin",
@@ -129,35 +140,249 @@ export function getMenuItemsForSpace(
 }
 
 export const MENU_ITEMS: MenuItem[] = [
-  { name: COPY_VI.nav.dashboard, href: "/dashboard", icon: LayoutDashboard, section: COPY_VI.nav.sectionOverview },
-  { name: COPY_VI.nav.companion, href: "/companion", icon: BotMessageSquare, section: COPY_VI.nav.sectionOverview, badge: "AI" },
-  { name: COPY_VI.nav.screening, href: "/screening", icon: ClipboardList, section: COPY_VI.nav.sectionMentalHealth, badge: "PHQ-9" },
-  { name: COPY_VI.nav.wellnessPlan, href: "/wellness-plan", icon: HeartHandshake, section: COPY_VI.nav.sectionMentalHealth, badge: COPY_VI.nav.wellnessBadge },
-  { name: COPY_VI.nav.aiAnalysis, href: "/ai-analysis", icon: Sparkles, section: COPY_VI.nav.sectionMentalHealth },
-  { name: COPY_VI.nav.journal, href: "/journal", icon: BookOpen, section: COPY_VI.nav.sectionMentalHealth },
-  { name: COPY_VI.nav.history, href: "/history", icon: History, section: COPY_VI.nav.sectionMentalHealth },
-  { name: COPY_VI.nav.community, href: "/community", icon: Users, section: COPY_VI.nav.sectionCommunityExperts },
-  { name: "Tin nhắn & Bạn bè", href: "/messages", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, badge: "MỚI" },
-  { name: COPY_VI.nav.experts, href: "/experts", icon: UserCheck, section: COPY_VI.nav.sectionCommunityExperts },
-  { name: COPY_VI.nav.appointments, href: "/appointments", icon: Calendar, section: COPY_VI.nav.sectionCommunityExperts },
-  { name: COPY_VI.nav.consultationChat, href: "/consultation-chat", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, badge: COPY_VI.nav.consultationChatBadge },
-  { name: COPY_VI.nav.professional, href: "/professional", icon: HeartHandshake, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
-  { name: "Hồ sơ & Ngày nghỉ", href: "/professional/profile", icon: UserCheck, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
-  { name: "Lịch rảnh / Cố định", href: "/professional/availability", icon: CalendarClock, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
-  { name: "Phân tích khách hàng", href: "/professional/clients", icon: BarChart3, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional" },
-  { name: "Tin nhắn khách hàng", href: "/professional/messages", icon: MessageSquare, section: COPY_VI.nav.sectionCommunityExperts, roleScope: "professional", badge: "1-1" },
-  { name: COPY_VI.admin.pageTitle, href: "/admin", icon: Shield, section: COPY_VI.nav.sectionOverview, roleScope: "admin" },
-  { name: "Phân quyền tài khoản", href: "/admin/users", icon: ShieldCheck, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
-  { name: "Thẩm định chuyên gia", href: "/admin/experts", icon: UserCheck, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "expert_reviewer"] },
-  { name: "Xử lý kháng cáo", href: "/admin/appeals", icon: Scale, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
-  { name: "Kiểm duyệt báo cáo", href: "/admin/reports", icon: FileWarning, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "moderator"] },
-  { name: "Phát thông báo", href: "/admin/notifications", icon: Bell, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
-  { name: "Vận hành & Khẩn cấp", href: "/admin/operations", icon: SlidersHorizontal, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
-  { name: "Quản lý kiến thức", href: "/admin/knowledge", icon: BookMarked, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin", "content_editor"] },
-  { name: "Nhật ký Audit", href: "/admin/audit", icon: ScrollText, section: COPY_VI.nav.sectionOverview, roleScope: "admin", allowedAdminRoles: ["ops_admin"] },
-  { name: COPY_VI.nav.tarot, href: "/tarot", icon: Layers, section: COPY_VI.nav.sectionExploreAccount, badge: "3D" },
-  { name: COPY_VI.nav.numerology, href: "/numerology", icon: Compass, section: COPY_VI.nav.sectionExploreAccount },
-  { name: "Gói VIP (Demo)", href: "/vip", icon: Crown, section: COPY_VI.nav.sectionExploreAccount, badge: "DEMO" },
-  { name: COPY_VI.nav.profile, href: "/profile", icon: User, section: COPY_VI.nav.sectionExploreAccount },
-  { name: COPY_VI.nav.settings, href: "/settings", icon: Settings, section: COPY_VI.nav.sectionExploreAccount },
+  // TỔNG QUAN
+  {
+    name: COPY_VI.nav.dashboard,
+    href: "/dashboard",
+    icon: LayoutDashboard,
+    section: SIDEBAR_SECTIONS.overview,
+  },
+  {
+    name: COPY_VI.nav.companion,
+    href: "/companion",
+    icon: BotMessageSquare,
+    section: SIDEBAR_SECTIONS.overview,
+    badge: "AI",
+    badgeTone: "primary",
+  },
+
+  // SỨC KHỎE TÂM TRÍ
+  {
+    name: COPY_VI.nav.screening,
+    href: "/screening",
+    icon: ClipboardList,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+    badge: "DASS-21",
+    badgeTone: "primary",
+  },
+  {
+    name: COPY_VI.nav.wellnessPlan,
+    href: "/wellness-plan",
+    icon: HeartHandshake,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+    badge: COPY_VI.nav.wellnessBadge,
+    badgeTone: "mint",
+  },
+  {
+    name: COPY_VI.nav.aiAnalysis,
+    href: "/ai-analysis",
+    icon: Sparkles,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+  },
+  {
+    name: COPY_VI.nav.journal,
+    href: "/journal",
+    icon: BookOpen,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+  },
+  {
+    name: COPY_VI.nav.history,
+    href: "/history",
+    icon: History,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+  },
+  {
+    name: "Cơ sở hỗ trợ tâm lý",
+    href: "/support-centers",
+    icon: ShieldCheck,
+    section: SIDEBAR_SECTIONS.mentalHealth,
+    badge: "Xác minh",
+    badgeTone: "mint",
+  },
+
+  // KẾT NỐI CỘNG ĐỒNG
+  {
+    name: COPY_VI.nav.community,
+    href: "/community",
+    icon: Users,
+    section: SIDEBAR_SECTIONS.community,
+  },
+  {
+    name: "Tin nhắn & Bạn bè",
+    href: "/messages",
+    icon: MessageSquare,
+    section: SIDEBAR_SECTIONS.community,
+    badge: "MỚI",
+    badgeTone: "info",
+  },
+
+  // TAROT & TƯ VẤN 1-1
+  {
+    name: COPY_VI.nav.tarot,
+    href: "/tarot",
+    icon: Layers,
+    section: SIDEBAR_SECTIONS.tarotAndConsult,
+  },
+  {
+    name: COPY_VI.nav.numerology,
+    href: "/numerology",
+    icon: Compass,
+    section: SIDEBAR_SECTIONS.tarotAndConsult,
+  },
+  {
+    name: COPY_VI.nav.experts,
+    href: "/experts",
+    icon: UserCheck,
+    section: SIDEBAR_SECTIONS.tarotAndConsult,
+    badge: "1-1",
+    badgeTone: "amber",
+  },
+  {
+    name: COPY_VI.nav.appointments,
+    href: "/appointments",
+    icon: Calendar,
+    section: SIDEBAR_SECTIONS.tarotAndConsult,
+  },
+  {
+    name: COPY_VI.nav.consultationChat,
+    href: "/consultation-chat",
+    icon: MessageSquare,
+    section: SIDEBAR_SECTIONS.tarotAndConsult,
+    badge: COPY_VI.nav.consultationChatBadge,
+    badgeTone: "info",
+  },
+
+  // TÀI KHOẢN
+  {
+    name: "Nâng cấp VIP",
+    href: "/vip",
+    icon: Crown,
+    section: SIDEBAR_SECTIONS.account,
+    badge: "VIP",
+    badgeTone: "amber",
+  },
+  {
+    name: COPY_VI.nav.profile,
+    href: "/profile",
+    icon: User,
+    section: SIDEBAR_SECTIONS.account,
+  },
+  {
+    name: COPY_VI.nav.settings,
+    href: "/settings",
+    icon: Settings,
+    section: SIDEBAR_SECTIONS.account,
+  },
+
+  // KHÔNG GIAN CHUYÊN GIA
+  {
+    name: COPY_VI.nav.professional,
+    href: "/professional",
+    icon: HeartHandshake,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+  },
+  {
+    name: "Hồ sơ & Ngày nghỉ",
+    href: "/professional/profile",
+    icon: UserCheck,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+  },
+  {
+    name: "Lịch rảnh / Cố định",
+    href: "/professional/availability",
+    icon: CalendarClock,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+  },
+  {
+    name: "Phân tích khách hàng",
+    href: "/professional/clients",
+    icon: BarChart3,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+  },
+  {
+    name: "Tin nhắn khách hàng",
+    href: "/professional/messages",
+    icon: MessageSquare,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+    badge: "1-1",
+    badgeTone: "info",
+  },
+
+  // KHÔNG GIAN QUẢN TRỊ
+  {
+    name: COPY_VI.admin.pageTitle,
+    href: "/admin",
+    icon: Shield,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+  },
+  {
+    name: "Phân quyền tài khoản",
+    href: "/admin/users",
+    icon: ShieldCheck,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin"],
+  },
+  {
+    name: "Thẩm định chuyên gia",
+    href: "/admin/experts",
+    icon: UserCheck,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin", "expert_reviewer"],
+  },
+  {
+    name: "Xử lý kháng cáo",
+    href: "/admin/appeals",
+    icon: Scale,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin"],
+  },
+  {
+    name: "Kiểm duyệt báo cáo",
+    href: "/admin/reports",
+    icon: FileWarning,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin", "moderator"],
+  },
+  {
+    name: "Phát thông báo",
+    href: "/admin/notifications",
+    icon: Bell,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin"],
+  },
+  {
+    name: "Vận hành & Khẩn cấp",
+    href: "/admin/operations",
+    icon: SlidersHorizontal,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin"],
+  },
+  {
+    name: "Quản lý kiến thức",
+    href: "/admin/knowledge",
+    icon: BookMarked,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin", "content_editor"],
+  },
+  {
+    name: "Nhật ký Audit",
+    href: "/admin/audit",
+    icon: ScrollText,
+    section: SIDEBAR_SECTIONS.overview,
+    roleScope: "admin",
+    allowedAdminRoles: ["ops_admin"],
+  },
 ];

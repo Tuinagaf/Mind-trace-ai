@@ -23,11 +23,29 @@ interface TodayCheckinItem {
   created_at?: string;
 }
 
+interface TimeSlotItem {
+  key: string;
+  label: string;
+  range: string;
+  completed: boolean;
+  is_current: boolean;
+}
+
 interface TodayCheckinStatus {
   checkins_today: TodayCheckinItem[];
   next_allowed_at: string | null;
   can_checkin: boolean;
+  used_today?: number;
+  max_per_day?: number;
+  slots?: TimeSlotItem[];
 }
+
+const DEFAULT_SLOTS: TimeSlotItem[] = [
+  { key: "morning", label: COPY_VI.dashboard.slotMorning, range: "05:00 - 11:59", completed: false, is_current: false },
+  { key: "noon", label: COPY_VI.dashboard.slotNoon, range: "12:00 - 13:59", completed: false, is_current: false },
+  { key: "afternoon", label: COPY_VI.dashboard.slotAfternoon, range: "14:00 - 17:59", completed: false, is_current: false },
+  { key: "evening", label: COPY_VI.dashboard.slotEvening, range: "18:00 - 23:59", completed: false, is_current: false },
+];
 
 const MOODS: MoodOption[] = [
   { score: 1, label: COPY_VI.dashboard.checkinMood1, color: "hover:border-accent" },
@@ -58,6 +76,8 @@ export function EmotionalCheckinCard() {
   const [todayCheckins, setTodayCheckins] = useState<TodayCheckinItem[]>([]);
   const [canCheckin, setCanCheckin] = useState<boolean>(true);
   const [nextAllowedAt, setNextAllowedAt] = useState<string | null>(null);
+  const [timeSlots, setTimeSlots] = useState<TimeSlotItem[]>(DEFAULT_SLOTS);
+  const [maxPerDay, setMaxPerDay] = useState<number>(2);
   const inFlightRef = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
 
@@ -68,6 +88,12 @@ export function EmotionalCheckinCard() {
         setTodayCheckins(Array.isArray(res.checkins_today) ? res.checkins_today : []);
         setCanCheckin(res.can_checkin);
         setNextAllowedAt(res.next_allowed_at ?? null);
+        if (Array.isArray(res.slots) && res.slots.length === 4) {
+          setTimeSlots(res.slots);
+        }
+        if (typeof res.max_per_day === "number") {
+          setMaxPerDay(res.max_per_day);
+        }
       }
     } catch {
       // Giữ trạng thái mặc định cho phép check-in nếu chưa đăng nhập hoặc lỗi mạng tạm thời
@@ -165,9 +191,34 @@ export function EmotionalCheckinCard() {
               <p className="text-[11px] text-ink-muted">{COPY_VI.dashboard.checkinSubtitle}</p>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted/20 text-primary border border-border/40">
-            {COPY_VI.dashboard.checkinDailyBadge}
+          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary border border-primary/25 shrink-0">
+            {todayCheckins.length > 0
+              ? `${todayCheckins.length}/${maxPerDay} ${COPY_VI.dashboard.checkinTodaySuffix}`
+              : COPY_VI.dashboard.checkinDailyBadge}
           </span>
+        </div>
+
+        {/* 4 Time-of-Day Slot Pills (Sáng • Trưa • Chiều • Tối) */}
+        <div className="grid grid-cols-4 gap-2 mb-3">
+          {timeSlots.map((slot) => (
+            <div
+              key={slot.key}
+              title={slot.range}
+              className={cn(
+                "rounded-xl border px-2 py-1.5 text-center text-[11px] font-medium transition-colors motion-reduce:transition-none",
+                slot.completed
+                  ? "bg-[var(--sage-soft)] border-primary/40 text-primary font-semibold"
+                  : slot.is_current
+                    ? "bg-sky-500/10 border-sky-500/40 text-sky-700 dark:text-sky-300 font-semibold"
+                    : "bg-surface-raised border-border text-ink-muted"
+              )}
+            >
+              <div className="flex items-center justify-center gap-1">
+                {slot.completed && <CheckCircle className="w-3 h-3 shrink-0" />}
+                <span>{slot.label}</span>
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Today's recorded check-in slots */}
