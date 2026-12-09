@@ -1244,7 +1244,7 @@ def update_my_professional_profile(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """B4 — Chuyên gia cập nhật hồ sơ chuyên môn (tiêu đề, giới thiệu, phí, chuyên môn, năm kinh nghiệm)."""
-    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    pro = _get_current_professional(db, pro_user)
     if payload.title is not None:
         pro.title = payload.title.strip()
     if payload.bio is not None:
