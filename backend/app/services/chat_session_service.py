@@ -1,5 +1,6 @@
 """Service quản lý phiên trò chuyện (`chat_sessions`: open/closed, không tự xóa)."""
 
+import inspect
 import logging
 from typing import Tuple
 
@@ -198,7 +199,12 @@ def send_session_message(
                 except Exception:
                     logger.warning("counsel_audit_record_failed session_id=%s", session.id)
             else:
-                ctx = build_context(db=db, user_id=user_id, session_id=session.id)
+                ctx = build_context(
+                    db=db,
+                    user_id=user_id,
+                    session_id=session.id,
+                    query_text=content,
+                )
                 vault = db.query(IdentityVault).filter(IdentityVault.user_id == user_id).first()
                 known_names: list[str] = []
                 if vault and vault.full_name_encrypted:
@@ -210,12 +216,23 @@ def send_session_message(
                         known_names = []
                 detected_types = list(scan(content, known_names=known_names))
                 redacted_content = redact(content, known_names=known_names)
-                redacted_context = redact(ctx["text"], known_names=known_names)
+                redacted_background = redact(ctx.get("background_text", ctx["text"]), known_names=known_names)
+                redacted_turns = [
+                    {
+                        "role": "user" if t["sender_type"] == "user" else "model",
+                        "text": redact(t["content"], known_names=known_names),
+                    }
+                    for t in (ctx.get("turns") or [])
+                ]
 
                 residual = list(scan(redacted_content, known_names=known_names))
-                for item_type in scan(redacted_context, known_names=known_names):
+                for item_type in scan(redacted_background, known_names=known_names):
                     if item_type not in residual:
                         residual.append(item_type)
+                for turn in redacted_turns:
+                    for item_type in scan(turn["text"], known_names=known_names):
+                        if item_type not in residual:
+                            residual.append(item_type)
 
                 if residual:
                     reply_text = RESIDUAL_PII_SAFE_REPLY_VI
@@ -235,11 +252,21 @@ def send_session_message(
                 else:
                     provider = ai_provider.get_ai_provider()
                     provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
-                    raw_reply = provider.generate(
-                        system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-                        context=redacted_context,
-                        user_message=redacted_content,
-                    )
+                    sig = inspect.signature(provider.generate)
+                    if "history" in sig.parameters:
+                        raw_reply = provider.generate(
+                            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                            context=redacted_background,
+                            user_message=redacted_content,
+                            history=redacted_turns,
+                        )
+                    else:
+                        redacted_context = redact(ctx["text"], known_names=known_names)
+                        raw_reply = provider.generate(
+                            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                            context=redacted_context,
+                            user_message=redacted_content,
+                        )
                     reply_text = redact(raw_reply, known_names=known_names)
                     try:
                         AIAuditRepository.record_audit(
