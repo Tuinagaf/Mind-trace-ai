@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.models.user import User
 from app.services.chat_media_service import MAX_CHAT_VIDEO_BYTES
+from app.services.expert_review_service import ExpertReviewService
 from app.services.expert_slot_service import ExpertSlotService
 
 experts_router = APIRouter(prefix="/experts", tags=["Expert Directory"])
@@ -44,8 +45,26 @@ def get_verified_expert_detail(
     professional_id: str,
     db: Session = Depends(get_db),
 ):
-    """Hồ sơ chi tiết chuyên gia đã xác minh kiểu LinkedIn kèm danh sách khung giờ trống."""
+    """Hồ sơ chi tiết chuyên gia đã xác minh kiểu LinkedIn kèm danh sách khung giờ trống và đánh giá xác thực."""
     return ok(ExpertSlotService.get_expert_detail(db, professional_id))
+
+
+@experts_router.get("/{professional_id}/reviews")
+def list_verified_expert_reviews(
+    professional_id: str,
+    limit: int = Query(20, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """Danh sách đánh giá đã xác thực (chỉ từ khách hàng hoàn tất buổi tham vấn, lọc chống spam)."""
+    return ok(
+        ExpertReviewService.list_expert_reviews(
+            db,
+            professional_id,
+            limit=limit,
+            offset=offset,
+        )
+    )
 
 
 class BookSlotsRequest(BaseModel):
@@ -190,3 +209,30 @@ def get_my_appointment_summary(
 ):
     """Trả tóm tắt buổi tư vấn được phép chia sẻ (không bao giờ trả private_notes)."""
     return ok(ExpertSlotService.get_user_appointment_summary(db, current_user.id, appointment_id))
+
+
+class AppointmentReviewRequest(BaseModel):
+    rating: int = Field(..., ge=1, le=5)
+    comment: Optional[str] = Field(None, max_length=1000)
+    is_anonymous: bool = False
+
+
+@appointments_router.post("/{appointment_id}/review", status_code=status.HTTP_201_CREATED)
+def submit_appointment_review(
+    appointment_id: str,
+    payload: AppointmentReviewRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Gửi đánh giá cho buổi tham vấn đã hoàn tất (có 6 lớp chống bom review & chống tự spam 5 sao)."""
+    return ok(
+        ExpertReviewService.submit_review(
+            db,
+            current_user,
+            appointment_id,
+            rating=payload.rating,
+            comment=payload.comment,
+            is_anonymous=payload.is_anonymous,
+        )
+    )

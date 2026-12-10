@@ -430,6 +430,20 @@ class DashboardService:
             created_at=now_naive,
             commit=(idempotency_key is None),
         )
+        if checkin_in.note:
+            try:
+                from app.services.stress_topic_service import StressTopicService
+
+                StressTopicService.record_text_signals(
+                    db,
+                    user_id=user_id,
+                    text=checkin_in.note,
+                    source_type="checkin",
+                    base_stress_1_5=checkin_in.stress_level,
+                    commit=(idempotency_key is None),
+                )
+            except Exception:
+                pass
         out = _build_checkin_out(checkin)
         if idempotency_key:
             DashboardRepository.delete_expired_idempotency_key(

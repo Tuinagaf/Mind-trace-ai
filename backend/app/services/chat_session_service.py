@@ -447,6 +447,18 @@ def send_session_message(
     )
     db.add(user_msg)
     db.add(companion_msg)
+    try:
+        from app.services.stress_topic_service import StressTopicService
+
+        StressTopicService.record_text_signals(
+            db,
+            user_id=user_id,
+            text=content,
+            source_type="companion_chat",
+            commit=False,
+        )
+    except Exception:
+        logger.warning("stress_topic_record_failed session_id=%s", session.id)
     db.commit()
     db.refresh(session)
     db.refresh(user_msg)

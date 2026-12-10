@@ -416,6 +416,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("PATCH", "/api/v1/journals/{journal_id}"): (True, {"title": "T2"}),
         ("DELETE", "/api/v1/journals/{journal_id}"): (True, None),
         ("GET", "/api/v1/dashboard/overview"): (True, None),
+        ("GET", "/api/v1/dashboard/stress-summary"): (True, None),
         ("GET", "/api/v1/dashboard/checkin/today"): (True, None),
         ("POST", "/api/v1/dashboard/checkin"): (True, {"mood_score": 4, "mood_label": "Bình yên", "energy_level": 4}),
         ("GET", "/api/v1/community/posts"): (False, None),
@@ -569,10 +570,12 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/cancel"): (True, None),
         ("GET", "/api/v1/experts"): (False, None),
         ("GET", "/api/v1/experts/{professional_id}"): (False, None),
+        ("GET", "/api/v1/experts/{professional_id}/reviews"): (False, None),
         ("POST", "/api/v1/appointments"): (True, {"slot_ids": ["slot-test-id"], "format": "online"}),
         ("GET", "/api/v1/appointments"): (True, None),
         ("POST", "/api/v1/appointments/{appointment_id}/cancel"): (True, None),
         ("POST", "/api/v1/appointments/{appointment_id}/confirm-share"): (True, {"agreed": True}),
+        ("POST", "/api/v1/appointments/{appointment_id}/review"): (True, {"rating": 5, "comment": "Rất hữu ích"}),
         ("POST", "/api/v1/appointments/{appointment_id}/messages"): (True, {"content": "Xin chao"}),
         ("GET", "/api/v1/appointments/{appointment_id}/messages"): (True, None),
         ("GET", "/api/v1/appointments/{appointment_id}/summary"): (True, None),
@@ -877,6 +880,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/experts/{expert_id}/suspension",
             "/api/v1/admin/experts/{expert_id}/suspend",
             "/api/v1/admin/experts/{expert_id}/appeal-decision",
+            "/api/v1/appointments/{appointment_id}/review",
         }:
             assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}: {res.text}"
             body = res.json()

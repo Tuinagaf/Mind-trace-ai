@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, UserCheck, X } from "lucide-react";
+import { Calendar, Clock, ShieldCheck, Star, UserCheck, X } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -28,11 +28,11 @@ export default function ExpertsPage() {
   const router = useRouter();
   const [topic, setTopic] = useState("");
   const [formatFilter, setFormatFilter] = useState<string>("");
-  const [sort, setSort] = useState<"fit" | "price">("fit");
+  const [sort, setSort] = useState<"fit" | "price" | "rating">("fit");
   const [appliedFilters, setAppliedFilters] = useState<{
     topic: string;
     format: string;
-    sort: "fit" | "price";
+    sort: "fit" | "price" | "rating";
   }>({ topic: "", format: "", sort: "fit" });
 
   const fetchExpertsPage = useCallback(
@@ -233,10 +233,14 @@ export default function ExpertsPage() {
             <select
               id="expert-filter-sort"
               value={sort}
-              onChange={(e) => setSort(e.target.value === "price" ? "price" : "fit")}
+              onChange={(e) => {
+                const v = e.target.value;
+                setSort(v === "price" ? "price" : v === "rating" ? "rating" : "fit");
+              }}
               className="w-full h-11 min-h-[44px] rounded-xl border border-strong bg-surface px-3.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-primary"
             >
               <option value="fit">{COPY_VI.appointmentsFlow.filterSortFit}</option>
+              <option value="rating">{COPY_VI.appointmentsFlow.filterSortRating}</option>
               <option value="price">{COPY_VI.appointmentsFlow.filterSortPrice}</option>
             </select>
           </div>
@@ -303,6 +307,22 @@ export default function ExpertsPage() {
                     <p className="text-xs text-ink-muted">
                       {expert.experience_years} {COPY_VI.appointmentsFlow.experienceSuffix}
                     </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      {(expert.reviews_count ?? 0) > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                          <Star className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
+                          <span>{(expert.rating ?? 0).toFixed(1)}</span>
+                          <span className="font-normal opacity-85">
+                            ({expert.reviews_count} {COPY_VI.appointmentsFlow.expertReviewsSuffix})
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                          <ShieldCheck className="w-3 h-3 text-primary shrink-0" />
+                          <span>{COPY_VI.appointmentsFlow.expertNoReviewsYet}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 

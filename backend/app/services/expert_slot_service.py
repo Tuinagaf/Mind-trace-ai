@@ -83,6 +83,7 @@ def _serialize_appointment_for_user(
     apt: Appointment,
     pro: Optional[Professional],
     note: Optional[object] = None,
+    my_review: Optional[dict] = None,
 ) -> dict:
     return {
         "id": apt.id,
@@ -102,6 +103,8 @@ def _serialize_appointment_for_user(
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
         "summary_shareable": getattr(note, "summary_shareable", None) if note else None,
         "follow_up_plan": getattr(note, "follow_up_plan", None) if note else None,
+        "can_review": apt.status == "completed",
+        "my_review": my_review,
         "created_at": _to_utc(apt.created_at).isoformat() if apt.created_at else None,
     }
 
@@ -539,11 +542,11 @@ class ExpertSlotService:
         limit: int = 50,
         offset: int = 0,
     ) -> List[dict]:
-        if sort not in ("fit", "price"):
+        if sort not in ("fit", "price", "rating"):
             raise AppException(
                 status_code=422,
                 code=ErrorCode.VALIDATION_ERROR,
-                message="Tham số sort chỉ chấp nhận 'fit' hoặc 'price'.",
+                message="Tham số sort chỉ chấp nhận 'fit', 'price' hoặc 'rating'.",
             )
         if fmt is not None and fmt != "" and fmt not in VALID_FORMATS:
             raise AppException(
@@ -581,6 +584,23 @@ class ExpertSlotService:
                 if now < s_utc <= window_end:
                     slots_by_pro[s.professional_id].append(_serialize_slot(s))
 
+        from app.models.professional import ExpertReview
+        from app.services.expert_review_service import compute_bayesian_rating
+
+        review_sums: Dict[str, List[int]] = {pid: [] for pid in pro_ids}
+        if pro_ids:
+            rev_rows = (
+                db.query(ExpertReview.professional_id, ExpertReview.rating)
+                .filter(
+                    ExpertReview.professional_id.in_(pro_ids),
+                    ExpertReview.moderation_status == "published",
+                )
+                .all()
+            )
+            for pid, r_val in rev_rows:
+                if r_val is not None:
+                    review_sums[pid].append(int(r_val))
+
         topic_norm = (topic or "").strip().lower()
         scored = []
         for p in pros:
@@ -600,6 +620,12 @@ class ExpertSlotService:
                         display_name = plain_name.strip()
                 if p.user.profile and p.user.profile.avatar_url:
                     avatar_url = p.user.profile.avatar_url
+
+            r_list = review_sums.get(p.id, [])
+            rev_count = len(r_list)
+            avg_rating = round(sum(r_list) / rev_count, 2) if rev_count > 0 else 0.0
+            bayes = compute_bayesian_rating(avg_rating, rev_count)
+
             item = {
                 "id": p.id,
                 "display_name": display_name,
@@ -610,17 +636,22 @@ class ExpertSlotService:
                 "hourly_rate_vnd": price_val,
                 "specializations": specs,
                 "experience_years": p.experience_years,
+                "rating": avg_rating,
+                "reviews_count": rev_count,
+                "bayesian_rating": bayes,
                 "formats": ["online", "offline"],
                 "open_slots": slots_by_pro.get(p.id, []),
             }
-            scored.append((fit_score, price_val, p.id, item))
+            scored.append((fit_score, price_val, bayes, rev_count, p.id, item))
 
         if sort == "price":
-            scored.sort(key=lambda x: (x[1], -x[0], x[2]))
+            scored.sort(key=lambda x: (x[1], -x[0], -x[2], x[4]))
+        elif sort == "rating":
+            scored.sort(key=lambda x: (-x[2], -x[3], -x[0], x[1], x[4]))
         else:
-            scored.sort(key=lambda x: (-x[0], x[1], x[2]))
+            scored.sort(key=lambda x: (-x[0], -x[2], x[1], x[4]))
 
-        return [row[3] for row in scored[offset : offset + limit]]
+        return [row[5] for row in scored[offset : offset + limit]]
 
     @staticmethod
     def get_expert_detail(db: Session, professional_id: str) -> dict:
@@ -711,6 +742,10 @@ class ExpertSlotService:
             if pro.user.profile and pro.user.profile.avatar_url:
                 avatar_url = pro.user.profile.avatar_url
 
+        from app.services.expert_review_service import ExpertReviewService
+
+        review_bundle = ExpertReviewService.list_expert_reviews(db, pro.id, limit=10, offset=0)
+
         specs = json.loads(pro.specializations_json) if pro.specializations_json else []
         return {
             "id": pro.id,
@@ -738,6 +773,11 @@ class ExpertSlotService:
             ),
             "is_verified": bool(pro.is_verified),
             "completed_sessions_count": int(completed_count),
+            "rating": review_bundle["average_rating"],
+            "reviews_count": review_bundle["reviews_count"],
+            "bayesian_rating": review_bundle["bayesian_rating"],
+            "rating_breakdown": review_bundle["rating_breakdown"],
+            "reviews": review_bundle["items"],
             "formats": ["online", "offline"],
             "open_slots": [_serialize_slot(s) for s in open_slots],
             "knowledge_posts": knowledge_posts,
@@ -885,8 +925,17 @@ class ExpertSlotService:
                 .all()
             )
             notes_by_apt = {n.appointment_id: n for n in note_rows}
+        from app.services.expert_review_service import ExpertReviewService
+
+        pro_ids = list({a.professional_id for a in apts if a.professional_id})
+        reviews_by_pro = ExpertReviewService.get_user_reviews_by_pro(db, user_id, pro_ids)
         return [
-            _serialize_appointment_for_user(a, a.professional, notes_by_apt.get(a.id))
+            _serialize_appointment_for_user(
+                a,
+                a.professional,
+                notes_by_apt.get(a.id),
+                my_review=reviews_by_pro.get(a.professional_id),
+            )
             for a in apts
         ]
 
@@ -965,6 +1014,8 @@ class ExpertSlotService:
 
     @staticmethod
     def confirm_share(db: Session, user_id: str, appointment_id: str, agreed: bool) -> dict:
+        from app.models.privacy import ExpertConsent
+
         apt = (
             db.query(Appointment)
             .options(joinedload(Appointment.professional))
@@ -977,13 +1028,59 @@ class ExpertSlotService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
-        if apt.status != "accepted":
+        if apt.status not in ("requested", "accepted", "completed"):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Chỉ có thể xác nhận chia sẻ hồ sơ khi lịch hẹn đã được chấp nhận (accepted).",
+                message="Không thể thay đổi quyền chia sẻ hồ sơ cho lịch hẹn đã từ chối hoặc đã hủy.",
             )
+
+        now = datetime.now(timezone.utc)
         apt.agreed_share = bool(agreed)
+
+        # Đồng bộ hóa ExpertConsent để chuyên gia thấy khách hàng trong /professionals/me/clients
+        active_consents = (
+            db.query(ExpertConsent)
+            .filter(
+                ExpertConsent.user_id == user_id,
+                ExpertConsent.professional_id == apt.professional_id,
+                ExpertConsent.revoked_at.is_(None),
+            )
+            .all()
+        )
+        if agreed:
+            if not active_consents:
+                db.add(
+                    ExpertConsent(
+                        user_id=user_id,
+                        professional_id=apt.professional_id,
+                        scope="summary",
+                        granted_at=now,
+                        revoked_at=None,
+                    )
+                )
+            if apt.professional and apt.professional.user_id:
+                create_notification_from_template(
+                    db,
+                    user_id=apt.professional.user_id,
+                    template_key="client_shared_summary",
+                )
+        else:
+            other_shared = (
+                db.query(Appointment.id)
+                .filter(
+                    Appointment.user_id == user_id,
+                    Appointment.professional_id == apt.professional_id,
+                    Appointment.id != apt.id,
+                    Appointment.agreed_share.is_(True),
+                    Appointment.status.in_(["requested", "accepted", "completed"]),
+                )
+                .first()
+            )
+            if not other_shared:
+                for consent in active_consents:
+                    consent.revoked_at = now
+
         db.commit()
         db.refresh(apt)
         return _serialize_appointment_for_user(apt, apt.professional)

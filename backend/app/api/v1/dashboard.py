@@ -46,6 +46,17 @@ def get_overview(
     return DashboardService.get_overview(db, current_user.id, x_timezone=x_timezone)
 
 
+@router.get("/stress-summary")
+def get_stress_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Tóm tắt nguồn căng thẳng hiện tại từ dữ liệu thực của người dùng (tự động hạ mức khi chia sẻ đã đỡ/hết căng thẳng)."""
+    from app.services.stress_topic_service import StressTopicService
+
+    return ok(StressTopicService.build_dashboard_stress_summary(db, current_user.id))
+
+
 @router.get("/checkin/today")
 def get_today_checkin_status(
     db: Session = Depends(get_db),

@@ -1,8 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Calendar, Clock, MapPin, MessageSquare } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  MapPin,
+  MessageSquare,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { UpcomingReminderBanner } from "@/components/appointments/UpcomingReminderBanner";
 import { Alert } from "@/components/ui/Alert";
@@ -18,9 +28,20 @@ import {
   formatVnd,
   LIST_PAGE_SIZE,
   listMyAppointments,
+  submitAppointmentReview,
   type UserAppointmentItem,
 } from "@/lib/appointmentsApi";
+import { cn } from "@/lib/utils";
 import { COPY_VI } from "../../../../../shared/copy/vi";
+
+const STAR_LABELS = [
+  "",
+  COPY_VI.appointmentsFlow.reviewStarLabel1,
+  COPY_VI.appointmentsFlow.reviewStarLabel2,
+  COPY_VI.appointmentsFlow.reviewStarLabel3,
+  COPY_VI.appointmentsFlow.reviewStarLabel4,
+  COPY_VI.appointmentsFlow.reviewStarLabel5,
+];
 
 function getStatusLabel(status: string): string {
   switch (status) {
@@ -41,10 +62,20 @@ function getStatusLabel(status: string): string {
 
 export default function AppointmentsPage() {
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [filterTab, setFilterTab] = useState<"all" | "active" | "completed">("all");
 
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openMessagesId, setOpenMessagesId] = useState<string | null>(null);
+  const [shareFeedbackById, setShareFeedbackById] = useState<Record<string, string>>({});
+
+  // Review form state per appointment
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
+  const [reviewRatingById, setReviewRatingById] = useState<Record<string, number>>({});
+  const [reviewCommentById, setReviewCommentById] = useState<Record<string, string>>({});
+  const [reviewAnonById, setReviewAnonById] = useState<Record<string, boolean>>({});
+  const [reviewFeedbackById, setReviewFeedbackById] = useState<Record<string, string>>({});
+  const [reviewBusyId, setReviewBusyId] = useState<string | null>(null);
 
   const fetchAppointmentsPage = useCallback(
     async (limit: number, offset: number) => listMyAppointments(limit, offset),
@@ -76,6 +107,25 @@ export default function AppointmentsPage() {
     void loadAppointments();
   }, [loadAppointments]);
 
+  const filteredAppointments = useMemo(() => {
+    if (filterTab === "active") {
+      return appointments.filter((a) => a.status === "requested" || a.status === "accepted");
+    }
+    if (filterTab === "completed") {
+      return appointments.filter((a) => a.status === "completed");
+    }
+    return appointments;
+  }, [appointments, filterTab]);
+
+  const activeCount = useMemo(
+    () => appointments.filter((a) => a.status === "requested" || a.status === "accepted").length,
+    [appointments]
+  );
+  const completedCount = useMemo(
+    () => appointments.filter((a) => a.status === "completed").length,
+    [appointments]
+  );
+
   async function handleConfirmCancel(appointmentId: string) {
     setErrorMsg(null);
     setNoticeMsg(null);
@@ -102,6 +152,10 @@ export default function AppointmentsPage() {
     setBusyId(appointmentId);
     try {
       await confirmAppointmentShare(appointmentId, agreed);
+      const inlineMsg = agreed
+        ? COPY_VI.appointmentsFlow.shareInlineAgreed
+        : COPY_VI.appointmentsFlow.shareInlineRejected;
+      setShareFeedbackById((prev) => ({ ...prev, [appointmentId]: inlineMsg }));
       setNoticeMsg(COPY_VI.appointmentsFlow.shareSuccess);
       await loadAppointments();
     } catch (err) {
@@ -115,15 +169,48 @@ export default function AppointmentsPage() {
     }
   }
 
+  async function handleSubmitReview(apt: UserAppointmentItem) {
+    const rating = reviewRatingById[apt.id] ?? apt.my_review?.rating ?? 5;
+    const comment = (reviewCommentById[apt.id] ?? apt.my_review?.comment ?? "").trim();
+    const isAnonymous = reviewAnonById[apt.id] ?? apt.my_review?.is_anonymous ?? false;
+
+    setReviewBusyId(apt.id);
+    setErrorMsg(null);
+    try {
+      const res = await submitAppointmentReview(apt.id, {
+        rating,
+        comment: comment || undefined,
+        is_anonymous: isAnonymous,
+      });
+      const msg =
+        res.review.moderation_status === "flagged"
+          ? COPY_VI.appointmentsFlow.reviewSuccessFlagged
+          : res.updated_existing
+          ? COPY_VI.appointmentsFlow.reviewSuccessUpdated
+          : COPY_VI.appointmentsFlow.reviewSuccessCreated;
+      setReviewFeedbackById((prev) => ({ ...prev, [apt.id]: msg }));
+      setEditingReviewId(null);
+      await loadAppointments();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError && err.message
+          ? err.message
+          : COPY_VI.appointmentsFlow.reviewSubmitError
+      );
+    } finally {
+      setReviewBusyId(null);
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-12">
+    <div className="mx-auto max-w-4xl space-y-6 pb-12 min-w-0">
       <header className="flex flex-col justify-between gap-4 border-b border-border pb-4 sm:flex-row sm:items-center">
-        <div>
+        <div className="min-w-0">
           <div className="mb-1 flex items-center gap-2 text-xs font-semibold text-accent">
-            <Calendar className="h-4 w-4" />
+            <Calendar className="h-4 w-4 shrink-0" />
             <span>{COPY_VI.appointmentsFlow.myAppointmentsEyebrow}</span>
           </div>
-          <h1 className="text-2xl font-extrabold text-ink">
+          <h1 className="text-2xl font-extrabold text-ink break-words">
             {COPY_VI.appointmentsFlow.myAppointmentsTitle}
           </h1>
           <p className="mt-1 text-xs text-ink-muted">
@@ -133,7 +220,7 @@ export default function AppointmentsPage() {
 
         <Link
           href="/experts"
-          className="gradient-btn-gold inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold sm:self-auto"
+          className="gradient-btn-gold inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold sm:self-auto shrink-0"
         >
           <span>{COPY_VI.appointmentsFlow.bookNewBtn}</span>
           <ArrowRight className="h-3.5 w-3.5" />
@@ -145,28 +232,85 @@ export default function AppointmentsPage() {
 
       <UpcomingReminderBanner appointments={appointments} />
 
+      {/* Filter Tabs: All / Active / Completed & Reviews */}
+      {!loading && appointments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setFilterTab("all")}
+            className={cn(
+              "min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors",
+              filterTab === "all"
+                ? "bg-primary text-[var(--primary-foreground)] border-primary"
+                : "bg-[var(--surface-secondary)] text-ink-muted border-border hover:text-ink"
+            )}
+          >
+            {COPY_VI.appointmentsFlow.filterTabAll} ({appointments.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterTab("active")}
+            className={cn(
+              "min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors",
+              filterTab === "active"
+                ? "bg-primary text-[var(--primary-foreground)] border-primary"
+                : "bg-[var(--surface-secondary)] text-ink-muted border-border hover:text-ink"
+            )}
+          >
+            {COPY_VI.appointmentsFlow.filterTabActive} ({activeCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterTab("completed")}
+            className={cn(
+              "min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors",
+              filterTab === "completed"
+                ? "bg-primary text-[var(--primary-foreground)] border-primary"
+                : "bg-[var(--surface-secondary)] text-ink-muted border-border hover:text-ink"
+            )}
+          >
+            {COPY_VI.appointmentsFlow.filterTabCompleted} ({completedCount})
+          </button>
+        </div>
+      )}
+
       {loading ? (
         <Card className="p-6">
           <LoadingSkeleton lines={4} />
         </Card>
-      ) : appointments.length === 0 ? (
+      ) : filteredAppointments.length === 0 ? (
         <EmptyState
           title={COPY_VI.appointmentsFlow.emptyAppointmentsTitle}
           description={COPY_VI.appointmentsFlow.emptyAppointmentsDesc}
         />
       ) : (
         <div className="space-y-4">
-          {appointments.map((apt) => {
+          {filteredAppointments.map((apt) => {
             const canCancel = apt.status === "requested" || apt.status === "accepted";
             const canMessage = apt.status === "requested" || apt.status === "accepted";
-            const isAccepted = apt.status === "accepted";
+            const canShare =
+              apt.status === "requested" ||
+              apt.status === "accepted" ||
+              apt.status === "completed";
+            const isCompleted = apt.status === "completed";
             const isMessagesOpen = openMessagesId === apt.id;
+            const shareFeedback = shareFeedbackById[apt.id];
+            const reviewFeedback = reviewFeedbackById[apt.id];
+            const currentRating = reviewRatingById[apt.id] ?? apt.my_review?.rating ?? 5;
+            const currentComment = reviewCommentById[apt.id] ?? apt.my_review?.comment ?? "";
+            const currentAnon = reviewAnonById[apt.id] ?? apt.my_review?.is_anonymous ?? false;
+            const showReviewForm = isCompleted && (!apt.my_review || editingReviewId === apt.id);
 
             return (
-              <Card key={apt.id} className="space-y-4 p-6">
+              <Card key={apt.id} className="space-y-4 p-5 sm:p-6">
                 <div className="flex flex-col justify-between gap-2 border-b border-border pb-3 sm:flex-row sm:items-center">
-                  <div>
-                    <h2 className="text-sm font-bold text-ink">{apt.professional_title}</h2>
+                  <div className="min-w-0">
+                    <Link
+                      href={`/experts/${apt.professional_id}`}
+                      className="text-sm font-bold text-ink hover:text-primary transition-colors break-words"
+                    >
+                      {apt.professional_title}
+                    </Link>
                     <p className="text-xs text-ink-muted">
                       {apt.format === "offline"
                         ? COPY_VI.appointmentsFlow.formatOffline
@@ -174,7 +318,14 @@ export default function AppointmentsPage() {
                     </p>
                   </div>
 
-                  <span className="w-fit rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-ink">
+                  <span
+                    className={cn(
+                      "w-fit rounded-full border px-3 py-1 text-xs font-semibold shrink-0",
+                      isCompleted
+                        ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
+                        : "border-border bg-surface-muted text-ink"
+                    )}
+                  >
                     {getStatusLabel(apt.status)}
                   </span>
                 </div>
@@ -194,14 +345,14 @@ export default function AppointmentsPage() {
                 {apt.location_text && (
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink">
                     <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                    <span>
+                    <span className="break-words">
                       <strong>{COPY_VI.appointmentsFlow.locationLabel}</strong> {apt.location_text}
                     </span>
                   </div>
                 )}
 
                 {apt.notes && (
-                  <p className="rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink-muted">
+                  <p className="rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink-muted break-words">
                     <strong>{COPY_VI.appointmentsFlow.reasonLabel}</strong> {apt.notes}
                   </p>
                 )}
@@ -212,10 +363,10 @@ export default function AppointmentsPage() {
                       {COPY_VI.appointmentsFlow.expertSummaryTitle}
                     </p>
                     {apt.summary_shareable && (
-                      <p className="text-ink leading-relaxed">{apt.summary_shareable}</p>
+                      <p className="text-ink leading-relaxed break-words">{apt.summary_shareable}</p>
                     )}
                     {apt.follow_up_plan && (
-                      <p className="text-ink-muted leading-relaxed">
+                      <p className="text-ink-muted leading-relaxed break-words">
                         <strong>{COPY_VI.appointmentsFlow.followUpPlanLabel}</strong>{" "}
                         {apt.follow_up_plan}
                       </p>
@@ -240,29 +391,48 @@ export default function AppointmentsPage() {
                   </Alert>
                 )}
 
-                {isAccepted && (
-                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-4">
-                    <p className="text-xs font-semibold text-ink">
-                      {COPY_VI.appointmentsFlow.shareSectionLabel}{" "}
-                      <span className="font-normal text-ink-muted">
-                        {apt.agreed_share
-                          ? COPY_VI.appointmentsFlow.shareAgreedBadge
-                          : COPY_VI.appointmentsFlow.shareNotAgreedBadge}
+                {/* Summary Share Toggle Section (works for requested, accepted, and completed) */}
+                {canShare && (
+                  <div className="space-y-2.5 rounded-xl border border-border bg-surface-muted p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-ink">
+                        {COPY_VI.appointmentsFlow.shareSectionLabel}
+                      </p>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
+                          apt.agreed_share
+                            ? "bg-[var(--sage-soft)] text-primary border-primary/30"
+                            : "bg-[var(--card)] text-ink-muted border-border"
+                        )}
+                      >
+                        {apt.agreed_share && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                        <span>
+                          {apt.agreed_share
+                            ? COPY_VI.appointmentsFlow.shareAgreedBadge
+                            : COPY_VI.appointmentsFlow.shareNotAgreedBadge}
+                        </span>
                       </span>
-                    </p>
+                    </div>
+
                     <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
-                        variant="primary"
+                        variant={apt.agreed_share ? "primary" : "secondary"}
                         disabled={busyId === apt.id}
                         onClick={() => handleShareChoice(apt.id, true)}
-                        className="motion-reduce:transition-none"
+                        className={cn(
+                          "motion-reduce:transition-none",
+                          !apt.agreed_share && "border border-primary text-primary hover:bg-primary hover:text-white"
+                        )}
                       >
-                        {COPY_VI.appointmentsFlow.agreeShareBtn}
+                        {busyId === apt.id
+                          ? COPY_VI.appointmentsFlow.shareUpdatingBtn
+                          : COPY_VI.appointmentsFlow.agreeShareBtn}
                       </Button>
                       <Button
                         type="button"
-                        variant="secondary"
+                        variant={!apt.agreed_share ? "secondary" : "secondary"}
                         disabled={busyId === apt.id}
                         onClick={() => handleShareChoice(apt.id, false)}
                         className="border border-strong motion-reduce:transition-none"
@@ -270,6 +440,181 @@ export default function AppointmentsPage() {
                         {COPY_VI.appointmentsFlow.rejectShareBtn}
                       </Button>
                     </div>
+
+                    {shareFeedback && (
+                      <p className="text-xs text-primary font-medium flex items-start gap-1.5 pt-1">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{shareFeedback}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Verified Consultation Session Review & Rating Section (Completed only) */}
+                {isCompleted && (
+                  <div className="space-y-3 rounded-2xl border border-primary/25 bg-[var(--surface-secondary)]/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
+                        <span className="text-xs font-bold text-ink">
+                          {COPY_VI.appointmentsFlow.reviewSectionTitle}
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                        <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>{COPY_VI.appointmentsFlow.reviewAntiSpamHint}</span>
+                      </span>
+                    </div>
+
+                    {reviewFeedback && (
+                      <Alert variant="info" className="text-xs">
+                        {reviewFeedback}
+                      </Alert>
+                    )}
+
+                    {apt.my_review && !showReviewForm ? (
+                      <div className="space-y-2 rounded-xl bg-[var(--card)] border border-border p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={cn(
+                                  "w-4 h-4",
+                                  star <= (apt.my_review?.rating || 0)
+                                    ? "text-amber-500 fill-amber-500"
+                                    : "text-ink-muted/30"
+                                )}
+                              />
+                            ))}
+                            <span className="ml-1.5 text-xs font-bold text-ink">
+                              {apt.my_review.rating}/5 • {STAR_LABELS[apt.my_review.rating] || ""}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReviewRatingById((prev) => ({
+                                ...prev,
+                                [apt.id]: apt.my_review?.rating || 5,
+                              }));
+                              setReviewCommentById((prev) => ({
+                                ...prev,
+                                [apt.id]: apt.my_review?.comment || "",
+                              }));
+                              setReviewAnonById((prev) => ({
+                                ...prev,
+                                [apt.id]: Boolean(apt.my_review?.is_anonymous),
+                              }));
+                              setEditingReviewId(apt.id);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>{COPY_VI.appointmentsFlow.reviewEditBtn}</span>
+                          </button>
+                        </div>
+                        {apt.my_review.comment && (
+                          <p className="text-xs text-ink/90 leading-relaxed break-words">
+                            &ldquo;{apt.my_review.comment}&rdquo;
+                          </p>
+                        )}
+                        <p className="text-[11px] text-ink-muted">
+                          {apt.my_review.is_anonymous
+                            ? COPY_VI.appointmentsFlow.reviewAnonDisplay
+                            : COPY_VI.appointmentsFlow.reviewPublicDisplay}{" "}
+                          •{" "}
+                          {apt.my_review.moderation_status === "flagged"
+                            ? COPY_VI.appointmentsFlow.reviewStatusFlagged
+                            : COPY_VI.appointmentsFlow.reviewStatusPublished}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              aria-label={`${COPY_VI.appointmentsFlow.reviewSelectStarAriaPrefix} ${star}`}
+                              onClick={() =>
+                                setReviewRatingById((prev) => ({ ...prev, [apt.id]: star }))
+                              }
+                              className="p-1 rounded-lg hover:bg-[var(--card)] transition-colors"
+                            >
+                              <Star
+                                className={cn(
+                                  "w-6 h-6 transition-transform",
+                                  star <= currentRating
+                                    ? "text-amber-500 fill-amber-500 scale-105"
+                                    : "text-ink-muted/35"
+                                )}
+                              />
+                            </button>
+                          ))}
+                          <span className="ml-2 text-xs font-semibold text-ink">
+                            {currentRating}/5 — {STAR_LABELS[currentRating]}
+                          </span>
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          value={currentComment}
+                          onChange={(e) =>
+                            setReviewCommentById((prev) => ({
+                              ...prev,
+                              [apt.id]: e.target.value,
+                            }))
+                          }
+                          placeholder={COPY_VI.appointmentsFlow.reviewCommentPlaceholder}
+                          className="w-full rounded-xl border border-border bg-[var(--card)] px-3 py-2 text-xs text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-primary"
+                        />
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                          <label className="inline-flex items-center gap-2 text-xs text-ink-muted cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={currentAnon}
+                              onChange={(e) =>
+                                setReviewAnonById((prev) => ({
+                                  ...prev,
+                                  [apt.id]: e.target.checked,
+                                }))
+                              }
+                              className="h-4 w-4 rounded accent-[var(--primary)]"
+                            />
+                            <span>{COPY_VI.appointmentsFlow.reviewAnonToggle}</span>
+                          </label>
+
+                          <div className="flex items-center gap-2">
+                            {editingReviewId === apt.id && (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setEditingReviewId(null)}
+                                className="min-h-[38px]"
+                              >
+                                {COPY_VI.appointmentsFlow.reviewCancelEditBtn}
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={reviewBusyId === apt.id}
+                              onClick={() => void handleSubmitReview(apt)}
+                              className="min-h-[38px]"
+                            >
+                              {reviewBusyId === apt.id
+                                ? COPY_VI.appointmentsFlow.reviewSubmittingBtn
+                                : apt.my_review
+                                ? COPY_VI.appointmentsFlow.reviewUpdateBtn
+                                : COPY_VI.appointmentsFlow.reviewSubmitBtn}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
