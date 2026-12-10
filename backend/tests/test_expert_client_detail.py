@@ -255,3 +255,64 @@ def test_expert_stats_and_no_journal_mood_memory_in_expert_routes():
         body_str = json.dumps(resp.json())
         for banned in ("journal_entries", "daily_mood", "user_memory", "session_insights"):
             assert banned not in body_str
+
+
+def test_p2_experts_directory_and_client_detail_sync_avatar_and_remove_legacy_routes():
+    """P2: GET /experts trả display_name + avatar_url, client detail trả avatar_url,
+    và 2 route cũ (/me/clients/{id}/summary và POST /professionals/appointments) đã bị dọn bỏ."""
+    from app.models.user import UserProfile
+
+    pro_uid, pro_id, pro_h = _make_professional("p2_sync_pro", is_verified=True)
+    client_uid, _client_email, client_h = _make_user("p2_sync_client")
+
+    db = SessionLocal()
+    try:
+        for uid, url in (
+            (pro_uid, "https://cdn.example.com/avatars/pro-p2.png"),
+            (client_uid, "https://cdn.example.com/avatars/client-p2.png"),
+        ):
+            prof = db.query(UserProfile).filter(UserProfile.user_id == uid).first()
+            if prof is None:
+                prof = UserProfile(user_id=uid, avatar_url=url)
+                db.add(prof)
+            else:
+                prof.avatar_url = url
+        db.commit()
+    finally:
+        db.close()
+
+    # 1. GET /api/v1/experts đồng bộ display_name + avatar_url
+    r_exp = client.get("/api/v1/experts", headers=client_h)
+    assert r_exp.status_code == 200, r_exp.text
+    matched = [item for item in r_exp.json()["data"] if item["id"] == pro_id]
+    assert len(matched) == 1
+    assert matched[0]["display_name"] == "Khach Hang p2_sync_pro"
+    assert matched[0]["avatar_url"] == "https://cdn.example.com/avatars/pro-p2.png"
+
+    # 2. Đặt lịch qua slot chuẩn + confirm-share -> GET /me/clients/{user_id} trả avatar_url
+    apt_id = _create_slot_and_book(pro_h, client_h, days_ahead=4, hour=14)
+    assert client.post(f"/api/v1/professionals/me/appointments/{apt_id}/accept", headers=pro_h, json={}).status_code == 200
+    assert (
+        client.post(
+            f"/api/v1/appointments/{apt_id}/confirm-share",
+            headers=client_h,
+            json={"agreed": True},
+        ).status_code
+        == 200
+    )
+    r_detail = client.get(f"/api/v1/professionals/me/clients/{client_uid}", headers=pro_h)
+    assert r_detail.status_code == 200, r_detail.text
+    detail = r_detail.json()["data"]
+    assert detail["display_name"] == "Khach Hang p2_sync_client"
+    assert detail["avatar_url"] == "https://cdn.example.com/avatars/client-p2.png"
+
+    # 3. Các route cũ đã bị dọn bỏ (404/405)
+    r_stub = client.get(f"/api/v1/professionals/me/clients/{client_uid}/summary", headers=pro_h)
+    assert r_stub.status_code in (404, 405)
+
+    r_legacy_book = client.post(
+        "/api/v1/professionals/appointments",
+        headers=client_h,
+        json={"professional_id": pro_id, "scheduled_time": "2026-12-20 10:00", "format": "online"},
+    )
+    assert r_legacy_book.status_code in (404, 405)

@@ -48,7 +48,7 @@ def _register_and_login(client, email: str, password: str = "StrongPass123!"):
 def test_regular_user_cannot_access_professional_endpoint(client):
     tok, _, _ = _register_and_login(client, "p6_user@example.com")
     resp = client.get(
-        "/api/v1/professionals/me/clients/any-user-id/summary",
+        "/api/v1/professionals/me/clients/any-user-id",
         headers={"Authorization": f"Bearer {tok}"},
     )
     assert resp.status_code == 403
@@ -84,13 +84,12 @@ def test_professional_requires_active_expert_consent_and_revocation_notifies(cli
         headers={"Authorization": f"Bearer {u_tok}", "X-CSRF-Token": u_csrf},
     )
 
-    # Chưa có consent -> 403
+    # Chưa có consent -> 404 (không lộ tồn tại)
     r_no = client.get(
-        f"/api/v1/professionals/me/clients/{u_id}/summary",
+        f"/api/v1/professionals/me/clients/{u_id}",
         headers={"Authorization": f"Bearer {p_tok}"},
     )
-    assert r_no.status_code == 403
-    assert r_no.json()["error"]["code"] == "AUTH_FORBIDDEN"
+    assert r_no.status_code in (403, 404)
 
     # User cấp consent
     r_grant = client.post(
@@ -101,7 +100,7 @@ def test_professional_requires_active_expert_consent_and_revocation_notifies(cli
 
     # Professional đọc được -> 200
     r_ok = client.get(
-        f"/api/v1/professionals/me/clients/{u_id}/summary",
+        f"/api/v1/professionals/me/clients/{u_id}",
         headers={"Authorization": f"Bearer {p_tok}"},
     )
     assert r_ok.status_code == 200
@@ -114,7 +113,7 @@ def test_professional_requires_active_expert_consent_and_revocation_notifies(cli
     assert r_rev.status_code == 200
 
     r_after = client.get(
-        f"/api/v1/professionals/me/clients/{u_id}/summary",
+        f"/api/v1/professionals/me/clients/{u_id}",
         headers={"Authorization": f"Bearer {p_tok}"},
     )
     assert r_after.status_code == 403

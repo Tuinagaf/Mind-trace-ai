@@ -13,6 +13,8 @@ export interface ExpertSlotItem {
 
 export interface ExpertDirectoryItem {
   id: string;
+  display_name?: string;
+  avatar_url?: string | null;
   title: string;
   bio: string;
   hourly_rate: string;

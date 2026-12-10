@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.core.config import settings
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.csrf import verify_web_csrf
-from app.core.deps import get_current_user, get_db, require_expert_access, require_role
+from app.core.deps import get_current_user, get_db, require_role
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
@@ -23,7 +23,7 @@ from app.models.professional import (
     ProfessionalVerification,
 )
 from app.models.user import User
-from app.schemas.schemas import AppointmentCreate, AppointmentOut
+from app.schemas.schemas import AppointmentOut
 from app.services.expert_slot_service import ExpertSlotService, _serialize_appointment_for_pro
 from app.services.notification_service import notify_users_with_roles
 
@@ -68,48 +68,6 @@ def list_professionals(db: Session = Depends(get_db)):
             "available_slots": slots,
         })
     return out
-
-
-@router.post("/appointments", response_model=AppointmentOut, status_code=status.HTTP_201_CREATED)
-def book_appointment(
-    apt_in: AppointmentCreate,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-    _csrf: None = Depends(verify_web_csrf),
-):
-    pro = (
-        db.query(Professional)
-        .options(joinedload(Professional.user).joinedload(User.identity_vault))
-        .filter(Professional.id == apt_in.professional_id)
-        .first()
-    )
-    if not pro:
-        raise HTTPException(status_code=404, detail="Không tìm thấy chuyên gia tương ứng.")
-
-    apt = Appointment(
-        user_id=current_user.id,
-        professional_id=pro.id,
-        scheduled_time=apt_in.scheduled_time,
-        format=apt_in.format,
-        status="confirmed",
-        notes=apt_in.notes,
-    )
-    db.add(apt)
-    db.commit()
-    db.refresh(apt)
-
-    pro_name = _get_pro_name(pro)
-
-    return AppointmentOut(
-        id=apt.id,
-        professional_id=pro.id,
-        professional_name=pro_name,
-        scheduled_time=apt.scheduled_time,
-        format=apt.format,
-        status=apt.status,
-        notes=apt.notes,
-        created_at=apt.created_at,
-    )
 
 
 @router.get("/user/appointments")
@@ -183,21 +141,13 @@ def cancel_user_appointment(
     return ok({"id": apt.id, "status": apt.status})
 
 
-@router.get("/me/clients/{user_id}/summary")
-def get_client_summary_for_professional(
-    user_id: str,
-    _pro_user=Depends(require_expert_access),
-):
-    return ok({"user_id": user_id, "summary": {}})
-
-
 @router.get("/me/clients/{user_id}")
 def get_my_client_detail(
     user_id: str,
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
-    """Chi tiết khách cho chuyên gia đã duyệt: chỉ trả khi có lịch và user đã confirm-share (agreed_share=true)."""
+    """Chi tiết khách cho chuyên gia đã duyệt: yêu cầu có lịch agreed_share=true hoặc ExpertConsent còn hiệu lực."""
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
     apts = (
         db.query(Appointment)
@@ -205,7 +155,26 @@ def get_my_client_detail(
         .order_by(Appointment.created_at.desc())
         .all()
     )
-    if not apts or not any(bool(a.agreed_share) for a in apts):
+    has_shared_apt = any(bool(a.agreed_share) for a in apts)
+
+    latest_consent = (
+        db.query(ExpertConsent)
+        .filter(
+            ExpertConsent.professional_id == pro.id,
+            ExpertConsent.user_id == user_id,
+        )
+        .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+        .first()
+    )
+    has_active_consent = bool(latest_consent is not None and latest_consent.revoked_at is None)
+
+    if not has_shared_apt and not has_active_consent:
+        if latest_consent is not None and latest_consent.revoked_at is not None:
+            raise AppException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Quyền truy cập thông tin khách hàng đã bị thu hồi.",
+            )
         raise AppException(
             status_code=status.HTTP_404_NOT_FOUND,
             code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -214,7 +183,10 @@ def get_my_client_detail(
 
     client_user = (
         db.query(User)
-        .options(joinedload(User.identity_vault))
+        .options(
+            joinedload(User.identity_vault),
+            joinedload(User.profile),
+        )
         .filter(User.id == user_id)
         .first()
     )
@@ -228,6 +200,11 @@ def get_my_client_detail(
     display_name = "Người dùng"
     if client_user.identity_vault and client_user.identity_vault.full_name_encrypted:
         display_name = decrypt_field(client_user.identity_vault.full_name_encrypted) or "Người dùng"
+    avatar_url = (
+        client_user.profile.avatar_url
+        if client_user.profile and client_user.profile.avatar_url
+        else None
+    )
 
     apt_ids = [a.id for a in apts]
     notes_rows = (
@@ -237,6 +214,8 @@ def get_my_client_detail(
             ExpertAppointmentNote.professional_id == pro.id,
         )
         .all()
+        if apt_ids
+        else []
     )
     shareable_by_apt = {n.appointment_id: n.summary_shareable for n in notes_rows}
     private_by_apt = {
@@ -306,6 +285,7 @@ def get_my_client_detail(
     return ok(
         {
             "display_name": display_name,
+            "avatar_url": avatar_url,
             "joined_at": client_user.created_at.isoformat() if client_user.created_at else None,
             "completed_sessions": completed_sessions,
             "wellness_metrics": {
@@ -868,9 +848,22 @@ def get_my_consented_clients(
         .limit(limit)
         .all()
     )
+    client_uids = list({c.user_id for c in consents})
+    avatars_by_uid: dict[str, Optional[str]] = {}
+    if client_uids:
+        u_rows = (
+            db.query(User)
+            .options(joinedload(User.profile))
+            .filter(User.id.in_(client_uids))
+            .all()
+        )
+        for u in u_rows:
+            avatars_by_uid[u.id] = u.profile.avatar_url if u.profile and u.profile.avatar_url else None
+
     return ok([
         {
             "user_id": c.user_id,
+            "avatar_url": avatars_by_uid.get(c.user_id),
             "scope": c.scope,
             "granted_at": c.granted_at.isoformat() if c.granted_at else None,
         }
