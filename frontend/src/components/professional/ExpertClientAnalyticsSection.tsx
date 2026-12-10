@@ -169,13 +169,26 @@ export function ExpertClientAnalyticsSection({
           <>
             {/* Client Header + Quick Chat Link */}
             <Card className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold text-ink">
-                  {detail.display_name}
-                </h2>
-                <p className="text-xs text-ink-muted">
-                  Đã hoàn tất {detail.completed_sessions} buổi tư vấn • Chỉ số tổng hợp theo quyền đồng thuận chia sẻ
-                </p>
+              <div className="flex items-center gap-3 min-w-0">
+                {detail.avatar_url ? (
+                  <img
+                    src={detail.avatar_url}
+                    alt={detail.display_name}
+                    className="h-11 w-11 rounded-2xl object-cover border border-border bg-surface-muted shrink-0"
+                  />
+                ) : (
+                  <div className="h-11 w-11 rounded-2xl border border-border bg-primary-soft text-primary font-bold text-sm flex items-center justify-center shrink-0">
+                    {(detail.display_name || "K").trim().charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-ink truncate">
+                    {detail.display_name}
+                  </h2>
+                  <p className="text-xs text-ink-muted">
+                    Đã hoàn tất {detail.completed_sessions} buổi tư vấn • Chỉ số tổng hợp theo quyền đồng thuận chia sẻ
+                  </p>
+                </div>
               </div>
               <Link
                 href="/professional/messages"

@@ -45,6 +45,7 @@ export interface ClientRecentCheckin {
 
 export interface EnrichedClientDetail {
   display_name: string;
+  avatar_url?: string | null;
   joined_at: string | null;
   completed_sessions: number;
   wellness_metrics: ClientWellnessMetrics;

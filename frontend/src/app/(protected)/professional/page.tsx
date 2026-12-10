@@ -190,27 +190,15 @@ export default function ProfessionalPortalPage() {
 
   async function handleViewSummary(userId: string) {
     try {
-      const [summaryRes, detailRes] = await Promise.allSettled([
-        apiClient.get<
-          | { user_id: string; summary: Record<string, unknown> }
-          | { data: { user_id: string; summary: Record<string, unknown> } }
-        >(`/api/v1/professionals/me/clients/${userId}/summary`),
-        apiClient.get<
-          | Record<string, unknown>
-          | { data: Record<string, unknown> }
-        >(`/api/v1/professionals/me/clients/${userId}`),
-      ]);
-      if (summaryRes.status === "fulfilled") {
-        setSelectedSummary(unwrapData(summaryRes.value));
-      } else {
-        setPortalError(COPY_VI.professional.loadError);
-      }
-      if (detailRes.status === "fulfilled") {
-        setSelectedClientDetail(unwrapData(detailRes.value) as typeof selectedClientDetail);
-      } else {
-        setSelectedClientDetail(null);
-      }
+      const detailRes = await apiClient.get<
+        | Record<string, unknown>
+        | { data: Record<string, unknown> }
+      >(`/api/v1/professionals/me/clients/${userId}`);
+      const detail = unwrapData(detailRes) as typeof selectedClientDetail;
+      setSelectedClientDetail(detail);
+      setSelectedSummary({ user_id: userId, summary: detail ?? {} });
     } catch {
+      setSelectedClientDetail(null);
       setPortalError(COPY_VI.professional.loadError);
     }
   }

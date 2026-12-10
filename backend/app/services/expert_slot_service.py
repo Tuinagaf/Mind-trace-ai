@@ -554,6 +554,10 @@ class ExpertSlotService:
 
         pros = (
             db.query(Professional)
+            .options(
+                joinedload(Professional.user).joinedload(User.identity_vault),
+                joinedload(Professional.user).joinedload(User.profile),
+            )
             .filter(Professional.is_verified.is_(True))
             .all()
         )
@@ -587,8 +591,19 @@ class ExpertSlotService:
                 for sp in specs:
                     if topic_norm in str(sp).lower():
                         fit_score += 1
+            display_name = p.title or "Chuyên gia"
+            avatar_url = None
+            if p.user:
+                if p.user.identity_vault and p.user.identity_vault.full_name_encrypted:
+                    plain_name = decrypt_field(p.user.identity_vault.full_name_encrypted)
+                    if plain_name and plain_name.strip():
+                        display_name = plain_name.strip()
+                if p.user.profile and p.user.profile.avatar_url:
+                    avatar_url = p.user.profile.avatar_url
             item = {
                 "id": p.id,
+                "display_name": display_name,
+                "avatar_url": avatar_url,
                 "title": p.title,
                 "bio": p.bio,
                 "hourly_rate": p.hourly_rate,

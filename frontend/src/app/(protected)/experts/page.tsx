@@ -264,21 +264,46 @@ export default function ExpertsPage() {
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {experts.map((expert) => (
+          {experts.map((expert) => {
+            const nameToShow = expert.display_name || expert.title;
+            const initial = (nameToShow || "C").trim().charAt(0).toUpperCase();
+            return (
             <Card key={expert.id} className="flex flex-col justify-between space-y-4 p-5">
               <div className="space-y-3">
-                <div>
+                <div className="flex items-start gap-3">
                   <Link
                     href={`/experts/${expert.id}`}
-                    className="group inline-block focus:outline-none"
+                    className="shrink-0 focus:outline-none"
+                    aria-label={nameToShow}
                   >
-                    <h2 className="text-base font-bold text-ink group-hover:text-primary transition-colors">
-                      {expert.title}
-                    </h2>
+                    {expert.avatar_url ? (
+                      <img
+                        src={expert.avatar_url}
+                        alt={nameToShow}
+                        className="h-12 w-12 rounded-2xl object-cover border border-border bg-surface-muted"
+                      />
+                    ) : (
+                      <div className="h-12 w-12 rounded-2xl border border-border bg-primary-soft text-primary font-bold text-base flex items-center justify-center">
+                        {initial}
+                      </div>
+                    )}
                   </Link>
-                  <p className="text-xs text-ink-muted">
-                    {expert.experience_years} {COPY_VI.appointmentsFlow.experienceSuffix}
-                  </p>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/experts/${expert.id}`}
+                      className="group inline-block focus:outline-none"
+                    >
+                      <h2 className="text-base font-bold text-ink group-hover:text-primary transition-colors truncate">
+                        {nameToShow}
+                      </h2>
+                    </Link>
+                    {expert.display_name && expert.title && expert.display_name !== expert.title && (
+                      <p className="text-xs font-medium text-primary truncate">{expert.title}</p>
+                    )}
+                    <p className="text-xs text-ink-muted">
+                      {expert.experience_years} {COPY_VI.appointmentsFlow.experienceSuffix}
+                    </p>
+                  </div>
                 </div>
 
                 {expert.bio && (
@@ -344,7 +369,8 @@ export default function ExpertsPage() {
                 </Button>
               </div>
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
 

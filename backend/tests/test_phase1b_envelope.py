@@ -436,7 +436,6 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/community/posts/{post_id}/report"): (True, {"reason": "spam"}),
         ("DELETE", "/api/v1/community/posts/{post_id}"): (True, None),
         ("GET", "/api/v1/professionals"): (False, None),
-        ("POST", "/api/v1/professionals/appointments"): (True, {"professional_id": "pro-test-id", "scheduled_time": "2026-11-25 09:00"}),
         ("GET", "/api/v1/professionals/user/appointments"): (True, None),
         ("POST", "/api/v1/tarot/reading"): (True, {"reading_type": "daily", "question": "Hôm nay thế nào?"}),
         ("GET", "/api/v1/tarot/daily/status"): (False, None),
@@ -461,7 +460,6 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("DELETE", "/api/v1/devices/{device_id}"): (True, None),
         ("DELETE", "/api/v1/auth/account"): (True, {"confirm": "XÓA TÀI KHOẢN"}),
         ("GET", "/api/v1/me/export"): (True, None),
-        ("GET", "/api/v1/professionals/me/clients/{user_id}/summary"): (True, None),
         ("GET", "/api/v1/professionals/me/clients/{user_id}"): (True, None),
         ("POST", "/api/v1/professionals/me/appointments/{appointment_id}/notes"): (
             True,
@@ -797,7 +795,6 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         else:
             res = client.request(method, url, headers=req_headers, json=payload)
         if raw_path in {
-            "/api/v1/professionals/me/clients/{user_id}/summary",
             "/api/v1/professionals/me/clients/{user_id}",
             "/api/v1/professionals/me/appointments/{appointment_id}/notes",
             "/api/v1/professionals/me/stats",

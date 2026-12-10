@@ -123,7 +123,7 @@ def test_regular_user_forbidden_on_professional_endpoints(pro_portal_client):
         ("GET", "/api/v1/professionals/me/appointments", None),
         ("GET", "/api/v1/professionals/me/clients", None),
         ("PATCH", f"/api/v1/professionals/me/appointments/{apt_own_id}", {"status": "confirmed"}),
-        ("GET", f"/api/v1/professionals/me/clients/{regular_id}/summary", None),
+        ("GET", f"/api/v1/professionals/me/clients/{regular_id}", None),
     ]:
         res = client.request(method, url, headers=user_h, json=payload)
         assert res.status_code == 403, f"{method} {url} expected 403, got {res.status_code}"
@@ -149,7 +149,7 @@ def test_professional_sees_only_active_consented_clients(pro_portal_client):
 
 def test_professional_cannot_read_unconsented_client_summary(pro_portal_client):
     client, pro_h, _user_h, _regular_id, revoked_id, _apt_own_id, _apt_other_id = pro_portal_client
-    res = client.get(f"/api/v1/professionals/me/clients/{revoked_id}/summary", headers=pro_h)
+    res = client.get(f"/api/v1/professionals/me/clients/{revoked_id}", headers=pro_h)
     assert res.status_code == 403
     body = res.json()
     assert body["success"] is False
@@ -179,7 +179,7 @@ def test_professional_appointment_confirm_cancel_ownership(pro_portal_client):
 
 def test_regular_user_without_consent_gets_403_without_leaking_role_or_user_id(pro_portal_client):
     client, _pro_h, user_h, _regular_id, revoked_id, _apt_own_id, _apt_other_id = pro_portal_client
-    res = client.get(f"/api/v1/professionals/me/clients/{revoked_id}/summary", headers=user_h)
+    res = client.get(f"/api/v1/professionals/me/clients/{revoked_id}", headers=user_h)
     assert res.status_code == 403
     body = res.json()
     assert body["success"] is False
