@@ -276,7 +276,7 @@ export function AdminOverviewSection() {
 
         <form
           onSubmit={handleTrafficSubmit}
-          className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end"
+          className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
         >
           <div className="space-y-1">
             <label htmlFor="admin-traffic-from" className="block text-xs font-semibold text-ink">

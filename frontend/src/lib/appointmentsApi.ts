@@ -49,6 +49,9 @@ export interface ExpertDetailProfile {
   education: string | null;
   experience_years: number;
   workplace: string | null;
+  languages?: string | null;
+  approach?: string | null;
+  target_clients?: string | null;
   issuing_authority: string | null;
   verified_at: string | null;
   is_verified: boolean;

@@ -18,6 +18,7 @@ import {
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { CommentTree } from "@/components/community/CommentTree";
 import { CommunityImageGallery } from "@/components/community/CommunityImageGallery";
 import {
@@ -304,8 +305,8 @@ export default function CommunityPostDetailPage() {
               </div>
             )}
 
-            <h1 className="text-xl font-extrabold text-ink">{post.title}</h1>
-            <p className="text-sm text-ink leading-relaxed whitespace-pre-wrap">{post.content}</p>
+            <h1 className="text-xl font-extrabold text-ink break-words">{post.title}</h1>
+            <FormattedArticleBody content={post.content} />
 
             {getPostImageUrls(post).length > 0 && (
               <CommunityImageGallery images={getPostImageUrls(post)} altPrefix={post.title} />

@@ -194,7 +194,7 @@ export default function ExpertsPage() {
       <Card className="p-5">
         <form
           onSubmit={handleFilterSubmit}
-          className="grid grid-cols-1 gap-4 md:grid-cols-4 md:items-end"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end"
         >
           <div className="space-y-2">
             <label htmlFor="expert-filter-topic" className="block text-sm font-semibold text-ink">

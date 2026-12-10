@@ -24,6 +24,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { ApiError } from "@/lib/apiClient";
 import {
   areSlotsConsecutive,
@@ -340,18 +341,48 @@ export default function ExpertDetailPage() {
                   <span>Giới thiệu & Phong cách đồng hành</span>
                 </h2>
                 {expert.introduction && (
-                  <p className="text-sm text-ink leading-relaxed whitespace-pre-line">
-                    {expert.introduction}
-                  </p>
+                  <FormattedArticleBody content={expert.introduction} />
                 )}
                 {expert.bio && expert.bio !== expert.introduction && (
                   <div className="pt-2 border-t border-border/70 space-y-1.5">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                       Tiểu sử chuyên môn
                     </h3>
-                    <p className="text-sm text-ink/90 leading-relaxed whitespace-pre-line">
-                      {expert.bio}
-                    </p>
+                    <FormattedArticleBody content={expert.bio} compact />
+                  </div>
+                )}
+                {(expert.approach || expert.target_clients || expert.languages) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-border/70">
+                    {expert.approach && (
+                      <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-border/70 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          Phương pháp tiếp cận
+                        </p>
+                        <p className="text-xs font-semibold text-ink break-words">
+                          {expert.approach}
+                        </p>
+                      </div>
+                    )}
+                    {expert.target_clients && (
+                      <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-border/70 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          Đối tượng đồng hành
+                        </p>
+                        <p className="text-xs font-semibold text-ink break-words">
+                          {expert.target_clients}
+                        </p>
+                      </div>
+                    )}
+                    {expert.languages && (
+                      <div className="p-3 rounded-xl bg-[var(--surface-secondary)] border border-border/70 space-y-1">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          Ngôn ngữ tham vấn
+                        </p>
+                        <p className="text-xs font-semibold text-ink break-words">
+                          {expert.languages}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </Card>

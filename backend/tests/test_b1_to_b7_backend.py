@@ -86,14 +86,28 @@ def test_b1_to_b7_end_to_end():
     assert client.get("/api/v1/admin/screening/summary", headers=admin_h).status_code == 200
     assert client.get("/api/v1/admin/vip/orders", headers=admin_h).status_code == 200
 
-    # B4: Expert profile update, days off, encrypted client notes
+    # B4: Expert profile update (requires admin approval before live publish), days off, encrypted client notes
     prof_up = client.put(
         "/api/v1/professionals/me/profile",
         json={"title": "ThS. Tâm lý lâm sàng Lê Thanh Hà", "experience_years": 7},
         headers=expert_h,
     )
     assert prof_up.status_code == 200, prof_up.text
-    assert prof_up.json()["data"]["experience_years"] == 7
+    prof_up_data = prof_up.json()["data"]
+    assert prof_up_data["approval_status"] == "pending_approval"
+    assert prof_up_data["change_request"]["proposed_data"]["experience_years"] == 7
+    req_change_id = prof_up_data["change_request"]["id"]
+
+    # Admin approves profile update -> live profile now reflects 7 years
+    approve_res = client.post(
+        f"/api/v1/admin/experts/profile-changes/{req_change_id}/review",
+        json={"decision": "approved", "note": "Đã xác nhận kinh nghiệm"},
+        headers=admin_h,
+    )
+    assert approve_res.status_code == 200, approve_res.text
+    me_prof_after = client.get("/api/v1/professionals/me/profile", headers=expert_h)
+    assert me_prof_after.status_code == 200
+    assert me_prof_after.json()["data"]["experience_years"] == 7
 
     do_res = client.put(
         "/api/v1/professionals/me/days-off",

@@ -7,6 +7,8 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
+import { RichArticleEditor } from "@/components/ui/RichArticleEditor";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
@@ -196,24 +198,17 @@ export function AdminKnowledgeSection() {
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor="admin-kb-body"
-            className="text-xs text-ink-muted font-semibold block mb-1"
-          >
-            {c.knowledgeBodyLabel}
-          </label>
-          <textarea
-            id="admin-kb-body"
-            rows={4}
-            required
-            minLength={10}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder={c.knowledgeBodyPlaceholder}
-            className="w-full bg-surface border border-[var(--border-strong)] rounded-xl px-3 py-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
-          />
-        </div>
+        <RichArticleEditor
+          id="admin-kb-body"
+          label={c.knowledgeBodyLabel}
+          value={body}
+          onChange={setBody}
+          rows={7}
+          maxLength={12000}
+          required
+          placeholder={c.knowledgeBodyPlaceholder}
+          hint="Hỗ trợ định dạng tiêu đề (##), in đậm, in nghiêng, danh sách, trích dẫn, cách đoạn và xem trước trực tiếp."
+        />
 
         <div className="flex justify-end">
           <Button
@@ -268,9 +263,9 @@ export function AdminKnowledgeSection() {
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-ink">{item.title}</span>
+                  <span className="text-xs font-bold text-ink break-words">{item.title}</span>
                   <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border shrink-0 ${
                       item.status === "published"
                         ? "border-primary text-primary bg-surface"
                         : "border-border text-ink-muted bg-canvas"
@@ -279,7 +274,12 @@ export function AdminKnowledgeSection() {
                     {item.status}
                   </span>
                 </div>
-                <p className="text-[11px] font-mono text-ink-muted">/{item.slug}</p>
+                <p className="text-[11px] font-mono text-ink-muted break-all">/{item.slug}</p>
+                {item.body && (
+                  <div className="pt-1 line-clamp-2 text-xs text-ink-muted">
+                    <FormattedArticleBody content={item.body.slice(0, 220)} compact />
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-2 shrink-0">

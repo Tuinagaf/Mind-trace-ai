@@ -568,6 +568,7 @@ export const COPY_VI = {
     titlePlaceholder: "Đặt một tiêu đề ngắn gọn, dễ đồng cảm...",
     contentLabel: "Nội dung chia sẻ",
     contentPlaceholder: "Bạn đang trải qua điều gì? Hãy chia sẻ nhẹ nhàng theo nhịp của bạn...",
+    richEditorHint: "Dùng thanh công cụ để tạo tiêu đề mục, in đậm, danh sách, trích dẫn, cách đoạn thoáng mắt hoặc xem trước.",
     imageUploadLabel: "Ảnh đính kèm (tùy chọn)",
     anonymousToggle: "Đăng ẩn danh (khuyến nghị để bảo vệ riêng tư)",
     cancelBtn: "Hủy",

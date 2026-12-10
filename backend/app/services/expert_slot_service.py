@@ -727,6 +727,9 @@ class ExpertSlotService:
             "education": pro.education,
             "experience_years": pro.experience_years,
             "workplace": pro.workplace,
+            "languages": pro.languages,
+            "approach": pro.approach,
+            "target_clients": pro.target_clients,
             "issuing_authority": latest_ver.issuing_authority if latest_ver else None,
             "verified_at": (
                 latest_ver.reviewed_at.isoformat()

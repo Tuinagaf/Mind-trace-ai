@@ -63,15 +63,15 @@ export function AdminSubpageLayout({
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <header className="flex items-center gap-3 border-b border-border pb-4">
+    <div className="mx-auto max-w-6xl space-y-6 min-w-0">
+      <header className="flex items-start sm:items-center gap-3 border-b border-border pb-4 min-w-0">
         <BrandLogo size="sm" showGlow />
-        <div className="space-y-0.5">
-          <h1 className="text-2xl font-bold text-ink">{title}</h1>
-          <p className="text-sm text-ink-muted">{subtitle}</p>
+        <div className="space-y-0.5 min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold text-ink break-words">{title}</h1>
+          <p className="text-xs sm:text-sm text-ink-muted leading-relaxed break-words">{subtitle}</p>
         </div>
       </header>
-      {children}
-    </main>
+      <div className="min-w-0">{children}</div>
+    </div>
   );
 }

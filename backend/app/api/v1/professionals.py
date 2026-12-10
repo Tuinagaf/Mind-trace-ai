@@ -20,6 +20,7 @@ from app.models.professional import (
     Appointment,
     ExpertAppointmentNote,
     Professional,
+    ProfessionalProfileChangeRequest,
     ProfessionalVerification,
 )
 from app.models.user import User
@@ -552,21 +553,77 @@ def _require_verified_professional(pro: Professional) -> Professional:
     return pro
 
 
+def _serialize_pro_profile_fields(pro: Professional) -> dict:
+    return {
+        "title": pro.title or "",
+        "bio": pro.bio or "",
+        "introduction": pro.introduction or "",
+        "hourly_rate": pro.hourly_rate or "",
+        "specializations": json.loads(pro.specializations_json) if pro.specializations_json else [],
+        "specialization_text": pro.specialization_text or "",
+        "education": pro.education or "",
+        "experience_years": int(pro.experience_years or 0),
+        "workplace": pro.workplace or "",
+        "languages": pro.languages or "",
+        "approach": pro.approach or "",
+        "target_clients": pro.target_clients or "",
+    }
+
+
+def _serialize_profile_change_request(req: Optional[ProfessionalProfileChangeRequest]) -> Optional[dict]:
+    if not req:
+        return None
+    try:
+        proposed = json.loads(req.proposed_data_json or "{}")
+    except Exception:
+        proposed = {}
+    try:
+        previous = json.loads(req.previous_data_json or "{}")
+    except Exception:
+        previous = {}
+    return {
+        "id": req.id,
+        "professional_id": req.professional_id,
+        "status": req.status,
+        "proposed_data": proposed,
+        "previous_data": previous,
+        "admin_note": req.admin_note,
+        "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+        "created_at": req.created_at.isoformat() if req.created_at else None,
+        "updated_at": req.updated_at.isoformat() if req.updated_at else None,
+    }
+
+
 @router.get("/me/profile")
 def get_my_professional_profile(
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
     pro = _get_current_professional(db, pro_user)
+    pending_req = (
+        db.query(ProfessionalProfileChangeRequest)
+        .filter(
+            ProfessionalProfileChangeRequest.professional_id == pro.id,
+            ProfessionalProfileChangeRequest.status == "pending",
+        )
+        .order_by(ProfessionalProfileChangeRequest.updated_at.desc(), ProfessionalProfileChangeRequest.created_at.desc())
+        .first()
+    )
+    latest_req = (
+        db.query(ProfessionalProfileChangeRequest)
+        .filter(ProfessionalProfileChangeRequest.professional_id == pro.id)
+        .order_by(ProfessionalProfileChangeRequest.updated_at.desc(), ProfessionalProfileChangeRequest.created_at.desc())
+        .first()
+    )
+    fields = _serialize_pro_profile_fields(pro)
     return ok({
         "id": pro.id,
         "full_name": _get_pro_name(pro),
-        "title": pro.title,
-        "bio": pro.bio,
-        "hourly_rate": pro.hourly_rate,
-        "specializations": json.loads(pro.specializations_json) if pro.specializations_json else [],
+        **fields,
         "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
         "is_verified": pro.is_verified,
+        "pending_change_request": _serialize_profile_change_request(pending_req),
+        "latest_change_request": _serialize_profile_change_request(latest_req),
     })
 
 
@@ -1234,9 +1291,16 @@ def submit_my_suspension_appeal(
 class ProfessionalProfileUpdateRequest(BaseModel):
     title: Optional[str] = Field(None, min_length=2, max_length=150)
     bio: Optional[str] = Field(None, max_length=2000)
+    introduction: Optional[str] = Field(None, max_length=6000)
     hourly_rate: Optional[str] = Field(None, max_length=64)
     specializations: Optional[List[str]] = None
+    specialization_text: Optional[str] = Field(None, max_length=255)
+    education: Optional[str] = Field(None, max_length=255)
     experience_years: Optional[int] = Field(None, ge=0, le=60)
+    workplace: Optional[str] = Field(None, max_length=255)
+    languages: Optional[str] = Field(None, max_length=255)
+    approach: Optional[str] = Field(None, max_length=255)
+    target_clients: Optional[str] = Field(None, max_length=255)
 
 
 class ExpertDaysOffUpdateRequest(BaseModel):
@@ -1256,29 +1320,79 @@ def update_my_professional_profile(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """B4 — Chuyên gia cập nhật hồ sơ chuyên môn (tiêu đề, giới thiệu, phí, chuyên môn, năm kinh nghiệm)."""
+    """Chuyên gia gửi yêu cầu chỉnh sửa hồ sơ chuyên môn (cần Quản trị viên duyệt trước khi hiển thị công khai)."""
     pro = _get_current_professional(db, pro_user)
+    previous_data = _serialize_pro_profile_fields(pro)
+    proposed_data = dict(previous_data)
+
     if payload.title is not None:
-        pro.title = payload.title.strip()
+        proposed_data["title"] = payload.title.strip()
     if payload.bio is not None:
-        pro.bio = payload.bio.strip()
+        proposed_data["bio"] = payload.bio.strip()
+    if payload.introduction is not None:
+        proposed_data["introduction"] = payload.introduction.strip()
     if payload.hourly_rate is not None:
-        pro.hourly_rate = payload.hourly_rate.strip()
+        proposed_data["hourly_rate"] = payload.hourly_rate.strip()
     if payload.specializations is not None:
-        clean_specs = [s.strip() for s in payload.specializations if s and s.strip()][:12]
-        pro.specializations_json = json.dumps(clean_specs, ensure_ascii=False)
+        proposed_data["specializations"] = [s.strip() for s in payload.specializations if s and s.strip()][:12]
+    if payload.specialization_text is not None:
+        proposed_data["specialization_text"] = payload.specialization_text.strip()
+    if payload.education is not None:
+        proposed_data["education"] = payload.education.strip()
     if payload.experience_years is not None:
-        pro.experience_years = payload.experience_years
+        proposed_data["experience_years"] = payload.experience_years
+    if payload.workplace is not None:
+        proposed_data["workplace"] = payload.workplace.strip()
+    if payload.languages is not None:
+        proposed_data["languages"] = payload.languages.strip()
+    if payload.approach is not None:
+        proposed_data["approach"] = payload.approach.strip()
+    if payload.target_clients is not None:
+        proposed_data["target_clients"] = payload.target_clients.strip()
+
+    now = datetime.now(timezone.utc)
+    existing_pending = (
+        db.query(ProfessionalProfileChangeRequest)
+        .filter(
+            ProfessionalProfileChangeRequest.professional_id == pro.id,
+            ProfessionalProfileChangeRequest.status == "pending",
+        )
+        .order_by(ProfessionalProfileChangeRequest.updated_at.desc(), ProfessionalProfileChangeRequest.created_at.desc())
+        .first()
+    )
+    if existing_pending:
+        existing_pending.proposed_data_json = json.dumps(proposed_data, ensure_ascii=False)
+        existing_pending.previous_data_json = json.dumps(previous_data, ensure_ascii=False)
+        existing_pending.updated_at = now
+        change_req = existing_pending
+    else:
+        change_req = ProfessionalProfileChangeRequest(
+            professional_id=pro.id,
+            user_id=pro_user.id,
+            proposed_data_json=json.dumps(proposed_data, ensure_ascii=False),
+            previous_data_json=json.dumps(previous_data, ensure_ascii=False),
+            status="pending",
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(change_req)
+
+    notify_users_with_roles(
+        db,
+        roles=("ops_admin", "expert_reviewer"),
+        template_key="pro_profile_change_requested",
+    )
     db.commit()
-    db.refresh(pro)
+    db.refresh(change_req)
+
     return ok(
         {
             "id": pro.id,
-            "title": pro.title,
-            "bio": pro.bio,
-            "hourly_rate": pro.hourly_rate,
-            "specializations": json.loads(pro.specializations_json or "[]"),
-            "experience_years": pro.experience_years,
+            "approval_status": "pending_approval",
+            "requires_admin_approval": True,
+            "change_request": _serialize_profile_change_request(change_req),
+            "current_profile": previous_data,
+            **previous_data,
             "is_verified": bool(pro.is_verified),
         }
     )

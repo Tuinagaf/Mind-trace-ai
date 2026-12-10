@@ -178,6 +178,21 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Báo cáo người dùng của bạn đã được quản trị viên xem xét và xử lý.",
         "info",
     ),
+    "pro_profile_change_requested": (
+        "Yêu cầu cập nhật hồ sơ chuyên gia",
+        "Có chuyên gia vừa gửi yêu cầu chỉnh sửa thông tin hồ sơ công khai đang chờ quản trị viên phê duyệt.",
+        "info",
+    ),
+    "pro_profile_change_approved": (
+        "Hồ sơ chuyên gia đã được duyệt cập nhật",
+        "Các thay đổi trên hồ sơ chuyên gia của bạn đã được quản trị viên phê duyệt và cập nhật công khai.",
+        "info",
+    ),
+    "pro_profile_change_rejected": (
+        "Yêu cầu cập nhật hồ sơ chưa được duyệt",
+        "Yêu cầu chỉnh sửa hồ sơ chuyên gia của bạn chưa được phê duyệt. Hãy xem ghi chú phản hồi từ quản trị viên.",
+        "warning",
+    ),
 }
 
 # Ánh xạ điều hướng chi tiết và mức độ ưu tiên pop-up (theo tiêu đề cố định, không chứa PII).
@@ -223,6 +238,24 @@ _TITLE_META_MAP: dict[str, dict[str, str]] = {
         "action_label": "Xem chi tiết",
         "category": "social",
         "priority": "normal",
+    },
+    "Yêu cầu cập nhật hồ sơ chuyên gia": {
+        "action_url": "/admin/experts",
+        "action_label": "Duyệt thay đổi hồ sơ",
+        "category": "admin",
+        "priority": "high",
+    },
+    "Hồ sơ chuyên gia đã được duyệt cập nhật": {
+        "action_url": "/professional/profile",
+        "action_label": "Xem hồ sơ",
+        "category": "professional",
+        "priority": "high",
+    },
+    "Yêu cầu cập nhật hồ sơ chưa được duyệt": {
+        "action_url": "/professional/profile",
+        "action_label": "Xem lý do",
+        "category": "professional",
+        "priority": "high",
     },
     "Xác nhận lịch hẹn": {
         "action_url": "/appointments",

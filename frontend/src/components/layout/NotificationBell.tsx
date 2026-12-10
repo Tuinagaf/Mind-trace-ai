@@ -189,7 +189,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <Card className="absolute right-0 mt-2 w-80 sm:w-[400px] p-3.5 z-50 shadow-xl">
+        <Card className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-[400px] max-w-[calc(100vw-1.5rem)] p-3.5 z-50 shadow-xl">
           <div className="flex items-center justify-between pb-2.5 border-b border-border mb-2.5 gap-2">
             <span className="text-sm font-bold text-ink">
               {COPY_VI.notifications.title}

@@ -16,7 +16,11 @@ from app.models.admin_role import AdminAuditLog, UserRole
 from app.models.base import utc_now
 from app.models.community import CommunityPost, CommunityReport
 from app.models.knowledge import KnowledgeArticle
-from app.models.professional import Professional, ProfessionalVerification
+from app.models.professional import (
+    Professional,
+    ProfessionalProfileChangeRequest,
+    ProfessionalVerification,
+)
 from app.models.user import User
 from app.models.wellness import EmotionCheckin, JournalEntry
 from app.services.notification_service import create_notification_from_template
@@ -2365,3 +2369,213 @@ def admin_delete_wellness_exercise(
     )
     db.commit()
     return ok({"id": row.id, "is_active": False})
+
+
+class AdminProProfileChangeReviewRequest(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: Optional[str] = Field(None, max_length=1000)
+
+
+@router.get("/experts/profile-changes")
+def admin_list_expert_profile_changes(
+    status: str = Query("pending"),
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    _admin: User = Depends(require_role("ops_admin", "expert_reviewer")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách yêu cầu chỉnh sửa hồ sơ chuyên gia chờ duyệt / đã xử lý (so sánh trước và sau)."""
+    import json as _json
+    from app.core.encryption import decrypt_field
+
+    allowed = {"pending", "approved", "rejected", "all"}
+    st = (status or "pending").strip().lower()
+    if st not in allowed:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Tham số status chỉ chấp nhận pending, approved, rejected hoặc all.",
+        )
+
+    q = (
+        db.query(ProfessionalProfileChangeRequest)
+        .options(
+            joinedload(ProfessionalProfileChangeRequest.professional)
+            .joinedload(Professional.user)
+            .joinedload(User.identity_vault)
+        )
+    )
+    if st != "all":
+        q = q.filter(ProfessionalProfileChangeRequest.status == st)
+
+    rows = (
+        q.order_by(
+            ProfessionalProfileChangeRequest.updated_at.desc(),
+            ProfessionalProfileChangeRequest.created_at.desc(),
+        )
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+    items = []
+    for req in rows:
+        try:
+            prev_data = _json.loads(req.previous_data_json or "{}")
+        except Exception:
+            prev_data = {}
+        try:
+            prop_data = _json.loads(req.proposed_data_json or "{}")
+        except Exception:
+            prop_data = {}
+        changed_fields = [k for k in prop_data.keys() if prop_data.get(k) != prev_data.get(k)]
+        pro = req.professional
+        expert_name = pro.title if pro else "Chuyên gia"
+        if pro and pro.user and pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+            plain = decrypt_field(pro.user.identity_vault.full_name_encrypted)
+            if plain and plain.strip():
+                expert_name = plain.strip()
+
+        items.append(
+            {
+                "id": req.id,
+                "professional_id": req.professional_id,
+                "expert_name": expert_name,
+                "expert_title": pro.title if pro else "",
+                "status": req.status,
+                "previous_data": prev_data,
+                "proposed_data": prop_data,
+                "changed_fields": changed_fields,
+                "admin_note": req.admin_note,
+                "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+                "created_at": req.created_at.isoformat() if req.created_at else None,
+                "updated_at": req.updated_at.isoformat() if req.updated_at else None,
+            }
+        )
+    return ok(items)
+
+
+@router.post("/experts/profile-changes/{request_id}/review")
+def admin_review_expert_profile_change(
+    request_id: str,
+    payload: AdminProProfileChangeReviewRequest,
+    reviewer: User = Depends(require_role("ops_admin", "expert_reviewer")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Phê duyệt hoặc từ chối yêu cầu chỉnh sửa hồ sơ công khai của chuyên gia."""
+    import json as _json
+
+    req = (
+        db.query(ProfessionalProfileChangeRequest)
+        .filter(ProfessionalProfileChangeRequest.id == request_id)
+        .first()
+    )
+    if not req:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy yêu cầu chỉnh sửa hồ sơ chuyên gia.",
+        )
+    if req.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Yêu cầu chỉnh sửa này đã được xử lý trước đó.",
+        )
+
+    note = (payload.note or "").strip() or None
+    if payload.decision == "rejected" and not note:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Vui lòng nhập lý do khi từ chối yêu cầu cập nhật hồ sơ.",
+        )
+
+    pro = db.query(Professional).filter(Professional.id == req.professional_id).first()
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia tương ứng.",
+        )
+
+    now = utc_now()
+    if payload.decision == "approved":
+        try:
+            proposed = _json.loads(req.proposed_data_json or "{}")
+        except Exception:
+            proposed = {}
+
+        if "title" in proposed and proposed["title"]:
+            pro.title = str(proposed["title"]).strip()[:255]
+        if "bio" in proposed and proposed["bio"] is not None:
+            pro.bio = str(proposed["bio"]).strip()
+        if "introduction" in proposed and proposed["introduction"] is not None:
+            pro.introduction = str(proposed["introduction"]).strip() or None
+        if "hourly_rate" in proposed and proposed["hourly_rate"] is not None:
+            pro.hourly_rate = str(proposed["hourly_rate"]).strip()[:100]
+        if "specializations" in proposed and isinstance(proposed["specializations"], list):
+            clean_specs = [str(s).strip() for s in proposed["specializations"] if str(s).strip()][:12]
+            pro.specializations_json = _json.dumps(clean_specs, ensure_ascii=False)
+        if "specialization_text" in proposed and proposed["specialization_text"] is not None:
+            pro.specialization_text = str(proposed["specialization_text"]).strip()[:255] or None
+        if "education" in proposed and proposed["education"] is not None:
+            pro.education = str(proposed["education"]).strip()[:255] or None
+        if "experience_years" in proposed and proposed["experience_years"] is not None:
+            pro.experience_years = max(0, min(60, int(proposed["experience_years"])))
+        if "workplace" in proposed and proposed["workplace"] is not None:
+            pro.workplace = str(proposed["workplace"]).strip()[:255] or None
+        if "languages" in proposed and proposed["languages"] is not None:
+            pro.languages = str(proposed["languages"]).strip()[:255] or None
+        if "approach" in proposed and proposed["approach"] is not None:
+            pro.approach = str(proposed["approach"]).strip()[:255] or None
+        if "target_clients" in proposed and proposed["target_clients"] is not None:
+            pro.target_clients = str(proposed["target_clients"]).strip()[:255] or None
+
+        req.status = "approved"
+        req.admin_note = note
+        req.reviewed_by_id = reviewer.id
+        req.reviewed_at = now
+        req.updated_at = now
+        create_notification_from_template(
+            db,
+            user_id=pro.user_id,
+            template_key="pro_profile_change_approved",
+        )
+    else:
+        req.status = "rejected"
+        req.admin_note = note
+        req.reviewed_by_id = reviewer.id
+        req.reviewed_at = now
+        req.updated_at = now
+        create_notification_from_template(
+            db,
+            user_id=pro.user_id,
+            template_key="pro_profile_change_rejected",
+        )
+
+    used_role = "expert_reviewer" if has_role(db, reviewer.id, "expert_reviewer") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=reviewer.id,
+            action="expert_profile_change_review",
+            target_user_id=pro.user_id,
+            role=used_role,
+            detail=validate_audit_detail(
+                {"source": "expert_profile_change", "decision": payload.decision, "role": used_role}
+            ),
+            created_at=now,
+        )
+    )
+    db.commit()
+    db.refresh(req)
+    return ok(
+        {
+            "id": req.id,
+            "professional_id": req.professional_id,
+            "status": req.status,
+            "admin_note": req.admin_note,
+            "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
+        }
+    )

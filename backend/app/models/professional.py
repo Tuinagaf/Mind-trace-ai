@@ -18,6 +18,9 @@ class Professional(Base):
     experience_years = Column(Integer, default=5)
     workplace = Column(String(255), nullable=True)
     introduction = Column(Text, nullable=True)
+    languages = Column(String(255), nullable=True)
+    approach = Column(String(255), nullable=True)
+    target_clients = Column(String(255), nullable=True)
     rating = Column(Float, default=5.0)
     reviews_count = Column(Integer, default=0)
     is_verified = Column(Boolean, default=False)
@@ -141,3 +144,25 @@ class ExpertAppointmentNote(Base):
     follow_up_plan = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class ProfessionalProfileChangeRequest(Base):
+    __tablename__ = "professional_profile_change_requests"
+    __table_args__ = (
+        Index("ix_pro_profile_change_req_pro_status", "professional_id", "status"),
+        Index("ix_pro_profile_change_req_status_created", "status", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    proposed_data_json = Column(Text, nullable=False)
+    previous_data_json = Column(Text, nullable=False)
+    status = Column(String(24), nullable=False, default="pending", server_default="pending")  # pending, approved, rejected
+    admin_note = Column(Text, nullable=True)
+    reviewed_by_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reviewed_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    professional = relationship("Professional")

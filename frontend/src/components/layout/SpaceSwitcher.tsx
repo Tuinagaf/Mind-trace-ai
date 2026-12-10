@@ -24,9 +24,9 @@ export function SpaceSwitcher() {
     <div
       role="tablist"
       aria-label={COPY_VI.space.switcherAriaLabel}
-      className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-2 px-4 lg:px-8 py-2 bg-surface/95 backdrop-blur-md border-b border-border"
+      className="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-2 px-3 sm:px-4 lg:px-8 py-2 bg-surface/95 backdrop-blur-md border-b border-border"
     >
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         {availableSpaces.map((space) => {
           const meta = SPACE_META[space];
           const Icon = meta.icon;
@@ -42,7 +42,7 @@ export function SpaceSwitcher() {
                 router.push(meta.homeHref);
               }}
               className={cn(
-                "min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none",
+                "min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none whitespace-nowrap",
                 selected
                   ? "bg-primary text-white border-primary"
                   : "bg-surface-muted text-ink-muted border-border hover:text-ink"
@@ -55,7 +55,7 @@ export function SpaceSwitcher() {
         })}
       </div>
       {availableSpaces.length > 1 && (
-        <span className="hidden md:inline text-[11px] text-ink-muted">
+        <span className="hidden xl:inline text-[11px] text-ink-muted shrink-0">
           Chuyển chế độ linh hoạt • Thông báo đồng bộ trên toàn tài khoản
         </span>
       )}
