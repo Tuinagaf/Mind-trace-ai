@@ -236,3 +236,22 @@ class WellnessExercise(Base):
     created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)
+
+
+class UserStressTopicEvent(Base):
+    """Per-user stress & relief topic signals derived from Companion chat, check-ins, journals, and AI analysis."""
+
+    __tablename__ = "user_stress_topic_events"
+    __table_args__ = (
+        Index("ix_user_stress_topic_user_created", "user_id", "created_at"),
+        Index("ix_user_stress_topic_user_key", "user_id", "topic_key"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    topic_key = Column(String(48), nullable=False)  # work | study | sleep | relationship | family | finance | health | self_pressure
+    topic_label_vi = Column(String(120), nullable=False)
+    source_type = Column(String(32), nullable=False)  # companion_chat | checkin | journal | ai_analysis
+    direction = Column(String(16), nullable=False)  # stress | relief
+    intensity_delta = Column(Float, nullable=False, default=25.0)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)

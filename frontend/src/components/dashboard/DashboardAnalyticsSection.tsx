@@ -7,6 +7,7 @@ import { useAuth } from "@/features/auth/AuthContext";
 import { DashboardOverviewApi } from "@/types";
 import { EmotionalTrendCharts } from "./EmotionalTrendCharts";
 import { ConversationStressCard } from "./ConversationStressCard";
+import { StressDriversSummaryCard } from "./StressDriversSummaryCard";
 
 export function DashboardAnalyticsSection() {
   const { isAuthenticated } = useAuth();
@@ -14,11 +15,14 @@ export function DashboardAnalyticsSection() {
     queryKey: ["dashboard", "overview"],
     queryFn: () => apiClient.get<DashboardOverviewApi>("/dashboard/overview"),
     enabled: isAuthenticated,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   return (
     <div className="space-y-6">
       <EmotionalTrendCharts overview={overview} />
+      <StressDriversSummaryCard data={overview?.stress_summary} />
       <ConversationStressCard data={overview?.conversation_stress} />
     </div>
   );

@@ -271,6 +271,10 @@ class DashboardService:
                 "is_estimate": True,
             }
 
+        from app.services.stress_topic_service import StressTopicService
+
+        stress_summary = StressTopicService.build_dashboard_stress_summary(db, user_id)
+
         return {
             "weekly_mood_average": weekly_mood_average,
             "checkins_count": checkins_count,
@@ -278,6 +282,7 @@ class DashboardService:
             "mood_trends": mood_trends,
             "emotion_distribution": emotion_distribution,
             "conversation_stress": conversation_stress,
+            "stress_summary": stress_summary,
             "timezone_data_incomplete": timezone_data_incomplete,
         }
 
@@ -430,6 +435,20 @@ class DashboardService:
             created_at=now_naive,
             commit=(idempotency_key is None),
         )
+        if checkin_in.note:
+            try:
+                from app.services.stress_topic_service import StressTopicService
+
+                StressTopicService.record_text_signals(
+                    db,
+                    user_id=user_id,
+                    text=checkin_in.note,
+                    source_type="checkin",
+                    base_stress_1_5=checkin_in.stress_level,
+                    commit=(idempotency_key is None),
+                )
+            except Exception:
+                pass
         out = _build_checkin_out(checkin)
         if idempotency_key:
             DashboardRepository.delete_expired_idempotency_key(

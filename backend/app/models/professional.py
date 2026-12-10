@@ -166,3 +166,31 @@ class ProfessionalProfileChangeRequest(Base):
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
 
     professional = relationship("Professional")
+
+
+class ExpertReview(Base):
+    """Verified consultation session review with DB-enforced anti-spam uniqueness."""
+
+    __tablename__ = "expert_reviews"
+    __table_args__ = (
+        UniqueConstraint("appointment_id", name="uq_expert_reviews_appointment_id"),
+        UniqueConstraint("user_id", "professional_id", name="uq_expert_reviews_user_pro"),
+        Index("ix_expert_reviews_pro_status_created", "professional_id", "moderation_status", "created_at"),
+        Index("ix_expert_reviews_user_created", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    rating = Column(Integer, nullable=False)  # 1..5
+    comment = Column(Text, nullable=True)
+    is_anonymous = Column(Boolean, nullable=False, default=False, server_default=false())
+    is_verified_session = Column(Boolean, nullable=False, default=True)
+    moderation_status = Column(String(24), nullable=False, default="published", server_default="published")  # published | flagged | hidden
+    flag_reason = Column(String(255), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+    professional = relationship("Professional")
+    user = relationship("User")

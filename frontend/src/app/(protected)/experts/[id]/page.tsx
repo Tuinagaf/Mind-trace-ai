@@ -18,6 +18,7 @@ import {
   Share2,
   ShieldCheck,
   Sparkles,
+  Star,
   Video,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -276,6 +277,16 @@ export default function ExpertDetailPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="px-3.5 py-1.5 rounded-full bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1.5">
+                    <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500 shrink-0" />
+                    {(expert.reviews_count ?? 0) > 0 ? (
+                      <span>
+                        {(expert.rating ?? 0).toFixed(1)} / 5.0 ({expert.reviews_count} đánh giá)
+                      </span>
+                    ) : (
+                      <span>Chưa có đánh giá</span>
+                    )}
+                  </span>
                   <span className="px-3.5 py-1.5 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold inline-flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>
@@ -532,6 +543,126 @@ export default function ExpertDetailPage() {
                 ) : (
                   <p className="text-xs text-ink-muted">
                     Chuyên gia chưa có bài viết Kiến thức đã duyệt nào trên Cộng đồng.
+                  </p>
+                )}
+              </Card>
+
+              {/* Verified Client Reviews & Anti-Spam Rating Breakdown */}
+              <Card className="p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-ink flex items-center gap-2">
+                      <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
+                      <span>
+                        Đánh giá từ khách hàng đã tham vấn ({expert.reviews_count ?? 0})
+                      </span>
+                    </h2>
+                    <p className="text-xs text-ink-muted flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>
+                        100% đánh giá xác thực từ buổi tham vấn đã hoàn tất • Hệ thống tự động lọc chống spam & bom review.
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {/* Rating Summary + 5..1 Breakdown */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center p-4 rounded-2xl bg-[var(--surface-secondary)]/70 border border-border">
+                  <div className="sm:col-span-4 text-center space-y-1.5">
+                    <p className="text-3xl font-extrabold text-ink">
+                      {(expert.reviews_count ?? 0) > 0
+                        ? (expert.rating ?? 0).toFixed(1)
+                        : "—"}
+                    </p>
+                    <div className="flex items-center justify-center gap-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={cn(
+                            "w-4 h-4",
+                            s <= Math.round(expert.rating ?? 0)
+                              ? "text-amber-500 fill-amber-500"
+                              : "text-ink-muted/30"
+                          )}
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {expert.reviews_count ?? 0} đánh giá xác thực
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-8 space-y-1.5">
+                    {["5", "4", "3", "2", "1"].map((starKey) => {
+                      const count = expert.rating_breakdown?.[starKey] ?? 0;
+                      const total = expert.reviews_count ?? 0;
+                      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                      return (
+                        <div key={starKey} className="flex items-center gap-2 text-xs">
+                          <span className="w-8 font-semibold text-ink shrink-0">{starKey} ★</span>
+                          <div className="flex-1 h-2 rounded-full bg-[var(--card)] border border-border/60 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-amber-500 transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-8 text-right text-ink-muted shrink-0">{count}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Reviews List */}
+                {expert.reviews && expert.reviews.length > 0 ? (
+                  <div className="space-y-3">
+                    {expert.reviews.map((rev) => (
+                      <div
+                        key={rev.id}
+                        className="p-4 rounded-2xl bg-[var(--surface-secondary)]/50 border border-border space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold text-ink">
+                              {rev.reviewer_display}
+                            </span>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary text-[10px] font-semibold">
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                              <span>Đã tham vấn</span>
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((s) => (
+                                <Star
+                                  key={s}
+                                  className={cn(
+                                    "w-3.5 h-3.5",
+                                    s <= rev.rating
+                                      ? "text-amber-500 fill-amber-500"
+                                      : "text-ink-muted/30"
+                                  )}
+                                />
+                              ))}
+                            </div>
+                            {rev.created_at && (
+                              <span className="text-[11px] text-ink-muted">
+                                {formatDateVi(rev.created_at)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {rev.comment && (
+                          <p className="text-xs sm:text-sm text-ink/90 leading-relaxed break-words">
+                            {rev.comment}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-ink-muted">
+                    Chưa có đánh giá nào. Đánh giá sẽ hiển thị sau khi khách hàng hoàn tất buổi tham vấn với chuyên gia.
                   </p>
                 )}
               </Card>

@@ -11,6 +11,30 @@ export interface ExpertSlotItem {
   status: string;
 }
 
+export interface ExpertReviewItem {
+  id: string;
+  appointment_id: string;
+  professional_id: string;
+  rating: number;
+  comment: string;
+  is_anonymous: boolean;
+  is_verified_session: boolean;
+  moderation_status: "published" | "flagged" | "hidden" | string;
+  flag_reason?: string | null;
+  reviewer_display: string;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ExpertReviewsResponse {
+  professional_id: string;
+  average_rating: number;
+  reviews_count: number;
+  bayesian_rating: number;
+  rating_breakdown: Record<string, number>;
+  items: ExpertReviewItem[];
+}
+
 export interface ExpertDirectoryItem {
   id: string;
   display_name?: string;
@@ -21,6 +45,9 @@ export interface ExpertDirectoryItem {
   hourly_rate_vnd: number;
   specializations: string[];
   experience_years: number;
+  rating?: number;
+  reviews_count?: number;
+  bayesian_rating?: number;
   formats: AppointmentFormat[];
   open_slots: ExpertSlotItem[];
 }
@@ -56,6 +83,11 @@ export interface ExpertDetailProfile {
   verified_at: string | null;
   is_verified: boolean;
   completed_sessions_count: number;
+  rating?: number;
+  reviews_count?: number;
+  bayesian_rating?: number;
+  rating_breakdown?: Record<string, number>;
+  reviews?: ExpertReviewItem[];
   formats: AppointmentFormat[];
   open_slots: ExpertSlotItem[];
   knowledge_posts?: ExpertKnowledgePostItem[];
@@ -79,6 +111,8 @@ export interface UserAppointmentItem {
   confirmed_at: string | null;
   summary_shareable?: string | null;
   follow_up_plan?: string | null;
+  can_review?: boolean;
+  my_review?: ExpertReviewItem | null;
   created_at: string | null;
 }
 
@@ -107,6 +141,8 @@ export interface ProAppointmentItem {
   confirmed_at: string | null;
   summary_shareable?: string | null;
   follow_up_plan?: string | null;
+  can_review?: boolean;
+  my_review?: ExpertReviewItem | null;
   created_at: string | null;
 }
 
@@ -215,7 +251,7 @@ export function formatDateTimeVi(iso: string | null | undefined): string {
 export async function listExperts(params?: {
   topic?: string;
   format?: string;
-  sort?: "fit" | "price";
+  sort?: "fit" | "price" | "rating";
   limit?: number;
   offset?: number;
 }): Promise<ExpertDirectoryItem[]> {
@@ -277,6 +313,58 @@ export async function confirmAppointmentShare(
   const res = await apiClient.post<UserAppointmentItem | { data: UserAppointmentItem }>(
     `/api/v1/appointments/${appointmentId}/confirm-share`,
     { agreed }
+  );
+  return unwrapData(res);
+}
+
+export async function submitAppointmentReview(
+  appointmentId: string,
+  payload: { rating: number; comment?: string; is_anonymous?: boolean }
+): Promise<{
+  review: ExpertReviewItem;
+  updated_existing: boolean;
+  expert_rating_stats: {
+    average_rating: number;
+    reviews_count: number;
+    bayesian_rating: number;
+    rating_breakdown: Record<string, number>;
+  };
+}> {
+  const res = await apiClient.post<
+    | {
+        review: ExpertReviewItem;
+        updated_existing: boolean;
+        expert_rating_stats: {
+          average_rating: number;
+          reviews_count: number;
+          bayesian_rating: number;
+          rating_breakdown: Record<string, number>;
+        };
+      }
+    | {
+        data: {
+          review: ExpertReviewItem;
+          updated_existing: boolean;
+          expert_rating_stats: {
+            average_rating: number;
+            reviews_count: number;
+            bayesian_rating: number;
+            rating_breakdown: Record<string, number>;
+          };
+        };
+      }
+  >(`/api/v1/appointments/${appointmentId}/review`, payload);
+  return unwrapData(res);
+}
+
+export async function listExpertReviews(
+  professionalId: string,
+  limit = 20,
+  offset = 0
+): Promise<ExpertReviewsResponse> {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await apiClient.get<ExpertReviewsResponse | { data: ExpertReviewsResponse }>(
+    `/api/v1/experts/${encodeURIComponent(professionalId)}/reviews?${qs.toString()}`
   );
   return unwrapData(res);
 }

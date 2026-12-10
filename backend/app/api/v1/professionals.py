@@ -901,11 +901,37 @@ def get_my_consented_clients(
             ExpertConsent.revoked_at.is_(None),
         )
         .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
-        .offset(offset)
-        .limit(limit)
         .all()
     )
-    client_uids = list({c.user_id for c in consents})
+    shared_apts = (
+        db.query(Appointment)
+        .filter(
+            Appointment.professional_id == pro.id,
+            Appointment.agreed_share.is_(True),
+            Appointment.status.in_(["requested", "accepted", "completed"]),
+        )
+        .order_by(Appointment.created_at.desc(), Appointment.id.desc())
+        .all()
+    )
+
+    merged_by_uid: dict[str, dict] = {}
+    for c in consents:
+        if c.user_id not in merged_by_uid:
+            merged_by_uid[c.user_id] = {
+                "user_id": c.user_id,
+                "scope": c.scope or "summary",
+                "granted_at": c.granted_at.isoformat() if c.granted_at else None,
+            }
+    for apt in shared_apts:
+        if apt.user_id not in merged_by_uid:
+            merged_by_uid[apt.user_id] = {
+                "user_id": apt.user_id,
+                "scope": "summary",
+                "granted_at": apt.created_at.isoformat() if apt.created_at else None,
+            }
+
+    all_entries = list(merged_by_uid.values())[offset : offset + limit]
+    client_uids = [e["user_id"] for e in all_entries]
     avatars_by_uid: dict[str, Optional[str]] = {}
     if client_uids:
         u_rows = (
@@ -919,12 +945,12 @@ def get_my_consented_clients(
 
     return ok([
         {
-            "user_id": c.user_id,
-            "avatar_url": avatars_by_uid.get(c.user_id),
-            "scope": c.scope,
-            "granted_at": c.granted_at.isoformat() if c.granted_at else None,
+            "user_id": e["user_id"],
+            "avatar_url": avatars_by_uid.get(e["user_id"]),
+            "scope": e["scope"],
+            "granted_at": e["granted_at"],
         }
-        for c in consents
+        for e in all_entries
     ])
 
 

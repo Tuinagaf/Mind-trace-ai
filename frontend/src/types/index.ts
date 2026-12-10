@@ -232,6 +232,26 @@ export interface ConversationStressApi {
   is_estimate: true;
 }
 
+export interface StressTopicItemApi {
+  topic_key: string;
+  label_vi: string;
+  score: number;
+  level: "high" | "moderate" | "low" | "relieved" | string;
+  trend: "increasing" | "stable" | "decreasing" | string;
+  mentions_count: number;
+  relief_count: number;
+  last_updated_at: string | null;
+}
+
+export interface DashboardStressSummaryApi {
+  overall_level: "high" | "moderate" | "low" | "relieved" | "none" | string;
+  overall_score: number;
+  summary_text_vi: string;
+  data_sources_count: number;
+  active_stressors: StressTopicItemApi[];
+  relieved_stressors: StressTopicItemApi[];
+}
+
 export interface DashboardOverviewApi {
   weekly_mood_average: number | null;
   checkins_count: number;
@@ -247,6 +267,7 @@ export interface DashboardOverviewApi {
   mood_trends: MoodTrendApiItem[];
   emotion_distribution: EmotionDistributionApiItem[];
   conversation_stress: ConversationStressApi | null;
+  stress_summary?: DashboardStressSummaryApi | null;
   timezone_data_incomplete: boolean;
 }
 

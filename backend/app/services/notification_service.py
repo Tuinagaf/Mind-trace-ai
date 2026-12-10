@@ -193,6 +193,21 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Yêu cầu chỉnh sửa hồ sơ chuyên gia của bạn chưa được phê duyệt. Hãy xem ghi chú phản hồi từ quản trị viên.",
         "warning",
     ),
+    "client_shared_summary": (
+        "Khách hàng đã chia sẻ tóm tắt hồ sơ",
+        "Một khách hàng đã đồng ý chia sẻ bản tóm tắt tâm trạng và sàng lọc để bạn chuẩn bị cho buổi tham vấn.",
+        "info",
+    ),
+    "expert_review_received": (
+        "Bạn nhận được đánh giá mới",
+        "Một khách hàng đã hoàn tất buổi tham vấn vừa gửi đánh giá cho hồ sơ chuyên gia của bạn.",
+        "info",
+    ),
+    "expert_review_anomaly_alert": (
+        "Cảnh báo bất thường đánh giá chuyên gia",
+        "Hệ thống chống spam phát hiện cụm đánh giá bất thường cần quản trị viên kiểm tra.",
+        "warning",
+    ),
 }
 
 # Ánh xạ điều hướng chi tiết và mức độ ưu tiên pop-up (theo tiêu đề cố định, không chứa PII).
@@ -255,6 +270,24 @@ _TITLE_META_MAP: dict[str, dict[str, str]] = {
         "action_url": "/professional/profile",
         "action_label": "Xem lý do",
         "category": "professional",
+        "priority": "high",
+    },
+    "Khách hàng đã chia sẻ tóm tắt hồ sơ": {
+        "action_url": "/professional/clients",
+        "action_label": "Xem phân tích khách hàng",
+        "category": "professional",
+        "priority": "high",
+    },
+    "Bạn nhận được đánh giá mới": {
+        "action_url": "/professional",
+        "action_label": "Xem hồ sơ",
+        "category": "professional",
+        "priority": "normal",
+    },
+    "Cảnh báo bất thường đánh giá chuyên gia": {
+        "action_url": "/admin/experts",
+        "action_label": "Kiểm tra ngay",
+        "category": "admin",
         "priority": "high",
     },
     "Xác nhận lịch hẹn": {
