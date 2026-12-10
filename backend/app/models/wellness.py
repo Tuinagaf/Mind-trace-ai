@@ -210,3 +210,29 @@ class WellnessPlanAdjustment(Base):
     ai_generated = Column(Boolean, nullable=False, default=False)
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class WellnessExercise(Base):
+    """Curated & Admin-editable Wellness Exercise catalog with YouTube guide videos."""
+
+    __tablename__ = "wellness_exercises"
+    __table_args__ = (
+        Index("ix_wellness_exercises_active_category", "is_active", "category"),
+    )
+
+    id = Column(String(64), primary_key=True)
+    title = Column(String(255), nullable=False)
+    category = Column(String(48), nullable=False, default="breathing")
+    duration_minutes = Column(Integer, nullable=False, default=5)
+    energy_required = Column(String(24), nullable=False, default="low")  # low | medium | high
+    intensity = Column(String(24), nullable=False, default="gentle")  # ultra_gentle | gentle | moderate
+    target_audiences_json = Column(JSON, nullable=False, default=list)
+    needs_tags_json = Column(JSON, nullable=False, default=list)
+    short_description = Column(Text, nullable=False, default="")
+    guide_steps_json = Column(JSON, nullable=False, default=list)
+    video_url = Column(String(500), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=100)
+    created_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now)

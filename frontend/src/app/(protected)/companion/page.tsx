@@ -19,9 +19,14 @@ import {
   ClipboardCheck,
   MessageSquare,
   StopCircle,
+  Video,
+  Clock,
+  CheckCircle2,
 } from "lucide-react";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
-import { ApiError } from "@/lib/apiClient";
+import { apiClient, ApiError } from "@/lib/apiClient";
+import { addWellnessActivityToToday, type WellnessActivity } from "@/lib/wellnessApi";
+import { ExercisePracticeModal } from "@/components/wellness/ExercisePracticeModal";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -83,6 +88,10 @@ export default function CompanionPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [crisisOpen, setCrisisOpen] = useState(false);
   const [crisisMessage, setCrisisMessage] = useState<string | null>(null);
+  const [previewExercise, setPreviewExercise] = useState<WellnessActivity | null>(null);
+  const [addedExerciseIds, setAddedExerciseIds] = useState<Record<string, boolean>>({});
+  const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
+  const [enablingAiSharing, setEnablingAiSharing] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
@@ -159,6 +168,31 @@ export default function CompanionPage() {
   useEffect(() => {
     void loadSessions(0, false);
   }, [loadSessions]);
+
+  const handleAddSharedExercise = async (exerciseId: string) => {
+    setAddingExerciseId(exerciseId);
+    try {
+      await addWellnessActivityToToday(exerciseId);
+      setAddedExerciseIds((prev) => ({ ...prev, [exerciseId]: true }));
+    } catch {
+      setErrorMsg("Không thể thêm bài tập vào lộ trình hôm nay lúc này.");
+    } finally {
+      setAddingExerciseId(null);
+    }
+  };
+
+  const handleEnableAiSharingConsent = async () => {
+    setEnablingAiSharing(true);
+    setErrorMsg(null);
+    try {
+      await apiClient.patch("/me/consents", { ai_sharing: { accepted: true } });
+      setErrorMsg(null);
+    } catch {
+      setErrorMsg("Không thể bật quyền chia sẻ AI lúc này. Bạn có thể bật trong Cài đặt.");
+    } finally {
+      setEnablingAiSharing(false);
+    }
+  };
 
   const handleSelectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
@@ -623,6 +657,96 @@ export default function CompanionPage() {
                         }`}
                       >
                         <p className="whitespace-pre-line">{msg.content}</p>
+                        {!isUser && msg.content.includes("ai_sharing") && (
+                          <div className="mt-2.5">
+                            <button
+                              type="button"
+                              disabled={enablingAiSharing}
+                              onClick={() => void handleEnableAiSharingConsent()}
+                              className="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+                            >
+                              {enablingAiSharing
+                                ? "Đang bật quyền AI..."
+                                : "Bật quyền Trợ lý AI ngay"}
+                            </button>
+                          </div>
+                        )}
+                        {!isUser &&
+                          Array.isArray(msg.suggested_exercises) &&
+                          msg.suggested_exercises.length > 0 && (
+                            <div className="mt-3 pt-3 border-t border-border/70 space-y-2">
+                              <p className="text-[11px] font-bold text-primary flex items-center gap-1">
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>Bài tập Lộ trình chăm sóc gợi ý cho bạn:</span>
+                              </p>
+                              <div className="space-y-2">
+                                {msg.suggested_exercises.map((ex) => {
+                                  const added = Boolean(addedExerciseIds[ex.id]);
+                                  return (
+                                    <div
+                                      key={ex.id}
+                                      className="rounded-xl border border-border bg-surface-muted/80 p-3 space-y-2"
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <p className="text-xs font-bold text-ink leading-snug">
+                                          {ex.title}
+                                        </p>
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-primary shrink-0">
+                                          <Clock className="w-3 h-3" /> {ex.duration_minutes}p
+                                        </span>
+                                      </div>
+                                      <p className="text-[11px] text-ink-muted leading-relaxed">
+                                        {ex.short_description}
+                                      </p>
+                                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setPreviewExercise({
+                                              id: ex.id,
+                                              title: ex.title,
+                                              category: ex.category,
+                                              duration_minutes: ex.duration_minutes,
+                                              effort_level: "low",
+                                              description_vi: ex.short_description,
+                                              short_description: ex.short_description,
+                                              guide_steps: ex.guide_steps || [],
+                                              target_audiences: ex.target_audiences || [],
+                                              video_url: ex.video_url || null,
+                                            })
+                                          }
+                                          className="min-h-[34px] px-3 py-1 rounded-lg border border-primary/30 bg-surface text-primary text-[11px] font-semibold hover:bg-primary/10 inline-flex items-center gap-1"
+                                        >
+                                          <Video className="w-3.5 h-3.5" />
+                                          <span>Xem video & Tập ngay</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={added || addingExerciseId === ex.id}
+                                          onClick={() => void handleAddSharedExercise(ex.id)}
+                                          className="min-h-[34px] px-3 py-1 rounded-lg bg-primary text-white text-[11px] font-semibold hover:opacity-90 disabled:opacity-60 inline-flex items-center gap-1"
+                                        >
+                                          {added ? (
+                                            <>
+                                              <CheckCircle2 className="w-3.5 h-3.5" />
+                                              <span>Đã thêm vào lộ trình</span>
+                                            </>
+                                          ) : addingExerciseId === ex.id ? (
+                                            <span>Đang thêm...</span>
+                                          ) : (
+                                            <>
+                                              <Plus className="w-3.5 h-3.5" />
+                                              <span>Thêm vào hôm nay</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
                         {msg.created_at && (
                           <span className="text-[9px] opacity-60 mt-1 block text-right">
                             {formatTime(msg.created_at)}
@@ -695,6 +819,12 @@ export default function CompanionPage() {
         isOpen={crisisOpen}
         onClose={() => setCrisisOpen(false)}
         message={crisisMessage}
+      />
+
+      <ExercisePracticeModal
+        activity={previewExercise}
+        onClose={() => setPreviewExercise(null)}
+        onAddToToday={(id) => handleAddSharedExercise(id)}
       />
     </div>
   );

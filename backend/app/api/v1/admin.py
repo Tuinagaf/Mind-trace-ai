@@ -2117,3 +2117,251 @@ def admin_resolve_user_report(
             "admin_note": report.admin_note,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# Quản lý Kho Bài tập Lộ trình chăm sóc (kèm link video YouTube)
+# ---------------------------------------------------------------------------
+
+
+class WellnessExerciseUpsertIn(BaseModel):
+    id: Optional[str] = Field(default=None, max_length=64)
+    title: str = Field(..., min_length=3, max_length=255)
+    category: str = Field(default="breathing", max_length=48)
+    duration_minutes: int = Field(default=5, ge=2, le=45)
+    energy_required: str = Field(default="low", max_length=24)
+    intensity: str = Field(default="gentle", max_length=24)
+    target_audiences: list[str] = Field(default_factory=lambda: ["Mọi đối tượng"])
+    needs_tags: list[str] = Field(default_factory=lambda: ["calm_mind"])
+    short_description: str = Field(..., min_length=5, max_length=600)
+    guide_steps: list[str] = Field(default_factory=list)
+    video_url: Optional[str] = Field(default=None, max_length=500)
+    is_active: bool = True
+    sort_order: int = Field(default=100, ge=0, le=9999)
+
+
+class WellnessExercisePatchIn(BaseModel):
+    title: Optional[str] = Field(default=None, min_length=3, max_length=255)
+    category: Optional[str] = Field(default=None, max_length=48)
+    duration_minutes: Optional[int] = Field(default=None, ge=2, le=45)
+    energy_required: Optional[str] = Field(default=None, max_length=24)
+    intensity: Optional[str] = Field(default=None, max_length=24)
+    target_audiences: Optional[list[str]] = None
+    needs_tags: Optional[list[str]] = None
+    short_description: Optional[str] = Field(default=None, min_length=5, max_length=600)
+    guide_steps: Optional[list[str]] = None
+    video_url: Optional[str] = Field(default=None, max_length=500)
+    is_active: Optional[bool] = None
+    sort_order: Optional[int] = Field(default=None, ge=0, le=9999)
+
+
+@router.get("/wellness-exercises")
+def admin_list_wellness_exercises(
+    _editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách toàn bộ bài tập Lộ trình chăm sóc (bao gồm cả đang ẩn) cho quản trị viên."""
+    from app.services.wellness_library import list_library_dicts
+
+    return ok({"items": list_library_dicts(db, include_inactive=True)})
+
+
+@router.post("/wellness-exercises", status_code=status.HTTP_201_CREATED)
+def admin_create_wellness_exercise(
+    payload: WellnessExerciseUpsertIn,
+    editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tạo mới bài tập Lộ trình chăm sóc (có hỗ trợ nhúng video YouTube)."""
+    import re
+    import uuid
+    from app.models.wellness import WellnessExercise
+    from app.services.wellness_library import (
+        VALID_CATEGORIES,
+        VALID_ENERGIES,
+        VALID_INTENSITIES,
+        serialize_exercise_row,
+        sync_seed_exercises_to_db,
+        validate_youtube_url,
+    )
+
+    sync_seed_exercises_to_db(db)
+
+    cat = payload.category.strip().lower()
+    if cat not in VALID_CATEGORIES:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Danh mục bài tập không hợp lệ.")
+    eng = payload.energy_required.strip().lower()
+    if eng not in VALID_ENERGIES:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Mức năng lượng chỉ nhận low/medium/high.")
+    inten = payload.intensity.strip().lower()
+    if inten not in VALID_INTENSITIES:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Cường độ chỉ nhận ultra_gentle/gentle/moderate.")
+
+    try:
+        clean_video = validate_youtube_url(payload.video_url)
+    except ValueError as exc:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message=str(exc))
+
+    raw_id = (payload.id or "").strip().lower()
+    if raw_id:
+        clean_id = re.sub(r"[^a-z0-9_-]+", "_", raw_id).strip("_")[:60]
+    else:
+        clean_id = f"custom_{uuid.uuid4().hex[:10]}"
+
+    if not clean_id:
+        clean_id = f"custom_{uuid.uuid4().hex[:10]}"
+
+    if db.query(WellnessExercise).filter(WellnessExercise.id == clean_id).first() is not None:
+        raise AppException(status_code=409, code=ErrorCode.IDEMPOTENCY_CONFLICT, message="Mã bài tập đã tồn tại.")
+
+    steps = [s.strip() for s in payload.guide_steps if s and s.strip()][:12]
+    audiences = [a.strip() for a in payload.target_audiences if a and a.strip()][:8] or ["Mọi đối tượng"]
+    tags = [t.strip() for t in payload.needs_tags if t and t.strip()][:8] or ["calm_mind"]
+    now = utc_now()
+
+    row = WellnessExercise(
+        id=clean_id,
+        title=payload.title.strip(),
+        category=cat,
+        duration_minutes=payload.duration_minutes,
+        energy_required=eng,
+        intensity=inten,
+        target_audiences_json=audiences,
+        needs_tags_json=tags,
+        short_description=payload.short_description.strip(),
+        guide_steps_json=steps,
+        video_url=clean_video,
+        is_active=bool(payload.is_active),
+        sort_order=payload.sort_order,
+        created_by=editor.id,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(row)
+    used_role = "content_editor" if has_role(db, editor.id, "content_editor") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=editor.id,
+            action="wellness_exercise_create",
+            target_user_id=None,
+            role=used_role,
+            detail=validate_audit_detail({"source": "wellness_catalog", "role": used_role}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    db.refresh(row)
+    return ok(serialize_exercise_row(row))
+
+
+@router.patch("/wellness-exercises/{exercise_id}")
+def admin_update_wellness_exercise(
+    exercise_id: str,
+    payload: WellnessExercisePatchIn,
+    editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chỉnh sửa bài tập Lộ trình chăm sóc (bao gồm thêm/đổi link video YouTube bất cứ lúc nào)."""
+    from app.models.wellness import WellnessExercise
+    from app.services.wellness_library import (
+        VALID_CATEGORIES,
+        VALID_ENERGIES,
+        VALID_INTENSITIES,
+        serialize_exercise_row,
+        sync_seed_exercises_to_db,
+        validate_youtube_url,
+    )
+
+    sync_seed_exercises_to_db(db)
+    row = db.query(WellnessExercise).filter(WellnessExercise.id == exercise_id).first()
+    if not row:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy bài tập.")
+
+    if payload.title is not None:
+        row.title = payload.title.strip()
+    if payload.category is not None:
+        cat = payload.category.strip().lower()
+        if cat not in VALID_CATEGORIES:
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Danh mục bài tập không hợp lệ.")
+        row.category = cat
+    if payload.duration_minutes is not None:
+        row.duration_minutes = payload.duration_minutes
+    if payload.energy_required is not None:
+        eng = payload.energy_required.strip().lower()
+        if eng not in VALID_ENERGIES:
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Mức năng lượng không hợp lệ.")
+        row.energy_required = eng
+    if payload.intensity is not None:
+        inten = payload.intensity.strip().lower()
+        if inten not in VALID_INTENSITIES:
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Cường độ không hợp lệ.")
+        row.intensity = inten
+    if payload.target_audiences is not None:
+        row.target_audiences_json = [a.strip() for a in payload.target_audiences if a and a.strip()][:8] or ["Mọi đối tượng"]
+    if payload.needs_tags is not None:
+        row.needs_tags_json = [t.strip() for t in payload.needs_tags if t and t.strip()][:8] or ["calm_mind"]
+    if payload.short_description is not None:
+        row.short_description = payload.short_description.strip()
+    if payload.guide_steps is not None:
+        row.guide_steps_json = [s.strip() for s in payload.guide_steps if s and s.strip()][:12]
+    if payload.video_url is not None:
+        try:
+            row.video_url = validate_youtube_url(payload.video_url)
+        except ValueError as exc:
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message=str(exc))
+    if payload.is_active is not None:
+        row.is_active = bool(payload.is_active)
+    if payload.sort_order is not None:
+        row.sort_order = payload.sort_order
+
+    now = utc_now()
+    row.updated_at = now
+    used_role = "content_editor" if has_role(db, editor.id, "content_editor") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=editor.id,
+            action="wellness_exercise_update",
+            target_user_id=None,
+            role=used_role,
+            detail=validate_audit_detail({"source": "wellness_catalog", "role": used_role}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    db.refresh(row)
+    return ok(serialize_exercise_row(row))
+
+
+@router.delete("/wellness-exercises/{exercise_id}")
+def admin_delete_wellness_exercise(
+    exercise_id: str,
+    editor: User = Depends(require_role("content_editor", "ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Ẩn (soft-disable) bài tập khỏi thư viện công khai."""
+    from app.models.wellness import WellnessExercise
+    from app.services.wellness_library import sync_seed_exercises_to_db
+
+    sync_seed_exercises_to_db(db)
+    row = db.query(WellnessExercise).filter(WellnessExercise.id == exercise_id).first()
+    if not row:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy bài tập.")
+    now = utc_now()
+    row.is_active = False
+    row.updated_at = now
+    used_role = "content_editor" if has_role(db, editor.id, "content_editor") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=editor.id,
+            action="wellness_exercise_disable",
+            target_user_id=None,
+            role=used_role,
+            detail=validate_audit_detail({"source": "wellness_catalog", "role": used_role}),
+            created_at=now,
+        )
+    )
+    db.commit()
+    return ok({"id": row.id, "is_active": False})

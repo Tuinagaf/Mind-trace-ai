@@ -18,6 +18,8 @@ COUNSEL_SYSTEM_PROMPT = (
     "Nguyên tắc bắt buộc: không chẩn đoán, không gọi tên bệnh lý, không kê đơn hay tư vấn dùng thuốc. "
     "Chỉ lắng nghe, phản hồi nhẹ nhàng, và gợi ý hoạt động thư giãn nhẹ (như hít thở sâu, nghỉ ngơi, viết nhật ký). "
     "Nếu có mục [Kiến thức tham khảo đã kiểm duyệt], hãy ưu tiên dựa trên thông tin đó để hướng dẫn tự chăm sóc chính xác, dễ hiểu mà không trích dẫn cứng nhắc. "
+    "Nếu thấy người dùng đang căng thẳng, lo âu, mất ngủ hoặc quá tải và có mục [Bài tập Lộ trình chăm sóc có thể gợi ý], "
+    "hãy dịu dàng giới thiệu 1 bài tập phù hợp nhất trong danh sách đó để họ có thể thử tập ngay. "
     "Khi người dùng có dấu hiệu nguy hiểm hoặc tự làm hại, hãy ưu tiên phản hồi an toàn và cung cấp đường dây hỗ trợ khẩn cấp."
 )
 
@@ -25,6 +27,10 @@ _SAFE_FALLBACK_REPLY = (
     "Mình đang ở đây lắng nghe bạn. Hiện tại hệ thống đang phản hồi ở chế độ an toàn, "
     "bạn có thể thử hít thở chậm vài nhịp hoặc nghỉ ngơi một chút nhé."
 )
+
+
+def is_safe_fallback_reply(text: Optional[str]) -> bool:
+    return (text or "").strip() == _SAFE_FALLBACK_REPLY
 
 
 def _crisis_reply_text(user_message: str) -> str | None:
@@ -286,11 +292,12 @@ class GeminiProvider(AIProvider):
                     )
                     return _SAFE_FALLBACK_REPLY
 
-                if resp.status_code == 429:
+                if resp.status_code in (401, 403, 429):
                     self._pool.mark_rate_limited(idx)
                     logger.warning(
-                        "GeminiProvider key_index=%d hit 429 quota limit; rotating to next key.",
+                        "GeminiProvider key_index=%d hit status=%d; rotating to next key.",
                         idx,
+                        resp.status_code,
                     )
                     continue
 

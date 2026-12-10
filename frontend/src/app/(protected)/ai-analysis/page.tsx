@@ -25,10 +25,13 @@ import {
   RotateCcw,
   Gauge,
   ArrowRight,
+  Calendar,
   SlidersHorizontal,
+  Video,
 } from "lucide-react";
 import { AIEmotionAnalysis } from "@/types";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { scheduleWellnessFromAnalysis } from "@/lib/wellnessApi";
 import { formatDateVi, cn } from "@/lib/utils";
 import { CrisisAlertModal } from "@/components/common/CrisisAlertModal";
 import {
@@ -134,6 +137,9 @@ export default function AIAnalysisPage() {
   const [deepBusy, setDeepBusy] = useState(false);
   const [deepError, setDeepError] = useState<string | null>(null);
   const [deepResult, setDeepResult] = useState<DeepQuestionResult | null>(null);
+  const [schedulingPlan, setSchedulingPlan] = useState(false);
+  const [scheduleSuccessMsg, setScheduleSuccessMsg] = useState<string | null>(null);
+  const [scheduleErrorMsg, setScheduleErrorMsg] = useState<string | null>(null);
 
   // Quick single-text analysis state
   const [inputText, setInputText] = useState(STARTER_PROMPTS[0]);
@@ -203,6 +209,40 @@ export default function AIAnalysisPage() {
       );
     } finally {
       setEnablingConsent(false);
+    }
+  };
+
+  const handleScheduleToWellnessPlan = async () => {
+    const sched = deepResult?.recommended_schedule;
+    if (!sched) return;
+    setSchedulingPlan(true);
+    setScheduleErrorMsg(null);
+    setScheduleSuccessMsg(null);
+    try {
+      const pace: "ultra_gentle" | "gentle" | "moderate" =
+        sched.preferred_pace === "ultra_gentle" ||
+        sched.preferred_pace === "gentle" ||
+        sched.preferred_pace === "moderate"
+          ? sched.preferred_pace
+          : "gentle";
+      const res = await scheduleWellnessFromAnalysis({
+        focus_areas: sched.focus_areas || ["calm_mind", "daily_rhythm"],
+        activity_ids: sched.activity_ids || [],
+        preferred_pace: pace,
+        daily_time_minutes: sched.daily_time_minutes || 15,
+        analysis_summary: deepResult?.summary || undefined,
+      });
+      setScheduleSuccessMsg(
+        res.message_vi || "Đã lên lịch bài tập vào Lộ trình chăm sóc hôm nay của bạn!"
+      );
+    } catch (err) {
+      setScheduleErrorMsg(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể lên lịch vào Lộ trình chăm sóc lúc này."
+      );
+    } finally {
+      setSchedulingPlan(false);
     }
   };
 
@@ -908,6 +948,80 @@ export default function AIAnalysisPage() {
                   </p>
                 </div>
               </div>
+
+              {/* Recommended Detailed Care Schedule from AI Deep Analysis */}
+              {deepResult.recommended_schedule &&
+                deepResult.recommended_schedule.items &&
+                deepResult.recommended_schedule.items.length > 0 && (
+                  <div className="p-5 rounded-2xl bg-primary/5 border border-primary/30 space-y-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-primary" />
+                          <span>Lịch trình chăm sóc chi tiết đề xuất theo kết quả đo</span>
+                        </h3>
+                        <p className="text-xs text-ink-muted">
+                          {deepResult.recommended_schedule.pace_label_vi} • Khoảng{" "}
+                          {deepResult.recommended_schedule.daily_time_minutes} phút/ngày
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={schedulingPlan}
+                        onClick={() => void handleScheduleToWellnessPlan()}
+                        className="min-h-[42px] px-4 py-2 rounded-xl gradient-btn-primary text-xs font-bold inline-flex items-center gap-2 disabled:opacity-60"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        <span>
+                          {schedulingPlan
+                            ? "Đang lên lịch..."
+                            : "Lên lịch vào Lộ trình chăm sóc"}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {deepResult.recommended_schedule.items.map((item) => (
+                        <div
+                          key={item.activity_id}
+                          className="rounded-xl border border-border bg-surface p-3.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-primary">{item.time_slot_vi}</span>
+                            <span className="text-ink-muted">{item.duration_minutes} phút</span>
+                          </div>
+                          <p className="text-sm font-bold text-ink leading-snug">{item.title}</p>
+                          <p className="text-xs text-ink-muted line-clamp-2">
+                            {item.short_description}
+                          </p>
+                          {item.video_url && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                              <Video className="w-3 h-3" /> Có video YouTube hướng dẫn
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {scheduleSuccessMsg && (
+                      <div className="rounded-xl border border-primary/30 bg-surface p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink">
+                        <span className="font-semibold text-primary flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4" />
+                          {scheduleSuccessMsg}
+                        </span>
+                        <Link
+                          href="/wellness-plan"
+                          className="font-bold text-primary hover:underline inline-flex items-center gap-1"
+                        >
+                          Mở Lộ trình chăm sóc ngay <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    )}
+                    {scheduleErrorMsg && (
+                      <p className="text-xs font-medium text-accent">{scheduleErrorMsg}</p>
+                    )}
+                  </div>
+                )}
 
               {/* Expert Referral Callout when elevated */}
               {deepResult.referral_recommended && (

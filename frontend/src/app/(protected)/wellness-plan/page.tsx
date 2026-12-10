@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BatteryLow,
+  BookOpen,
   BotMessageSquare,
   Calendar,
   CheckCircle2,
@@ -12,10 +13,12 @@ import {
   History,
   PauseCircle,
   PlayCircle,
+  Plus,
   ShieldAlert,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Video,
   XCircle,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -24,7 +27,12 @@ import { Button } from "@/components/ui/Button";
 import { Alert } from "@/components/ui/Alert";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import {
+  ExercisePracticeModal,
+  WELLNESS_CATEGORY_LABELS,
+} from "@/components/wellness/ExercisePracticeModal";
+import {
   activateLowEnergyMode,
+  addWellnessActivityToToday,
   getWellnessPlan,
   listWellnessVersions,
   pauseWellnessPlan,
@@ -35,12 +43,13 @@ import {
   resumeWellnessPlan,
   submitWellnessDailyCheckin,
   upsertWellnessBaseline,
+  type WellnessActivity,
   type WellnessOverview,
   type WellnessVersionItem,
 } from "@/lib/wellnessApi";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
-type ActiveTab = "today" | "baseline" | "reviews" | "versions";
+type ActiveTab = "today" | "library" | "baseline" | "reviews" | "versions";
 
 const FOCUS_OPTIONS = [
   { key: "calm_mind", label: COPY_VI.wellnessPlan.focusCalmMind },
@@ -60,6 +69,15 @@ export default function WellnessPlanPage() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [activeExercise, setActiveExercise] = useState<WellnessActivity | null>(null);
+  const [celebration, setCelebration] = useState<{
+    outcome: "completed" | "skipped";
+    encouragement_vi: string;
+    completed_today_count: number;
+    next_recommendations: WellnessActivity[];
+  } | null>(null);
+  const [librarySearch, setLibrarySearch] = useState("");
+  const [libraryCategory, setLibraryCategory] = useState("all");
 
   // Daily check-in form state
   const [moodScore, setMoodScore] = useState(3);
@@ -122,6 +140,19 @@ export default function WellnessPlanPage() {
   }, [loadPlan]);
 
   useEffect(() => {
+    if (!overview || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const exId = (params.get("exercise") || "").trim();
+    if (!exId) return;
+    const found =
+      overview.daily_plan.activities.find((a) => a.id === exId) ||
+      overview.activity_library.find((a) => a.id === exId);
+    if (found) {
+      setActiveExercise(found);
+    }
+  }, [overview]);
+
+  useEffect(() => {
     if (activeTab === "versions") {
       void loadVersions();
     }
@@ -169,14 +200,52 @@ export default function WellnessPlanPage() {
   const handleActivityFeedback = async (activityId: string, outcome: "completed" | "skipped") => {
     setBusy(true);
     setErrorMsg(null);
+    setNoticeMsg(null);
     try {
       const res = await recordWellnessActivityFeedback(activityId, {
         outcome,
         fit_rating: outcome === "completed" ? "helpful" : "neutral",
       });
-      setOverview(res.overview);
+      if (res?.overview) {
+        setOverview(res.overview);
+        syncBaselineFromOverview(res.overview);
+      } else {
+        await loadPlan();
+      }
+      setActiveExercise(null);
+      setCelebration({
+        outcome,
+        encouragement_vi:
+          res?.encouragement_vi ||
+          (outcome === "completed"
+            ? "Tuyệt vời! Bạn vừa hoàn thành xong một bước tự chăm sóc rất đáng khen."
+            : "Không sao cả — bạn có thể chọn một bài tập nhẹ hơn phù hợp với nhịp hôm nay nhé."),
+        completed_today_count: res?.completed_today_count ?? 1,
+        next_recommendations: Array.isArray(res?.next_recommendations) ? res.next_recommendations : [],
+      });
     } catch {
       setErrorMsg(c.loadError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddActivityToToday = async (activityId: string, openAfter = false) => {
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const res = await addWellnessActivityToToday(activityId);
+      if (res?.overview) {
+        setOverview(res.overview);
+        syncBaselineFromOverview(res.overview);
+      }
+      setNoticeMsg(res.message_vi);
+      setActiveTab("today");
+      if (openAfter && res?.added_activity) {
+        setActiveExercise(res.added_activity);
+      }
+    } catch {
+      setErrorMsg("Không thể thêm bài tập vào lộ trình hôm nay lúc này.");
     } finally {
       setBusy(false);
     }
@@ -473,6 +542,7 @@ export default function WellnessPlanPage() {
         {(
           [
             { id: "today", label: c.tabToday, icon: Sparkles },
+            { id: "library", label: `Thư viện bài tập (${overview?.activity_library?.length ?? 24})`, icon: BookOpen },
             { id: "baseline", label: c.tabBaseline, icon: Sliders },
             { id: "reviews", label: c.tabReviews, icon: Calendar },
             { id: "versions", label: c.tabVersions, icon: History },
@@ -540,6 +610,83 @@ export default function WellnessPlanPage() {
             </section>
           )}
 
+          {/* Encouragement & Next Recommendations Banner after completing/skipping */}
+          {celebration && (
+            <Card className="p-6 space-y-4 border-primary/40 bg-primary/5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold text-primary">
+                    <Sparkles className="w-4 h-4" />
+                    <span>
+                      {celebration.outcome === "completed"
+                        ? `Chúc mừng bạn đã hoàn thành! (${celebration.completed_today_count} hoạt động hôm nay)`
+                        : "Lắng nghe nhịp độ của bạn"}
+                    </span>
+                  </div>
+                  <p className="text-sm font-medium text-ink leading-relaxed">
+                    {celebration.encouragement_vi}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCelebration(null)}
+                  className="text-xs font-semibold text-ink-muted hover:text-ink"
+                >
+                  Đóng
+                </button>
+              </div>
+
+              {celebration.next_recommendations.length > 0 && (
+                <div className="space-y-2.5 pt-2 border-t border-border">
+                  <p className="text-xs font-bold text-ink">
+                    Gợi ý hoạt động tiếp theo phù hợp với bạn:
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {celebration.next_recommendations.map((rec) => (
+                      <div
+                        key={rec.id}
+                        className="rounded-2xl border border-border bg-surface p-4 flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                            <span className="font-semibold text-primary">
+                              {WELLNESS_CATEGORY_LABELS[rec.category] || rec.category}
+                            </span>
+                            <span>{rec.duration_minutes} phút</span>
+                          </div>
+                          <h4 className="text-sm font-bold text-ink leading-snug">{rec.title}</h4>
+                          <p className="text-xs text-ink-muted line-clamp-2">
+                            {rec.description_vi || rec.short_description}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => setActiveExercise(rec)}
+                            className="min-h-[36px] px-3 text-xs flex-1"
+                          >
+                            Xem & Tập
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="primary"
+                            disabled={busy}
+                            onClick={() => void handleAddActivityToToday(rec.id, false)}
+                            className="min-h-[36px] px-3 text-xs flex-1"
+                          >
+                            + Thêm hôm nay
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* Today's Activities */}
           <section className="space-y-4">
             <h2 className="text-base font-bold text-ink">{c.todayActivitiesTitle}</h2>
@@ -556,46 +703,101 @@ export default function WellnessPlanPage() {
                     : "grid grid-cols-1 md:grid-cols-2 gap-5"
                 }
               >
-                {overview.daily_plan.activities.map((act) => (
-                  <Card key={act.id} className="p-6 flex flex-col justify-between gap-5">
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h3 className="text-base font-bold text-ink leading-snug">
-                          {act.title}
-                        </h3>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-surface-muted text-primary border border-border shrink-0 whitespace-nowrap">
-                          <Clock className="w-3.5 h-3.5" />
-                          {act.duration_minutes} {c.durationSuffix}
-                        </span>
+                {overview.daily_plan.activities.map((act) => {
+                  const isDone = act.status === "completed";
+                  const isSkipped = act.status === "skipped";
+                  return (
+                    <Card
+                      key={act.id}
+                      className={`p-6 flex flex-col justify-between gap-5 ${
+                        isDone ? "border-primary/40 bg-primary/5" : ""
+                      }`}
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-primary border border-border">
+                                {WELLNESS_CATEGORY_LABELS[act.category] || act.category}
+                              </span>
+                              {isDone && (
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30">
+                                  ✓ Đã hoàn thành
+                                </span>
+                              )}
+                              {isSkipped && (
+                                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-ink-muted border border-border">
+                                  Đã bỏ qua
+                                </span>
+                              )}
+                              {act.video_url && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted text-primary border border-primary/25">
+                                  <Video className="w-3 h-3" /> Video
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="text-base font-bold text-ink leading-snug">
+                              {act.title}
+                            </h3>
+                          </div>
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-surface-muted text-primary border border-border shrink-0 whitespace-nowrap">
+                            <Clock className="w-3.5 h-3.5" />
+                            {act.duration_minutes} {c.durationSuffix}
+                          </span>
+                        </div>
+                        <p className="text-sm text-ink-muted leading-relaxed">
+                          {act.description_vi || act.short_description}
+                        </p>
+                        {(act.target_audiences || []).length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {(act.target_audiences || []).slice(0, 3).map((aud) => (
+                              <span
+                                key={aud}
+                                className="rounded-md bg-surface-muted border border-border px-2 py-0.5 text-[11px] text-ink-muted"
+                              >
+                                {aud}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      <p className="text-sm text-ink-muted leading-relaxed">
-                        {act.description_vi}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-border">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={busy}
-                        onClick={() => handleActivityFeedback(act.id, "completed")}
-                        className="min-h-[44px] px-5 flex items-center gap-2 text-sm motion-reduce:transition-none"
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{c.completeBtn}</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => handleActivityFeedback(act.id, "skipped")}
-                        className="min-h-[44px] px-5 flex items-center gap-2 border border-border text-sm motion-reduce:transition-none"
-                      >
-                        <XCircle className="w-4 h-4" />
-                        <span>{c.skipBtn}</span>
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
+                      <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-border">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => setActiveExercise(act)}
+                          className="min-h-[42px] px-4 flex items-center gap-1.5 text-sm motion-reduce:transition-none"
+                        >
+                          <Video className="w-4 h-4 text-primary" />
+                          <span>Chi tiết & Video</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={busy || isDone}
+                          onClick={() => handleActivityFeedback(act.id, "completed")}
+                          className="min-h-[42px] px-4 flex items-center gap-1.5 text-sm motion-reduce:transition-none"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>{isDone ? "Đã xong" : c.completeBtn}</span>
+                        </Button>
+                        {!isDone && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => handleActivityFeedback(act.id, "skipped")}
+                            className="min-h-[42px] px-3.5 flex items-center gap-1.5 border border-border text-sm motion-reduce:transition-none"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            <span>{c.skipBtn}</span>
+                          </Button>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -707,6 +909,106 @@ export default function WellnessPlanPage() {
             </form>
           </Card>
         </div>
+      )}
+
+      {/* TAB 1B: EXERCISE LIBRARY */}
+      {activeTab === "library" && overview && (
+        <section className="space-y-5">
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="search"
+              value={librarySearch}
+              onChange={(e) => setLibrarySearch(e.target.value)}
+              placeholder="Tìm bài tập theo chủ đề hoặc đối tượng (Sinh viên, Văn phòng, Mất ngủ, Lo âu...)"
+              className="flex-1 min-h-[44px] rounded-xl border border-border bg-surface px-4 text-sm text-ink"
+            />
+            <select
+              value={libraryCategory}
+              onChange={(e) => setLibraryCategory(e.target.value)}
+              className="min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-sm text-ink"
+            >
+              <option value="all">Tất cả nhóm bài tập</option>
+              {Object.entries(WELLNESS_CATEGORY_LABELS).map(([k, lbl]) => (
+                <option key={k} value={k}>
+                  {lbl}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {(overview.activity_library || [])
+              .filter((item) => {
+                if (libraryCategory !== "all" && item.category !== libraryCategory) return false;
+                const q = librarySearch.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  item.title.toLowerCase().includes(q) ||
+                  (item.short_description || item.description_vi || "").toLowerCase().includes(q) ||
+                  (item.target_audiences || []).some((a) => a.toLowerCase().includes(q))
+                );
+              })
+              .map((item) => (
+                <Card key={item.id} className="p-5 flex flex-col justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-primary border border-border">
+                        {WELLNESS_CATEGORY_LABELS[item.category] || item.category}
+                      </span>
+                      <div className="flex items-center gap-2 text-xs text-ink-muted">
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5" /> {item.duration_minutes} phút
+                        </span>
+                        {item.video_url && (
+                          <span className="inline-flex items-center gap-1 text-primary font-semibold">
+                            <Video className="w-3.5 h-3.5" /> Video
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <h3 className="text-base font-bold text-ink leading-snug">{item.title}</h3>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      {item.description_vi || item.short_description}
+                    </p>
+                    {(item.target_audiences || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(item.target_audiences || []).map((aud) => (
+                          <span
+                            key={aud}
+                            className="rounded-md bg-surface-muted border border-border px-2 py-0.5 text-[11px] text-ink"
+                          >
+                            {aud}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-border">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => setActiveExercise(item)}
+                      className="min-h-[40px] px-3.5 text-xs flex-1 inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Video className="w-3.5 h-3.5 text-primary" />
+                      <span>Xem hướng dẫn & Tập</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => void handleAddActivityToToday(item.id, false)}
+                      className="min-h-[40px] px-3.5 text-xs flex-1 inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Thêm vào hôm nay</span>
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+          </div>
+        </section>
       )}
 
       {/* TAB 2: BASELINE */}
@@ -892,6 +1194,25 @@ export default function WellnessPlanPage() {
         </Card>
       )}
       </div>
+
+      <ExercisePracticeModal
+        activity={activeExercise}
+        busy={busy}
+        isCompleted={Boolean(
+          activeExercise &&
+            overview?.daily_plan.activities.some(
+              (a) => a.id === activeExercise.id && a.status === "completed"
+            )
+        )}
+        onClose={() => setActiveExercise(null)}
+        onComplete={(id) => handleActivityFeedback(id, "completed")}
+        onAddToToday={
+          activeExercise &&
+          !overview?.daily_plan.activities.some((a) => a.id === activeExercise.id)
+            ? (id) => handleAddActivityToToday(id, false)
+            : undefined
+        }
+      />
     </main>
   );
 }
