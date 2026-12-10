@@ -271,10 +271,6 @@ class DashboardService:
                 "is_estimate": True,
             }
 
-        from app.services.stress_topic_service import StressTopicService
-
-        stress_summary = StressTopicService.build_dashboard_stress_summary(db, user_id)
-
         return {
             "weekly_mood_average": weekly_mood_average,
             "checkins_count": checkins_count,
@@ -282,7 +278,6 @@ class DashboardService:
             "mood_trends": mood_trends,
             "emotion_distribution": emotion_distribution,
             "conversation_stress": conversation_stress,
-            "stress_summary": stress_summary,
             "timezone_data_incomplete": timezone_data_incomplete,
         }
 

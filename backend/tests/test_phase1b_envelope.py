@@ -416,6 +416,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("PATCH", "/api/v1/journals/{journal_id}"): (True, {"title": "T2"}),
         ("DELETE", "/api/v1/journals/{journal_id}"): (True, None),
         ("GET", "/api/v1/dashboard/overview"): (True, None),
+        ("GET", "/api/v1/dashboard/stress-summary"): (True, None),
         ("GET", "/api/v1/dashboard/checkin/today"): (True, None),
         ("POST", "/api/v1/dashboard/checkin"): (True, {"mood_score": 4, "mood_label": "Bình yên", "energy_level": 4}),
         ("GET", "/api/v1/community/posts"): (False, None),

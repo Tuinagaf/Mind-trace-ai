@@ -260,9 +260,9 @@ def test_dashboard_stress_summary_and_companion_relief_reduction(test_env):
     )
     assert m1.status_code == 201, m1.text
 
-    ov1 = client.get("/api/v1/dashboard/overview", headers=user_h)
+    ov1 = client.get("/api/v1/dashboard/stress-summary", headers=user_h)
     assert ov1.status_code == 200, ov1.text
-    summary1 = ov1.json()["data"]["stress_summary"]
+    summary1 = ov1.json()["data"]
     active_keys_1 = {item["topic_key"]: item["score"] for item in summary1["active_stressors"]}
     assert "work" in active_keys_1
     assert "sleep" in active_keys_1
@@ -277,9 +277,9 @@ def test_dashboard_stress_summary_and_companion_relief_reduction(test_env):
     )
     assert m2.status_code == 201, m2.text
 
-    ov2 = client.get("/api/v1/dashboard/overview", headers=user_h)
+    ov2 = client.get("/api/v1/dashboard/stress-summary", headers=user_h)
     assert ov2.status_code == 200, ov2.text
-    summary2 = ov2.json()["data"]["stress_summary"]
+    summary2 = ov2.json()["data"]
     active_after = {item["topic_key"]: item["score"] for item in summary2["active_stressors"]}
     relieved_after = {item["topic_key"] for item in summary2["relieved_stressors"]}
 
