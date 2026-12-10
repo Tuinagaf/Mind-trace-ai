@@ -5,6 +5,7 @@ from typing import Any, List, Optional
 import httpx
 
 from app.core.config import settings
+from app.services.ai_provider import GeminiKeyPool, get_shared_gemini_key_pool
 
 
 class GeminiProviderError(Exception):
@@ -69,9 +70,22 @@ class GeminiRestProvider:
         if api_key is not None:
             cleaned_key = api_key.strip()
             self._api_keys: List[str] = [cleaned_key] if cleaned_key else []
+            self._pool = GeminiKeyPool(
+                self._api_keys,
+                cooldown_seconds=settings.GEMINI_KEY_COOLDOWN_SECONDS,
+            )
         else:
             self._api_keys = list(settings.get_gemini_api_keys())
+            self._pool = get_shared_gemini_key_pool(
+                self._api_keys,
+                cooldown_seconds=settings.GEMINI_KEY_COOLDOWN_SECONDS,
+            )
         self._api_key = self._api_keys[0] if self._api_keys else ""
+        self._base_url = (
+            (settings.GEMINI_API_BASE_URL or "https://generativelanguage.googleapis.com/v1beta")
+            .strip()
+            .rstrip("/")
+        )
         self.model = (settings.GEMINI_MODEL if model is None else model).strip() or "gemini-1.5-flash"
         c_timeout = float(
             settings.GEMINI_CONNECT_TIMEOUT if connect_timeout is None else connect_timeout
@@ -95,7 +109,15 @@ class GeminiRestProvider:
         if not self._api_keys:
             raise GeminiProviderError("Thiếu cấu hình khóa API Gemini.")
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        candidates = self._pool.available_candidates()
+        if not candidates:
+            raise GeminiProviderError(
+                "Nhà cung cấp AI tạm hết hạn mức.",
+                status_code=429,
+                is_quota=True,
+            )
+
+        url = f"{self._base_url}/models/{self.model}:generateContent"
         parts: List[dict[str, str]] = [{"text": item} for item in context if item]
         parts.append({"text": prompt})
         body: dict[str, Any] = {
@@ -104,7 +126,7 @@ class GeminiRestProvider:
         }
 
         last_quota_error: Optional[GeminiProviderError] = None
-        for key in self._api_keys:
+        for idx, key in candidates:
             headers = {
                 "x-goog-api-key": key,
                 "Content-Type": "application/json",
@@ -123,6 +145,7 @@ class GeminiRestProvider:
                 raise GeminiProviderError("Lỗi kết nối tới nhà cung cấp AI.") from exc
 
             if response.status_code == 429:
+                self._pool.mark_rate_limited(idx)
                 last_quota_error = GeminiProviderError(
                     "Nhà cung cấp AI tạm hết hạn mức.",
                     status_code=429,
@@ -140,6 +163,7 @@ class GeminiRestProvider:
                 text = data["candidates"][0]["content"]["parts"][0]["text"]
                 if not isinstance(text, str) or not text.strip():
                     raise ValueError("Empty candidate text")
+                self._pool.mark_success(idx)
                 return text
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise GeminiProviderError("Phản hồi từ nhà cung cấp AI không hợp lệ.") from exc
