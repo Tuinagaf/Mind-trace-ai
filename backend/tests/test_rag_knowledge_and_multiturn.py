@@ -241,10 +241,14 @@ def test_counsel_chat_e2e_sends_knowledge_rag_and_multiturn_history_to_gemini(mo
         def json(self):
             return {"candidates": [{"content": {"parts": [{"text": self._text}]}}]}
 
-    def _fake_post(self, url, headers=None, json=None):
-        captured_payloads.append(json)
-        turn_idx = len(captured_payloads)
-        return _FakeResp(f"Phản hồi đồng cảm lượt {turn_idx}.")
+    real_post = httpx.Client.post
+
+    def _fake_post(self, url, *args, **kwargs):
+        if ":generateContent" in str(url):
+            captured_payloads.append(kwargs.get("json"))
+            turn_idx = len(captured_payloads)
+            return _FakeResp(f"Phản hồi đồng cảm lượt {turn_idx}.")
+        return real_post(self, url, *args, **kwargs)
 
     monkeypatch.setattr(httpx.Client, "post", _fake_post)
 
