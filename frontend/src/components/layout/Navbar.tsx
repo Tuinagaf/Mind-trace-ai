@@ -106,14 +106,14 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-4 lg:px-8 flex items-center justify-between transition-colors duration-200 motion-reduce:transition-none">
+      <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 transition-colors duration-200 motion-reduce:transition-none">
         {/* Left: Mobile Toggle & Breadcrumb */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 xl:flex-none">
           <button
             type="button"
             onClick={onToggleMobileMenu}
             aria-label="Mở menu điều hướng"
-            className="lg:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg transition-colors motion-reduce:transition-none"
+            className="lg:hidden min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center p-2 text-ink-muted hover:text-ink hover:bg-surface-muted rounded-lg transition-colors motion-reduce:transition-none"
           >
             <Menu className="w-5 h-5" />
           </button>
@@ -123,19 +123,19 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
               className="flex items-center gap-2 hover:opacity-90 transition-opacity motion-reduce:transition-none shrink-0"
             >
               <BrandLogo size="xs" />
-              <span className="text-xs font-medium text-ink-muted hidden sm:inline whitespace-nowrap">
+              <span className="text-xs font-medium text-ink-muted hidden md:inline whitespace-nowrap">
                 {COPY_VI.nav.brandShort}
               </span>
             </Link>
-            <span className="text-xs text-ink-muted hidden sm:inline">/</span>
-            <span className="text-sm font-semibold text-ink truncate max-w-[160px] sm:max-w-[240px] lg:max-w-none">
+            <span className="text-xs text-ink-muted hidden md:inline shrink-0">/</span>
+            <span className="text-xs sm:text-sm font-semibold text-ink truncate">
               {getBreadcrumbTitle()}
             </span>
           </div>
         </div>
 
-        {/* Center: Search input */}
-        <div className="hidden md:flex items-center flex-1 max-w-md mx-6">
+        {/* Center: Search input (desktop xl+ to avoid crowding tablet viewports) */}
+        <div className="hidden xl:flex items-center flex-1 max-w-md mx-4">
           <div className="relative w-full">
             <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -147,24 +147,25 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         </div>
 
         {/* Right Action Icons */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Crisis Hotline Button */}
           <button
             type="button"
             onClick={() => setShowCrisisModal(true)}
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--terra-soft)] border border-accent/40 text-accent text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none"
+            className="min-h-[40px] sm:min-h-[44px] min-w-[40px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[var(--terra-soft)] border border-accent/40 text-accent text-[11px] sm:text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none whitespace-nowrap"
           >
-            <PhoneCall className="w-3.5 h-3.5 animate-pulse motion-reduce:animate-none" />
-            <span className="hidden sm:inline">Khẩn cấp: 1900 599 930</span>
-            <span className="sm:hidden">1900 599 930</span>
+            <PhoneCall className="w-3.5 h-3.5 shrink-0 animate-pulse motion-reduce:animate-none" />
+            <span className="hidden lg:inline">Khẩn cấp: 1900 599 930</span>
+            <span className="hidden sm:inline lg:hidden">1900 599 930</span>
+            <span className="sm:hidden">1900</span>
           </button>
 
           {/* AI Shortcut Button */}
           <Link
             href="/companion"
-            className="hidden sm:flex min-h-[44px] items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--sage-soft)] border border-primary/25 text-primary text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none"
+            className="hidden md:flex min-h-[44px] items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--sage-soft)] border border-primary/25 text-primary text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none whitespace-nowrap"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
             <span>Trợ lý AI</span>
           </Link>
 
@@ -177,7 +178,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           {/* User Avatar & Menu */}
           <Link
             href="/profile"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-2 border-l border-border text-left hover:opacity-90 transition-opacity"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-1.5 sm:pl-2 border-l border-border text-left hover:opacity-90 transition-opacity shrink-0"
           >
             <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/60">
               {user?.avatarUrl ? (

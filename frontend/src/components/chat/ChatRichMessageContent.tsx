@@ -165,11 +165,11 @@ export function ChatRichMessageContent({
     return (
       <div className="space-y-2">
         {loading ? (
-          <div className="w-60 h-40 rounded-xl bg-black/20 animate-pulse flex items-center justify-center text-xs opacity-75">
+          <div className="w-full max-w-[240px] h-40 rounded-xl bg-black/20 animate-pulse flex items-center justify-center text-xs opacity-75">
             Đang tải video...
           </div>
         ) : failed || !blobUrl ? (
-          <div className="w-60 p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
+          <div className="w-full max-w-[240px] p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
             <ImageOff className="w-4 h-4 shrink-0" />
             <span>Không thể phát video</span>
           </div>
@@ -179,7 +179,7 @@ export function ChatRichMessageContent({
             controls
             playsInline
             preload="metadata"
-            className="max-h-64 w-full min-w-[220px] rounded-xl bg-black border border-white/15"
+            className="max-h-64 w-full min-w-[160px] max-w-full rounded-xl bg-black border border-white/15"
           />
         )}
         {content && content !== "Đã gửi một video" && (

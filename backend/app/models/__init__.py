@@ -34,6 +34,7 @@ from app.models.professional import (
     ExpertAppointmentNote,
     ExpertSlot,
     Professional,
+    ProfessionalProfileChangeRequest,
     ProfessionalVerification,
 )
 from app.models.reflection import NumerologyProfile, TarotReading
@@ -101,6 +102,7 @@ __all__ = [
     "CommunityReport",
     "CommunitySave",
     "Professional",
+    "ProfessionalProfileChangeRequest",
     "ProfessionalVerification",
     "Appointment",
     "ExpertSlot",

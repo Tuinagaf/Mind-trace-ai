@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AdminAuditLogsSection } from "@/components/admin/AdminAuditLogsSection";
+import { AdminCommunityKnowledgePublisher } from "@/components/admin/AdminCommunityKnowledgePublisher";
 import { AdminExpertReviewSection } from "@/components/admin/AdminExpertReviewSection";
 import { AdminKnowledgeSection } from "@/components/admin/AdminKnowledgeSection";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
@@ -59,13 +60,13 @@ export default function AdminPage() {
   const isContentEditor = adminRoles.includes("content_editor");
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-border pb-4">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto max-w-6xl space-y-6 min-w-0">
+      <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-border pb-4 min-w-0">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <BrandLogo size="sm" showGlow />
-          <div className="space-y-0.5">
-            <h1 className="text-2xl font-bold text-ink">{COPY_VI.admin.pageTitle}</h1>
-            <p className="text-sm text-ink-muted">{COPY_VI.admin.pageSubtitle}</p>
+          <div className="space-y-0.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink break-words">{COPY_VI.admin.pageTitle}</h1>
+            <p className="text-xs sm:text-sm text-ink-muted break-words">{COPY_VI.admin.pageSubtitle}</p>
           </div>
         </div>
 
@@ -132,7 +133,10 @@ export default function AdminPage() {
         )}
 
         {activeTab === "knowledge" && (isOpsAdmin || isContentEditor) && (
-          <AdminKnowledgeSection />
+          <div className="space-y-6">
+            <AdminCommunityKnowledgePublisher />
+            <AdminKnowledgeSection />
+          </div>
         )}
 
         {activeTab === "exercises" && (isOpsAdmin || isContentEditor) && (
@@ -141,6 +145,6 @@ export default function AdminPage() {
 
         {activeTab === "audit" && isOpsAdmin && <AdminAuditLogsSection />}
       </div>
-    </main>
+    </div>
   );
 }

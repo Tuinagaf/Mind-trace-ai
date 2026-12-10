@@ -243,3 +243,55 @@ export async function resolveAdminReport(
   >(`/api/v1/admin/reports/${reportId}/resolve`, { action });
   return unwrapData(res);
 }
+
+export interface ProProfileFieldsSnapshot {
+  title?: string;
+  bio?: string;
+  introduction?: string;
+  hourly_rate?: string;
+  specializations?: string[];
+  specialization_text?: string;
+  education?: string;
+  experience_years?: number;
+  workplace?: string;
+  languages?: string;
+  approach?: string;
+  target_clients?: string;
+}
+
+export interface AdminProProfileChangeItem {
+  id: string;
+  professional_id: string;
+  expert_name: string;
+  expert_title: string;
+  status: "pending" | "approved" | "rejected" | string;
+  previous_data: ProProfileFieldsSnapshot;
+  proposed_data: ProProfileFieldsSnapshot;
+  changed_fields: string[];
+  admin_note: string | null;
+  reviewed_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export async function listAdminProProfileChanges(
+  status: "pending" | "approved" | "rejected" | "all" = "pending"
+): Promise<AdminProProfileChangeItem[]> {
+  const qs = new URLSearchParams({ status, limit: "50", offset: "0" });
+  const res = await apiClient.get<
+    AdminProProfileChangeItem[] | { data: AdminProProfileChangeItem[] }
+  >(`/api/v1/admin/experts/profile-changes?${qs.toString()}`);
+  const unwrapped = unwrapData(res);
+  return Array.isArray(unwrapped) ? unwrapped : [];
+}
+
+export async function reviewAdminProProfileChange(
+  requestId: string,
+  payload: { decision: "approved" | "rejected"; note?: string }
+): Promise<{ id: string; professional_id: string; status: string; admin_note: string | null }> {
+  const res = await apiClient.post<
+    | { id: string; professional_id: string; status: string; admin_note: string | null }
+    | { data: { id: string; professional_id: string; status: string; admin_note: string | null } }
+  >(`/api/v1/admin/experts/profile-changes/${encodeURIComponent(requestId)}/review`, payload);
+  return unwrapData(res);
+}

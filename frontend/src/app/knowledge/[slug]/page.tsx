@@ -16,6 +16,7 @@ import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { Card } from "@/components/ui/Card";
 import { Alert } from "@/components/ui/Alert";
 import { LoadingSkeleton } from "@/components/ui/EmptyState";
+import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/lib/apiClient";
 import {
@@ -69,13 +70,6 @@ export default function KnowledgeDetailPage() {
       active = false;
     };
   }, [slug, k.loadError]);
-
-  const paragraphs = article
-    ? article.body
-        .split(/\n{2,}/)
-        .map((p) => p.trim())
-        .filter(Boolean)
-    : [];
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -165,13 +159,7 @@ export default function KnowledgeDetailPage() {
               </h1>
             </header>
 
-            <div className="space-y-4 text-sm text-ink leading-relaxed">
-              {paragraphs.map((paragraph, idx) => (
-                <p key={idx} className="whitespace-pre-line">
-                  {paragraph}
-                </p>
-              ))}
-            </div>
+            <FormattedArticleBody content={article.body} />
           </article>
         )}
       </main>

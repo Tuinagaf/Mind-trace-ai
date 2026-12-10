@@ -29,6 +29,8 @@ import {
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
+import { RichArticleEditor } from "@/components/ui/RichArticleEditor";
 import { CommunityImageGallery } from "@/components/community/CommunityImageGallery";
 import {
   COMMUNITY_TOPIC_OPTIONS,
@@ -520,20 +522,17 @@ export default function CommunityPage() {
                   />
                 </div>
 
-                {/* Content */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted block">
-                    {COPY_VI.community.contentLabel}
-                  </label>
-                  <textarea
-                    rows={5}
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    required
-                    placeholder={COPY_VI.community.contentPlaceholder}
-                    className="w-full bg-[var(--surface-secondary)] border border-border rounded-2xl px-4 py-3 text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors resize-y leading-relaxed"
-                  />
-                </div>
+                {/* Content with Rich Article Formatting Toolbar */}
+                <RichArticleEditor
+                  label={COPY_VI.community.contentLabel}
+                  value={content}
+                  onChange={setContent}
+                  rows={6}
+                  maxLength={5000}
+                  required
+                  placeholder={COPY_VI.community.contentPlaceholder}
+                  hint={COPY_VI.community.richEditorHint}
+                />
 
                 {/* Reply Intent Pills */}
                 <div className="space-y-2">
@@ -932,9 +931,7 @@ export default function CommunityPage() {
                         </div>
                       ) : (
                         <>
-                          <p className="text-sm text-ink/90 leading-relaxed whitespace-pre-line">
-                            {post.content}
-                          </p>
+                          <FormattedArticleBody content={post.content} compact />
                           {postImages.length > 0 && (
                             <CommunityImageGallery images={postImages} altPrefix={post.title} />
                           )}
