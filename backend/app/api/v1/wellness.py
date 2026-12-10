@@ -49,6 +49,18 @@ class ReviewProposalIn(BaseModel):
     focus_areas: Optional[List[str]] = None
 
 
+class AddDailyActivityIn(BaseModel):
+    activity_id: str = Field(..., min_length=1, max_length=64)
+
+
+class ScheduleFromAnalysisIn(BaseModel):
+    focus_areas: List[str] = Field(default_factory=lambda: ["calm_mind", "daily_rhythm"])
+    activity_ids: List[str] = Field(default_factory=list)
+    preferred_pace: Literal["ultra_gentle", "gentle", "moderate"] = "gentle"
+    daily_time_minutes: int = Field(default=15, ge=5, le=60)
+    analysis_summary: Optional[str] = Field(default=None, max_length=500)
+
+
 @router.get("/plan")
 def get_wellness_plan(
     current_user: User = Depends(get_current_user),
@@ -58,8 +70,11 @@ def get_wellness_plan(
 
 
 @router.get("/library")
-def get_activity_library(current_user: User = Depends(get_current_user)):
-    return {"items": list_library_dicts()}
+def get_activity_library(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return {"items": list_library_dicts(db)}
 
 
 @router.post("/baseline")
@@ -134,6 +149,37 @@ def record_activity_feedback(
         fit_rating=payload.fit_rating,
         reflection_note=payload.reflection_note,
         swap_activity_id=payload.swap_activity_id,
+    )
+
+
+@router.post("/daily/activities/add")
+def add_daily_activity(
+    payload: AddDailyActivityIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        return AdaptiveWellnessService.add_activity_to_today(
+            db, current_user.id, payload.activity_id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+
+
+@router.post("/schedule-from-analysis")
+def schedule_wellness_from_analysis(
+    payload: ScheduleFromAnalysisIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return AdaptiveWellnessService.schedule_from_analysis(
+        db,
+        current_user.id,
+        focus_areas=payload.focus_areas,
+        activity_ids=payload.activity_ids,
+        preferred_pace=payload.preferred_pace,
+        daily_time_minutes=payload.daily_time_minutes,
+        analysis_summary=payload.analysis_summary,
     )
 
 

@@ -14,8 +14,52 @@ export interface WellnessActivity {
   category: string;
   duration_minutes: number;
   effort_level: string;
+  energy_required?: string;
+  intensity?: string;
   description_vi: string;
+  short_description?: string;
+  guide_steps?: string[];
+  target_audiences?: string[];
+  needs_tags?: string[];
+  video_url?: string | null;
+  is_active?: boolean;
+  sort_order?: number;
   status?: string;
+}
+
+export interface WellnessFeedbackResponse {
+  feedback_id: string;
+  swapped_to: WellnessActivity | null;
+  safety: WellnessSafety;
+  daily_plan: WellnessOverview["daily_plan"];
+  overview: WellnessOverview;
+  encouragement_vi: string;
+  completed_today_count: number;
+  next_recommendations: WellnessActivity[];
+}
+
+export interface ScheduleFromAnalysisPayload {
+  focus_areas: string[];
+  activity_ids: string[];
+  preferred_pace: "ultra_gentle" | "gentle" | "moderate";
+  daily_time_minutes: number;
+  analysis_summary?: string;
+}
+
+export interface AdminWellnessExercisePayload {
+  id?: string;
+  title: string;
+  category: string;
+  duration_minutes: number;
+  energy_required: string;
+  intensity: string;
+  target_audiences: string[];
+  needs_tags: string[];
+  short_description: string;
+  guide_steps: string[];
+  video_url?: string | null;
+  is_active?: boolean;
+  sort_order?: number;
 }
 
 export interface WellnessSafety {
@@ -183,11 +227,55 @@ export async function resolveWellnessAdjustment(
 export async function recordWellnessActivityFeedback(
   activityId: string,
   payload: ActivityFeedbackPayload
-): Promise<{
-  safety: WellnessSafety;
+): Promise<WellnessFeedbackResponse> {
+  return apiClient.post(
+    `/wellness/daily/activities/${encodeURIComponent(activityId)}/feedback`,
+    payload
+  );
+}
+
+export async function addWellnessActivityToToday(activityId: string): Promise<{
+  added_activity: WellnessActivity;
+  message_vi: string;
   overview: WellnessOverview;
 }> {
-  return apiClient.post(`/wellness/daily/activities/${encodeURIComponent(activityId)}/feedback`, payload);
+  return apiClient.post("/wellness/daily/activities/add", { activity_id: activityId });
+}
+
+export async function scheduleWellnessFromAnalysis(
+  payload: ScheduleFromAnalysisPayload
+): Promise<{
+  scheduled_count: number;
+  message_vi: string;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/schedule-from-analysis", payload);
+}
+
+export async function adminListWellnessExercises(): Promise<{ items: WellnessActivity[] }> {
+  return apiClient.get("/admin/wellness-exercises");
+}
+
+export async function adminCreateWellnessExercise(
+  payload: AdminWellnessExercisePayload
+): Promise<WellnessActivity> {
+  return apiClient.post("/admin/wellness-exercises", payload);
+}
+
+export async function adminUpdateWellnessExercise(
+  exerciseId: string,
+  payload: Partial<AdminWellnessExercisePayload>
+): Promise<WellnessActivity> {
+  return apiClient.patch(
+    `/admin/wellness-exercises/${encodeURIComponent(exerciseId)}`,
+    payload
+  );
+}
+
+export async function adminDeleteWellnessExercise(
+  exerciseId: string
+): Promise<{ id: string; is_active: boolean }> {
+  return apiClient.delete(`/admin/wellness-exercises/${encodeURIComponent(exerciseId)}`);
 }
 
 export async function activateLowEnergyMode(): Promise<{

@@ -6,6 +6,7 @@ import { AdminExpertReviewSection } from "@/components/admin/AdminExpertReviewSe
 import { AdminKnowledgeSection } from "@/components/admin/AdminKnowledgeSection";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
 import { AdminReportsSection } from "@/components/admin/AdminReportsSection";
+import { AdminWellnessExercisesSection } from "@/components/admin/AdminWellnessExercisesSection";
 import { hasAdminRole } from "@/components/layout/menuItems";
 import { useSpace } from "@/components/layout/SpaceContext";
 import { BrandLogo } from "@/components/ui/BrandLogo";
@@ -18,7 +19,7 @@ import { COPY_VI } from "../../../../../shared/copy/vi";
 export default function AdminPage() {
   const { adminRoles } = useAuth();
   const { activeSpace, setSpace } = useSpace();
-  const [activeTab, setActiveTab] = useState<"all" | "knowledge" | "audit">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "knowledge" | "exercises" | "audit">("all");
 
   const canAccessAdmin = hasAdminRole(adminRoles);
 
@@ -92,6 +93,17 @@ export default function AdminPage() {
             >
               Kiến thức
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("exercises")}
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
+                activeTab === "exercises"
+                  ? "bg-primary text-white border-primary"
+                  : "bg-surface-muted text-ink border-border hover:border-primary"
+              }`}
+            >
+              Bài tập Lộ trình
+            </button>
             {isOpsAdmin && (
               <button
                 type="button"
@@ -121,6 +133,10 @@ export default function AdminPage() {
 
         {activeTab === "knowledge" && (isOpsAdmin || isContentEditor) && (
           <AdminKnowledgeSection />
+        )}
+
+        {activeTab === "exercises" && (isOpsAdmin || isContentEditor) && (
+          <AdminWellnessExercisesSection />
         )}
 
         {activeTab === "audit" && isOpsAdmin && <AdminAuditLogsSection />}

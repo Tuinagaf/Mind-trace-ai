@@ -584,6 +584,18 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/wellness/daily/checkin"): (True, {"mood_score": 3, "mood_label": "Bình thường", "energy_level": 3, "available_minutes": 10, "wants_adjustment": False}),
         ("POST", "/api/v1/wellness/adjustments/{adjustment_id}/resolve"): (True, {"action": "keep_current"}),
         ("POST", "/api/v1/wellness/daily/activities/{activity_id}/feedback"): (True, {"outcome": "completed"}),
+        ("POST", "/api/v1/wellness/daily/activities/add"): (True, {"activity_id": "breath_446"}),
+        ("POST", "/api/v1/wellness/schedule-from-analysis"): (
+            True,
+            {"focus_areas": ["calm_mind"], "activity_ids": ["breath_446"], "preferred_pace": "gentle", "daily_time_minutes": 15},
+        ),
+        ("GET", "/api/v1/admin/wellness-exercises"): (True, None),
+        ("POST", "/api/v1/admin/wellness-exercises"): (
+            True,
+            {"title": "Bài tập kiểm thử", "short_description": "Mô tả kiểm thử ngắn gọn"},
+        ),
+        ("PATCH", "/api/v1/admin/wellness-exercises/{exercise_id}"): (True, {"title": "Bài tập cập nhật"}),
+        ("DELETE", "/api/v1/admin/wellness-exercises/{exercise_id}"): (True, None),
         ("POST", "/api/v1/wellness/daily/low-energy"): (True, None),
         ("POST", "/api/v1/wellness/pause"): (True, None),
         ("POST", "/api/v1/wellness/resume"): (True, None),
@@ -735,6 +747,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{order_id}", "order-test-id")
             .replace("{message_id}", "msg-test-id")
             .replace("{target_user_id}", user.id)
+            .replace("{exercise_id}", "breath_446")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -844,6 +857,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/experts/{expert_id}/evidence",
             "/api/v1/admin/knowledge",
             "/api/v1/admin/knowledge/{slug}/publish",
+            "/api/v1/admin/wellness-exercises",
+            "/api/v1/admin/wellness-exercises/{exercise_id}",
             "/api/v1/admin/reports",
             "/api/v1/admin/reports/{report_id}/resolve",
             "/api/v1/admin/stats",

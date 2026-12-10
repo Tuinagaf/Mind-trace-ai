@@ -71,11 +71,14 @@ DEEP_QUESTIONS_SYSTEM_PROMPT = (
     "Bạn là một người bạn đồng hành lắng nghe tâm sự cực kỳ tinh tế, ấm áp và chân thành bằng tiếng Việt "
     "(như đang ngồi trò chuyện 1-1 ngoài đời thực, xưng 'mình' - 'bạn', tuyệt đối không khô khan như phiếu khảo sát). "
     "QUY TẮC AN TOÀN BẮT BUỘC: KHÔNG chẩn đoán y khoa, KHÔNG gọi tên bệnh lý/rối loạn tâm thần, KHÔNG kê đơn hay tư vấn dùng thuốc. "
+    "QUY TẮC BÁM SÁT CHỦ ĐỀ BẮT BUỘC: Mọi câu đồng cảm, câu hỏi đào sâu và 5 lựa chọn trả lời PHẢI bám sát đúng chủ đề, "
+    "hoàn cảnh cụ thể mà người dùng vừa kể (ví dụ: áp lực công việc/deadline, thi cử/học tập, mất ngủ, chuyện tình cảm, gia đình, tài chính hay cảm giác cô đơn) "
+    "để đo chính xác mức độ ảnh hưởng thực tế lên đời sống của họ — KHÔNG đặt câu hỏi chung chung lạc đề.\n"
     "Dựa vào toàn bộ mạch tâm sự và điều người dùng vừa chia sẻ, hãy:\n"
-    "1) Viết `empathy_vi`: 1-2 câu phản hồi đồng cảm rất tự nhiên, chạm đúng chi tiết người dùng vừa nói.\n"
+    "1) Viết `empathy_vi`: 1-2 câu phản hồi đồng cảm rất tự nhiên, nhắc đúng chi tiết/chủ đề người dùng vừa nói.\n"
     "2) Chọn `dimension` cần khám phá tiếp trong 5 chiều: emotional_balance | stress_load | sleep_body | energy_motivation | social_connection.\n"
-    "3) Đặt `question_vi`: 1 câu hỏi đào sâu thật tự nhiên, nối tiếp mượt mà với điều người dùng vừa kể để hiểu rõ mức độ ảnh hưởng.\n"
-    "4) Tạo đúng 5 lựa chọn trả lời (`options`) viết theo ngữ cảnh CỤ THỂ của câu hỏi đó (không dùng các nhãn chung chung như 'Đáp án A/B'), "
+    "3) Đặt `question_vi`: 1 câu hỏi đào sâu thật tự nhiên, nối tiếp trực tiếp từ chủ đề người dùng đang kể để đo mức độ ảnh hưởng.\n"
+    "4) Tạo đúng 5 lựa chọn trả lời (`options`) viết theo ngữ cảnh CỤ THỂ của chủ đề và câu hỏi đó (không dùng các nhãn chung chung như 'Đáp án A/B'), "
     "sắp xếp từ nhẹ nhất (score 0) đến nặng/ảnh hưởng nhiều nhất (score 3), mỗi lựa chọn ngắn gọn tự nhiên như lời người thật trả lời.\n"
     "CHỈ trả về duy nhất 1 đối tượng JSON hợp lệ (không giải thích ngoài JSON):\n"
     "{\n"
@@ -342,6 +345,236 @@ def validate_question_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+_TOPIC_KEYWORDS_MAP: Dict[str, Tuple[str, ...]] = {
+    "work": ("công việc", "deadline", "sếp", "đồng nghiệp", "văn phòng", "làm việc", "tăng ca", "ot", "burnout", "dự án", "kpi"),
+    "study": ("học tập", "thi cử", "bài tập", "đại học", "điểm số", "đồ án", "luận văn", "sinh viên", "môn học", "kỳ thi"),
+    "sleep": ("mất ngủ", "khó ngủ", "giấc ngủ", "thức khuya", "tỉnh giữa đêm", "ngủ không sâu", "trằn trọc", "ngủ chập chờn"),
+    "romance": ("người yêu", "tình yêu", "chia tay", "vợ chồng", "hôn nhân", "cãi nhau", "tình cảm", "hẹn hò", "người ấy"),
+    "family": ("gia đình", "bố mẹ", "cha mẹ", "ba mẹ", "con cái", "anh chị", "nhà cửa", "kỳ vọng gia đình"),
+    "finance": ("tài chính", "tiền bạc", "nợ", "lương", "chi tiêu", "thu nhập", "kinh tế", "hóa đơn"),
+    "loneliness": ("cô đơn", "một mình", "lạc lõng", "không ai hiểu", "trống rỗng", "ngại gặp", "thu mình", "bạn bè"),
+}
+
+_TOPIC_LABELS_VI: Dict[str, str] = {
+    "work": "Công việc & Áp lực nghề nghiệp",
+    "study": "Học tập & Thi cử",
+    "sleep": "Giấc ngủ & Nhịp sinh học",
+    "romance": "Tình cảm & Mối quan hệ",
+    "family": "Gia đình & Kỳ vọng",
+    "finance": "Tài chính & An tâm cuộc sống",
+    "loneliness": "Kết nối xã hội & Cảm giác cô đơn",
+}
+
+_TOPIC_FALLBACK_BANKS: Dict[str, List[Dict[str, Any]]] = {
+    "work": [
+        {
+            "dimension": "stress_load",
+            "empathy_vi": "Nghe bạn kể về áp lực công việc hiện tại, mình cảm nhận rõ bạn đang phải gồng mình chạy theo khá nhiều kỳ vọng và đầu việc cùng lúc.",
+            "question_vi": "Trong tuần vừa rồi, khối lượng công việc và deadline khiến bạn cảm thấy căng thẳng hoặc khó thở ra nhẹ nhõm ở mức nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Mình vẫn sắp xếp được và kiểm soát nhịp làm việc tốt", "score": 0},
+                {"option_code": "rarely", "label_vi": "Chỉ hơi gấp vào vài khung giờ cao điểm rồi dịu lại", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Vài ngày trong tuần thấy rối và khó tập trung vì quá nhiều việc", "score": 2},
+                {"option_code": "often", "label_vi": "Thường xuyên quá tải, tan làm rồi đầu óc vẫn xoay quanh việc", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Gần như kiệt sức mỗi ngày, chỉ nghĩ tới công việc đã thấy nặng nề", "score": 3},
+            ],
+        },
+        {
+            "dimension": "sleep_body",
+            "empathy_vi": "Khi công việc đè nặng cả ngày, cơ thể và giấc ngủ thường là nơi phản ứng rõ nhất vào buổi tối.",
+            "question_vi": "Áp lực từ công việc có đang làm bạn khó ngủ, đau mỏi cổ vai gáy hoặc mệt rũ khi thức dậy đi làm không?",
+            "options": [
+                {"option_code": "never", "label_vi": "Tan làm mình vẫn ngủ ngon và sáng dậy tỉnh táo", "score": 0},
+                {"option_code": "rarely", "label_vi": "Đôi hôm trằn trọc nhẹ trước ngày họp quan trọng", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Thỉnh thoảng khó vào giấc và hay căng cứng vai gáy", "score": 2},
+                {"option_code": "often", "label_vi": "Nhiều đêm nghĩ chuyện công việc nên ngủ chập chờn, sáng uể oải", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Mất ngủ và đau mỏi kéo dài, cảm giác cơ thể cạn sạch pin", "score": 3},
+            ],
+        },
+        {
+            "dimension": "energy_motivation",
+            "empathy_vi": "Cảm giác phải cố gồng liên tục rất dễ bào mòn hứng thú với những việc mình từng làm tốt.",
+            "question_vi": "Mức động lực mỗi sáng bắt đầu ngày làm việc và năng lượng sau giờ làm của bạn gần đây thế nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Vẫn giữ được sự chủ động và còn sức tận hưởng buổi tối", "score": 0},
+                {"option_code": "rarely", "label_vi": "Hơi đuối cuối ngày nhưng nghỉ cuối tuần là hồi phục", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Vài hôm thấy ngán việc, về nhà chỉ muốn nằm yên", "score": 2},
+                {"option_code": "often", "label_vi": "Rất khó lấy đà làm việc, hiệu suất giảm và dễ cáu gắt", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Gần như mất hết hứng thú và kiệt sức cả thể chất lẫn tinh thần", "score": 3},
+            ],
+        },
+        {
+            "dimension": "social_connection",
+            "empathy_vi": "Nhiều khi áp lực ở chỗ làm khiến mình ngại chia sẻ vì sợ làm phiền đồng nghiệp hay người nhà lo lắng.",
+            "question_vi": "Bạn có dễ trao đổi khối lượng việc với sếp/đồng nghiệp hoặc chia sẻ áp lực này với người thân không?",
+            "options": [
+                {"option_code": "never", "label_vi": "Mình có thể trao đổi thẳng thắn và luôn có người hỗ trợ", "score": 0},
+                {"option_code": "rarely", "label_vi": "Đa phần tự xử lý nhưng vẫn tâm sự được khi cần", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Khá ngại nhờ giúp nên thường âm thầm ôm việc một mình", "score": 2},
+                {"option_code": "often", "label_vi": "Cảm thấy thiếu sự lắng nghe ở chỗ làm và ngại nói với người thân", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Hoàn toàn giữ áp lực một mình và muốn thu mình khỏi mọi người", "score": 3},
+            ],
+        },
+    ],
+    "study": [
+        {
+            "dimension": "stress_load",
+            "empathy_vi": "Áp lực học tập, bài vở và kỳ vọng điểm số thật sự có thể làm đầu óc mình căng như dây đàn.",
+            "question_vi": "Khi nghĩ tới lịch học, bài tập hoặc kỳ thi sắp tới, mức độ lo lắng hay áp lực trong bạn đang ở khoảng nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Mình theo kịp tiến độ và thấy khá tự tin", "score": 0},
+                {"option_code": "rarely", "label_vi": "Hơi hồi hộp nhẹ trước deadline nhưng vẫn kiểm soát được", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Vài lúc thấy rối, khó tập trung vì sợ không kịp bài", "score": 2},
+                {"option_code": "often", "label_vi": "Thường xuyên bồn chồn, càng học càng thấy áp lực và dễ trì hoãn", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Quá tải nghiêm trọng, lúc nào cũng sợ trượt hoặc không đạt kỳ vọng", "score": 3},
+            ],
+        },
+        {
+            "dimension": "sleep_body",
+            "empathy_vi": "Thức khuya ôn bài hay suy nghĩ chuyện điểm số thường kéo theo giấc ngủ và sức tập trung đi xuống rất nhanh.",
+            "question_vi": "Nhịp ngủ nghỉ và ăn uống của bạn trong đợt học tập căng thẳng này bị ảnh hưởng ra sao?",
+            "options": [
+                {"option_code": "never", "label_vi": "Vẫn giữ giờ ngủ đủ 7–8 tiếng và ăn uống đều đặn", "score": 0},
+                {"option_code": "rarely", "label_vi": "Chỉ thức muộn một hai hôm sát hạn nộp bài", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Thường ngủ muộn, sáng dậy mệt và hay quên bài", "score": 2},
+                {"option_code": "often", "label_vi": "Khó ngủ nhiều đêm liền, hay đau đầu hoặc chán ăn", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Đảo lộn hoàn toàn giờ sinh hoạt, cơ thể luôn trong trạng thái đuối", "score": 3},
+            ],
+        },
+        {
+            "dimension": "energy_motivation",
+            "empathy_vi": "Khi học trong trạng thái căng thẳng kéo dài, việc hụt động lực hoặc mở sách ra mà không vào đầu là điều rất thường gặp.",
+            "question_vi": "Khả năng tập trung và hứng thú ngồi vào bàn học của bạn những ngày gần đây như thế nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Tập trung ổn và vẫn thấy hứng thú khám phá bài mới", "score": 0},
+                {"option_code": "rarely", "label_vi": "Thỉnh thoảng hơi phân tâm nhưng nhanh quay lại được", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Hay bị sao nhãng, cần rất nhiều nỗ lực mới bắt đầu học được", "score": 2},
+                {"option_code": "often", "label_vi": "Ngồi vào bàn là thấy ngợp, dễ nản và tự trách bản thân", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Gần như cạn động lực hoàn toàn, không thể tập trung nổi", "score": 3},
+            ],
+        },
+    ],
+    "sleep": [
+        {
+            "dimension": "sleep_body",
+            "empathy_vi": "Cảm giác nằm mãi mà đầu óc không chịu tắt đi để ngủ thật sự rất mệt mỏi và bào mòn sức lực.",
+            "question_vi": "Trong 7 ngày gần đây, tình trạng khó vào giấc, tỉnh giữa đêm hoặc ngủ không sâu diễn ra với tần suất nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Ngủ khá sâu và thức dậy thấy cơ thể hồi phục", "score": 0},
+                {"option_code": "rarely", "label_vi": "Chỉ bị khó ngủ 1–2 đêm nhẹ rồi tự ổn lại", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Khoảng 3–4 đêm/tuần phải trằn trọc hơn 30 phút mới ngủ được", "score": 2},
+                {"option_code": "often", "label_vi": "Hầu hết các đêm đều khó ngủ hoặc tỉnh giấc lúc 2–3 giờ sáng", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Mất ngủ gần như mỗi đêm, chỉ ngủ được vài tiếng chập chờn", "score": 3},
+            ],
+        },
+        {
+            "dimension": "stress_load",
+            "empathy_vi": "Nhiều khi giấc ngủ chập chờn lại đến từ những suy nghĩ chưa kịp khép lại trước khi lên giường.",
+            "question_vi": "Khi đặt lưng xuống giường, dòng suy nghĩ lo toan có thường xuyên kéo bạn tỉnh táo trở lại không?",
+            "options": [
+                {"option_code": "never", "label_vi": "Đầu óc mình khá êm, dễ thả lỏng để vào giấc", "score": 0},
+                {"option_code": "rarely", "label_vi": "Thỉnh thoảng nghĩ vẩn vơ một chút rồi ngủ thiếp đi", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Vài tối suy nghĩ quay vòng làm mình phải cầm điện thoại xem giờ", "score": 2},
+                {"option_code": "often", "label_vi": "Rất hay nghĩ chuyện cũ hoặc lo ngày mai khiến tim đập nhanh khó ngủ", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Lúc nào lên giường đầu cũng căng thẳng và lo sợ mình lại mất ngủ", "score": 3},
+            ],
+        },
+        {
+            "dimension": "energy_motivation",
+            "empathy_vi": "Thiếu ngủ tích tụ nhiều ngày thường ảnh hưởng trực tiếp tới năng lượng và cảm xúc ban ngày của mình.",
+            "question_vi": "Ban ngày bạn có hay bị uể oải, khó tập trung hoặc dễ cáu bẳn do thiếu ngủ không?",
+            "options": [
+                {"option_code": "never", "label_vi": "Ban ngày vẫn tỉnh táo và sinh hoạt bình thường", "score": 0},
+                {"option_code": "rarely", "label_vi": "Hơi buồn ngủ đầu giờ chiều nhưng vẫn ổn", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Đầu óc hay lơ mơ, phải dựa nhiều vào cà phê/trà để tỉnh", "score": 2},
+                {"option_code": "often", "label_vi": "Mệt mỏi rõ rệt cả ngày, tâm trạng dễ chùng xuống hoặc bực dọc", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Kiệt sức gần như cả ngày, ảnh hưởng nặng tới công việc/học tập", "score": 3},
+            ],
+        },
+    ],
+    "romance": [
+        {
+            "dimension": "emotional_balance",
+            "empathy_vi": "Những xáo trộn trong chuyện tình cảm thường chạm rất sâu vào cảm giác an toàn và bình yên bên trong mình.",
+            "question_vi": "Chuyện tình cảm hiện tại đang khiến tâm trạng hằng ngày của bạn nặng nề hoặc chênh vênh ở mức nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Chỉ hơi băn khoăn nhẹ, mình vẫn giữ được sự bình ổn", "score": 0},
+                {"option_code": "rarely", "label_vi": "Thỉnh thoảng chạnh lòng vài lúc nhưng nhanh tự cân bằng lại", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Hay buồn và suy nghĩ nhiều mỗi khi ở một mình", "score": 2},
+                {"option_code": "often", "label_vi": "Cảm giác tổn thương, bất an chiếm phần lớn thời gian trong ngày", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Rất nặng lòng và hụt hẫng kéo dài, khó tập trung vào việc khác", "score": 3},
+            ],
+        },
+        {
+            "dimension": "social_connection",
+            "empathy_vi": "Khi lòng đang rối vì một mối quan hệ, mình thường dễ tự giấu kín vì ngại kể ra hoặc sợ người khác đánh giá.",
+            "question_vi": "Bạn có người tin cậy để trải lòng lúc này, hay đang có xu hướng giữ hết nỗi buồn cho riêng mình?",
+            "options": [
+                {"option_code": "never", "label_vi": "Mình có bạn thân/người thân lắng nghe rất ấm áp", "score": 0},
+                {"option_code": "rarely", "label_vi": "Có thể chia sẻ một phần, còn lại mình tự chiêm nghiệm", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Khá ngại kể nên hay giữ trong lòng và tự suy diễn", "score": 2},
+                {"option_code": "often", "label_vi": "Thấy khó để ai hiểu mình nên thường né tránh gặp gỡ", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Cảm thấy rất cô đơn và gần như thu mình hoàn toàn", "score": 3},
+            ],
+        },
+    ],
+    "family": [
+        {
+            "dimension": "emotional_balance",
+            "empathy_vi": "Chuyện gia đình luôn khó ở chỗ mình vừa thương người nhà, vừa dễ thấy áp lực khi không được thấu hiểu.",
+            "question_vi": "Những căng thẳng hoặc kỳ vọng từ gia đình đang tác động tới cảm xúc hằng ngày của bạn tới mức nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Chỉ bất đồng nhỏ thoáng qua, không ảnh hưởng nhiều", "score": 0},
+                {"option_code": "rarely", "label_vi": "Đôi lúc hơi bức bối nhưng nhanh nguôi ngoai", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Khá mệt mỏi mỗi khi phải đối thoại hoặc nghe nhắc lại chuyện cũ", "score": 2},
+                {"option_code": "often", "label_vi": "Thường xuyên thấy ngột ngạt, áp lực và khó là chính mình", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Cảm giác nặng nề kéo dài mỗi ngày, ảnh hưởng mạnh tới tinh thần", "score": 3},
+            ],
+        },
+    ],
+    "loneliness": [
+        {
+            "dimension": "social_connection",
+            "empathy_vi": "Cảm giác lạc lõng ngay cả khi xung quanh vẫn có người thật sự rất khó gọi tên và dễ làm mình thấy trống trải.",
+            "question_vi": "Trong khoảng 1–2 tuần gần đây, cảm giác cô đơn hoặc ngại kết nối với mọi người xuất hiện ở mức nào?",
+            "options": [
+                {"option_code": "never", "label_vi": "Chỉ thoáng qua một chút, mình vẫn kết nối tốt với bạn bè", "score": 0},
+                {"option_code": "rarely", "label_vi": "Đôi lúc muốn yên tĩnh một mình nhưng không thấy nặng nề", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Vài ngày thấy trống trải và ngại nhắn tin cho ai", "score": 2},
+                {"option_code": "often", "label_vi": "Thường xuyên cảm thấy không ai thực sự hiểu mình, hay từ chối gặp mặt", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Cảm giác cô đơn, trống rỗng đeo bám gần như mỗi ngày", "score": 3},
+            ],
+        },
+    ],
+    "finance": [
+        {
+            "dimension": "stress_load",
+            "empathy_vi": "Nỗi lo về tiền bạc và chi tiêu luôn tạo ra cảm giác bất an âm ỉ vì nó gắn liền với cảm giác an toàn hằng ngày.",
+            "question_vi": "Áp lực tài chính hiện tại khiến bạn bồn chồn hoặc lo nghĩ nhiều ở mức nào trong tuần qua?",
+            "options": [
+                {"option_code": "never", "label_vi": "Mình vẫn có kế hoạch chi tiêu ổn và khá yên tâm", "score": 0},
+                {"option_code": "rarely", "label_vi": "Chỉ hơi cân nhắc một vài khoản chi gần đây", "score": 1},
+                {"option_code": "sometimes", "label_vi": "Thỉnh thoảng thấy căng thẳng khi tính toán thu chi cuối tháng", "score": 2},
+                {"option_code": "often", "label_vi": "Thường xuyên bất an về tiền bạc, khó thả lỏng đầu óc nghỉ ngơi", "score": 3},
+                {"option_code": "almost_daily", "label_vi": "Áp lực tài chính đè nặng mỗi ngày và làm mất ngủ kéo dài", "score": 3},
+            ],
+        },
+    ],
+}
+
+
+def detect_topics_from_text(text: str) -> List[str]:
+    """Nhận diện các chủ đề trọng tâm từ lời tâm sự của người dùng."""
+    lower = (text or "").lower()
+    hits: List[Tuple[int, str]] = []
+    for code, kws in _TOPIC_KEYWORDS_MAP.items():
+        cnt = sum(lower.count(kw) for kw in kws)
+        if cnt > 0:
+            hits.append((cnt, code))
+    hits.sort(key=lambda item: (-item[0], item[1]))
+    return [code for _, code in hits]
+
+
 def _pick_next_dimension(round_index: int, covered: List[str]) -> str:
     for code in DIMENSION_CODES:
         if code not in covered:
@@ -349,7 +582,37 @@ def _pick_next_dimension(round_index: int, covered: List[str]) -> str:
     return DIMENSION_CODES[round_index % len(DIMENSION_CODES)]
 
 
-def _fallback_question(round_index: int, target_dim: Optional[str] = None) -> Dict[str, Any]:
+def _fallback_question(
+    round_index: int,
+    target_dim: Optional[str] = None,
+    *,
+    detected_topics: Optional[List[str]] = None,
+    covered_dimensions: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    covered_set = set(covered_dimensions or [])
+    # Ưu tiên câu hỏi bám sát đúng chủ đề người dùng đang chia sẻ
+    for topic_code in (detected_topics or []):
+        topic_bank = _TOPIC_FALLBACK_BANKS.get(topic_code) or []
+        if not topic_bank:
+            continue
+        # Chọn câu đúng target_dim hoặc câu chưa hỏi trong ngân hàng chủ đề
+        picked = None
+        if target_dim:
+            picked = next((item for item in topic_bank if item["dimension"] == target_dim and item["dimension"] not in covered_set), None)
+        if picked is None:
+            picked = next((item for item in topic_bank if item["dimension"] not in covered_set), None)
+        if picked is not None:
+            dim = picked["dimension"]
+            return {
+                "item_code": f"dq_{round_index + 1}",
+                "dimension": dim,
+                "dimension_label_vi": DIMENSION_LABELS[dim],
+                "empathy_vi": picked["empathy_vi"],
+                "question_vi": picked["question_vi"],
+                "options": [dict(o) for o in picked["options"]],
+                "is_ai_generated": False,
+            }
+
     bank_item = _FALLBACK_BANK[round_index % len(_FALLBACK_BANK)]
     if target_dim and target_dim != bank_item["dimension"]:
         for candidate in _FALLBACK_BANK:
@@ -375,12 +638,20 @@ def _generate_safe_question(
     *,
     covered_dimensions: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    target_dim = _pick_next_dimension(round_index, covered_dimensions or [])
+    covered = covered_dimensions or []
+    target_dim = _pick_next_dimension(round_index, covered)
+    detected_topics = detect_topics_from_text(f"{scrubbed_context} {scrubbed_message}")
+    topic_hint = (
+        ", ".join(_TOPIC_LABELS_VI.get(t, t) for t in detected_topics[:2])
+        if detected_topics
+        else "Cảm xúc & nhịp sống gần đây"
+    )
     provider = ai_provider.get_ai_provider()
     try:
         prompt_ctx = (
             f"{scrubbed_context}\n"
             f"[Vòng hiện tại: {round_index + 1}/{MAX_DEEP_ROUNDS} | "
+            f"Chủ đề người dùng đang kể: {topic_hint} | "
             f"Gợi ý chiều khám phá tiếp theo: {target_dim} ({DIMENSION_LABELS[target_dim]})]"
         ).strip()
         raw_output = provider.generate(
@@ -390,13 +661,20 @@ def _generate_safe_question(
         )
     except Exception as exc:
         logger.warning("deep_questions_provider_error exc_type=%s", type(exc).__name__)
-        return _fallback_question(round_index, target_dim)
+        return _fallback_question(
+            round_index,
+            target_dim,
+            detected_topics=detected_topics,
+            covered_dimensions=covered,
+        )
 
     try:
         parsed = _extract_json_dict(raw_output)
         validated = validate_question_payload(parsed)
         dim = validated["dimension"] or target_dim
-        empathy = validated["empathy_vi"] or _fallback_question(round_index, dim)["empathy_vi"]
+        empathy = validated["empathy_vi"] or _fallback_question(
+            round_index, dim, detected_topics=detected_topics, covered_dimensions=covered
+        )["empathy_vi"]
         return {
             "item_code": f"dq_{round_index + 1}",
             "dimension": dim,
@@ -407,7 +685,12 @@ def _generate_safe_question(
             "is_ai_generated": True,
         }
     except Exception:
-        return _fallback_question(round_index, target_dim)
+        return _fallback_question(
+            round_index,
+            target_dim,
+            detected_topics=detected_topics,
+            covered_dimensions=covered,
+        )
 
 
 def _score_free_text(text: str) -> int:
@@ -535,11 +818,78 @@ def _dimension_insight(dim_code: str, level: str) -> str:
     return templates.get(dim_code, {}).get(level, "Ghi nhận tín hiệu tham khảo cho chiều đo này.")
 
 
+def _build_recommended_schedule(
+    db: Optional[Session],
+    *,
+    dimensions_out: List[Dict[str, Any]],
+    overall_stress_index: int,
+    detected_topics: Sequence[str],
+) -> Dict[str, Any]:
+    """Tạo lịch trình chăm sóc chi tiết từ kết quả đo 5 chiều + chủ đề tâm sự."""
+    from app.services.wellness_library import recommend_exercises_for_topics
+
+    sorted_dims = sorted(dimensions_out, key=lambda d: int(d.get("score_pct") or 0), reverse=True)
+    dim_to_focus = {
+        "emotional_balance": "emotional_clarity",
+        "stress_load": "calm_mind",
+        "sleep_body": "sleep_rest",
+        "energy_motivation": "daily_rhythm",
+        "social_connection": "social_connection",
+    }
+    focus_areas: List[str] = []
+    for d in sorted_dims[:3]:
+        mapped = dim_to_focus.get(d["code"])
+        if mapped and mapped not in focus_areas:
+            focus_areas.append(mapped)
+    if not focus_areas:
+        focus_areas = ["calm_mind", "daily_rhythm"]
+
+    preferred_pace = (
+        "ultra_gentle"
+        if overall_stress_index >= 60
+        else ("gentle" if overall_stress_index >= 35 else "moderate")
+    )
+    daily_time_minutes = 10 if preferred_pace == "ultra_gentle" else (15 if preferred_pace == "gentle" else 20)
+
+    topic_seeds = list(detected_topics) + [d["code"] for d in sorted_dims[:2]]
+    exercises = recommend_exercises_for_topics(db, topics=topic_seeds, limit=3)
+
+    slot_labels = ("Buổi sáng (Khởi động nhẹ)", "Giữa ngày (Hạ nhiệt áp lực)", "Buổi tối (Thư giãn phục hồi)")
+    items: List[Dict[str, Any]] = []
+    for idx, ex in enumerate(exercises):
+        items.append(
+            {
+                "time_slot_vi": slot_labels[idx % len(slot_labels)],
+                "activity_id": ex["id"],
+                "title": ex["title"],
+                "category": ex["category"],
+                "duration_minutes": ex["duration_minutes"],
+                "short_description": ex["short_description"],
+                "video_url": ex.get("video_url"),
+            }
+        )
+
+    pace_label_vi = (
+        "Nhịp rất nhẹ nhàng (ưu tiên phục hồi)"
+        if preferred_pace == "ultra_gentle"
+        else ("Nhịp nhẹ nhàng vừa sức" if preferred_pace == "gentle" else "Nhịp ổn định duy trì năng lượng")
+    )
+    return {
+        "focus_areas": focus_areas,
+        "preferred_pace": preferred_pace,
+        "pace_label_vi": pace_label_vi,
+        "daily_time_minutes": daily_time_minutes,
+        "activity_ids": [it["activity_id"] for it in items],
+        "items": items,
+    }
+
+
 def _compute_detailed_metrics(
     all_answers: List[ScreeningAnswer],
     turns: List[Tuple[str, Dict[str, Any]]],
     *,
     known_name: Optional[str],
+    db: Optional[Session] = None,
 ) -> Dict[str, Any]:
     # Map item_code -> dimension from companion turns
     dim_by_item: Dict[str, str] = {}
@@ -698,10 +1048,18 @@ def _compute_detailed_metrics(
             "is_mock": True,
         }
 
+    detected_topics = detect_topics_from_text(transcript)
+    recommended_schedule = _build_recommended_schedule(
+        db,
+        dimensions_out=dimensions_out,
+        overall_stress_index=overall_stress_index,
+        detected_topics=detected_topics,
+    )
     return {
         "overall_wellbeing_index": overall_wellbeing_index,
         "overall_stress_index": overall_stress_index,
         "dimensions": dimensions_out,
+        "recommended_schedule": recommended_schedule,
         **synthesis,
     }
 
@@ -754,6 +1112,13 @@ def _serialize_deep_result(db: Session, result: ScreeningSessionResult) -> Dict[
         "stress_signals": meta.get("stress_signals") or [],
         "summary": meta.get("summary") or _message_for_level(result.level_code),
         "supportive_response": meta.get("supportive_response") or "",
+        "recommended_schedule": meta.get("recommended_schedule")
+        or _build_recommended_schedule(
+            db,
+            dimensions_out=meta.get("dimensions") or [],
+            overall_stress_index=int(meta.get("overall_stress_index") or 50),
+            detected_topics=meta.get("topics") or [],
+        ),
         "is_mock": bool(meta.get("is_mock", True)),
     }
     if result.level_code == "elevated":
@@ -948,7 +1313,7 @@ def answer_deep_question(
             mood_label = 4
             sentiment_score = 0.4
 
-        detailed = _compute_detailed_metrics(all_answers, turns, known_name=known_name)
+        detailed = _compute_detailed_metrics(all_answers, turns, known_name=known_name, db=db)
         items_payload: Dict[str, Any] = dict(items_map)
         items_payload["_deep_report"] = detailed
 

@@ -38,6 +38,7 @@ from app.models.wellness import (
 )
 from app.services.wellness_library import (
     ACTIVITY_BY_ID,
+    get_activity_dict,
     list_library_dicts,
     select_activities_for_state,
 )
@@ -252,6 +253,7 @@ class AdaptiveWellnessService:
             available_minutes=avail,
             needs=needs,
             max_items=2,
+            db=db,
         )
         now = _utc_now()
         daily = WellnessDailyPlan(
@@ -638,7 +640,9 @@ class AdaptiveWellnessService:
         )
 
         activities = copy.deepcopy(daily.activities_json or [])
-        target_title = ACTIVITY_BY_ID[activity_id].title if activity_id in ACTIVITY_BY_ID else activity_id
+        catalog_item = get_activity_dict(activity_id, db=db)
+        target_title = (catalog_item or {}).get("title") or activity_id
+        target_category = (catalog_item or {}).get("category") or "breathing"
 
         # Always snapshot before modifying activities so zero history is lost
         AdaptiveWellnessService._save_version_snapshot(
@@ -652,13 +656,16 @@ class AdaptiveWellnessService:
 
         new_activities: List[Dict[str, Any]] = []
         swapped_to: Optional[Dict[str, Any]] = None
+        found = False
         for act in activities:
             if act.get("id") == activity_id:
+                found = True
                 target_title = act.get("title") or target_title
+                target_category = act.get("category") or target_category
                 if outcome == "swapped":
-                    if swap_activity_id and swap_activity_id in ACTIVITY_BY_ID:
-                        swapped_to = ACTIVITY_BY_ID[swap_activity_id].to_dict()
-                    else:
+                    if swap_activity_id:
+                        swapped_to = get_activity_dict(swap_activity_id, db=db)
+                    if swapped_to is None:
                         used_ids = [a.get("id") for a in activities]
                         alts = select_activities_for_state(
                             energy_level=daily.energy_level or 3,
@@ -666,15 +673,23 @@ class AdaptiveWellnessService:
                             needs=(plan.needs_profile_json or {}).get("focus_areas") or ["calm_mind"],
                             exclude_ids=used_ids,
                             max_items=1,
+                            db=db,
                         )
-                        swapped_to = alts[0] if alts else ACTIVITY_BY_ID["breath_446"].to_dict()
-                    new_activities.append(swapped_to)
+                        swapped_to = alts[0] if alts else get_activity_dict("breath_446", db=db)
+                    if swapped_to is not None:
+                        new_activities.append(swapped_to)
                 else:
                     act_copy = copy.deepcopy(act)
                     act_copy["status"] = outcome
                     new_activities.append(act_copy)
             else:
                 new_activities.append(act)
+
+        # Nếu người dùng hoàn thành 1 bài tập từ thư viện chưa có trong daily_plan hôm nay -> thêm luôn với trạng thái completed
+        if not found and outcome == "completed" and catalog_item is not None:
+            completed_copy = dict(catalog_item)
+            completed_copy["status"] = "completed"
+            new_activities.append(completed_copy)
 
         daily.activities_json = new_activities
         daily.updated_at = now
@@ -695,11 +710,192 @@ class AdaptiveWellnessService:
         db.add(fb)
         db.commit()
 
+        completed_today = sum(1 for a in new_activities if a.get("status") == "completed")
+        encouragement_vi = AdaptiveWellnessService._build_completion_encouragement(
+            outcome=outcome,
+            activity_title=target_title,
+            category=target_category,
+            completed_today=completed_today,
+        )
+        used_or_done_ids = [a.get("id") for a in new_activities if a.get("status") == "completed" or a.get("id") == activity_id]
+        next_recommendations = select_activities_for_state(
+            energy_level=daily.energy_level or 3,
+            available_minutes=max(10, int(daily.available_minutes or 15)),
+            needs=(plan.needs_profile_json or {}).get("focus_areas") or ["calm_mind", "daily_rhythm"],
+            exclude_ids=[uid for uid in used_or_done_ids if uid],
+            max_items=3,
+            db=db,
+        )
+
+        overview = AdaptiveWellnessService.get_full_overview(db, user_id)
         return {
             "feedback_id": fb.id,
             "swapped_to": swapped_to,
             "safety": safety.to_dict(),
-            "daily_plan": AdaptiveWellnessService._serialize_daily(daily),
+            "daily_plan": overview["daily_plan"],
+            "overview": overview,
+            "encouragement_vi": encouragement_vi,
+            "completed_today_count": completed_today,
+            "next_recommendations": next_recommendations,
+        }
+
+    @staticmethod
+    def _build_completion_encouragement(
+        *,
+        outcome: str,
+        activity_title: str,
+        category: str,
+        completed_today: int,
+    ) -> str:
+        if outcome == "skipped":
+            return (
+                "Không sao cả — lắng nghe giới hạn của mình và tạm bỏ qua bài tập chưa phù hợp "
+                "cũng là một cách tự chăm sóc rất tôn trọng bản thân. Bạn có thể chọn bài nhẹ hơn bên dưới nhé."
+            )
+        if outcome != "completed":
+            return "Đã cập nhật trạng thái hoạt động của bạn hôm nay."
+
+        by_cat = {
+            "breathing": "Tuyệt vời! Bạn vừa dành thời gian điều hòa hơi thở và gửi tín hiệu an toàn cho hệ thần kinh.",
+            "grounding": "Làm rất tốt! Bạn vừa kéo tâm trí trở về hiện tại thật vững vàng.",
+            "sleep_hygiene": "Rất đáng khen! Những bước nhỏ này đang âm thầm nuôi dưỡng một giấc ngủ sâu hơn cho bạn.",
+            "gentle_movement": "Xuất sắc! Cơ thể bạn vừa được thả lỏng và nạp lại nguồn năng lượng tươi mới.",
+            "focus_study": "Rất ấn tượng! Bạn đã chủ động nắm lại nhịp tập trung thay vì để áp lực cuốn đi.",
+            "reflection": "Cảm ơn bạn đã lắng nghe chính mình một cách chân thành và dịu dàng.",
+            "rest_social": "Đáng tự hào lắm! Bạn đã biết chăm sóc và bảo vệ nguồn năng lượng tinh thần của mình.",
+        }
+        lead = by_cat.get(category, f"Tuyệt vời! Bạn vừa hoàn thành '{activity_title}'.")
+        if completed_today >= 3:
+            return f"{lead} Hôm nay bạn đã hoàn thành {completed_today} hoạt động rồi — một nhịp chăm sóc bản thân thật bền bỉ!"
+        if completed_today == 2:
+            return f"{lead} Đây là hoạt động thứ 2 bạn hoàn thành hôm nay, cố gắng giữ nhịp nhẹ nhàng này nhé!"
+        return f"{lead} Mỗi bước nhỏ như thế này đều tạo nên khác biệt tích cực cho tâm trí bạn."
+
+    @staticmethod
+    def add_activity_to_today(
+        db: Session,
+        user_id: str,
+        activity_id: str,
+    ) -> Dict[str, Any]:
+        """Thêm 1 bài tập từ thư viện/AI/gợi ý tiếp theo vào lộ trình hôm nay (idempotent)."""
+        act_dict = get_activity_dict(activity_id, db=db)
+        if act_dict is None:
+            raise ValueError("Không tìm thấy bài tập này trong thư viện.")
+
+        plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
+        daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
+        now = _utc_now()
+
+        activities = copy.deepcopy(daily.activities_json or [])
+        already = next((a for a in activities if a.get("id") == activity_id), None)
+        if already is None:
+            AdaptiveWellnessService._save_version_snapshot(
+                db,
+                plan,
+                change_source="activity_added",
+                summary_vi=f"Thêm bài tập '{act_dict['title']}' vào kế hoạch hôm nay.",
+                daily_plan=daily,
+            )
+            plan.current_version += 1
+            act_dict["status"] = "pending"
+            activities.append(act_dict)
+            daily.activities_json = activities
+            daily.status = "active"
+            daily.updated_at = now
+            plan.status = "active"
+            plan.updated_at = now
+            db.commit()
+            msg = f"Đã thêm bài tập '{act_dict['title']}' vào lộ trình hôm nay!"
+        else:
+            if already.get("status") != "pending":
+                already["status"] = "pending"
+                daily.activities_json = activities
+                daily.updated_at = now
+                db.commit()
+            msg = f"Bài tập '{act_dict['title']}' đã sẵn sàng trong lộ trình hôm nay."
+
+        return {
+            "added_activity": act_dict,
+            "message_vi": msg,
+            "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
+        }
+
+    @staticmethod
+    def schedule_from_analysis(
+        db: Session,
+        user_id: str,
+        *,
+        focus_areas: Sequence[str],
+        activity_ids: Sequence[str],
+        preferred_pace: str = "gentle",
+        daily_time_minutes: int = 15,
+        analysis_summary: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Lên lịch trực tiếp từ kết quả Phân tích cảm xúc sâu AI vào Lộ trình chăm sóc."""
+        plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
+        daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
+        now = _utc_now()
+
+        clean_focus = [f for f in focus_areas if f] or ["calm_mind", "daily_rhythm"]
+        clean_pace = preferred_pace if preferred_pace in ("ultra_gentle", "gentle", "moderate") else "gentle"
+        clean_mins = max(5, min(60, int(daily_time_minutes or 15)))
+
+        AdaptiveWellnessService._save_version_snapshot(
+            db,
+            plan,
+            change_source="deep_analysis_schedule",
+            summary_vi="Lưu phiên bản trước khi lên lịch lộ trình chăm sóc từ kết quả Phân tích cảm xúc AI.",
+            daily_plan=daily,
+        )
+
+        selected: List[Dict[str, Any]] = []
+        seen: set[str] = set()
+        for aid in activity_ids:
+            if aid in seen:
+                continue
+            item = get_activity_dict(aid, db=db)
+            if item is not None:
+                item["status"] = "pending"
+                selected.append(item)
+                seen.add(aid)
+            if len(selected) >= 4:
+                break
+
+        if not selected:
+            selected = select_activities_for_state(
+                energy_level=2 if clean_pace == "ultra_gentle" else 3,
+                available_minutes=clean_mins,
+                needs=clean_focus,
+                max_items=3,
+                db=db,
+            )
+
+        weekly_goals, monthly_goals = AdaptiveWellnessService._build_baseline_goals(clean_focus, clean_pace)
+        plan.current_version += 1
+        plan.status = "active"
+        plan.needs_profile_json = {
+            "focus_areas": clean_focus,
+            "daily_time_minutes": clean_mins,
+            "preferred_pace": clean_pace,
+            "personal_note": (analysis_summary or "Lên lịch tự động từ phiên Phân tích cảm xúc AI.")[:500],
+        }
+        plan.weekly_goals_json = weekly_goals
+        plan.monthly_goals_json = monthly_goals
+        plan.updated_at = now
+
+        daily.status = "active"
+        daily.available_minutes = clean_mins
+        daily.activities_json = selected
+        daily.updated_at = now
+        db.commit()
+
+        return {
+            "scheduled_count": len(selected),
+            "message_vi": (
+                f"Đã lên lịch {len(selected)} bài tập chi tiết từ kết quả Phân tích cảm xúc AI "
+                "vào Lộ trình chăm sóc hôm nay của bạn!"
+            ),
+            "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
         }
 
     @staticmethod
@@ -950,7 +1146,33 @@ class AdaptiveWellnessService:
         ]
 
     @staticmethod
-    def _serialize_daily(daily: WellnessDailyPlan) -> Dict[str, Any]:
+    def _serialize_daily(daily: WellnessDailyPlan, db: Optional[Session] = None) -> Dict[str, Any]:
+        catalog_map = {a["id"]: a for a in list_library_dicts(db, include_inactive=True)}
+        enriched: List[Dict[str, Any]] = []
+        for raw in list(daily.activities_json or []):
+            act = copy.deepcopy(raw)
+            cat_item = catalog_map.get(act.get("id"))
+            if cat_item:
+                # Đồng bộ video_url, guide_steps, description_vi, target_audiences mới nhất từ thư viện/Admin
+                act["title"] = cat_item.get("title") or act.get("title")
+                act["short_description"] = cat_item.get("short_description") or act.get("short_description") or ""
+                act["description_vi"] = act["short_description"]
+                act["guide_steps"] = list(cat_item.get("guide_steps") or act.get("guide_steps") or [])
+                act["video_url"] = cat_item.get("video_url")
+                act["target_audiences"] = list(cat_item.get("target_audiences") or ["Mọi đối tượng"])
+                act["effort_level"] = cat_item.get("energy_required") or act.get("energy_required") or "low"
+                act["energy_required"] = act["effort_level"]
+            else:
+                desc = act.get("description_vi") or act.get("short_description") or ""
+                act["short_description"] = desc
+                act["description_vi"] = desc
+                act["effort_level"] = act.get("effort_level") or act.get("energy_required") or "low"
+                act.setdefault("guide_steps", [])
+                act.setdefault("target_audiences", ["Mọi đối tượng"])
+                act.setdefault("video_url", None)
+            act.setdefault("status", "pending")
+            enriched.append(act)
+
         return {
             "id": daily.id,
             "local_day": daily.local_day,
@@ -959,7 +1181,7 @@ class AdaptiveWellnessService:
             "mood_label": daily.mood_label,
             "energy_level": daily.energy_level,
             "available_minutes": daily.available_minutes,
-            "activities": list(daily.activities_json or []),
+            "activities": enriched,
             "updated_at": daily.updated_at.isoformat() if daily.updated_at else None,
         }
 
@@ -1017,12 +1239,12 @@ class AdaptiveWellnessService:
                 "monthly_goals": list(plan.monthly_goals_json or []),
                 "updated_at": plan.updated_at.isoformat() if plan.updated_at else None,
             },
-            "daily_plan": AdaptiveWellnessService._serialize_daily(daily),
+            "daily_plan": AdaptiveWellnessService._serialize_daily(daily, db=db),
             "pending_adjustments": [AdaptiveWellnessService._serialize_adjustment(a) for a in pending_adjs],
             "weekly_review": AdaptiveWellnessService.get_weekly_review(db, user_id),
             "monthly_review": AdaptiveWellnessService.get_monthly_review(db, user_id),
             "safety": safety.to_dict(),
             "signal_decision": signal_decision,
-            "activity_library": list_library_dicts(),
+            "activity_library": list_library_dicts(db),
             "disclaimer_vi": NON_DIAGNOSTIC_DISCLAIMER_VI,
         }

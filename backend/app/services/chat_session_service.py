@@ -1,8 +1,9 @@
 """Service quản lý phiên trò chuyện (`chat_sessions`: open/closed, không tự xóa)."""
 
 import inspect
+import json
 import logging
-from typing import Tuple
+from typing import Any, Dict, List, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -31,6 +32,119 @@ from app.services.session_analysis_service import analyze_session
 logger = logging.getLogger(__name__)
 
 VALID_MODES: frozenset[str] = frozenset({"counsel", "screening"})
+
+WELLNESS_SHARE_MARKER = "\n\n__WELLNESS_SHARE__:"
+
+_STRESS_TRIGGER_KEYWORDS: tuple[str, ...] = (
+    "căng thẳng",
+    "stress",
+    "áp lực",
+    "lo âu",
+    "lo lắng",
+    "mất ngủ",
+    "khó ngủ",
+    "kiệt sức",
+    "quá tải",
+    "mệt mỏi",
+    "rất mệt",
+    "buồn",
+    "bất an",
+    "hồi hộp",
+    "cô đơn",
+    "trống rỗng",
+    "deadline",
+    "thi cử",
+    "chán nản",
+    "bế tắc",
+    "cang thang",
+    "ap luc",
+    "lo au",
+    "mat ngu",
+    "met moi",
+)
+
+
+def _detect_stress_and_suggest_exercises(
+    db: Session,
+    content: str,
+    daily_moods: List[Dict[str, Any]],
+) -> Tuple[bool, List[Dict[str, Any]], List[str]]:
+    """Phát hiện tín hiệu căng thẳng/mệt mỏi và chọn 1-2 bài tập Lộ trình chăm sóc phù hợp."""
+    from app.services.deep_questions_service import detect_topics_from_text
+    from app.services.wellness_library import recommend_exercises_for_topics
+
+    lower = (content or "").lower()
+    text_stressed = any(kw in lower for kw in _STRESS_TRIGGER_KEYWORDS)
+    recent_low_mood = bool(daily_moods and int(daily_moods[0].get("label", 3)) <= 2)
+    topics = detect_topics_from_text(content)
+
+    if not text_stressed and not recent_low_mood:
+        return False, [], topics
+
+    seed_topics = list(topics)
+    if not seed_topics:
+        seed_topics = ["anxiety"]
+    raw_ex = recommend_exercises_for_topics(db, topics=seed_topics, limit=2)
+    cards = [
+        {
+            "id": ex["id"],
+            "title": ex["title"],
+            "category": ex["category"],
+            "duration_minutes": ex["duration_minutes"],
+            "short_description": ex["short_description"],
+            "video_url": ex.get("video_url"),
+            "guide_steps": ex.get("guide_steps") or [],
+            "target_audiences": ex.get("target_audiences") or [],
+        }
+        for ex in raw_ex
+    ]
+    return True, cards, topics
+
+
+def _build_empathetic_local_reply(
+    topics: List[str],
+    suggested_exercises: List[Dict[str, Any]],
+) -> str:
+    """Phản hồi đồng cảm bám sát chủ đề khi Gemini tạm hết hạn mức (không dùng 1 câu rập khuôn)."""
+    topic_lead = {
+        "work": "Mình nghe thấy áp lực công việc đang đè nặng lên bạn khá nhiều lúc này.",
+        "study": "Mình hiểu cảm giác căng thẳng khi phải xoay xở với bài vở và kỳ vọng học tập.",
+        "sleep": "Nằm trằn trọc không ngủ được thật sự rất bào mòn sức lực cả cơ thể lẫn tâm trí.",
+        "romance": "Những xáo trộn trong chuyện tình cảm luôn chạm rất sâu và khiến lòng mình chênh vênh.",
+        "family": "Những áp lực từ chuyện gia đình thường khiến mình vừa thương vừa thấy khó thở.",
+        "loneliness": "Cảm giác cô đơn, trống trải khi không biết chia sẻ cùng ai thật sự không hề dễ chịu chút nào.",
+        "finance": "Nỗi lo về tài chính luôn âm ỉ khiến đầu óc rất khó thật sự thả lỏng.",
+    }
+    first_topic = topics[0] if topics else ""
+    lead = topic_lead.get(
+        first_topic,
+        "Cảm ơn bạn đã tin tưởng mở lòng với mình — mình đang ở đây lắng nghe bạn thật trọn vẹn.",
+    )
+    if suggested_exercises:
+        ex_title = suggested_exercises[0]["title"]
+        ex_mins = suggested_exercises[0]["duration_minutes"]
+        return (
+            f"{lead} Bạn không cần phải giải quyết mọi thứ ngay lúc này đâu. "
+            f"Nếu bạn thấy căng hoặc mệt, mình có chia sẻ kèm bài tập nhẹ '{ex_title}' ({ex_mins} phút) ngay bên dưới — "
+            "bạn có thể thử tập chậm rãi hoặc kể thêm cho mình nghe điều gì đang làm bạn bận tâm nhất nhé."
+        )
+    return (
+        f"{lead} Bạn cứ thong thả kể thêm chi tiết điều khiến bạn bận lòng nhất lúc này nhé, "
+        "mình luôn ở đây lắng nghe bạn."
+    )
+
+
+def _split_wellness_share(raw_content: str) -> Tuple[str, List[Dict[str, Any]]]:
+    if not raw_content or WELLNESS_SHARE_MARKER not in raw_content:
+        return raw_content or "", []
+    text_part, json_part = raw_content.split(WELLNESS_SHARE_MARKER, 1)
+    try:
+        parsed = json.loads(json_part.strip())
+        if isinstance(parsed, list):
+            return text_part.strip(), parsed
+    except Exception:
+        pass
+    return text_part.strip(), []
 
 
 def enqueue_session_analysis(session_id: str) -> None:
@@ -250,13 +364,29 @@ def send_session_message(
                     except Exception:
                         logger.warning("counsel_audit_record_failed session_id=%s", session.id)
                 else:
+                    is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
+                        db, content, ctx.get("daily_moods") or []
+                    )
+                    bg_with_exercises = redacted_background
+                    if is_stressed and suggested_exercises:
+                        ex_lines = [
+                            f"- {ex['title']} ({ex['duration_minutes']} phút): {ex['short_description']}"
+                            for ex in suggested_exercises
+                        ]
+                        ex_block = "[Bài tập Lộ trình chăm sóc có thể gợi ý khi người dùng căng thẳng]\n" + "\n".join(
+                            ex_lines
+                        )
+                        bg_with_exercises = (
+                            f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block
+                        )
+
                     provider = ai_provider.get_ai_provider()
                     provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
                     sig = inspect.signature(provider.generate)
                     if "history" in sig.parameters:
                         raw_reply = provider.generate(
                             system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-                            context=redacted_background,
+                            context=bg_with_exercises,
                             user_message=redacted_content,
                             history=redacted_turns,
                         )
@@ -267,7 +397,11 @@ def send_session_message(
                             context=redacted_context,
                             user_message=redacted_content,
                         )
+                    if ai_provider.is_safe_fallback_reply(raw_reply):
+                        raw_reply = _build_empathetic_local_reply(detected_topics, suggested_exercises)
                     reply_text = redact(raw_reply, known_names=known_names)
+                    if is_stressed and suggested_exercises:
+                        reply_text = f"{reply_text}{WELLNESS_SHARE_MARKER}{json.dumps(suggested_exercises, ensure_ascii=False)}"
                     try:
                         AIAuditRepository.record_audit(
                             db,
@@ -351,10 +485,15 @@ def serialize_session(session: ChatSession) -> dict:
 
 
 def serialize_message(msg: Message) -> dict:
-    return {
+    raw = decrypt_field(msg.content) or ""
+    clean_text, suggested_exercises = _split_wellness_share(raw)
+    out = {
         "id": msg.id,
         "sender_type": msg.sender_type,
-        "content": decrypt_field(msg.content) or "",
+        "content": clean_text,
         "is_crisis_flag": bool(msg.is_crisis_flag),
         "created_at": msg.created_at.isoformat() if msg.created_at else None,
     }
+    if suggested_exercises:
+        out["suggested_exercises"] = suggested_exercises
+    return out

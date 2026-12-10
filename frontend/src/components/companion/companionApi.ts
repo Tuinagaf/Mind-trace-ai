@@ -19,12 +19,24 @@ export interface ChatSessionListResponse {
   offset: number;
 }
 
+export interface SuggestedWellnessExercise {
+  id: string;
+  title: string;
+  category: string;
+  duration_minutes: number;
+  short_description: string;
+  video_url?: string | null;
+  guide_steps?: string[];
+  target_audiences?: string[];
+}
+
 export interface ChatSessionMessage {
   id: string;
   sender_type: "user" | "companion";
   content: string;
   is_crisis_flag: boolean;
   created_at: string | null;
+  suggested_exercises?: SuggestedWellnessExercise[];
 }
 
 export interface ChatSessionDetail extends ChatSessionItem {
@@ -245,6 +257,25 @@ export interface DeepQuestionStartResponse {
   question: DeepQuestionItem;
 }
 
+export interface DeepRecommendedScheduleItem {
+  time_slot_vi: string;
+  activity_id: string;
+  title: string;
+  category: string;
+  duration_minutes: number;
+  short_description: string;
+  video_url?: string | null;
+}
+
+export interface DeepRecommendedSchedule {
+  focus_areas: string[];
+  preferred_pace: "ultra_gentle" | "gentle" | "moderate" | string;
+  pace_label_vi: string;
+  daily_time_minutes: number;
+  activity_ids: string[];
+  items: DeepRecommendedScheduleItem[];
+}
+
 export interface DeepQuestionResult {
   session_id: string;
   title?: string;
@@ -263,6 +294,7 @@ export interface DeepQuestionResult {
   stress_signals?: string[];
   summary?: string;
   supportive_response?: string;
+  recommended_schedule?: DeepRecommendedSchedule;
   is_mock?: boolean;
   suggested_professionals?: SuggestedProfessional[];
 }
