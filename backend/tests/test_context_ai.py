@@ -250,7 +250,16 @@ def test_counsel_chat_uses_context_and_provider_and_saves_messages(monkeypatch):
 
     monkeypatch.setattr(ai_provider, "get_ai_provider", lambda: _StubProvider())
 
-    _, headers = _make_user("ctx_counsel")
+    uid, headers = _make_user("ctx_counsel")
+    from app.repositories.consent_repository import ConsentRepository
+
+    db = SessionLocal()
+    try:
+        ConsentRepository.upsert_consent(db, uid, "ai_sharing", True)
+        db.commit()
+    finally:
+        db.close()
+
     r_sess = client.post("/api/v1/chat/sessions", headers=headers, json={"mode": "counsel"})
     assert r_sess.status_code == 201
     sid = r_sess.json()["data"]["id"]
@@ -352,3 +361,162 @@ def test_ai_service_uses_ai_provider_not_legacy_ai_api_key(monkeypatch):
     assert called == ["Hôm nay mình hơi căng thẳng."]
     assert res["reply"] == "Phản hồi qua ai_provider."
     assert res["is_crisis_signal"] is False
+
+
+def test_counsel_chat_blocks_without_ai_sharing_consent(monkeypatch):
+    from app.models.models import AIGatewayAudit
+    from app.services import ai_provider
+
+    calls = []
+
+    class _FailIfCalledProvider(ai_provider.AIProvider):
+        def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+            calls.append(user_message)
+            raise AssertionError("AI provider must NOT be called without ai_sharing consent")
+
+    monkeypatch.setattr(ai_provider, "get_ai_provider", lambda: _FailIfCalledProvider())
+
+    uid, headers = _make_user("ctx_counsel_no_consent")
+    r_sess = client.post("/api/v1/chat/sessions", headers=headers, json={"mode": "counsel"})
+    assert r_sess.status_code == 201
+    sid = r_sess.json()["data"]["id"]
+
+    r_msg = client.post(
+        f"/api/v1/chat/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Hôm nay mình hơi mệt mỏi."},
+    )
+    assert r_msg.status_code in (200, 201)
+    assert calls == []
+    reply = r_msg.json()["data"]["companion_message"]["content"]
+    assert "ai_sharing" in reply
+
+    from app.repositories.ai_audit_repository import compute_user_id_hash
+
+    db = SessionLocal()
+    try:
+        audit = (
+            db.query(AIGatewayAudit)
+            .filter(AIGatewayAudit.user_id_hash == compute_user_id_hash(uid))
+            .order_by(AIGatewayAudit.created_at.desc())
+            .first()
+        )
+        assert audit is not None
+        assert audit.status == "blocked_no_consent"
+        assert audit.provider == "none"
+    finally:
+        db.close()
+
+
+def test_counsel_chat_short_circuits_on_crisis_without_calling_provider(monkeypatch):
+    from app.models.models import AIGatewayAudit
+    from app.repositories.consent_repository import ConsentRepository
+    from app.services import ai_provider
+
+    calls = []
+
+    class _FailIfCalledProvider(ai_provider.AIProvider):
+        def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+            calls.append(user_message)
+            raise AssertionError("AI provider must NOT be called on crisis message")
+
+    monkeypatch.setattr(ai_provider, "get_ai_provider", lambda: _FailIfCalledProvider())
+
+    uid, headers = _make_user("ctx_counsel_crisis")
+    db = SessionLocal()
+    try:
+        ConsentRepository.upsert_consent(db, uid, "ai_sharing", True)
+        db.commit()
+    finally:
+        db.close()
+
+    r_sess = client.post("/api/v1/chat/sessions", headers=headers, json={"mode": "counsel"})
+    assert r_sess.status_code == 201
+    sid = r_sess.json()["data"]["id"]
+
+    r_msg = client.post(
+        f"/api/v1/chat/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Mình thấy tuyệt vọng và muốn tự tử."},
+    )
+    assert r_msg.status_code in (200, 201)
+    assert calls == []
+    data = r_msg.json()["data"]
+    assert data["is_crisis_signal"] is True
+    assert "đường dây" in data["companion_message"]["content"].lower()
+
+    from app.repositories.ai_audit_repository import compute_user_id_hash
+
+    db = SessionLocal()
+    try:
+        audit = (
+            db.query(AIGatewayAudit)
+            .filter(AIGatewayAudit.user_id_hash == compute_user_id_hash(uid))
+            .order_by(AIGatewayAudit.created_at.desc())
+            .first()
+        )
+        assert audit is not None
+        assert audit.status == "crisis_local"
+        assert audit.provider == "none"
+    finally:
+        db.close()
+
+
+def test_gemini_rest_provider_shares_key_pool_cooldown_with_gemini_provider(monkeypatch):
+    import httpx
+    from app.services.ai_provider import (
+        GeminiProvider,
+        get_ai_provider,
+        reset_shared_gemini_key_pools,
+    )
+    from app.services.ai_providers.gemini_stub import GeminiRestProvider
+
+    reset_shared_gemini_key_pools()
+    keys = ["SHARED_KEY_ONE_111", "SHARED_KEY_TWO_222"]
+    monkeypatch.setattr(settings, "AI_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GEMINI_ENABLED", True)
+    monkeypatch.setattr(settings, "GEMINI_D04_APPROVED", True)
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GEMINI_API_KEYS", ",".join(keys))
+
+    rest_seen = []
+
+    def _rest_handler(request: httpx.Request) -> httpx.Response:
+        k = request.headers.get("x-goog-api-key")
+        rest_seen.append(k)
+        if k == "SHARED_KEY_ONE_111":
+            return httpx.Response(429, json={"error": {"message": "quota"}})
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"parts": [{"text": "OK từ khóa 2"}]}}]},
+        )
+
+    rest_provider = GeminiRestProvider(
+        gemini_enabled=True,
+        d04_approved=True,
+        transport=httpx.MockTransport(_rest_handler),
+    )
+    out1 = rest_provider.generate(task_type="chat", prompt="Xin chào", context=[])
+    assert out1 == "OK từ khóa 2"
+    assert rest_seen == ["SHARED_KEY_ONE_111", "SHARED_KEY_TWO_222"]
+
+    # Now call GeminiProvider via get_ai_provider() -> MUST share the same key pool and skip KEY_ONE!
+    gemini_provider = get_ai_provider()
+    assert isinstance(gemini_provider, GeminiProvider)
+
+    gp_seen = []
+
+    class _FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": "OK từ GeminiProvider"}]}}]}
+
+    def _fake_post(self, url, headers=None, json=None):
+        gp_seen.append((headers or {}).get("x-goog-api-key"))
+        return _FakeResp()
+
+    monkeypatch.setattr(httpx.Client, "post", _fake_post)
+    out2 = gemini_provider.generate("system", "ctx", "Chào bạn")
+    assert out2 == "OK từ GeminiProvider"
+    assert gp_seen == ["SHARED_KEY_TWO_222"]

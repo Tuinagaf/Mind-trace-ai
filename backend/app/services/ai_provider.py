@@ -98,6 +98,32 @@ class GeminiKeyPool:
                 self._cursor = (idx + 1) % len(self._keys)
 
 
+_SHARED_POOLS_LOCK = threading.Lock()
+_SHARED_KEY_POOLS: Dict[Tuple[Tuple[str, ...], int], GeminiKeyPool] = {}
+
+
+def get_shared_gemini_key_pool(
+    api_keys: Sequence[str],
+    cooldown_seconds: int = 60,
+) -> GeminiKeyPool:
+    """Trả về GeminiKeyPool dùng chung theo tập khóa + thời gian cooldown (thread-safe)."""
+    cleaned = tuple(k.strip() for k in api_keys if k and k.strip())
+    cd = max(1, int(cooldown_seconds))
+    sig = (cleaned, cd)
+    with _SHARED_POOLS_LOCK:
+        pool = _SHARED_KEY_POOLS.get(sig)
+        if pool is None:
+            pool = GeminiKeyPool(cleaned, cooldown_seconds=cd)
+            _SHARED_KEY_POOLS[sig] = pool
+        return pool
+
+
+def reset_shared_gemini_key_pools() -> None:
+    """Xóa cache key pool dùng chung (dùng trong test)."""
+    with _SHARED_POOLS_LOCK:
+        _SHARED_KEY_POOLS.clear()
+
+
 class GeminiProvider(AIProvider):
     """Provider gọi Gemini REST qua httpx (timeout 20s, xoay vòng khóa khi gặp 429, không log key/nội dung)."""
 
@@ -110,13 +136,14 @@ class GeminiProvider(AIProvider):
         base_url: str,
         read_timeout: float = 20.0,
         cooldown_seconds: int = 60,
+        key_pool: Optional[GeminiKeyPool] = None,
     ) -> None:
         keys: List[str] = []
         if api_keys:
             keys.extend([k for k in api_keys if k and k.strip()])
         if api_key and api_key.strip() and api_key.strip() not in keys:
             keys.append(api_key.strip())
-        self._pool = GeminiKeyPool(keys, cooldown_seconds=cooldown_seconds)
+        self._pool = key_pool if key_pool is not None else GeminiKeyPool(keys, cooldown_seconds=cooldown_seconds)
         self._model = model
         self._base_url = base_url.rstrip("/")
         self._read_timeout = read_timeout
@@ -224,12 +251,14 @@ def get_ai_provider() -> AIProvider:
             int(settings.GEMINI_KEY_COOLDOWN_SECONDS),
         )
         if _CACHED_GEMINI_PROVIDER is None or _CACHED_PROVIDER_SIGNATURE != sig:
+            shared_pool = get_shared_gemini_key_pool(keys, settings.GEMINI_KEY_COOLDOWN_SECONDS)
             _CACHED_GEMINI_PROVIDER = GeminiProvider(
                 api_keys=keys,
                 model=settings.GEMINI_MODEL,
                 base_url=settings.GEMINI_API_BASE_URL,
                 read_timeout=settings.GEMINI_READ_TIMEOUT,
                 cooldown_seconds=settings.GEMINI_KEY_COOLDOWN_SECONDS,
+                key_pool=shared_pool,
             )
             _CACHED_PROVIDER_SIGNATURE = sig
         return _CACHED_GEMINI_PROVIDER
