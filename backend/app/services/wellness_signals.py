@@ -98,7 +98,11 @@ def aggregate_wellness_signals(db: Session, user_id: str) -> Dict[str, Any]:
         .all()
     )
     if mood_rows:
-        scores = [float(r.score) for r in mood_rows]
+        # DailyMood.score nằm trong [-1.0, +1.0]; DailyMood.label mới là thang hiển thị 1..5.
+        scores = [
+            float(r.label) if r.label is not None else round(max(1.0, min(5.0, (float(r.score) + 1.0) * 2.0 + 1.0)), 2)
+            for r in mood_rows
+        ]
         avg_mood = round(sum(scores) / len(scores), 2)
         consecutive_low = 0
         for sc in reversed(scores):

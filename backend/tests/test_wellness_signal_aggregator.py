@@ -86,7 +86,7 @@ def test_elevated_screening_with_consent_wins_and_never_increases_intensity():
                 DailyMood(
                     user_id=uid,
                     day=today - timedelta(days=i),
-                    score=4.5,
+                    score=0.5,
                     label=4,
                     session_count=1,
                     topics=[],
@@ -179,15 +179,15 @@ def test_declining_daily_mood_and_low_energy_today_triggers_lower_intensity():
     db = SessionLocal()
     try:
         today = date.today()
-        # Declining 7-day trend: 4.2 -> 3.5 -> 2.4 -> 1.8
-        scores = [4.2, 3.8, 3.2, 2.5, 2.0, 1.8]
-        for idx, sc in enumerate(scores):
+        # Declining 7-day trend in real mood_service scale: score in [-1, 1], label in 1..5
+        mood_series = [(0.5, 4), (0.4, 4), (0.0, 3), (-0.3, 2), (-0.5, 2), (-0.8, 1)]
+        for idx, (sc, lbl) in enumerate(mood_series):
             db.add(
                 DailyMood(
                     user_id=uid,
-                    day=today - timedelta(days=len(scores) - 1 - idx),
+                    day=today - timedelta(days=len(mood_series) - 1 - idx),
                     score=sc,
-                    label=max(1, int(round(sc))),
+                    label=lbl,
                     session_count=1,
                     topics=[],
                 )
@@ -282,7 +282,7 @@ def test_stable_and_consistent_completion_offers_gentle_step_up():
                 DailyMood(
                     user_id=uid,
                     day=today - timedelta(days=i),
-                    score=4.0,
+                    score=0.45,
                     label=4,
                     session_count=1,
                     topics=[],
@@ -393,3 +393,103 @@ def test_habit_learning_requires_minimum_two_completions_and_60_percent_rate():
     assert "breathing" in decision["preferred_categories"]
     assert "grounding" not in decision["preferred_categories"]
     assert "reflection" not in decision["preferred_categories"]
+
+
+def test_positive_daily_mood_score_in_unit_range_uses_label_scale_1_to_5():
+    """Regression P0: DailyMood.score in [-1,+1] must NOT be compared against <= 2.2 (scale 1..5)."""
+    from app.services.wellness_signals import aggregate_wellness_signals, decide_plan_adjustment
+
+    uid, _headers = _create_user("sig_scale_fix")
+    db = SessionLocal()
+    try:
+        today = date.today()
+        # Real mood_service output for very positive sessions: score=+0.8, label=5
+        for i in range(4):
+            db.add(
+                DailyMood(
+                    user_id=uid,
+                    day=today - timedelta(days=i),
+                    score=0.8,
+                    label=5,
+                    session_count=2,
+                    topics=["work"],
+                )
+            )
+        db.commit()
+
+        signals = aggregate_wellness_signals(db, uid)
+        decision = decide_plan_adjustment(signals)
+    finally:
+        db.close()
+
+    assert signals["daily_mood"]["avg_score"] == 5.0
+    assert signals["daily_mood"]["consecutive_low_days"] == 0
+    assert signals["daily_mood"]["status"] == "stable"
+    assert decision["decision"] == "keep_current"
+    assert decision["recommend_low_energy"] is False
+
+
+def test_expert_client_detail_avg_mood_uses_daily_mood_label_scale_1_to_5():
+    """Regression P0: GET /professionals/me/clients/{user_id} computes avg_mood_7d on 1..5 label scale."""
+    from app.models.professional import Appointment, Professional
+    from app.models.user import User
+
+    client_uid, _client_headers = _create_user("client_scale")
+    pro_uid, pro_headers = _create_user("pro_scale")
+
+    db = SessionLocal()
+    try:
+        pro_user = db.query(User).filter(User.id == pro_uid).first()
+        assert pro_user is not None
+        pro_user.role = "professional"
+        pro = Professional(
+            user_id=pro_uid,
+            title="ThS. Kiểm thử thang đo",
+            bio="Chuyên gia kiểm thử",
+            hourly_rate="500000",
+            specializations_json='["căng thẳng"]',
+            experience_years=5,
+            is_verified=True,
+        )
+        db.add(pro)
+        db.flush()
+
+        apt = Appointment(
+            user_id=client_uid,
+            professional_id=pro.id,
+            scheduled_time="2026-12-15 10:00",
+            format="online",
+            status="accepted",
+            agreed_share=True,
+        )
+        db.add(apt)
+
+        today = date.today()
+        db.add(
+            DailyMood(
+                user_id=client_uid,
+                day=today - timedelta(days=1),
+                score=0.5,
+                label=4,
+                session_count=1,
+                topics=[],
+            )
+        )
+        db.add(
+            DailyMood(
+                user_id=client_uid,
+                day=today,
+                score=0.85,
+                label=5,
+                session_count=1,
+                topics=[],
+            )
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    res = client.get(f"/api/v1/professionals/me/clients/{client_uid}", headers=pro_headers)
+    assert res.status_code == 200
+    metrics = res.json()["data"]["wellness_metrics"]
+    assert metrics["avg_mood_7d"] == 4.5

@@ -247,14 +247,18 @@ export function ExpertClientAnalyticsSection({
               ) : (
                 <div className="flex items-end gap-2 h-36 pt-4 overflow-x-auto">
                   {detail.daily_moods.map((m, idx) => {
-                    const pct = Math.max(12, Math.min(100, Math.round((m.score / 5) * 100)));
+                    const moodScale =
+                      typeof m.label === "number" && m.label >= 1 && m.label <= 5
+                        ? m.label
+                        : Math.max(1, Math.min(5, Math.round((m.score + 1) * 2 + 1)));
+                    const pct = Math.max(12, Math.min(100, Math.round((moodScale / 5) * 100)));
                     return (
                       <div
                         key={`${m.day}-${idx}`}
                         className="flex-1 min-w-[42px] flex flex-col items-center gap-1.5 h-full justify-end"
                       >
                         <span className="text-[10px] font-bold text-ink">
-                          {m.score.toFixed(1)}
+                          {moodScale}/5
                         </span>
                         <div className="w-full max-w-[32px] bg-surface-muted rounded-t-lg h-24 flex items-end overflow-hidden border border-border">
                           <div

@@ -284,8 +284,16 @@ def get_my_client_detail(
         .all()
     )
 
+    # DailyMood.label nằm trên thang 1..5 (còn DailyMood.score là thang [-1.0, +1.0]).
     avg_mood_7d = (
-        round(sum(float(m.score) for m in mood_rows[:7]) / len(mood_rows[:7]), 2)
+        round(
+            sum(
+                float(m.label) if m.label is not None else max(1.0, min(5.0, (float(m.score) + 1.0) * 2.0 + 1.0))
+                for m in mood_rows[:7]
+            )
+            / len(mood_rows[:7]),
+            2,
+        )
         if mood_rows[:7]
         else None
     )
