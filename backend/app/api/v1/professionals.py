@@ -849,36 +849,26 @@ def get_my_consented_clients(
         .all()
     )
     client_uids = list({c.user_id for c in consents})
-    users_map: dict[str, User] = {}
+    avatars_by_uid: dict[str, Optional[str]] = {}
     if client_uids:
         u_rows = (
             db.query(User)
-            .options(joinedload(User.identity_vault), joinedload(User.profile))
+            .options(joinedload(User.profile))
             .filter(User.id.in_(client_uids))
             .all()
         )
-        users_map = {u.id: u for u in u_rows}
+        for u in u_rows:
+            avatars_by_uid[u.id] = u.profile.avatar_url if u.profile and u.profile.avatar_url else None
 
-    out = []
-    for c in consents:
-        u = users_map.get(c.user_id)
-        d_name = "Khách hàng"
-        a_url = None
-        if u:
-            if u.identity_vault and u.identity_vault.full_name_encrypted:
-                d_name = decrypt_field(u.identity_vault.full_name_encrypted) or "Khách hàng"
-            if u.profile and u.profile.avatar_url:
-                a_url = u.profile.avatar_url
-        out.append(
-            {
-                "user_id": c.user_id,
-                "display_name": d_name,
-                "avatar_url": a_url,
-                "scope": c.scope,
-                "granted_at": c.granted_at.isoformat() if c.granted_at else None,
-            }
-        )
-    return ok(out)
+    return ok([
+        {
+            "user_id": c.user_id,
+            "avatar_url": avatars_by_uid.get(c.user_id),
+            "scope": c.scope,
+            "granted_at": c.granted_at.isoformat() if c.granted_at else None,
+        }
+        for c in consents
+    ])
 
 
 MAX_EVIDENCE_BYTES = 5 * 1024 * 1024  # 5 MB

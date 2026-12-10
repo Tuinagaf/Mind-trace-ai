@@ -100,7 +100,8 @@ def test_pagination_experts_directory():
     r_default = client.get("/api/v1/experts")
     assert r_default.status_code == 200
     assert len(r_default.json()["data"]) <= 50
-    _assert_no_sensitive_fields(r_default, emails + names)
+    # P2: GET /experts đồng bộ display_name + avatar_url như /experts/{id}, nhưng tuyệt đối không lộ email/PII nhạy cảm
+    _assert_no_sensitive_fields(r_default, emails)
 
     r1 = client.get("/api/v1/experts?limit=1&offset=0")
     r2 = client.get("/api/v1/experts?limit=1&offset=1")
