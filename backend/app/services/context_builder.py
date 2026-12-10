@@ -9,12 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.encryption import decrypt_field
 from app.models.companion import ChatSession, DailyMood, Message, SessionInsight
+from app.services.knowledge_rag import retrieve_relevant_knowledge
 from app.services.user_memory_service import get_memory_for_prompt
 
 # Ước lượng token cố định: 1 token ≈ 2 ký tự (tiếng Việt UTF-8).
 CHARS_PER_TOKEN = 2
 DEFAULT_TOKEN_BUDGET = 3000
 MAX_MEMORY_ITEMS = 20
+MAX_KNOWLEDGE_ITEMS = 3
 INSIGHTS_WINDOW_DAYS = 7
 
 
@@ -24,12 +26,11 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text) / CHARS_PER_TOKEN)
 
 
-def _render_context(
+def _render_background(
     daily_moods: List[Dict[str, Any]],
     memories: List[str],
     summaries: List[str],
-    turns: List[Dict[str, str]],
-    omitted_turns: int,
+    knowledge_snippets: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     sections: List[str] = []
 
@@ -44,9 +45,34 @@ def _render_context(
         mem_lines = [f"- {m}" for m in memories]
         sections.append("[Ghi nhớ của người dùng]\n" + "\n".join(mem_lines))
 
+    if knowledge_snippets:
+        kb_lines = [
+            f"- [{kb['title']}]: {kb['excerpt']}"
+            for kb in knowledge_snippets
+            if kb.get("title") and kb.get("excerpt")
+        ]
+        if kb_lines:
+            sections.append("[Kiến thức tham khảo đã kiểm duyệt]\n" + "\n".join(kb_lines))
+
     if summaries:
         sum_lines = [f"- {s}" for s in summaries]
         sections.append("[Tóm tắt các phiên gần đây]\n" + "\n".join(sum_lines))
+
+    return "\n\n".join(sections)
+
+
+def _render_context(
+    daily_moods: List[Dict[str, Any]],
+    memories: List[str],
+    summaries: List[str],
+    turns: List[Dict[str, str]],
+    omitted_turns: int,
+    knowledge_snippets: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    sections: List[str] = []
+    bg = _render_background(daily_moods, memories, summaries, knowledge_snippets)
+    if bg:
+        sections.append(bg)
 
     if turns or omitted_turns > 0:
         turn_lines: List[str] = []
@@ -65,13 +91,17 @@ def build_context(
     user_id: str,
     session_id: str,
     token_budget: Optional[int] = None,
+    query_text: Optional[str] = None,
+    max_knowledge_items: int = MAX_KNOWLEDGE_ITEMS,
 ) -> Dict[str, Any]:
-    """Xây dựng gói ngữ cảnh trong giới hạn token_budget chỉ từ dữ liệu của đúng user_id.
+    """Xây dựng gói ngữ cảnh trong giới hạn token_budget chỉ từ dữ liệu của đúng user_id
+    kèm đoạn trích kiến thức đã xuất bản (Knowledge Base RAG).
 
     Thứ tự cắt khi vượt ngân sách:
       1) Lượt thô cũ nhất của phiên hiện tại (luôn giữ tối thiểu 2 lượt cuối nếu có) -> thêm dòng 'đã lược bớt N lượt cũ'.
       2) Mục bộ nhớ cũ nhất (luôn giữ mục mới nhất memories[0]).
-      3) Tóm tắt phiên cũ nhất.
+      3) Đoạn kiến thức tham khảo ít liên quan nhất.
+      4) Tóm tắt phiên cũ nhất.
     Điểm cảm xúc (daily_moods) và mục bộ nhớ mới nhất LUÔN được giữ.
     """
     budget = token_budget if token_budget is not None else settings.CHAT_CONTEXT_TOKEN_BUDGET
@@ -135,34 +165,82 @@ def build_context(
             plain = decrypt_field(m.content) or ""
             turns.append({"sender_type": m.sender_type, "content": plain})
 
+    # (e) Truy xuất Kho Kiến thức đã xuất bản (RAG từ bảng knowledge_articles)
+    inferred_topics: List[str] = []
+    for m in daily_moods:
+        for tp in m.get("topics") or []:
+            if tp not in inferred_topics:
+                inferred_topics.append(tp)
+    for row in insight_rows[:3]:
+        for tp in (row.topics or []):
+            if tp not in inferred_topics:
+                inferred_topics.append(tp)
+
+    effective_query = (query_text or "").strip()
+    if not effective_query and turns:
+        last_user_turns = [t["content"] for t in turns if t["sender_type"] == "user" and t["content"]]
+        if last_user_turns:
+            effective_query = last_user_turns[-1]
+
+    knowledge_snippets: List[Dict[str, Any]] = retrieve_relevant_knowledge(
+        db,
+        query_text=effective_query or None,
+        topic_codes=inferred_topics,
+        limit=max_knowledge_items,
+    )
+
     omitted_turns = 0
     min_keep_turns = min(2, len(turns))
 
-    rendered = _render_context(daily_moods, memories, summaries, turns, omitted_turns)
+    rendered = _render_context(
+        daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+    )
 
     # Bước cắt 1: lược bỏ lượt cũ nhất của phiên hiện tại trước
     while estimate_tokens(rendered) > budget and len(turns) > min_keep_turns:
         turns.pop(0)
         omitted_turns += 1
-        rendered = _render_context(daily_moods, memories, summaries, turns, omitted_turns)
+        rendered = _render_context(
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+        )
 
     # Bước cắt 2: lược bỏ mục bộ nhớ cũ nhất (luôn giữ mục mới nhất memories[0])
     while estimate_tokens(rendered) > budget and len(memories) > 1:
         memories.pop()
-        rendered = _render_context(daily_moods, memories, summaries, turns, omitted_turns)
+        rendered = _render_context(
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+        )
 
-    # Bước cắt 3: lược bỏ tóm tắt cũ nhất
+    # Bước cắt 3: lược bỏ đoạn kiến thức ít liên quan nhất
+    while estimate_tokens(rendered) > budget and len(knowledge_snippets) > 0:
+        knowledge_snippets.pop()
+        rendered = _render_context(
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+        )
+
+    # Bước cắt 4: lược bỏ tóm tắt cũ nhất
     while estimate_tokens(rendered) > budget and len(summaries) > 0:
         summaries.pop()
-        rendered = _render_context(daily_moods, memories, summaries, turns, omitted_turns)
+        rendered = _render_context(
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+        )
+
+    background_text = _render_background(
+        daily_moods, memories, summaries, knowledge_snippets
+    )
+    if omitted_turns > 0:
+        note = f"(đã lược bớt {omitted_turns} lượt hội thoại cũ hơn trong phiên này)"
+        background_text = f"{background_text}\n\n{note}" if background_text else note
 
     return {
         "daily_moods": daily_moods,
         "memories": memories,
         "summaries": summaries,
+        "knowledge_snippets": knowledge_snippets,
         "turns": turns,
         "omitted_turns": omitted_turns,
         "estimated_tokens": estimate_tokens(rendered),
         "token_budget": budget,
+        "background_text": background_text,
         "text": rendered,
     }

@@ -17,6 +17,7 @@ COUNSEL_SYSTEM_PROMPT = (
     "Bạn là trợ lý AI tâm sự và lắng nghe thấu cảm bằng tiếng Việt. "
     "Nguyên tắc bắt buộc: không chẩn đoán, không gọi tên bệnh lý, không kê đơn hay tư vấn dùng thuốc. "
     "Chỉ lắng nghe, phản hồi nhẹ nhàng, và gợi ý hoạt động thư giãn nhẹ (như hít thở sâu, nghỉ ngơi, viết nhật ký). "
+    "Nếu có mục [Kiến thức tham khảo đã kiểm duyệt], hãy ưu tiên dựa trên thông tin đó để hướng dẫn tự chăm sóc chính xác, dễ hiểu mà không trích dẫn cứng nhắc. "
     "Khi người dùng có dấu hiệu nguy hiểm hoặc tự làm hại, hãy ưu tiên phản hồi an toàn và cung cấp đường dây hỗ trợ khẩn cấp."
 )
 
@@ -40,14 +41,28 @@ def _crisis_reply_text(user_message: str) -> str | None:
 
 class AIProvider(ABC):
     @abstractmethod
-    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
-        """Sinh phản hồi văn bản từ system_prompt, ngữ cảnh và tin nhắn người dùng."""
+    def generate(
+        self,
+        system_prompt: str,
+        context: str,
+        user_message: str,
+        *,
+        history: Optional[Sequence[Dict[str, str]]] = None,
+    ) -> str:
+        """Sinh phản hồi văn bản từ system_prompt, ngữ cảnh, lịch sử multi-turn (tùy chọn) và tin nhắn mới."""
 
 
 class MockProvider(AIProvider):
     """Provider mặc định deterministic, không gọi mạng."""
 
-    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+    def generate(
+        self,
+        system_prompt: str,
+        context: str,
+        user_message: str,
+        *,
+        history: Optional[Sequence[Dict[str, str]]] = None,
+    ) -> str:
         crisis_text = _crisis_reply_text(user_message)
         if crisis_text is not None:
             return crisis_text
@@ -124,6 +139,75 @@ def reset_shared_gemini_key_pools() -> None:
         _SHARED_KEY_POOLS.clear()
 
 
+def build_gemini_request_body(
+    *,
+    system_prompt: str,
+    context: str,
+    user_message: str,
+    history: Optional[Sequence[Dict[str, str]]] = None,
+    max_output_tokens: Optional[int] = None,
+) -> Dict[str, object]:
+    """Tạo payload JSON chuẩn Gemini REST (hỗ trợ cả multi-turn `contents` và legacy single-turn)."""
+    max_tokens = (
+        int(max_output_tokens)
+        if max_output_tokens is not None
+        else int(settings.GEMINI_MAX_OUTPUT_TOKENS)
+    )
+
+    if history is not None:
+        # Đưa ngữ cảnh nền (daily_mood, memories, RAG knowledge, summaries) vào systemInstruction
+        sys_parts: List[Dict[str, str]] = [{"text": system_prompt}]
+        if context and context.strip():
+            sys_parts.append(
+                {
+                    "text": (
+                        "[Ngữ cảnh cá nhân & Kiến thức tham khảo]\n"
+                        f"{context.strip()}"
+                    )
+                }
+            )
+
+        # Xây mảng contents luân phiên role user / model theo đúng đặc tả Gemini API
+        contents: List[Dict[str, object]] = []
+        for turn in history:
+            raw_role = (turn.get("role") or turn.get("sender_type") or "").strip().lower()
+            role = "user" if raw_role == "user" else "model"
+            text = str(turn.get("text") if "text" in turn else turn.get("content", "")).strip()
+            if not text:
+                continue
+            if not contents and role == "model":
+                # Gemini yêu cầu lượt đầu tiên trong contents phải có role="user"
+                continue
+            if contents and contents[-1]["role"] == role:
+                prev_parts = contents[-1]["parts"]
+                if isinstance(prev_parts, list) and prev_parts:
+                    prev_parts[0]["text"] = f"{prev_parts[0]['text']}\n{text}"
+            else:
+                contents.append({"role": role, "parts": [{"text": text}]})
+
+        new_msg = (user_message or "").strip()
+        if contents and contents[-1]["role"] == "user":
+            prev_parts = contents[-1]["parts"]
+            if isinstance(prev_parts, list) and prev_parts:
+                prev_parts[0]["text"] = f"{prev_parts[0]['text']}\n{new_msg}".strip()
+        else:
+            contents.append({"role": "user", "parts": [{"text": new_msg}]})
+
+        return {
+            "systemInstruction": {"parts": sys_parts},
+            "contents": contents,
+            "generationConfig": {"maxOutputTokens": max_tokens},
+        }
+
+    # Chế độ single-turn tương thích ngược cho các caller không truyền history
+    combined_user_text = f"{context}\n\n[Tin nhắn mới]\n{user_message}" if context else user_message
+    return {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": combined_user_text}]}],
+        "generationConfig": {"maxOutputTokens": max_tokens},
+    }
+
+
 class GeminiProvider(AIProvider):
     """Provider gọi Gemini REST qua httpx (timeout 20s, xoay vòng khóa khi gặp 429, không log key/nội dung)."""
 
@@ -148,7 +232,14 @@ class GeminiProvider(AIProvider):
         self._base_url = base_url.rstrip("/")
         self._read_timeout = read_timeout
 
-    def generate(self, system_prompt: str, context: str, user_message: str) -> str:
+    def generate(
+        self,
+        system_prompt: str,
+        context: str,
+        user_message: str,
+        *,
+        history: Optional[Sequence[Dict[str, str]]] = None,
+    ) -> str:
         crisis_text = _crisis_reply_text(user_message)
         if crisis_text is not None:
             return crisis_text
@@ -162,12 +253,13 @@ class GeminiProvider(AIProvider):
             return _SAFE_FALLBACK_REPLY
 
         url = f"{self._base_url}/models/{self._model}:generateContent"
-        combined_user_text = f"{context}\n\n[Tin nhắn mới]\n{user_message}" if context else user_message
-        body = {
-            "systemInstruction": {"parts": [{"text": system_prompt}]},
-            "contents": [{"role": "user", "parts": [{"text": combined_user_text}]}],
-            "generationConfig": {"maxOutputTokens": settings.GEMINI_MAX_OUTPUT_TOKENS},
-        }
+        body = build_gemini_request_body(
+            system_prompt=system_prompt,
+            context=context,
+            user_message=user_message,
+            history=history,
+            max_output_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
+        )
         timeout = httpx.Timeout(
             connect=settings.GEMINI_CONNECT_TIMEOUT,
             read=self._read_timeout,
