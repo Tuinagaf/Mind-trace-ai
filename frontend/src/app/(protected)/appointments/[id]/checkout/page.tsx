@@ -9,8 +9,10 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  MapPin,
   QrCode,
   ShieldCheck,
+  Video,
   Wallet,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -23,12 +25,13 @@ import {
   checkInAppointment,
   formatMoneyVnd,
   getAppointmentEscrow,
+  getFormatMetaVi,
   getMyBillingStatus,
+  getSessionTypeLabelVi,
   openAppointmentDispute,
   PAYMENT_STATUS_LABELS_VI,
   payAppointmentEscrow,
   payOvertimeInvoice,
-  SESSION_TYPE_LABELS_VI,
   type AppointmentEscrowDetail,
   type UserBillingStatus,
 } from "@/lib/billingApi";
@@ -240,15 +243,33 @@ export default function AppointmentCheckoutEscrowPage() {
       )}
 
       {/* Specific Appointment Checkout & Escrow Card */}
-      {detail && (
+      {detail && (() => {
+        const fmtMeta = getFormatMetaVi(detail.format);
+        return (
         <>
           <Card className="p-6 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {SESSION_TYPE_LABELS_VI[detail.session_type] || detail.session_type}
-                </span>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border ${
+                      fmtMeta.isOffline
+                        ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                        : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                    }`}
+                  >
+                    {fmtMeta.isOffline ? (
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <Video className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{fmtMeta.fullLabel}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {getSessionTypeLabelVi(detail.session_type, detail.format)}
+                  </span>
+                </div>
                 <h2 className="text-lg font-bold text-ink">{detail.professional_title}</h2>
                 <p className="text-sm text-ink-muted flex items-center gap-1.5">
                   <Clock className="w-4 h-4" />
@@ -265,6 +286,47 @@ export default function AppointmentCheckoutEscrowPage() {
                 <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-surface-muted border border-border text-ink">
                   {PAYMENT_STATUS_LABELS_VI[detail.payment_status] || detail.payment_status}
                 </span>
+              </div>
+            </div>
+
+            {/* Prominent Online vs Offline Format Notice Banner */}
+            <div
+              className={`rounded-2xl border p-4 flex items-start gap-3 ${
+                fmtMeta.isOffline
+                  ? "border-amber-500/35 bg-amber-500/10"
+                  : "border-sky-500/35 bg-sky-500/10"
+              }`}
+            >
+              <div
+                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                  fmtMeta.isOffline
+                    ? "bg-amber-500/20 text-amber-800 dark:text-amber-300"
+                    : "bg-sky-500/20 text-sky-800 dark:text-sky-300"
+                }`}
+              >
+                {fmtMeta.isOffline ? (
+                  <MapPin className="w-4 h-4" />
+                ) : (
+                  <Video className="w-4 h-4" />
+                )}
+              </div>
+              <div className="space-y-1 min-w-0">
+                <p
+                  className={`text-sm font-extrabold ${
+                    fmtMeta.isOffline
+                      ? "text-amber-900 dark:text-amber-200"
+                      : "text-sky-900 dark:text-sky-200"
+                  }`}
+                >
+                  Hình thức: {fmtMeta.fullLabel}
+                </p>
+                <p className="text-xs text-ink/85 leading-relaxed">{fmtMeta.hint}</p>
+                {detail.location_text && (
+                  <p className="text-xs font-semibold text-ink pt-0.5 break-words">
+                    {fmtMeta.isOffline ? "Địa điểm gặp mặt: " : "Phòng / Liên kết trực tuyến: "}
+                    <span>{detail.location_text}</span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -478,7 +540,8 @@ export default function AppointmentCheckoutEscrowPage() {
             </div>
           </Card>
         </>
-      )}
+        );
+      })()}
     </div>
   );
 }

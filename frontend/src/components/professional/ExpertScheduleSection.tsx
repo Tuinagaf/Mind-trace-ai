@@ -2,11 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileText, MessageSquare } from "lucide-react";
+import { CheckCircle2, FileText, MapPin, MessageSquare, Video } from "lucide-react";
 import {
   checkInAppointment,
+  getSessionTypeLabelVi,
   PAYMENT_STATUS_LABELS_VI,
-  SESSION_TYPE_LABELS_VI,
 } from "@/lib/billingApi";
 import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { Alert } from "@/components/ui/Alert";
@@ -317,6 +317,24 @@ export function ExpertScheduleSection({
 
                   <div className="flex flex-wrap items-center gap-2">
                     <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold ${
+                        apt.format === "offline"
+                          ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                          : "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-300"
+                      }`}
+                    >
+                      {apt.format === "offline" ? (
+                        <MapPin className="h-3 w-3 shrink-0" />
+                      ) : (
+                        <Video className="h-3 w-3 shrink-0" />
+                      )}
+                      <span>
+                        {apt.format === "offline"
+                          ? COPY_VI.appointmentsFlow.formatBadgeOffline
+                          : COPY_VI.appointmentsFlow.formatBadgeOnline}
+                      </span>
+                    </span>
+                    <span
                       className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
                         isFreeChat
                           ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
@@ -325,10 +343,7 @@ export function ExpertScheduleSection({
                     >
                       {isFreeChat
                         ? COPY_VI.appointmentsFlow.sessionTypeFreePill
-                        : `${COPY_VI.appointmentsFlow.slotBadgePaid} • ${
-                            (apt.session_type && SESSION_TYPE_LABELS_VI[apt.session_type]) ||
-                            COPY_VI.appointmentsFlow.sessionTypePaidPill
-                          }`}
+                        : getSessionTypeLabelVi(apt.session_type, apt.format)}
                     </span>
                     {apt.payment_status && (
                       <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">

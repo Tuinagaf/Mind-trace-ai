@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   Clock,
   GraduationCap,
+  MapPin,
   Share2,
   ShieldCheck,
   Sparkles,
@@ -143,6 +144,10 @@ export default function ExpertDetailPage() {
           return;
         }
       }
+    }
+    const targetSlot = expert?.open_slots.find((s) => s.id === slotId);
+    if (targetSlot?.session_type === "CHAT_FREE" && bookingFormat === "offline") {
+      setBookingFormat("online");
     }
     setSelectedSlotIds((prev) => [...prev, slotId]);
   };
@@ -791,23 +796,38 @@ export default function ExpertDetailPage() {
                       <div className="grid grid-cols-2 gap-2">
                         {(["online", "offline"] as const).map((fmt) => {
                           const active = bookingFormat === fmt;
+                          const isOffline = fmt === "offline";
                           return (
                             <button
                               key={fmt}
                               type="button"
                               onClick={() => setBookingFormat(fmt)}
                               className={cn(
-                                "rounded-xl border px-3 py-2 text-xs font-semibold transition-colors",
+                                "flex flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors",
                                 active
-                                  ? "border-primary bg-[var(--sage-soft)] text-primary"
+                                  ? isOffline
+                                    ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                                    : "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200"
                                   : "border-border bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
                               )}
                             >
-                              {fmt === "online" ? "Trực tuyến" : "Trực tiếp"}
+                              <span className="inline-flex items-center gap-1.5">
+                                {isOffline ? (
+                                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <Video className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span>{isOffline ? "Trực tiếp (Offline)" : "Trực tuyến (Online)"}</span>
+                              </span>
                             </button>
                           );
                         })}
                       </div>
+                      <p className="text-[11px] text-ink-muted leading-relaxed">
+                        {bookingFormat === "offline"
+                          ? COPY_VI.appointmentsFlow.formatBannerOfflineHint
+                          : COPY_VI.appointmentsFlow.formatBannerOnlineHint}
+                      </p>
                     </div>
 
                     {/* Notice box explaining Free vs Paid slots */}
@@ -936,6 +956,28 @@ export default function ExpertDetailPage() {
                           {bookingSummary.isFreeChat
                             ? COPY_VI.appointmentsFlow.selectedFreeNotice
                             : COPY_VI.appointmentsFlow.selectedPaidNotice}
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <span className="text-ink-muted">{COPY_VI.appointmentsFlow.bookingFormatSummaryLabel} </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold",
+                              bookingFormat === "offline"
+                                ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                                : "bg-sky-500/15 text-sky-800 dark:text-sky-300"
+                            )}
+                          >
+                            {bookingFormat === "offline" ? (
+                              <MapPin className="w-3 h-3 shrink-0" />
+                            ) : (
+                              <Video className="w-3 h-3 shrink-0" />
+                            )}
+                            <span>
+                              {bookingFormat === "offline"
+                                ? COPY_VI.appointmentsFlow.formatOffline
+                                : COPY_VI.appointmentsFlow.formatOnline}
+                            </span>
+                          </span>
                         </p>
                         <p>
                           <span className="text-ink-muted">Bắt đầu: </span>

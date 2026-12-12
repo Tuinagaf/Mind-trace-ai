@@ -15,10 +15,12 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  MapPin,
   MessageSquare,
   Search,
   ShieldCheck,
   Star,
+  Video,
 } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
@@ -424,13 +426,78 @@ export default function ExpertsAndAppointmentsScreen() {
                     </View>
                   </View>
 
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 4,
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor:
+                          apt.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                      }}
+                    >
+                      {apt.format === "offline" ? (
+                        <MapPin size={12} color={colors.warm} />
+                      ) : (
+                        <Video size={12} color={colors.cool} />
+                      )}
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "900",
+                          color: apt.format === "offline" ? colors.warm : colors.cool,
+                        }}
+                      >
+                        {apt.format === "offline" ? "Offline • Trực tiếp" : "Online • Trực tuyến"}
+                      </Text>
+                    </View>
+                    <View
+                      style={{
+                        paddingHorizontal: 9,
+                        paddingVertical: 4,
+                        borderRadius: 999,
+                        backgroundColor:
+                          apt.session_type === "CHAT_FREE"
+                            ? colors.primarySoft
+                            : colors.surfaceAlt,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: "800",
+                          color:
+                            apt.session_type === "CHAT_FREE" ? colors.primary : colors.inkMuted,
+                        }}
+                      >
+                        {apt.session_type === "CHAT_FREE" ? "Miễn phí 0đ" : "Có phí"}
+                      </Text>
+                    </View>
+                  </View>
+
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <Clock size={14} color={colors.primary} />
-                    <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
-                      {new Date(apt.scheduled_at || apt.scheduled_time).toLocaleString("vi-VN")} •{" "}
-                      {apt.format === "offline" ? "Trực tiếp" : "Trực tuyến"}
+                    <Text style={{ fontSize: 12.5, color: colors.inkMuted, flex: 1 }}>
+                      {new Date(apt.scheduled_at || apt.scheduled_time).toLocaleString("vi-VN")}
                     </Text>
                   </View>
+
+                  {apt.location_text ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      {apt.format === "offline" ? (
+                        <MapPin size={13.5} color={colors.warm} />
+                      ) : (
+                        <Video size={13.5} color={colors.cool} />
+                      )}
+                      <Text style={{ fontSize: 12, color: colors.ink, flex: 1 }} numberOfLines={2}>
+                        {apt.format === "offline" ? "Địa điểm: " : "Phòng / Link: "}
+                        {apt.location_text}
+                      </Text>
+                    </View>
+                  ) : null}
 
                   {canShare && (
                     <View style={[styles.shareBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>

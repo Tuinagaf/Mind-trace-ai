@@ -12,6 +12,7 @@ import {
   MessageSquare,
   ShieldCheck,
   Star,
+  Video,
 } from "lucide-react";
 import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { UpcomingReminderBanner } from "@/components/appointments/UpcomingReminderBanner";
@@ -315,18 +316,46 @@ export default function AppointmentsPage() {
             return (
               <Card key={apt.id} className="space-y-4 p-5 sm:p-6">
                 <div className="flex flex-col justify-between gap-2 border-b border-border pb-3 sm:flex-row sm:items-center">
-                  <div className="min-w-0">
+                  <div className="min-w-0 space-y-1.5">
                     <Link
                       href={`/experts/${apt.professional_id}`}
                       className="text-sm font-bold text-ink hover:text-primary transition-colors break-words"
                     >
                       {apt.professional_title}
                     </Link>
-                    <p className="text-xs text-ink-muted">
-                      {apt.format === "offline"
-                        ? COPY_VI.appointmentsFlow.formatOffline
-                        : COPY_VI.appointmentsFlow.formatOnline}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
+                          apt.format === "offline"
+                            ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-300"
+                        )}
+                      >
+                        {apt.format === "offline" ? (
+                          <MapPin className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <Video className="h-3 w-3 shrink-0" />
+                        )}
+                        <span>
+                          {apt.format === "offline"
+                            ? COPY_VI.appointmentsFlow.formatOffline
+                            : COPY_VI.appointmentsFlow.formatOnline}
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
+                          apt.session_type === "CHAT_FREE"
+                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            : "border-border bg-surface-muted text-ink-muted"
+                        )}
+                      >
+                        {apt.session_type === "CHAT_FREE"
+                          ? COPY_VI.appointmentsFlow.slotBadgeFree
+                          : COPY_VI.appointmentsFlow.slotBadgePaid}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">

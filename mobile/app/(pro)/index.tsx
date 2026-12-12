@@ -388,17 +388,44 @@ export default function ProAgendaScreen() {
                               : a.scheduled_time || "—"}
                           </Text>
                         </View>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <View
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 4,
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                            backgroundColor:
+                              a.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                          }}
+                        >
                           {a.format === "offline" ? (
-                            <MapPin size={12.5} color={colors.warm} />
+                            <MapPin size={11.5} color={colors.warm} />
                           ) : (
-                            <Video size={12.5} color={colors.primary} />
+                            <Video size={11.5} color={colors.cool} />
                           )}
-                          <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
-                            {a.format === "offline" ? "Trực tiếp" : "Trực tuyến"}
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: "900",
+                              color: a.format === "offline" ? colors.warm : colors.cool,
+                            }}
+                          >
+                            {a.format === "offline" ? "Offline • Trực tiếp" : "Online • Trực tuyến"}
                           </Text>
                         </View>
                       </View>
+
+                      {a.location_text ? (
+                        <Text
+                          style={{ fontSize: 11.5, color: colors.inkMuted, marginTop: 2 }}
+                          numberOfLines={2}
+                        >
+                          {a.format === "offline" ? "Địa điểm: " : "Phòng / Link: "}
+                          {a.location_text}
+                        </Text>
+                      ) : null}
 
                       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
                         <View
