@@ -472,6 +472,39 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("PUT", "/api/v1/professionals/me/profile"): (True, {"title": "ThS Tâm lý"}),
         ("GET", "/api/v1/professionals/me/days-off"): (True, None),
         ("PUT", "/api/v1/professionals/me/days-off"): (True, {"days_off": ["2099-01-02"]}),
+        ("GET", "/api/v1/professionals/me/wallet"): (True, None),
+        ("GET", "/api/v1/appointments/billing/status"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/pay"): (True, {"payment_method": "DEMO_WALLET"}),
+        ("GET", "/api/v1/appointments/{appointment_id}/escrow"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/check-in"): (True, {}),
+        ("POST", "/api/v1/appointments/{appointment_id}/disputes"): (
+            True,
+            {"dispute_type": "CHECKIN_NO_SHOW", "reason": "Kiểm thử mở khiếu nại tranh chấp"},
+        ),
+        ("POST", "/api/v1/appointments/overtime/{invoice_id}/pay"): (True, {"payment_method": "DEMO_WALLET"}),
+        ("GET", "/api/v1/admin/billing/overview"): (True, None),
+        ("GET", "/api/v1/admin/billing/transactions"): (True, None),
+        ("GET", "/api/v1/admin/billing/wallets"): (True, None),
+        ("POST", "/api/v1/admin/billing/wallets/{professional_id}/payout"): (
+            True,
+            {"amount_vnd": 100000, "reason": "Chi trả kiểm thử envelope coverage"},
+        ),
+        ("GET", "/api/v1/admin/disputes"): (True, None),
+        ("POST", "/api/v1/admin/disputes/{dispute_id}/resolve"): (
+            True,
+            {"resolution_action": "REJECT_DISPUTE", "reason": "Kiểm thử phán quyết tranh chấp"},
+        ),
+        ("GET", "/api/v1/admin/overtime-invoices"): (True, None),
+        ("POST", "/api/v1/admin/overtime-invoices/{invoice_id}/override"): (
+            True,
+            {"action": "WAIVE", "reason": "Kiểm thử miễn công nợ quá giờ"},
+        ),
+        ("GET", "/api/v1/admin/billing/policies"): (True, None),
+        ("PUT", "/api/v1/admin/billing/policies"): (
+            True,
+            {"free_cancel_hours_before": 4, "reason": "Kiểm thử cập nhật chính sách động"},
+        ),
+        ("POST", "/api/v1/admin/billing/settle-due"): (True, {}),
         ("GET", "/api/v1/professionals/me/clients/{user_id}/notes"): (True, None),
         ("POST", "/api/v1/professionals/me/clients/{user_id}/notes"): (True, {"content": "Ghi chú mẫu"}),
         ("DELETE", "/api/v1/professionals/me/clients/notes/{note_id}"): (True, None),
@@ -756,6 +789,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{message_id}", "msg-test-id")
             .replace("{target_user_id}", user.id)
             .replace("{exercise_id}", "breath_446")
+            .replace("{invoice_id}", "inv-test-id")
+            .replace("{dispute_id}", "disp-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -821,6 +856,17 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/professionals/me/stats",
             "/api/v1/professionals/me/profile",
             "/api/v1/professionals/me/days-off",
+            "/api/v1/professionals/me/wallet",
+            "/api/v1/admin/billing/overview",
+            "/api/v1/admin/billing/transactions",
+            "/api/v1/admin/billing/wallets",
+            "/api/v1/admin/billing/wallets/{professional_id}/payout",
+            "/api/v1/admin/disputes",
+            "/api/v1/admin/disputes/{dispute_id}/resolve",
+            "/api/v1/admin/overtime-invoices",
+            "/api/v1/admin/overtime-invoices/{invoice_id}/override",
+            "/api/v1/admin/billing/policies",
+            "/api/v1/admin/billing/settle-due",
             "/api/v1/professionals/me/clients/{user_id}/notes",
             "/api/v1/professionals/me/clients/notes/{note_id}",
             "/api/v1/professionals/me/appointments",
@@ -906,6 +952,11 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/messages/media",
             "/api/v1/appointments/{appointment_id}/messages/{message_id}/media",
             "/api/v1/appointments/{appointment_id}/summary",
+            "/api/v1/appointments/{appointment_id}/pay",
+            "/api/v1/appointments/{appointment_id}/escrow",
+            "/api/v1/appointments/{appointment_id}/check-in",
+            "/api/v1/appointments/{appointment_id}/disputes",
+            "/api/v1/appointments/overtime/{invoice_id}/pay",
             "/api/v1/consultation-chat/rooms/{room_id}/messages",
             "/api/v1/consultation-chat/rooms/{room_id}/messages/media",
             "/api/v1/social/messages/media/{message_id}",
