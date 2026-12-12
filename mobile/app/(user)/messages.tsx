@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -35,15 +34,17 @@ import {
   Shield,
   Sparkles,
   User as UserIcon,
+  UserCheck,
   UserPlus,
   Users,
   X,
 } from "lucide-react-native";
-import { api, resolveMediaUrl } from "@/api/client";
+import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { useToast } from "@/components/ToastContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
+import { AuthImage } from "@/components/AuthImage";
 
 export default function MessagesHubScreen() {
   const { colors } = useTheme();
@@ -52,7 +53,6 @@ export default function MessagesHubScreen() {
   const qc = useQueryClient();
   const { showToast } = useToast();
 
-  // Top mode: Friends (default) vs Expert 1-1 Consultation Chats
   const [channelMode, setChannelMode] = useState<"friends" | "experts">("friends");
   const [friendTab, setFriendTab] = useState<"chats" | "discover" | "requests">("chats");
   const [activeFriend, setActiveFriend] = useState<any>(null);
@@ -60,8 +60,9 @@ export default function MessagesHubScreen() {
   const [msgText, setMsgText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  // Pro Messenger modals inside active friend thread
+  // Share modal with dedicated Posts vs Exercises tabs
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareTab, setShareTab] = useState<"posts" | "exercises">("posts");
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [allowAdminRead, setAllowAdminRead] = useState(true);
@@ -151,6 +152,7 @@ export default function MessagesHubScreen() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["social-requests"] });
       qc.invalidateQueries({ queryKey: ["social-friends"] });
+      qc.invalidateQueries({ queryKey: ["social-suggestions"] });
       showToast({
         title: vars.action === "accept" ? "Đã kết bạn!" : "Đã từ chối lời mời",
         variant: "success",
@@ -169,6 +171,7 @@ export default function MessagesHubScreen() {
       setMsgText("");
       setShareOpen(false);
       qc.invalidateQueries({ queryKey: ["social-thread", activeFriendId] });
+      qc.invalidateQueries({ queryKey: ["social-friends"] });
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     },
   });
@@ -188,7 +191,7 @@ export default function MessagesHubScreen() {
     onSuccess: () => {
       setMsgText("");
       qc.invalidateQueries({ queryKey: ["social-thread", activeFriendId] });
-      showToast({ title: "Đã gửi tệp đính kèm", variant: "success" });
+      showToast({ title: "Đã gửi hình ảnh / video!", variant: "success" });
     },
     onError: (e: any) => Alert.alert("Lỗi gửi ảnh/video", e?.message || "Thử lại sau."),
   });
@@ -221,10 +224,11 @@ export default function MessagesHubScreen() {
     }
   };
 
-  // ACTIVE 1-1 FRIEND THREAD (Pro Messenger View)
+  // ACTIVE 1-1 FRIEND THREAD
   if (activeFriend) {
     const friendName = activeFriend.display_name || activeFriend.full_name || "Bạn bè";
-    const friendAvatar = resolveMediaUrl(activeFriend.avatar_url);
+    const sharePosts: any[] = shareableQ.data?.posts || [];
+    const shareExercises: any[] = shareableQ.data?.exercises || [];
 
     return (
       <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
@@ -240,8 +244,8 @@ export default function MessagesHubScreen() {
             onPress={() => router.push(`/features/user-profile?userId=${activeFriendId}` as any)}
             style={styles.chatHeaderUser}
           >
-            {friendAvatar ? (
-              <Image source={{ uri: friendAvatar }} style={styles.chatHeaderAvatar} />
+            {activeFriend.avatar_url ? (
+              <AuthImage uri={activeFriend.avatar_url} style={styles.chatHeaderAvatar} />
             ) : (
               <View style={[styles.chatHeaderAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
                 <Text style={{ fontWeight: "900", color: colors.primary }}>
@@ -254,7 +258,7 @@ export default function MessagesHubScreen() {
                 {friendName}
               </Text>
               <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
-                Chạm xem trang cá nhân • Trực tuyến
+                Chạm xem trang cá nhân
               </Text>
             </View>
           </Pressable>
@@ -274,7 +278,7 @@ export default function MessagesHubScreen() {
           <FlatList
             ref={listRef}
             data={threadQ.data || []}
-            keyExtractor={(m: any) => m.id}
+            keyExtractor={(m: any, idx: number) => m.id || `dm-${idx}`}
             keyboardDismissMode="interactive"
             contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 16 }}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
@@ -282,33 +286,46 @@ export default function MessagesHubScreen() {
               <View style={styles.emptyWrap}>
                 <MessageCircle size={28} color={colors.inkMuted} />
                 <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center" }}>
-                  Hãy gửi lời chào hoặc chia sẻ bài tập thư giãn cùng {friendName}!
+                  Hãy gửi lời chào hoặc chia sẻ bài viết, bài tập thư giãn cùng {friendName}!
                 </Text>
               </View>
             }
             renderItem={({ item }: any) => {
-              const mine = item.sender_id === user?.id || item.sender_user_id === user?.id;
-              const imgUri = item.media_url ? resolveMediaUrl(item.media_url) : null;
-              const isShare = item.message_type === "share_post" || item.message_type === "share_exercise";
+              const mine =
+                typeof item.is_mine === "boolean"
+                  ? item.is_mine
+                  : item.sender_id === user?.id || item.sender_user_id === user?.id;
+              const isShare =
+                item.message_type === "share_post" || item.message_type === "share_exercise";
 
               return (
                 <View style={{ flexDirection: "row", justifyContent: mine ? "flex-end" : "flex-start" }}>
                   <View
                     style={[
                       styles.bubble,
-                      {
-                        backgroundColor: mine ? colors.primary : colors.card,
-                        borderColor: mine ? colors.primary : colors.border,
-                      },
+                      mine
+                        ? {
+                            backgroundColor: colors.primary,
+                            borderColor: colors.primary,
+                            borderBottomRightRadius: 6,
+                          }
+                        : {
+                            backgroundColor: colors.card,
+                            borderColor: colors.border,
+                            borderBottomLeftRadius: 6,
+                          },
                     ]}
                   >
-                    {imgUri ? <Image source={{ uri: imgUri }} style={styles.msgImg} /> : null}
+                    {item.media_url ? (
+                      <AuthImage uri={item.media_url} style={styles.msgImg} />
+                    ) : null}
 
                     {isShare && item.attachment ? (
                       <Pressable
                         onPress={() => {
-                          if (item.message_type === "share_post" && item.attachment?.id) {
-                            router.push(`/features/community-post?id=${item.attachment.id}` as any);
+                          const targetPostId = item.attachment?.post_id || item.attachment?.id;
+                          if (item.message_type === "share_post" && targetPostId) {
+                            router.push(`/features/community-post?id=${targetPostId}` as any);
                           } else {
                             router.push("/(user)/explore?segment=wellness" as any);
                           }
@@ -316,7 +333,7 @@ export default function MessagesHubScreen() {
                         style={[
                           styles.shareCard,
                           {
-                            backgroundColor: mine ? "rgba(255,255,255,0.16)" : colors.primarySoft,
+                            backgroundColor: mine ? "rgba(255,255,255,0.18)" : colors.primarySoft,
                           },
                         ]}
                       >
@@ -324,10 +341,12 @@ export default function MessagesHubScreen() {
                           style={{
                             fontSize: 10.5,
                             fontWeight: "800",
-                            color: mine ? "rgba(255,255,255,0.85)" : colors.primary,
+                            color: mine ? "rgba(255,255,255,0.88)" : colors.primary,
                           }}
                         >
-                          {item.message_type === "share_post" ? "BÀI VIẾT CHIA SẺ" : "BÀI TẬP WELLNESS"}
+                          {item.message_type === "share_post"
+                            ? "BÀI VIẾT CỘNG ĐỒNG"
+                            : "BÀI TẬP WELLNESS"}
                         </Text>
                         <Text
                           style={{
@@ -338,7 +357,7 @@ export default function MessagesHubScreen() {
                           }}
                           numberOfLines={2}
                         >
-                          {item.attachment.title || "Nội dung trên Mind Trace"}
+                          {item.attachment.title || "Xem nội dung được chia sẻ →"}
                         </Text>
                       </Pressable>
                     ) : null}
@@ -424,65 +443,119 @@ export default function MessagesHubScreen() {
           </View>
         </KeyboardAvoidingView>
 
-        {/* Share Post / Exercise Modal */}
+        {/* Share Post / Exercise Modal with 2 Clear Tabs */}
         <Modal visible={shareOpen} transparent animationType="slide" onRequestClose={() => setShareOpen(false)}>
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
               <View style={styles.rowBetween}>
-                <Text style={[styles.modalTitle, { color: colors.ink }]}>
-                  Chia sẻ Bài tập / Bài viết
-                </Text>
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Chia sẻ vào đoạn chat</Text>
                 <Pressable onPress={() => setShareOpen(false)}>
                   <X size={21} color={colors.inkMuted} />
                 </Pressable>
               </View>
+
+              <View style={[styles.channelSwitch, { marginHorizontal: 0, backgroundColor: colors.surfaceAlt }]}>
+                <BouncyPressable
+                  onPress={() => setShareTab("posts")}
+                  style={[styles.channelBtn, shareTab === "posts" && { backgroundColor: colors.card }]}
+                >
+                  <Text
+                    style={{
+                      fontWeight: "800",
+                      fontSize: 12.5,
+                      color: shareTab === "posts" ? colors.primary : colors.inkMuted,
+                    }}
+                  >
+                    Bài viết ({sharePosts.length})
+                  </Text>
+                </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => setShareTab("exercises")}
+                  style={[styles.channelBtn, shareTab === "exercises" && { backgroundColor: colors.card }]}
+                >
+                  <Text
+                    style={{
+                      fontWeight: "800",
+                      fontSize: 12.5,
+                      color: shareTab === "exercises" ? colors.primary : colors.inkMuted,
+                    }}
+                  >
+                    Bài tập ({shareExercises.length})
+                  </Text>
+                </BouncyPressable>
+              </View>
+
               {shareableQ.isLoading ? (
                 <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
               ) : (
                 <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
-                  {(shareableQ.data?.exercises || []).slice(0, 6).map((ex: any) => (
-                    <BouncyPressable
-                      key={`ex-${ex.id}`}
-                      onPress={() =>
-                        sendMut.mutate({
-                          content: `Mình chia sẻ bài tập: ${ex.title}`,
-                          message_type: "share_exercise",
-                          attachment: { id: ex.id, title: ex.title },
-                        })
-                      }
-                      style={[styles.shareRow, { backgroundColor: colors.primarySoft }]}
-                    >
-                      <Sparkles size={16} color={colors.primary} />
-                      <Text style={{ flex: 1, fontWeight: "700", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
-                        {ex.title}
+                  {shareTab === "posts" ? (
+                    sharePosts.length === 0 ? (
+                      <Text style={{ color: colors.inkMuted, textAlign: "center", paddingVertical: 20 }}>
+                        Chưa có bài viết cộng đồng nào để chia sẻ.
                       </Text>
-                    </BouncyPressable>
-                  ))}
-                  {(shareableQ.data?.posts || []).slice(0, 6).map((p: any) => (
-                    <BouncyPressable
-                      key={`p-${p.id}`}
-                      onPress={() =>
-                        sendMut.mutate({
-                          content: `Xem bài chia sẻ này nhé: ${p.title || "Bài viết cộng đồng"}`,
-                          message_type: "share_post",
-                          attachment: { id: p.id, title: p.title || p.content?.slice(0, 50) },
-                        })
-                      }
-                      style={[styles.shareRow, { backgroundColor: colors.surfaceAlt }]}
-                    >
-                      <Users size={16} color={colors.warm} />
-                      <Text style={{ flex: 1, fontWeight: "700", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
-                        {p.title || p.content?.slice(0, 50)}
-                      </Text>
-                    </BouncyPressable>
-                  ))}
+                    ) : (
+                      sharePosts.map((p: any, idx: number) => {
+                        const pid = p.post_id || p.id;
+                        return (
+                          <BouncyPressable
+                            key={`sp-${pid || idx}`}
+                            onPress={() =>
+                              sendMut.mutate({
+                                content: `Mình chia sẻ bài viết này với bạn: ${p.title}`,
+                                message_type: "share_post",
+                                attachment: {
+                                  post_id: pid,
+                                  title: p.title,
+                                  topic_code: p.topic_code,
+                                  url: p.url,
+                                },
+                              })
+                            }
+                            style={[styles.shareRow, { backgroundColor: colors.surfaceAlt }]}
+                          >
+                            <Users size={16} color={colors.warm} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
+                                {p.title}
+                              </Text>
+                              {p.excerpt ? (
+                                <Text style={{ fontSize: 11.5, color: colors.inkMuted }} numberOfLines={1}>
+                                  {p.excerpt}
+                                </Text>
+                              ) : null}
+                            </View>
+                          </BouncyPressable>
+                        );
+                      })
+                    )
+                  ) : (
+                    shareExercises.map((ex: any, idx: number) => (
+                      <BouncyPressable
+                        key={`sex-${ex.id || idx}`}
+                        onPress={() =>
+                          sendMut.mutate({
+                            content: `Thử bài tập thư giãn này cùng mình nhé: ${ex.title}`,
+                            message_type: "share_exercise",
+                            attachment: { id: ex.id, title: ex.title, category: ex.category },
+                          })
+                        }
+                        style={[styles.shareRow, { backgroundColor: colors.primarySoft }]}
+                      >
+                        <Sparkles size={16} color={colors.primary} />
+                        <Text style={{ flex: 1, fontWeight: "800", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
+                          {ex.title}
+                        </Text>
+                      </BouncyPressable>
+                    ))
+                  )}
                 </ScrollView>
               )}
             </View>
           </View>
         </Modal>
 
-        {/* Report Friend Modal (Messenger-style) */}
+        {/* Report Friend Modal */}
         <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
           <View style={styles.modalBackdrop}>
             <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
@@ -538,7 +611,6 @@ export default function MessagesHubScreen() {
         </Text>
       </View>
 
-      {/* Primary Switcher: Friends (default) vs Expert Consultation 1-1 */}
       <View style={[styles.channelSwitch, { backgroundColor: colors.surfaceAlt }]}>
         <BouncyPressable
           onPress={() => setChannelMode("friends")}
@@ -547,10 +619,7 @@ export default function MessagesHubScreen() {
             channelMode === "friends" && { backgroundColor: colors.card },
           ]}
         >
-          <Users
-            size={15}
-            color={channelMode === "friends" ? colors.primary : colors.inkMuted}
-          />
+          <Users size={15} color={channelMode === "friends" ? colors.primary : colors.inkMuted} />
           <Text
             style={{
               fontWeight: "800",
@@ -587,7 +656,6 @@ export default function MessagesHubScreen() {
 
       {channelMode === "friends" ? (
         <>
-          {/* Friends Sub-tabs */}
           <View style={styles.subTabsRow}>
             {(
               [
@@ -639,7 +707,6 @@ export default function MessagesHubScreen() {
           >
             {friendTab === "chats" ? (
               <>
-                {/* Messenger-style Horizontal Active Friends Bar */}
                 {friends.length > 0 && (
                   <ScrollView
                     horizontal
@@ -648,16 +715,16 @@ export default function MessagesHubScreen() {
                   >
                     {friends.map((f: any) => {
                       const fname = f.display_name || f.full_name || "Bạn";
-                      const av = resolveMediaUrl(f.avatar_url);
+                      const fuid = f.user_id || f.friend_id || f.id;
                       return (
                         <Pressable
-                          key={`story-${f.user_id || f.id}`}
+                          key={`story-${fuid}`}
                           onPress={() => setActiveFriend(f)}
                           style={{ alignItems: "center", width: 64, gap: 5 }}
                         >
-                          <View style={[styles.storyRing, { borderColor: colors.primary }]}>
-                            {av ? (
-                              <Image source={{ uri: av }} style={styles.storyImg} />
+                          <View style={[styles.storyRing, { borderColor: colors.primarySoft }]}>
+                            {f.avatar_url ? (
+                              <AuthImage uri={f.avatar_url} style={styles.storyImg} />
                             ) : (
                               <View style={[styles.storyImg, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
                                 <Text style={{ fontWeight: "900", fontSize: 18, color: colors.primary }}>
@@ -665,7 +732,10 @@ export default function MessagesHubScreen() {
                                 </Text>
                               </View>
                             )}
-                            <View style={[styles.onlineDot, { borderColor: colors.canvas }]} />
+                            {/* Only render active dot if backend explicitly reports is_online === true */}
+                            {f.is_online === true && (
+                              <View style={[styles.onlineDot, { borderColor: colors.canvas }]} />
+                            )}
                           </View>
                           <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
                             {fname.split(" ").pop()}
@@ -686,22 +756,16 @@ export default function MessagesHubScreen() {
                 ) : (
                   friends.map((f: any, idx: number) => {
                     const fname = f.display_name || f.full_name || "Bạn";
-                    const av = resolveMediaUrl(f.avatar_url);
                     const fuid = f.user_id || f.friend_id || f.id;
                     return (
                       <FadeSlideView key={fuid} delay={Math.min(idx * 35, 160)}>
-                        <View
-                          style={[
-                            styles.threadCard,
-                            { backgroundColor: colors.card, borderColor: colors.border },
-                          ]}
-                        >
+                        <View style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                           <Pressable
                             onPress={() => setActiveFriend(f)}
                             style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
                           >
-                            {av ? (
-                              <Image source={{ uri: av }} style={styles.threadAvatar} />
+                            {f.avatar_url ? (
+                              <AuthImage uri={f.avatar_url} style={styles.threadAvatar} />
                             ) : (
                               <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
                                 <Text style={{ fontWeight: "900", fontSize: 17, color: colors.primary }}>
@@ -750,23 +814,25 @@ export default function MessagesHubScreen() {
                   (suggestionsQ.data || []).map((u: any) => {
                     const uid = u.id || u.user_id;
                     const uname = u.display_name || u.full_name || "Thành viên";
+                    const rel = u.relation || u.friendship_status || "none";
                     return (
                       <View
                         key={uid}
-                        style={[
-                          styles.threadCard,
-                          { backgroundColor: colors.card, borderColor: colors.border },
-                        ]}
+                        style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                       >
                         <Pressable
                           onPress={() => router.push(`/features/user-profile?userId=${uid}` as any)}
                           style={{ flexDirection: "row", alignItems: "center", gap: 11, flex: 1 }}
                         >
-                          <View style={[styles.threadAvatar, { backgroundColor: colors.warmSoft, alignItems: "center", justifyContent: "center" }]}>
-                            <Text style={{ fontWeight: "900", fontSize: 16, color: colors.warm }}>
-                              {uname.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
+                          {u.avatar_url ? (
+                            <AuthImage uri={u.avatar_url} style={styles.threadAvatar} />
+                          ) : (
+                            <View style={[styles.threadAvatar, { backgroundColor: colors.warmSoft, alignItems: "center", justifyContent: "center" }]}>
+                              <Text style={{ fontWeight: "900", fontSize: 16, color: colors.warm }}>
+                                {uname.charAt(0).toUpperCase()}
+                              </Text>
+                            </View>
+                          )}
                           <View style={{ flex: 1 }}>
                             <Text style={{ fontSize: 14.5, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
                               {uname}
@@ -776,15 +842,36 @@ export default function MessagesHubScreen() {
                             </Text>
                           </View>
                         </Pressable>
-                        <BouncyPressable
-                          onPress={() => addFriendMut.mutate(uid)}
-                          style={[styles.addBtn, { backgroundColor: colors.primary }]}
-                        >
-                          <UserPlus size={14} color="#FFFFFF" />
-                          <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>
-                            Kết bạn
-                          </Text>
-                        </BouncyPressable>
+
+                        {/* Accurate Relation Button — NEVER show "Kết bạn" for existing friends! */}
+                        {rel === "friends" ? (
+                          <BouncyPressable
+                            onPress={() => setActiveFriend({ user_id: uid, display_name: uname, avatar_url: u.avatar_url })}
+                            style={[styles.addBtn, { backgroundColor: colors.primarySoft }]}
+                          >
+                            <MessageCircle size={14} color={colors.primary} />
+                            <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12 }}>
+                              Nhắn tin
+                            </Text>
+                          </BouncyPressable>
+                        ) : rel === "sent" ? (
+                          <View style={[styles.addBtn, { backgroundColor: colors.surfaceAlt }]}>
+                            <UserCheck size={14} color={colors.inkMuted} />
+                            <Text style={{ color: colors.inkMuted, fontWeight: "800", fontSize: 12 }}>
+                              Đã gửi
+                            </Text>
+                          </View>
+                        ) : (
+                          <BouncyPressable
+                            onPress={() => addFriendMut.mutate(uid)}
+                            style={[styles.addBtn, { backgroundColor: colors.primary }]}
+                          >
+                            <UserPlus size={14} color="#FFFFFF" />
+                            <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>
+                              Kết bạn
+                            </Text>
+                          </BouncyPressable>
+                        )}
                       </View>
                     );
                   })
@@ -824,7 +911,7 @@ export default function MessagesHubScreen() {
           </ScrollView>
         </>
       ) : (
-        /* EXPERT 1-1 CONSULTATION ROOMS */
+        /* EXPERT 1-1 CONSULTATION ROOMS — shows real peer_display_name! */
         <ScrollView
           contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
@@ -863,11 +950,20 @@ export default function MessagesHubScreen() {
           ) : (
             expertRooms.map((room: any) => {
               const roomId = room.appointment_id || room.room_id || room.id;
-              const partner = room.partner_name || room.professional_name || room.counterpart_name || "Chuyên gia";
+              const partner =
+                room.peer_display_name ||
+                room.partner_name ||
+                room.professional_name ||
+                "Chuyên gia Tham vấn";
+              const isReadOnly = room.can_send === false || room.appointment_status === "completed";
               return (
                 <BouncyPressable
                   key={roomId}
-                  onPress={() => router.push(`/consultation/${roomId}` as any)}
+                  onPress={() =>
+                    router.push(
+                      `/consultation/${roomId}?peerName=${encodeURIComponent(partner)}&peerRole=${room.peer_role || "professional"}` as any
+                    )
+                  }
                   style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
                   <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
@@ -878,12 +974,27 @@ export default function MessagesHubScreen() {
                       {partner}
                     </Text>
                     <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }} numberOfLines={1}>
-                      {room.last_message || room.reason_topic || "Nhấn để vào phòng tham vấn 1-1"}
+                      {room.last_message_preview ||
+                        room.last_message ||
+                        (room.scheduled_time
+                          ? `Lịch hẹn: ${new Date(room.scheduled_time).toLocaleString("vi-VN")}`
+                          : "Nhấn để vào phòng tham vấn 1-1")}
                     </Text>
                   </View>
-                  <View style={[styles.statusChip, { backgroundColor: colors.primarySoft }]}>
-                    <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
-                      {room.status === "completed" ? "Chỉ đọc" : "Đang mở"}
+                  <View
+                    style={[
+                      styles.statusChip,
+                      { backgroundColor: isReadOnly ? colors.surfaceAlt : colors.primarySoft },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "800",
+                        color: isReadOnly ? colors.inkMuted : colors.primary,
+                      }}
+                    >
+                      {isReadOnly ? "Chỉ đọc" : "Đang mở"}
                     </Text>
                   </View>
                 </BouncyPressable>
@@ -984,13 +1095,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   circleBtn: { width: 36, height: 36, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  infoBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: 12,
-    borderRadius: 16,
-  },
+  infoBanner: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 16 },
   statusChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
   emptyWrap: { alignItems: "center", paddingTop: 48, paddingHorizontal: 24 },
   bookCta: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 16 },
@@ -1013,13 +1118,13 @@ const styles = StyleSheet.create({
   chatHeaderAvatar: { width: 38, height: 38, borderRadius: 19 },
   chatName: { fontSize: 15.5, fontWeight: "900" },
   bubble: {
-    maxWidth: "80%",
+    maxWidth: "82%",
     paddingHorizontal: 13,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
   },
-  msgImg: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },
+  msgImg: { width: 210, height: 155, borderRadius: 12, marginBottom: 6 },
   shareCard: { padding: 10, borderRadius: 12, marginBottom: 6 },
   composer: {
     flexDirection: "row",
@@ -1029,13 +1134,7 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
   },
-  composerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  composerIconBtn: { width: 40, height: 40, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   chatInput: {
     flex: 1,
     minHeight: 40,

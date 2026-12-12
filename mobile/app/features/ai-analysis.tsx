@@ -12,11 +12,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain, CalendarPlus, CheckCircle2, Sparkles, UserCheck } from "lucide-react-native";
-import { api } from "../../src/api/client";
-import { useTheme } from "../../src/theme/ThemeContext";
-import { useToast } from "../../src/components/ToastContext";
-import { ScreenHeader } from "../../src/components/ScreenHeader";
-import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimitives";
+import { api } from "@/api/client";
+import { useTheme } from "@/theme/ThemeContext";
+import { useToast } from "@/components/ToastContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 
 export default function AiAnalysisScreen() {
   const { colors } = useTheme();
@@ -38,18 +38,16 @@ export default function AiAnalysisScreen() {
   });
 
   const startMut = useMutation({
-    mutationFn: async () => {
-      const res = await api.post<any>("/chat/deep-questions/start", {
+    mutationFn: async () =>
+      api.post<any>("/chat/deep-questions/start", {
         statement: statement.trim(),
-      });
-      return res;
-    },
+      }),
     onSuccess: (data) => {
       setSession(data);
       setFinalResult(null);
       setStatement("");
     },
-    onError: (e: any) => Alert.alert("Không thể bắt đầu", e?.message || "Vui lòng thử lại."),
+    onError: (e: any) => Alert.alert("Không thể bắt đầu", e?.message || "Vui lòng kiểm tra quyền chia sẻ AI trong Cá nhân."),
   });
 
   const answerMut = useMutation({
@@ -59,16 +57,15 @@ export default function AiAnalysisScreen() {
       finish_early?: boolean;
     }) => {
       const sid = session?.session_id || session?.id;
-      const res = await api.post<any>(`/chat/deep-questions/${sid}/answer`, body);
-      return res;
+      return api.post<any>(`/chat/deep-questions/${sid}/answer`, body);
     },
     onSuccess: (data) => {
       setCustomReply("");
-      if (data?.completed || data?.status === "completed" || data?.result || data?.summary) {
+      if (data?.completed || data?.result) {
         setFinalResult(data?.result || data);
         setSession(null);
         qc.invalidateQueries({ queryKey: ["deep-questions-history"] });
-        qc.invalidateQueries({ queryKey: ["stress-summary"] });
+        qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "stress-summary"] });
       } else {
         setSession(data);
       }
@@ -78,31 +75,48 @@ export default function AiAnalysisScreen() {
 
   const scheduleMut = useMutation({
     mutationFn: async () => {
-      const sid = finalResult?.session_id || finalResult?.id;
+      const recIds: string[] = Array.isArray(finalResult?.recommended_activities)
+        ? finalResult.recommended_activities.map((a: any) => a.id || a).filter(Boolean)
+        : [];
       return api.post("/wellness/schedule-from-analysis", {
-        session_id: sid,
-        topic: finalResult?.topic || finalResult?.primary_topic || undefined,
+        focus_areas: ["calm_mind", "daily_rhythm"],
+        activity_ids: recIds,
+        preferred_pace: "gentle",
+        daily_time_minutes: 15,
+        analysis_summary: (
+          finalResult?.summary_vi ||
+          finalResult?.summary ||
+          finalResult?.empathic_summary ||
+          "Lộ trình điều chỉnh từ Phân tích cảm xúc sâu AI"
+        ).slice(0, 480),
       });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["wellness-today"] });
+      qc.invalidateQueries({ queryKey: ["mobile", "wellness"] });
       showToast({
         title: "Đã lên Lộ trình Chăm sóc!",
         body: "Các bài tập phù hợp đã được thêm vào Hôm nay.",
-        tone: "success",
+        variant: "success",
       });
-      router.push("/(user)/explore");
+      router.push("/(user)/explore?segment=wellness" as any);
     },
     onError: (e: any) => Alert.alert("Chưa lên lịch được", e?.message || "Vui lòng thử lại."),
   });
 
-  const currentQ = session?.next_question || session?.current_question || session?.question;
+  const currentQ = session?.question || session?.next_question || session?.current_question;
+  const questionText =
+    currentQ?.question_vi || currentQ?.question || currentQ?.text || currentQ?.prompt || "";
+  const empathyText = currentQ?.empathy_vi || session?.empathic_reflection || "";
+  const dimLabel = currentQ?.dimension_label_vi || "";
+  const options: any[] = Array.isArray(currentQ?.options) ? currentQ.options : [];
+  const roundNum = session?.round || session?.step || 1;
+  const maxRounds = session?.max_rounds || 8;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]}>
       <ScreenHeader
         title="Phân tích Cảm xúc Sâu AI"
-        subtitle="Hỏi sâu linh hoạt • Tự lên Lộ trình Chăm sóc"
+        subtitle="Hỏi sâu thích ứng • Tự lên Lộ trình Chăm sóc"
       />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -111,7 +125,7 @@ export default function AiAnalysisScreen() {
             <View
               style={[
                 styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.primary },
+                { backgroundColor: colors.card, borderColor: colors.primary },
               ]}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -121,22 +135,54 @@ export default function AiAnalysisScreen() {
                 </Text>
               </View>
 
-              <Text style={[styles.body, { color: colors.text, marginTop: 8 }]}>
+              <Text style={[styles.body, { color: colors.ink, marginTop: 8 }]}>
                 {finalResult.summary_vi ||
-                  finalResult.summary ||
                   finalResult.empathic_summary ||
+                  finalResult.summary ||
                   "AI đã tổng hợp trạng thái cảm xúc của bạn."}
               </Text>
 
-              {finalResult.risk_level || finalResult.severity_level ? (
-                <View style={[styles.pill, { backgroundColor: colors.accentSoft }]}>
-                  <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 12.5 }}>
-                    Mức độ căng thẳng: {finalResult.severity_level || finalResult.risk_level}
+              {(finalResult.level_label_vi || finalResult.severity_level || finalResult.risk_level) && (
+                <View style={[styles.pill, { backgroundColor: colors.warmSoft }]}>
+                  <Text style={{ color: colors.warm, fontWeight: "800", fontSize: 12.5 }}>
+                    Mức độ ghi nhận:{" "}
+                    {finalResult.level_label_vi ||
+                      finalResult.severity_level ||
+                      finalResult.risk_level}
                   </Text>
                 </View>
-              ) : null}
+              )}
 
-              <View style={{ gap: 10, marginTop: 14 }}>
+              {/* 5-dimension scores if present */}
+              {Array.isArray(finalResult.dimensions) && finalResult.dimensions.length > 0 && (
+                <View style={{ gap: 8, marginTop: 12 }}>
+                  {finalResult.dimensions.map((dim: any, idx: number) => {
+                    const pct = Math.min(100, Math.max(8, Number(dim.score_pct ?? dim.score ?? 0)));
+                    return (
+                      <View key={`dim-${dim.key || dim.code || idx}`} style={{ gap: 4 }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
+                            {dim.label_vi || dim.label || dim.name}
+                          </Text>
+                          <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                            {pct}%
+                          </Text>
+                        </View>
+                        <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
+                          <View
+                            style={[
+                              styles.barFill,
+                              { width: `${pct}%`, backgroundColor: colors.primary },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              <View style={{ gap: 10, marginTop: 16 }}>
                 <BouncyPressable
                   onPress={() => scheduleMut.mutate()}
                   disabled={scheduleMut.isPending}
@@ -157,8 +203,8 @@ export default function AiAnalysisScreen() {
                     { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
                   ]}
                 >
-                  <UserCheck size={17} color={colors.text} />
-                  <Text style={{ color: colors.text, fontWeight: "700" }}>
+                  <UserCheck size={17} color={colors.ink} />
+                  <Text style={{ color: colors.ink, fontWeight: "700" }}>
                     Đặt lịch với Chuyên gia phù hợp
                   </Text>
                 </BouncyPressable>
@@ -166,7 +212,7 @@ export default function AiAnalysisScreen() {
                 <BouncyPressable onPress={() => setFinalResult(null)}>
                   <Text
                     style={{
-                      color: colors.textMuted,
+                      color: colors.inkMuted,
                       textAlign: "center",
                       fontWeight: "700",
                       marginTop: 4,
@@ -179,70 +225,88 @@ export default function AiAnalysisScreen() {
             </View>
           </FadeSlideView>
         ) : session && currentQ ? (
-          <FadeSlideView delay={0}>
+          <FadeSlideView key={`round-${roundNum}`} delay={0}>
             <View
               style={[
                 styles.card,
-                { backgroundColor: colors.surface, borderColor: colors.border },
+                { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Sparkles size={15} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 12.5 }}>
-                  Câu hỏi chuyên sâu • Bước {session.step || session.turn_count || 1}
-                </Text>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <Sparkles size={15} color={colors.primary} />
+                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12.5 }}>
+                    Vòng {roundNum} / {maxRounds}
+                  </Text>
+                </View>
+                {dimLabel ? (
+                  <View style={[styles.dimPill, { backgroundColor: colors.primarySoft }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                      {dimLabel}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
-              {session.empathic_reflection ? (
-                <Text
-                  style={{
-                    color: colors.textSecondary,
-                    fontSize: 13.5,
-                    fontStyle: "italic",
-                    marginTop: 8,
-                    lineHeight: 20,
-                  }}
-                >
-                  “{session.empathic_reflection}”
-                </Text>
+              {/* Progress bar */}
+              <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt, marginTop: 10 }]}>
+                <View
+                  style={[
+                    styles.barFill,
+                    {
+                      width: `${Math.min(100, (roundNum / maxRounds) * 100)}%`,
+                      backgroundColor: colors.primary,
+                    },
+                  ]}
+                />
+              </View>
+
+              {empathyText ? (
+                <View style={[styles.empathyBox, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={{ color: colors.ink, fontSize: 13.5, lineHeight: 20, fontStyle: "italic" }}>
+                    “{empathyText}”
+                  </Text>
+                </View>
               ) : null}
 
-              <Text style={[styles.qTitle, { color: colors.text }]}>
-                {currentQ.question || currentQ.text || currentQ.prompt}
+              <Text style={[styles.qTitle, { color: colors.ink }]}>
+                {questionText || "Bạn đang cảm thấy thế nào về điều này?"}
               </Text>
 
               <View style={{ gap: 8, marginTop: 12 }}>
-                {(currentQ.options || []).map((opt: any) => (
-                  <BouncyPressable
-                    key={opt.code || opt.value || opt.label}
-                    disabled={answerMut.isPending}
-                    onPress={() =>
-                      answerMut.mutate({ option_code: opt.code || opt.value || opt.label })
-                    }
-                    style={[
-                      styles.optBtn,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-                    ]}
-                  >
-                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>
-                      {opt.label || opt.text}
-                    </Text>
-                  </BouncyPressable>
-                ))}
+                {options.map((opt: any, idx: number) => {
+                  const optCode = String(opt?.option_code || opt?.code || opt?.value || `opt_${idx}`);
+                  const optLabel = String(opt?.label_vi || opt?.label || opt?.text || optCode);
+                  return (
+                    <BouncyPressable
+                      key={`${roundNum}-${optCode}-${idx}`}
+                      disabled={answerMut.isPending}
+                      onPress={() => answerMut.mutate({ option_code: optCode })}
+                      style={[
+                        styles.optBtn,
+                        { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                      ]}
+                    >
+                      <Text style={{ color: colors.ink, fontWeight: "700", fontSize: 14, lineHeight: 20 }}>
+                        {optLabel}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
               </View>
 
               <TextInput
                 value={customReply}
                 onChangeText={setCustomReply}
                 placeholder="Hoặc chia sẻ trực tiếp bằng lời của bạn..."
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={colors.inkMuted}
                 multiline
                 style={[
                   styles.input,
                   {
                     backgroundColor: colors.surfaceAlt,
                     borderColor: colors.border,
-                    color: colors.text,
+                    color: colors.ink,
                   },
                 ]}
               />
@@ -287,17 +351,17 @@ export default function AiAnalysisScreen() {
               <View
                 style={[
                   styles.card,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Brain size={20} color={colors.primary} />
-                  <Text style={[styles.title, { color: colors.text }]}>
+                  <Text style={[styles.title, { color: colors.ink }]}>
                     Điều gì đang làm bạn bận tâm nhất lúc này?
                   </Text>
                 </View>
-                <Text style={[styles.body, { color: colors.textSecondary, marginTop: 6 }]}>
-                  Chia sẻ một vài câu ngắn, AI sẽ đặt câu hỏi bám sát đúng vấn đề của bạn để đo mức độ căng thẳng và thiết kế lộ trình bài tập phù hợp.
+                <Text style={[styles.body, { color: colors.inkMuted, marginTop: 6 }]}>
+                  Chia sẻ vài câu ngắn, AI sẽ đặt các câu hỏi bám sát đúng chủ đề của bạn để đo chỉ số cảm xúc 5 chiều và thiết kế lộ trình chăm sóc phù hợp.
                 </Text>
 
                 <View style={styles.presetRow}>
@@ -305,13 +369,13 @@ export default function AiAnalysisScreen() {
                     "Áp lực công việc & deadline dồn dập",
                     "Khó ngủ, suy nghĩ nhiều vào ban đêm",
                     "Mệt mỏi vì chuyện gia đình / mối quan hệ",
-                  ].map((p) => (
+                  ].map((p, idx) => (
                     <BouncyPressable
-                      key={p}
+                      key={`preset-${idx}`}
                       onPress={() => setStatement(p)}
                       style={[styles.presetChip, { backgroundColor: colors.primarySoft }]}
                     >
-                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700" }}>
+                      <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: "700" }}>
                         {p}
                       </Text>
                     </BouncyPressable>
@@ -322,14 +386,14 @@ export default function AiAnalysisScreen() {
                   value={statement}
                   onChangeText={setStatement}
                   placeholder="Kể cho Mind Trace nghe điều đang diễn ra với bạn..."
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor={colors.inkMuted}
                   multiline
                   style={[
                     styles.input,
                     {
                       backgroundColor: colors.surfaceAlt,
                       borderColor: colors.border,
-                      color: colors.text,
+                      color: colors.ink,
                       minHeight: 100,
                     },
                   ]}
@@ -358,27 +422,26 @@ export default function AiAnalysisScreen() {
               </View>
             </FadeSlideView>
 
-            {/* Recent history */}
-            {(historyQ.data || []).length > 0 ? (
-              <FadeSlideView delay={80}>
-                <Text style={[styles.secHead, { color: colors.text }]}>
+            {(historyQ.data || []).length > 0 && (
+              <FadeSlideView delay={70}>
+                <Text style={[styles.secHead, { color: colors.ink }]}>
                   Lịch sử phân tích gần đây
                 </Text>
                 <View style={{ gap: 10 }}>
-                  {(historyQ.data || []).slice(0, 6).map((h: any) => (
+                  {(historyQ.data || []).slice(0, 6).map((h: any, idx: number) => (
                     <View
-                      key={h.id}
+                      key={h.id || h.session_id || `hist-${idx}`}
                       style={[
                         styles.histCard,
-                        { backgroundColor: colors.surface, borderColor: colors.border },
+                        { backgroundColor: colors.card, borderColor: colors.border },
                       ]}
                     >
-                      <Text style={{ fontWeight: "700", color: colors.text, fontSize: 14 }}>
-                        {h.initial_statement || h.topic || "Phiên phân tích cảm xúc"}
+                      <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 14.5 }}>
+                        {h.initial_statement || h.topic || h.title || "Phiên phân tích cảm xúc"}
                       </Text>
                       {h.summary_vi || h.summary ? (
                         <Text
-                          style={{ color: colors.textSecondary, fontSize: 13, marginTop: 4 }}
+                          style={{ color: colors.inkMuted, fontSize: 13, marginTop: 4, lineHeight: 19 }}
                           numberOfLines={3}
                         >
                           {h.summary_vi || h.summary}
@@ -388,7 +451,7 @@ export default function AiAnalysisScreen() {
                   ))}
                 </View>
               </FadeSlideView>
-            ) : null}
+            )}
           </>
         )}
       </ScrollView>
@@ -402,7 +465,9 @@ const styles = StyleSheet.create({
   card: { padding: 18, borderRadius: 22, borderWidth: 1 },
   title: { fontSize: 16.5, fontWeight: "800", flex: 1 },
   body: { fontSize: 14, lineHeight: 21 },
-  qTitle: { fontSize: 17.5, fontWeight: "800", marginTop: 10, lineHeight: 25 },
+  dimPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
+  empathyBox: { padding: 12, borderRadius: 14, marginTop: 12 },
+  qTitle: { fontSize: 17.5, fontWeight: "800", marginTop: 12, lineHeight: 25 },
   pill: {
     alignSelf: "flex-start",
     paddingHorizontal: 12,
@@ -410,9 +475,11 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     marginTop: 10,
   },
+  barTrack: { height: 7, borderRadius: 999, overflow: "hidden" },
+  barFill: { height: "100%", borderRadius: 999 },
   presetRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
-  presetChip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 12 },
-  optBtn: { padding: 13, borderRadius: 14, borderWidth: 1 },
+  presetChip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 12 },
+  optBtn: { padding: 13, borderRadius: 15, borderWidth: 1 },
   input: {
     borderRadius: 16,
     borderWidth: 1,

@@ -679,11 +679,13 @@ def list_library_dicts(
     """Trả toàn bộ kho bài tập (ưu tiên đọc từ DB `wellness_exercises` để phản ánh chỉnh sửa của Admin)."""
     if db is not None:
         try:
-            sync_seed_exercises_to_db(db)
             q = db.query(WellnessExercise)
             if not include_inactive:
                 q = q.filter(WellnessExercise.is_active.is_(True))
             rows = q.order_by(WellnessExercise.sort_order.asc(), WellnessExercise.created_at.asc()).all()
+            if not rows:
+                sync_seed_exercises_to_db(db)
+                rows = q.order_by(WellnessExercise.sort_order.asc(), WellnessExercise.created_at.asc()).all()
             if rows:
                 return [serialize_exercise_row(r) for r in rows]
         except Exception:
