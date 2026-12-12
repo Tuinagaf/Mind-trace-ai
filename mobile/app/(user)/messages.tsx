@@ -47,6 +47,29 @@ import { AuthImage } from "@/components/AuthImage";
 import { AppBackground } from "@/components/AppBackground";
 import { PickedUploadFile, pickMediaFromLibrary } from "@/utils/mediaPicker";
 
+function formatRelTime(iso?: string | null): string {
+  if (!iso) return "";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms) || ms < 0) return "";
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return "Vừa xong";
+  if (mins < 60) return `${mins}p`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}g`;
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatActiveStatus(isOnline?: boolean, lastActiveAt?: string | null): string {
+  if (isOnline) return "Đang hoạt động";
+  if (!lastActiveAt) return "Chạm xem trang cá nhân";
+  const mins = Math.max(1, Math.floor((Date.now() - new Date(lastActiveAt).getTime()) / 60000));
+  if (mins < 60) return `Hoạt động ${mins} phút trước`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `Hoạt động ${hrs} giờ trước`;
+  return "Ngoại tuyến";
+}
+
 export default function MessagesHubScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
@@ -86,6 +109,7 @@ export default function MessagesHubScreen() {
 
   const friendsQ = useQuery({
     queryKey: ["social-friends"],
+    refetchInterval: 5000,
     queryFn: async () => {
       const res = await api.get<any>("/social/friends");
       return Array.isArray(res) ? res : res?.items || [];
@@ -112,6 +136,7 @@ export default function MessagesHubScreen() {
   const expertRoomsQ = useQuery({
     queryKey: ["consultation-chat-rooms"],
     enabled: channelMode === "experts",
+    refetchInterval: 6000,
     queryFn: async () => {
       const res = await api.get<any>("/consultation-chat/rooms?limit=50");
       return Array.isArray(res) ? res : res?.items || [];
@@ -241,22 +266,51 @@ export default function MessagesHubScreen() {
             onPress={() => router.push(`/features/user-profile?userId=${activeFriendId}` as any)}
             style={styles.chatHeaderUser}
           >
-            {activeFriend.avatar_url ? (
-              <AuthImage uri={activeFriend.avatar_url} style={styles.chatHeaderAvatar} />
-            ) : (
-              <View style={[styles.chatHeaderAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
-                <Text style={{ fontWeight: "900", color: colors.primary }}>
-                  {friendName.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
+            <View style={{ position: "relative" }}>
+              {activeFriend.avatar_url ? (
+                <AuthImage uri={activeFriend.avatar_url} style={styles.chatHeaderAvatar} />
+              ) : (
+                <View style={[styles.chatHeaderAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                  <Text style={{ fontWeight: "900", color: colors.primary }}>
+                    {friendName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+              {activeFriend.is_online === true && (
+                <View
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    right: 0,
+                    width: 11,
+                    height: 11,
+                    borderRadius: 6,
+                    backgroundColor: "#22C55E",
+                    borderWidth: 2,
+                    borderColor: colors.card,
+                  }}
+                />
+              )}
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.chatName, { color: colors.ink }]} numberOfLines={1}>
                 {friendName}
               </Text>
-              <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
-                Chạm xem trang cá nhân
-              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                {activeFriend.is_online === true && (
+                  <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: "#22C55E" }} />
+                )}
+                <Text
+                  style={{
+                    fontSize: 11,
+                    color: activeFriend.is_online ? "#16A34A" : colors.inkMuted,
+                    fontWeight: "700",
+                  }}
+                  numberOfLines={1}
+                >
+                  {formatActiveStatus(activeFriend.is_online, activeFriend.last_active_at)}
+                </Text>
+              </View>
             </View>
           </Pressable>
 
@@ -757,29 +811,108 @@ export default function MessagesHubScreen() {
                   friends.map((f: any, idx: number) => {
                     const fname = f.display_name || f.full_name || "Bạn";
                     const fuid = f.user_id || f.friend_id || f.id;
+                    const unread = Number(f.unread_count || 0);
+                    const relTime = formatRelTime(f.last_message_at);
+                    const preview = f.last_message
+                      ? `${f.last_message_is_mine ? "Bạn: " : ""}${f.last_message}`
+                      : "Nhấn để mở cuộc trò chuyện 1-1";
                     return (
-                      <FadeSlideView key={fuid} delay={Math.min(idx * 35, 160)}>
-                        <View style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                      <FadeSlideView key={fuid} delay={Math.min(idx * 30, 140)}>
+                        <View
+                          style={[
+                            styles.threadCard,
+                            {
+                              backgroundColor: unread > 0 ? colors.primarySoft : colors.card,
+                              borderColor: unread > 0 ? colors.primary : colors.border,
+                            },
+                          ]}
+                        >
                           <Pressable
-                            onPress={() => setActiveFriend(f)}
-                            style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
+                            onPress={() => {
+                              setActiveFriend({ ...f, unread_count: 0 });
+                              qc.invalidateQueries({ queryKey: ["social-friends"] });
+                            }}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}
                           >
-                            {f.avatar_url ? (
-                              <AuthImage uri={f.avatar_url} style={styles.threadAvatar} />
-                            ) : (
-                              <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
-                                <Text style={{ fontWeight: "900", fontSize: 17, color: colors.primary }}>
-                                  {fname.charAt(0).toUpperCase()}
+                            <View style={{ position: "relative" }}>
+                              {f.avatar_url ? (
+                                <AuthImage uri={f.avatar_url} style={styles.threadAvatar} />
+                              ) : (
+                                <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                                  <Text style={{ fontWeight: "900", fontSize: 17, color: colors.primary }}>
+                                    {fname.charAt(0).toUpperCase()}
+                                  </Text>
+                                </View>
+                              )}
+                              <View
+                                style={{
+                                  position: "absolute",
+                                  bottom: 0,
+                                  right: 0,
+                                  width: 12,
+                                  height: 12,
+                                  borderRadius: 6,
+                                  backgroundColor: f.is_online ? "#22C55E" : "#9CA3AF",
+                                  borderWidth: 2,
+                                  borderColor: colors.card,
+                                }}
+                              />
+                            </View>
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                <Text
+                                  style={{
+                                    fontSize: 14.5,
+                                    fontWeight: unread > 0 ? "900" : "800",
+                                    color: colors.ink,
+                                    flex: 1,
+                                  }}
+                                  numberOfLines={1}
+                                >
+                                  {fname}
                                 </Text>
+                                {relTime ? (
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: unread > 0 ? "800" : "600",
+                                      color: unread > 0 ? colors.primary : colors.inkMuted,
+                                    }}
+                                  >
+                                    {relTime}
+                                  </Text>
+                                ) : null}
                               </View>
-                            )}
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
-                                {fname}
-                              </Text>
-                              <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }} numberOfLines={1}>
-                                {f.last_message || "Nhấn để mở cuộc trò chuyện 1-1"}
-                              </Text>
+                              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, marginTop: 2 }}>
+                                <Text
+                                  style={{
+                                    fontSize: 12.5,
+                                    fontWeight: unread > 0 ? "700" : "400",
+                                    color: unread > 0 ? colors.ink : colors.inkMuted,
+                                    flex: 1,
+                                  }}
+                                  numberOfLines={1}
+                                >
+                                  {preview}
+                                </Text>
+                                {unread > 0 && (
+                                  <View
+                                    style={{
+                                      minWidth: 20,
+                                      height: 20,
+                                      paddingHorizontal: 6,
+                                      borderRadius: 10,
+                                      backgroundColor: colors.primary,
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                    }}
+                                  >
+                                    <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "900" }}>
+                                      {unread > 9 ? "9+" : unread}
+                                    </Text>
+                                  </View>
+                                )}
+                              </View>
                             </View>
                           </Pressable>
 
@@ -966,13 +1099,35 @@ export default function MessagesHubScreen() {
                   }
                   style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}
                 >
-                  <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
-                    <HeartHandshake size={20} color={colors.primary} />
+                  <View style={{ position: "relative" }}>
+                    <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                      <HeartHandshake size={20} color={colors.primary} />
+                    </View>
+                    <View
+                      style={{
+                        position: "absolute",
+                        bottom: 0,
+                        right: 0,
+                        width: 12,
+                        height: 12,
+                        borderRadius: 6,
+                        backgroundColor: room.peer_is_online ? "#22C55E" : "#9CA3AF",
+                        borderWidth: 2,
+                        borderColor: colors.card,
+                      }}
+                    />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
-                      {partner}
-                    </Text>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                      <Text style={{ fontSize: 14.5, fontWeight: "800", color: colors.ink, flex: 1 }} numberOfLines={1}>
+                        {partner}
+                      </Text>
+                      {room.last_message_at ? (
+                        <Text style={{ fontSize: 11, color: colors.inkMuted, fontWeight: "600" }}>
+                          {formatRelTime(room.last_message_at)}
+                        </Text>
+                      ) : null}
+                    </View>
                     <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }} numberOfLines={1}>
                       {room.last_message_preview ||
                         room.last_message ||

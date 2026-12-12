@@ -1,9 +1,61 @@
+import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
-export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:8000";
+const BACKEND_PORT = process.env.EXPO_PUBLIC_BACKEND_PORT?.trim() || "8000";
+
+function isPrivateOrLocalHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === "localhost" || h === "127.0.0.1" || h === "10.0.2.2") return true;
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}$/.test(h)) return true;
+  if (h.endsWith(".local")) return true;
+  return false;
+}
+
+function getExpoMetroLanHost(): string | null {
+  const rawHostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any)?.expoGoConfig?.debuggerHost ||
+    (Constants as any)?.manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any)?.manifest?.debuggerHost;
+
+  if (!rawHostUri || typeof rawHostUri !== "string") return null;
+  const host = rawHostUri.split(":")[0]?.trim();
+  if (!host || !isPrivateOrLocalHost(host)) return null;
+  return host;
+}
+
+function resolveApiBaseUrl(): string {
+  const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+
+  // 1. If EXPO_PUBLIC_API_BASE_URL is a public HTTPS/domain URL (production or tunnel), always honor it.
+  if (envUrl) {
+    try {
+      const parsed = new URL(envUrl);
+      if (!isPrivateOrLocalHost(parsed.hostname)) {
+        return envUrl;
+      }
+    } catch {
+      // Ignore malformed env URL and fall through to auto-detection.
+    }
+  }
+
+  // 2. When running via Expo Go / dev server on any Wi-Fi network, automatically match the Mac's current LAN IP!
+  const metroHost = getExpoMetroLanHost();
+  if (metroHost) {
+    return `http://${metroHost}:${BACKEND_PORT}`;
+  }
+
+  // 3. Fallback to explicit env URL (e.g. emulator/custom config) or platform default.
+  if (envUrl) return envUrl;
+  return Platform.OS === "android"
+    ? `http://10.0.2.2:${BACKEND_PORT}`
+    : `http://localhost:${BACKEND_PORT}`;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 const ACCESS_KEY = "mindtrace_access_token";
 const REFRESH_KEY = "mindtrace_refresh_token";

@@ -677,7 +677,7 @@ export default function CompanionPage() {
                             <div className="mt-3 pt-3 border-t border-border/70 space-y-2">
                               <p className="text-[11px] font-bold text-primary flex items-center gap-1">
                                 <Sparkles className="w-3.5 h-3.5" />
-                                <span>Bài tập Lộ trình chăm sóc gợi ý cho bạn:</span>
+                                <span>Gợi ý nhỏ khi bạn sẵn sàng:</span>
                               </p>
                               <div className="space-y-2">
                                 {msg.suggested_exercises.map((ex) => {
