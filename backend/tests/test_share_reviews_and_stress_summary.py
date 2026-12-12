@@ -287,3 +287,27 @@ def test_dashboard_stress_summary_and_companion_relief_reduction(test_env):
     assert ("work" in relieved_after) or (active_after.get("work", 0) < work_score_before)
     assert "sleep" in active_after
     assert "Giấc ngủ" in summary2["summary_text_vi"] or "Công việc" in summary2["summary_text_vi"]
+
+
+def test_professional_cannot_book_own_slots(test_env):
+    client = test_env["client"]
+    db = test_env["db"]
+    _pro_u, pro, pro_h = test_env["make_pro"]("self_book_pro", title="TS. Tâm lý Self Pro")
+
+    start_dt = datetime.now(timezone.utc) + timedelta(hours=24)
+    slot = ExpertSlot(
+        professional_id=pro.id,
+        starts_at=start_dt,
+        status="open",
+    )
+    db.add(slot)
+    db.commit()
+
+    resp = client.post(
+        "/api/v1/appointments",
+        json={"slot_ids": [slot.id], "format": "online", "reason_topic": "Tự đặt thử"},
+        headers=pro_h,
+    )
+    assert resp.status_code == 400, resp.text
+    assert "chính" in resp.json()["error"]["message"].lower()
+

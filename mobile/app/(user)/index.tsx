@@ -39,6 +39,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
+import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 
 const MOOD_CHOICES = [
   { score: 1, label: "Mệt", fullLabel: "Kiệt sức", emoji: "🌧️" },
@@ -69,6 +70,7 @@ export default function UserHomeScreen() {
   const queryClient = useQueryClient();
 
   const greeting = useMemo(() => getTimeGreeting(), []);
+  const atmosphere = useMemo(() => getDailyAtmosphere(), []);
   const firstName = user?.fullName?.trim().split(/\s+/).pop() || "bạn";
 
   const [selectedMood, setSelectedMood] = useState<number>(4);
@@ -339,46 +341,57 @@ export default function UserHomeScreen() {
           </View>
         </FadeSlideView>
 
-        {/* Hero Today's Wellness Session with Thumbnail */}
+        {/* Hero Today's Wellness Session with Minimalist Time-of-Day & Daily Dynamic Background */}
         <FadeSlideView delay={60}>
           <BouncyPressable
-            onPress={() => router.push("/(user)/explore?segment=wellness" as any)}
-            style={[styles.heroCard, { backgroundColor: colors.primary }]}
+            onPress={() =>
+              router.push(
+                (featuredActivity?.id
+                  ? `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(featuredActivity.id)}`
+                  : "/(user)/explore?segment=wellness") as any
+              )
+            }
           >
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroPill}>
-                <Sparkles size={12} color="#FFFFFF" />
-                <Text style={styles.heroPillText}>LỘ TRÌNH HÔM NAY</Text>
+            <DynamicWellnessBanner>
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroPill}>
+                  <Sparkles size={12} color="#FFFFFF" />
+                  <Text style={styles.heroPillText}>
+                    LỘ TRÌNH HÔM NAY • {atmosphere.dayTag.toUpperCase()}
+                  </Text>
+                </View>
+                <View style={styles.playCircle}>
+                  <Play size={16} color={colors.primary} fill={colors.primary} />
+                </View>
               </View>
-              <View style={styles.playCircle}>
-                <Play size={16} color={colors.primary} fill={colors.primary} />
-              </View>
-            </View>
 
-            <View style={styles.heroMainRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.heroTitle} numberOfLines={2}>
-                  {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
-                </Text>
-                <Text style={styles.heroDesc} numberOfLines={2}>
-                  {featuredActivity?.description ||
-                    "Dành 3 phút nhẹ nhàng giúp hệ thần kinh thả lỏng và cân bằng năng lượng."}
-                </Text>
+              <View style={styles.heroMainRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.heroPeriodSub}>{atmosphere.periodLabel}</Text>
+                  <Text style={styles.heroTitle} numberOfLines={2}>
+                    {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
+                  </Text>
+                  <Text style={styles.heroDesc} numberOfLines={2}>
+                    {featuredActivity?.short_description ||
+                      featuredActivity?.description ||
+                      "Dành 3 phút nhẹ nhàng giúp hệ thần kinh thả lỏng và cân bằng năng lượng."}
+                  </Text>
+                </View>
+                {featuredYtId ? (
+                  <Image
+                    source={{ uri: `https://img.youtube.com/vi/${featuredYtId}/hqdefault.jpg` }}
+                    style={styles.heroThumb}
+                  />
+                ) : null}
               </View>
-              {featuredYtId ? (
-                <Image
-                  source={{ uri: `https://img.youtube.com/vi/${featuredYtId}/hqdefault.jpg` }}
-                  style={styles.heroThumb}
-                />
-              ) : null}
-            </View>
 
-            <View style={styles.heroFooter}>
-              <Text style={styles.heroMeta} numberOfLines={1}>
-                {featuredActivity?.duration_minutes || 5} phút • Có video hướng dẫn YouTube
-              </Text>
-              <ArrowRight size={16} color="#FFFFFF" />
-            </View>
+              <View style={styles.heroFooter}>
+                <Text style={styles.heroMeta} numberOfLines={1}>
+                  {featuredActivity?.duration_minutes || 5} phút • Có video hướng dẫn YouTube
+                </Text>
+                <ArrowRight size={16} color="#FFFFFF" />
+              </View>
+            </DynamicWellnessBanner>
           </BouncyPressable>
         </FadeSlideView>
 
@@ -765,6 +778,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   heroMainRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  heroPeriodSub: {
+    color: "rgba(255,255,255,0.78)",
+    fontSize: 11.5,
+    fontWeight: "700",
+    marginBottom: 2,
+  },
   heroThumb: { width: 88, height: 64, borderRadius: 14 },
   heroTitle: { color: "#FFFFFF", fontSize: 17.5, fontWeight: "900", lineHeight: 23 },
   heroDesc: { color: "rgba(255,255,255,0.88)", fontSize: 12.5, lineHeight: 18, marginTop: 4 },

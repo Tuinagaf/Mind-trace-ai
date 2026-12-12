@@ -43,6 +43,7 @@ import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { AuthImage } from "@/components/AuthImage";
+import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -62,15 +63,20 @@ function extractYoutubeId(url?: string | null): string | null {
 }
 
 export default function ExploreScreen() {
-  const params = useLocalSearchParams<{ segment?: string }>();
+  const params = useLocalSearchParams<{ segment?: string; exerciseId?: string }>();
   const { colors } = useTheme();
   const { showToast } = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  const atmosphere = getDailyAtmosphere();
   const [segment, setSegment] = useState<Segment>("wellness");
+  const [wellnessTab, setWellnessTab] = useState<"my_plan" | "all">("my_plan");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedExercise, setSelectedExercise] = useState<any | null>(null);
   const [completing, setCompleting] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const handledDeepLinkRef = React.useRef<string | null>(null);
 
   const [selectedTag, setSelectedTag] = useState("all");
   const [searchQ, setSearchQ] = useState("");
@@ -94,6 +100,11 @@ export default function ExploreScreen() {
       setSegment(params.segment);
     }
   }, [params.segment]);
+
+  const planQuery = useQuery({
+    queryKey: ["mobile", "wellness", "plan"],
+    queryFn: () => api.get<any>("/wellness/plan"),
+  });
 
   const exercisesQuery = useQuery({
     queryKey: ["mobile", "wellness", "library"],
@@ -127,6 +138,56 @@ export default function ExploreScreen() {
   const exercises: any[] = Array.isArray(exercisesQuery.data)
     ? exercisesQuery.data
     : exercisesQuery.data?.items || [];
+
+  const myPlanActivities: any[] = planQuery.data?.today?.activities || [];
+  const planAdjustmentReason: string | null =
+    planQuery.data?.adjustment?.reason_vi ||
+    planQuery.data?.latest_adjustment?.reason_vi ||
+    planQuery.data?.today?.note ||
+    null;
+
+  // Auto-open exercise detail modal when deep-linked from AI Tâm sự or Home!
+  useEffect(() => {
+    const targetId = params.exerciseId;
+    if (!targetId || handledDeepLinkRef.current === targetId) return;
+    const pool = [...myPlanActivities, ...exercises];
+    if (pool.length === 0) return;
+    const lower = targetId.toLowerCase();
+    const match = pool.find(
+      (ex) =>
+        String(ex.id || "").toLowerCase() === lower ||
+        String(ex.code || "").toLowerCase() === lower ||
+        String(ex.title || "").toLowerCase() === lower ||
+        String(ex.title || "").toLowerCase().includes(lower)
+    );
+    if (match) {
+      handledDeepLinkRef.current = targetId;
+      setSegment("wellness");
+      setSelectedExercise(match);
+    }
+  }, [params.exerciseId, exercises, myPlanActivities]);
+
+  const handleAddToMyPlan = async (ex: any) => {
+    const actId = ex.id || ex.code;
+    setAddingId(actId);
+    try {
+      await api.post("/wellness/daily/activities/add", { activity_id: actId });
+      showToast({
+        title: "Đã thêm vào Lộ trình hôm nay!",
+        body: ex.title,
+        variant: "success",
+      });
+      await queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+    } catch (err: any) {
+      showToast({
+        title: "Không thể thêm bài tập",
+        body: err?.message || "Bài tập có thể đã nằm trong lộ trình hôm nay.",
+        variant: "warning",
+      });
+    } finally {
+      setAddingId(null);
+    }
+  };
 
   const posts: any[] = Array.isArray(communityQuery.data)
     ? communityQuery.data
@@ -395,73 +456,309 @@ export default function ExploreScreen() {
           />
         }
       >
-        {/* 1. WELLNESS WITH YOUTUBE THUMBNAILS */}
+        {/* 1. WELLNESS: SPLIT INTO "LỘ TRÌNH CỦA BẠN" vs "TẤT CẢ BÀI TẬP" LIKE WEB */}
         {segment === "wellness" && (
           <View style={{ gap: 12 }}>
-            <Text style={[styles.secHeading, { color: colors.ink }]}>
-              Thư viện bài tập & Video ({exercises.length})
-            </Text>
-            {exercisesQuery.isLoading ? (
-              <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
-            ) : (
-              exercises.map((ex, idx) => {
-                const ytId = extractYoutubeId(ex.youtube_url || ex.video_url);
-                const thumbUrl = ytId
-                  ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
-                  : null;
-                return (
-                  <FadeSlideView key={ex.id || idx} delay={Math.min(idx * 30, 180)}>
-                    <BouncyPressable
-                      onPress={() => setSelectedExercise(ex)}
-                      style={[
-                        styles.lessonCard,
-                        { backgroundColor: colors.card, borderColor: colors.border },
-                      ]}
-                    >
-                      {/* Thumbnail with Play Overlay & Duration Pill */}
-                      <View style={[styles.thumbWrap, { backgroundColor: colors.primarySoft }]}>
-                        {thumbUrl ? (
-                          <Image source={{ uri: thumbUrl }} style={styles.thumbImg} />
-                        ) : (
-                          <View style={styles.thumbFallback}>
-                            <Sparkles size={28} color={colors.primary} />
+            {/* Dynamic Minimalist Banner changing by Time of Day & Day of Week */}
+            <DynamicWellnessBanner>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }}>
+                    {atmosphere.dayTag.toUpperCase()} • {atmosphere.periodLabel.toUpperCase()}
+                  </Text>
+                </View>
+                <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "800" }}>
+                  {myPlanActivities.filter((a) => a.completed || a.status === "completed").length}/
+                  {myPlanActivities.length || 0} xong
+                </Text>
+              </View>
+              <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "900", lineHeight: 24 }}>
+                Lộ trình Chăm sóc Hôm nay
+              </Text>
+              <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 12.5, lineHeight: 18 }}>
+                {planAdjustmentReason ||
+                  "Tự động điều chỉnh nhẹ nhàng dựa trên nhịp cảm xúc, năng lượng và thói quen của bạn."}
+              </Text>
+            </DynamicWellnessBanner>
+
+            {/* Sub-tabs matching Web: Lộ trình của bạn | Tất cả bài tập */}
+            <View style={{ flexDirection: "row", gap: 8 }}>
+              <BouncyPressable
+                onPress={() => setWellnessTab("my_plan")}
+                style={[
+                  styles.tagChip,
+                  {
+                    flex: 1,
+                    alignItems: "center",
+                    backgroundColor: wellnessTab === "my_plan" ? colors.primary : colors.surfaceAlt,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "800",
+                    color: wellnessTab === "my_plan" ? "#FFFFFF" : colors.inkMuted,
+                  }}
+                >
+                  Lộ trình của bạn ({myPlanActivities.length})
+                </Text>
+              </BouncyPressable>
+              <BouncyPressable
+                onPress={() => setWellnessTab("all")}
+                style={[
+                  styles.tagChip,
+                  {
+                    flex: 1,
+                    alignItems: "center",
+                    backgroundColor: wellnessTab === "all" ? colors.primary : colors.surfaceAlt,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "800",
+                    color: wellnessTab === "all" ? "#FFFFFF" : colors.inkMuted,
+                  }}
+                >
+                  Tất cả bài tập ({exercises.length})
+                </Text>
+              </BouncyPressable>
+            </View>
+
+            {wellnessTab === "my_plan" ? (
+              planQuery.isLoading ? (
+                <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+              ) : myPlanActivities.length === 0 ? (
+                <View
+                  style={{
+                    padding: 20,
+                    borderRadius: 20,
+                    backgroundColor: colors.card,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignItems: "center",
+                    gap: 8,
+                  }}
+                >
+                  <Sparkles size={26} color={colors.primary} />
+                  <Text style={{ fontWeight: "800", fontSize: 15, color: colors.ink }}>
+                    Lộ trình hôm nay chưa có bài tập
+                  </Text>
+                  <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
+                    Chọn bài tập từ mục “Tất cả bài tập” hoặc chạy Phân tích sâu AI để tự động xếp lịch phù hợp cho bạn.
+                  </Text>
+                  <BouncyPressable
+                    onPress={() => setWellnessTab("all")}
+                    style={[styles.postBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+                      Xem tất cả {exercises.length} bài tập →
+                    </Text>
+                  </BouncyPressable>
+                </View>
+              ) : (
+                myPlanActivities.map((act, idx) => {
+                  // Hydrate video_url & guide_steps from library if plan activity only has summary fields
+                  const libMatch = exercises.find((e) => e.id === act.id || e.id === act.activity_id);
+                  const merged = { ...(libMatch || {}), ...act };
+                  const ytId = extractYoutubeId(merged.youtube_url || merged.video_url);
+                  const thumbUrl = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
+                  const isDone = Boolean(merged.completed || merged.status === "completed");
+                  return (
+                    <FadeSlideView key={merged.id || idx} delay={Math.min(idx * 35, 160)}>
+                      <BouncyPressable
+                        onPress={() => setSelectedExercise(merged)}
+                        style={[
+                          styles.lessonCard,
+                          {
+                            backgroundColor: colors.card,
+                            borderColor: isDone ? colors.primary : colors.border,
+                          },
+                        ]}
+                      >
+                        <View style={[styles.thumbWrap, { backgroundColor: colors.primarySoft }]}>
+                          {thumbUrl ? (
+                            <Image source={{ uri: thumbUrl }} style={styles.thumbImg} />
+                          ) : (
+                            <View style={styles.thumbFallback}>
+                              <Sparkles size={28} color={colors.primary} />
+                            </View>
+                          )}
+                          <View style={styles.thumbPlayBadge}>
+                            {isDone ? (
+                              <CheckCircle2 size={20} color="#FFFFFF" />
+                            ) : (
+                              <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                            )}
                           </View>
-                        )}
-                        <View style={styles.thumbPlayBadge}>
-                          <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                          <View style={styles.durationBadge}>
+                            <Text style={styles.durationText}>
+                              {merged.duration_minutes || 5} phút
+                            </Text>
+                          </View>
                         </View>
-                        <View style={styles.durationBadge}>
-                          <Text style={styles.durationText}>
-                            {ex.duration_minutes || 5} phút
+                        <View style={styles.lessonBody}>
+                          <View style={styles.lessonMetaRow}>
+                            <View
+                              style={[
+                                styles.catPill,
+                                { backgroundColor: isDone ? colors.primarySoft : colors.warmSoft },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: "800",
+                                  color: isDone ? colors.primary : colors.warm,
+                                }}
+                              >
+                                {isDone ? "✓ Đã hoàn thành" : merged.category || "Hôm nay"}
+                              </Text>
+                            </View>
+                            {ytId ? (
+                              <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
+                                ▶ Xem video
+                              </Text>
+                            ) : null}
+                          </View>
+                          <Text style={[styles.lessonTitle, { color: colors.ink }]} numberOfLines={2}>
+                            {merged.title}
+                          </Text>
+                          <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
+                            {merged.short_description || merged.description_vi || merged.description}
                           </Text>
                         </View>
-                      </View>
-
-                      {/* Lesson Body */}
-                      <View style={styles.lessonBody}>
-                        <View style={styles.lessonMetaRow}>
-                          <View style={[styles.catPill, { backgroundColor: colors.primarySoft }]}>
-                            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
-                              {ex.category || "Chăm sóc tâm trí"}
-                            </Text>
-                          </View>
-                          {ytId ? (
-                            <Text style={{ fontSize: 11, color: colors.warm, fontWeight: "700" }}>
-                              ▶ Video hướng dẫn
-                            </Text>
-                          ) : null}
-                        </View>
-                        <Text style={[styles.lessonTitle, { color: colors.ink }]} numberOfLines={2}>
-                          {ex.title}
-                        </Text>
-                        <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
-                          {ex.short_description || ex.description_vi || ex.description || ex.instructions}
-                        </Text>
-                      </View>
+                      </BouncyPressable>
+                    </FadeSlideView>
+                  );
+                })
+              )
+            ) : (
+              <>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+                  {[
+                    { k: "all", l: "Tất cả" },
+                    { k: "breathing", l: "Hít thở" },
+                    { k: "grounding", l: "Định tâm" },
+                    { k: "sleep_hygiene", l: "Giấc ngủ" },
+                    { k: "gentle_movement", l: "Vận động nhẹ" },
+                    { k: "reflection", l: "Suy ngẫm" },
+                    { k: "focus_study", l: "Tập trung" },
+                  ].map((cat) => (
+                    <BouncyPressable
+                      key={cat.k}
+                      onPress={() => setSelectedCategory(cat.k)}
+                      style={[
+                        styles.tagChip,
+                        {
+                          backgroundColor:
+                            selectedCategory === cat.k ? colors.primarySoft : colors.surfaceAlt,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "800",
+                          color: selectedCategory === cat.k ? colors.primary : colors.inkMuted,
+                        }}
+                      >
+                        {cat.l}
+                      </Text>
                     </BouncyPressable>
-                  </FadeSlideView>
-                );
-              })
+                  ))}
+                </ScrollView>
+
+                {exercisesQuery.isLoading ? (
+                  <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+                ) : (
+                  exercises
+                    .filter((e) => selectedCategory === "all" || e.category === selectedCategory)
+                    .map((ex, idx) => {
+                      const ytId = extractYoutubeId(ex.youtube_url || ex.video_url);
+                      const thumbUrl = ytId
+                        ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`
+                        : null;
+                      const inMyPlan = myPlanActivities.some(
+                        (a) => a.id === ex.id || a.activity_id === ex.id
+                      );
+                      return (
+                        <FadeSlideView key={ex.id || idx} delay={Math.min(idx * 25, 160)}>
+                          <View
+                            style={[
+                              styles.lessonCard,
+                              { backgroundColor: colors.card, borderColor: colors.border },
+                            ]}
+                          >
+                            <Pressable onPress={() => setSelectedExercise(ex)}>
+                              <View style={[styles.thumbWrap, { backgroundColor: colors.primarySoft }]}>
+                                {thumbUrl ? (
+                                  <Image source={{ uri: thumbUrl }} style={styles.thumbImg} />
+                                ) : (
+                                  <View style={styles.thumbFallback}>
+                                    <Sparkles size={28} color={colors.primary} />
+                                  </View>
+                                )}
+                                <View style={styles.thumbPlayBadge}>
+                                  <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                                </View>
+                                <View style={styles.durationBadge}>
+                                  <Text style={styles.durationText}>
+                                    {ex.duration_minutes || 5} phút
+                                  </Text>
+                                </View>
+                              </View>
+                            </Pressable>
+
+                            <View style={styles.lessonBody}>
+                              <View style={styles.lessonMetaRow}>
+                                <View style={[styles.catPill, { backgroundColor: colors.primarySoft }]}>
+                                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                                    {ex.category || "Chăm sóc tâm trí"}
+                                  </Text>
+                                </View>
+                                <BouncyPressable
+                                  disabled={inMyPlan || addingId === ex.id}
+                                  onPress={() => void handleAddToMyPlan(ex)}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 5,
+                                    borderRadius: 999,
+                                    backgroundColor: inMyPlan ? colors.surfaceAlt : colors.warmSoft,
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: 11,
+                                      fontWeight: "800",
+                                      color: inMyPlan ? colors.inkMuted : colors.warm,
+                                    }}
+                                  >
+                                    {inMyPlan
+                                      ? "✓ Trong lộ trình"
+                                      : addingId === ex.id
+                                      ? "Đang thêm..."
+                                      : "+ Thêm hôm nay"}
+                                  </Text>
+                                </BouncyPressable>
+                              </View>
+                              <Pressable onPress={() => setSelectedExercise(ex)}>
+                                <Text style={[styles.lessonTitle, { color: colors.ink }]} numberOfLines={2}>
+                                  {ex.title}
+                                </Text>
+                                <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
+                                  {ex.short_description || ex.description_vi || ex.description || ex.instructions}
+                                </Text>
+                              </Pressable>
+                            </View>
+                          </View>
+                        </FadeSlideView>
+                      );
+                    })
+                )}
+              </>
             )}
           </View>
         )}

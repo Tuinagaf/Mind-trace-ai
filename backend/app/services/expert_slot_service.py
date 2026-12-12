@@ -834,6 +834,12 @@ class ExpertSlotService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Chuyên gia không khả dụng.",
             )
+        if pro.user_id == user_id:
+            raise AppException(
+                status_code=400,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Bạn không thể tự đặt lịch tham vấn với chính hồ sơ chuyên gia của mình.",
+            )
 
         now = datetime.now(timezone.utc)
         slots.sort(key=lambda s: _to_utc(s.starts_at))
