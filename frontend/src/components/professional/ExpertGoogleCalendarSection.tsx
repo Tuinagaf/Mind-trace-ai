@@ -8,8 +8,12 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  Lock,
   MapPin,
   MessageSquare,
+  Plus,
+  Trash2,
+  Unlock,
   UserCheck,
   Video,
   X,
@@ -26,7 +30,12 @@ import {
   type ProAppointmentItem,
 } from "@/lib/appointmentsApi";
 import {
+  createRecurringExpertSlots,
+  createSingleExpertSlots,
+  deleteExpertSlot,
+  listMyExpertSlots,
   updateExpertSlotStatus,
+  updateExpertSlotType,
   type ExpertSlotItem,
 } from "@/lib/expertPortalApi";
 
@@ -45,6 +54,7 @@ interface ExpertGoogleCalendarSectionProps {
 }
 
 type CalendarViewMode = "week" | "day" | "agenda";
+type SlotSessionType = "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID";
 
 const DAY_LABELS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"];
 const HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
@@ -66,11 +76,25 @@ function sameLocalDay(a: Date, b: Date): boolean {
   );
 }
 
+function toLocalDateInput(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function formatTimeHHMM(iso: string | null | undefined): string {
   if (!iso) return "--:--";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+}
+
+function getSlotTypeShortLabel(sessionType?: string | null): string {
+  const st = (sessionType || "").toUpperCase();
+  if (st === "CHAT_FREE") return "Online 0đ";
+  if (st === "CALL_PAID") return "Online Phí";
+  return "Offline Phí";
 }
 
 export function ExpertGoogleCalendarSection({
@@ -83,6 +107,7 @@ export function ExpertGoogleCalendarSection({
   const [weekOffset, setWeekOffset] = useState(0);
   const [dayOffset, setDayOffset] = useState(0);
   const [selectedApt, setSelectedApt] = useState<CalendarAppointmentItem | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<ExpertSlotItem | null>(null);
   const [summaryDraft, setSummaryDraft] = useState("");
   const [privateDraft, setPrivateDraft] = useState("");
   const [followupDraft, setFollowupDraft] = useState("");
@@ -90,6 +115,22 @@ export function ExpertGoogleCalendarSection({
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // Google Calendar-style Inline Create Slot Modal
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createMode, setCreateMode] = useState<"single" | "recurring">("single");
+  const [createDate, setCreateDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return toLocalDateInput(d);
+  });
+  const [createStartHour, setCreateStartHour] = useState(9);
+  const [createEndHour, setCreateEndHour] = useState(11);
+  const [createWeekdays, setCreateWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
+  const [createWeeks, setCreateWeeks] = useState(2);
+  const [createSessionType, setCreateSessionType] = useState<SlotSessionType>("OFFLINE_PAID");
+  const [createDuration, setCreateDuration] = useState(30);
+  const [creatingSlot, setCreatingSlot] = useState(false);
 
   const today = useMemo(() => new Date(), []);
   const nowHour = today.getHours();
@@ -113,7 +154,82 @@ export function ExpertGoogleCalendarSection({
 
   const activeDays = viewMode === "day" ? [focusedDay] : weekDays;
 
+  const openQuickCreate = (date?: Date, hour?: number) => {
+    setSelectedApt(null);
+    setSelectedSlot(null);
+    setError(null);
+    setNotice(null);
+    if (date) {
+      setCreateDate(toLocalDateInput(date));
+      const dow = date.getDay() === 0 ? 6 : date.getDay() - 1;
+      setCreateWeekdays([dow]);
+    }
+    if (typeof hour === "number") {
+      setCreateStartHour(hour);
+      setCreateEndHour(Math.min(22, hour + 1));
+    }
+    setCreateMode("single");
+    setCreateOpen(true);
+  };
+
+  const handleSubmitQuickCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (creatingSlot) return;
+    setCreatingSlot(true);
+    setError(null);
+    setNotice(null);
+    try {
+      if (createMode === "single") {
+        const starts: string[] = [];
+        const safeEnd = Math.max(createStartHour + 1, createEndHour);
+        const startMin = createStartHour * 60;
+        const endMin = safeEnd * 60;
+        for (let m = startMin; m + createDuration <= endMin; m += createDuration) {
+          const hh = String(Math.floor(m / 60)).padStart(2, "0");
+          const mm = String(m % 60).padStart(2, "0");
+          starts.push(new Date(`${createDate}T${hh}:${mm}:00`).toISOString());
+        }
+        if (starts.length === 0) {
+          starts.push(
+            new Date(`${createDate}T${String(createStartHour).padStart(2, "0")}:00:00`).toISOString()
+          );
+        }
+        const created = await createSingleExpertSlots(starts, {
+          session_type: createSessionType,
+          duration_minutes: createDuration,
+        });
+        setNotice(`Đã thêm ${created.length} khung giờ mới lên lịch.`);
+      } else {
+        if (createWeekdays.length === 0) {
+          setError("Vui lòng chọn ít nhất 1 thứ trong tuần.");
+          setCreatingSlot(false);
+          return;
+        }
+        const created = await createRecurringExpertSlots({
+          weekdays: createWeekdays,
+          start_hour: createStartHour,
+          end_hour: Math.max(createStartHour + 1, createEndHour),
+          weeks: createWeeks,
+          status: "open",
+          session_type: createSessionType,
+          duration_minutes: createDuration,
+        });
+        setNotice(`Đã tạo ${created.length} khung giờ lặp lại theo tuần.`);
+      }
+      const fresh = await listMyExpertSlots().catch(() => null);
+      if (fresh) onSlotsChanged(fresh);
+      setCreateOpen(false);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể tạo khung giờ lúc này (kiểm tra giờ trong tương lai)."
+      );
+    } finally {
+      setCreatingSlot(false);
+    }
+  };
+
   const openEventDetail = (apt: CalendarAppointmentItem) => {
+    setSelectedSlot(null);
     setSelectedApt(apt);
     setSummaryDraft(apt.summary_shareable || "");
     setPrivateDraft(apt.private_notes || "");
@@ -154,7 +270,7 @@ export function ExpertGoogleCalendarSection({
     }
   };
 
-  const handleToggleSlot = async (slot: ExpertSlotItem) => {
+  const handleToggleSlotStatus = async (slot: ExpertSlotItem) => {
     if (busySlotId || slot.status === "booked") return;
     const nextStatus = slot.status === "blocked" ? "open" : "blocked";
     setBusySlotId(slot.id);
@@ -162,12 +278,47 @@ export function ExpertGoogleCalendarSection({
     try {
       const updated = await updateExpertSlotStatus(slot.id, nextStatus);
       onSlotsChanged(slots.map((s) => (s.id === slot.id ? updated : s)));
+      setSelectedSlot(updated);
     } catch (err) {
       setError(
         err instanceof ApiError
           ? err.message
           : "Không thể đổi trạng thái khung giờ."
       );
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleChangeSlotType = async (slot: ExpertSlotItem, nextType: SlotSessionType) => {
+    if (busySlotId || slot.status === "booked") return;
+    setBusySlotId(slot.id);
+    setError(null);
+    try {
+      const updated = await updateExpertSlotType(slot.id, nextType);
+      onSlotsChanged(slots.map((s) => (s.id === slot.id ? updated : s)));
+      setSelectedSlot(updated);
+      setNotice(`Đã chuyển khung giờ sang ${getSlotTypeShortLabel(nextType)}.`);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Không thể đổi loại khung giờ."
+      );
+    } finally {
+      setBusySlotId(null);
+    }
+  };
+
+  const handleDeleteInlineSlot = async (slot: ExpertSlotItem) => {
+    if (busySlotId || slot.status === "booked") return;
+    setBusySlotId(slot.id);
+    setError(null);
+    try {
+      await deleteExpertSlot(slot.id);
+      onSlotsChanged(slots.filter((s) => s.id !== slot.id));
+      setSelectedSlot(null);
+      setNotice("Đã xóa khung giờ khỏi lịch.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không thể xóa khung giờ.");
     } finally {
       setBusySlotId(null);
     }
@@ -200,7 +351,7 @@ export function ExpertGoogleCalendarSection({
             <span>Lịch làm việc & Tham vấn (Google Calendar View)</span>
           </h2>
           <p className="text-xs text-ink-muted">
-            Trục giờ trực quan 08:00–20:00 • Chạm vào sự kiện để mở bảng ghi chú mượt bên phải, chạm vào ô rảnh để khóa bận nhanh.
+            Trục giờ trực quan 08:00–20:00 • Bấm trực tiếp dấu + trên ô giờ để tạo khung giờ rảnh (Online 0đ / Online Có phí / Offline), hoặc bấm vào sự kiện để quản lý ngay.
           </p>
         </div>
 
@@ -275,34 +426,255 @@ export function ExpertGoogleCalendarSection({
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={() => openQuickCreate()}
+            className="min-h-[36px] px-3.5 rounded-xl text-xs font-bold bg-primary text-white inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Tạo khung giờ</span>
+          </button>
+
           <Link
             href="/professional/availability"
-            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-primary text-white inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center gap-1.5 transition-colors"
           >
-            <Clock className="w-3.5 h-3.5" />
-            <span>Lịch rảnh / Cố định</span>
+            <Clock className="w-3.5 h-3.5 text-primary" />
+            <span>Quản lý nâng cao</span>
           </Link>
         </div>
       </div>
 
       {/* Legend */}
-      <div className="flex flex-wrap items-center gap-4 text-[11px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-3.5 text-[11px] text-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-md bg-primary inline-block" /> Đã đặt lịch hẹn
+          <span className="w-3 h-3 rounded-md bg-primary inline-block" /> Đã có lịch hẹn
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-md bg-primary/15 border border-primary/50 inline-block" /> Rảnh — Miễn phí (0đ)
+          <span className="w-3 h-3 rounded-md bg-emerald-500/20 border border-emerald-500/50 inline-block" /> Online • Miễn phí (0đ)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-md bg-surface-raised border border-strong inline-block" /> Rảnh — Có phí
+          <span className="w-3 h-3 rounded-md bg-sky-500/20 border border-sky-500/50 inline-block" /> Online • Có phí
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-md bg-surface-muted border border-border inline-block" /> Lịch bận (chạm để mở lại)
+          <span className="w-3 h-3 rounded-md bg-amber-500/20 border border-amber-500/50 inline-block" /> Offline • Trực tiếp
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded-md bg-surface-muted border border-border inline-block" /> Đã khóa bận
         </span>
       </div>
 
       {error && <Alert variant="warning">{error}</Alert>}
       {notice && <Alert variant="info">{notice}</Alert>}
+
+      {/* INLINE GOOGLE-CALENDAR CREATE SLOT DRAWER */}
+      {createOpen && (
+        <form
+          onSubmit={handleSubmitQuickCreate}
+          className="rounded-2xl border border-primary/40 bg-surface-muted p-4 sm:p-5 space-y-4 shadow-sm"
+          data-testid="calendar-create-slot-form"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+            <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+              <Plus className="w-4 h-4 text-primary" />
+              <span>Tạo khung giờ mới trực tiếp trên lịch</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="p-1 rounded-lg text-ink-muted hover:text-ink"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { k: "single", label: "Một ngày cụ thể" },
+                { k: "recurring", label: "Lặp lại hàng tuần" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.k}
+                type="button"
+                onClick={() => setCreateMode(m.k)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
+                  createMode === m.k
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface text-ink-muted border-border"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+
+          <div>
+            <p className="text-xs font-semibold text-ink mb-2">Chọn hình thức & mức phí:</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(
+                [
+                  {
+                    k: "CHAT_FREE",
+                    label: "Online • Hỗ trợ nhắn tin (0đ)",
+                    activeClass: "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
+                  },
+                  {
+                    k: "CALL_PAID",
+                    label: "Online • Gọi điện tham vấn (Có phí)",
+                    activeClass: "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200",
+                  },
+                  {
+                    k: "OFFLINE_PAID",
+                    label: "Offline • Tham vấn trực tiếp (Có phí)",
+                    activeClass: "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200",
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.k}
+                  type="button"
+                  onClick={() => setCreateSessionType(opt.k)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border text-left transition-colors ${
+                    createSessionType === opt.k
+                      ? opt.activeClass
+                      : "bg-surface text-ink-muted border-border hover:text-ink"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {createMode === "single" ? (
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-ink-muted mb-1">Ngày</label>
+                <input
+                  type="date"
+                  value={createDate}
+                  onChange={(e) => setCreateDate(e.target.value)}
+                  className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-ink-muted mb-1">Từ giờ</label>
+                <input
+                  type="number"
+                  min={6}
+                  max={22}
+                  value={createStartHour}
+                  onChange={(e) => setCreateStartHour(Number(e.target.value))}
+                  className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-ink-muted mb-1">Đến giờ</label>
+                <input
+                  type="number"
+                  min={7}
+                  max={23}
+                  value={createEndHour}
+                  onChange={(e) => setCreateEndHour(Number(e.target.value))}
+                  className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-ink-muted mb-1">Thời lượng / slot</label>
+                <select
+                  value={createDuration}
+                  onChange={(e) => setCreateDuration(Number(e.target.value))}
+                  className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                >
+                  <option value={30}>30 phút</option>
+                  <option value={45}>45 phút</option>
+                  <option value={60}>60 phút</option>
+                </select>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {DAY_LABELS.map((lbl, idx) => {
+                  const active = createWeekdays.includes(idx);
+                  return (
+                    <button
+                      key={lbl}
+                      type="button"
+                      onClick={() =>
+                        setCreateWeekdays((prev) =>
+                          prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx].sort()
+                        )
+                      }
+                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
+                        active
+                          ? "bg-primary text-white border-primary"
+                          : "bg-surface text-ink-muted border-border"
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">Từ giờ</label>
+                  <input
+                    type="number"
+                    min={6}
+                    max={22}
+                    value={createStartHour}
+                    onChange={(e) => setCreateStartHour(Number(e.target.value))}
+                    className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">Đến giờ</label>
+                  <input
+                    type="number"
+                    min={7}
+                    max={23}
+                    value={createEndHour}
+                    onChange={(e) => setCreateEndHour(Number(e.target.value))}
+                    className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">Số tuần lặp lại</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={4}
+                    value={createWeeks}
+                    onChange={(e) => setCreateWeeks(Number(e.target.value))}
+                    className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="min-h-[38px] px-4 rounded-xl text-xs font-semibold border border-border bg-surface text-ink-muted"
+            >
+              Hủy
+            </button>
+            <button
+              type="submit"
+              disabled={creatingSlot}
+              className="min-h-[38px] px-4 rounded-xl text-xs font-bold bg-primary text-white disabled:opacity-60"
+            >
+              {creatingSlot ? "Đang tạo..." : "Lưu lên lịch"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* AGENDA VIEW */}
       {viewMode === "agenda" ? (
@@ -313,42 +685,50 @@ export function ExpertGoogleCalendarSection({
             </p>
           ) : (
             appointments.map((apt) => {
-              const isOffline = apt.format === "offline";
+              const isFree = apt.session_type === "CHAT_FREE";
+              const isOffline = apt.format === "offline" && !isFree;
               return (
-              <button
-                key={apt.id}
-                type="button"
-                onClick={() => openEventDetail(apt)}
-                className="w-full text-left p-4 rounded-2xl bg-surface-muted border border-border hover:border-primary hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 motion-reduce:transition-none flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-primary">
-                      {formatTimeHHMM(apt.scheduled_at)}
-                    </span>
-                    <span className="text-sm font-bold text-ink">
-                      {apt.client_name || "Khách hàng"}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
-                        isOffline
-                          ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
-                          : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
-                      }`}
-                    >
-                      {isOffline ? <MapPin className="w-3 h-3" /> : <Video className="w-3 h-3" />}
-                      <span>{isOffline ? "Offline • Trực tiếp" : "Online • Trực tuyến"}</span>
-                    </span>
+                <button
+                  key={apt.id}
+                  type="button"
+                  onClick={() => openEventDetail(apt)}
+                  className="w-full text-left p-4 rounded-2xl bg-surface-muted border border-border hover:border-primary hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 motion-reduce:transition-none flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold text-primary">
+                        {formatTimeHHMM(apt.scheduled_at)}
+                      </span>
+                      <span className="text-sm font-bold text-ink">
+                        {apt.client_name || "Khách hàng"}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                          isFree
+                            ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-300"
+                            : isOffline
+                              ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                              : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                        }`}
+                      >
+                        {isOffline ? <MapPin className="w-3 h-3" /> : <Video className="w-3 h-3" />}
+                        <span>
+                          {isFree
+                            ? "Online • Miễn phí 0đ"
+                            : isOffline
+                              ? "Offline • Trực tiếp có phí"
+                              : "Online • Tham vấn có phí"}
+                        </span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {apt.scheduled_time || apt.scheduled_at}
+                    </p>
                   </div>
-                  <p className="text-xs text-ink-muted">
-                    {apt.scheduled_time || apt.scheduled_at} •{" "}
-                    {apt.session_type === "CHAT_FREE" ? "Miễn phí (0đ • Nhắn tin)" : "Có phí • Tham vấn 1-1"}
-                  </p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
-                  {apt.status}
-                </span>
-              </button>
+                  <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
+                    {apt.status}
+                  </span>
+                </button>
               );
             })
           )}
@@ -412,7 +792,6 @@ export function ExpertGoogleCalendarSection({
                         const dt = new Date(a.scheduled_at);
                         if (!sameLocalDay(dt, day)) return false;
                         const h = dt.getHours();
-                        // Bucket appointments outside 08-20 into nearest boundary row so nothing is ever hidden
                         if (h < 8) return hour === 8;
                         if (h > 20) return hour === 20;
                         return h === hour;
@@ -427,7 +806,7 @@ export function ExpertGoogleCalendarSection({
                       return (
                         <div
                           key={`${day.toISOString()}-${hour}`}
-                          className="p-1 border-r last:border-r-0 border-border/50 space-y-1 transition-colors hover:bg-surface-muted/40"
+                          className="group relative p-1 border-r last:border-r-0 border-border/50 space-y-1 transition-colors hover:bg-surface-muted/40"
                         >
                           {cellApts.map((apt) => {
                             const hasNote = Boolean(
@@ -443,8 +822,10 @@ export function ExpertGoogleCalendarSection({
                                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
                                   <span className="truncate">
                                     {formatTimeHHMM(apt.scheduled_at)} •{" "}
-                                    {apt.format === "offline" ? "Offline" : "Online"} •{" "}
-                                    {apt.session_type === "CHAT_FREE" ? "0đ" : "Phí"}
+                                    {apt.format === "offline" && apt.session_type !== "CHAT_FREE"
+                                      ? "Offline"
+                                      : "Online"}{" "}
+                                    • {apt.session_type === "CHAT_FREE" ? "0đ" : "Phí"}
                                   </span>
                                   {hasNote && <FileText className="w-3 h-3 shrink-0" />}
                                 </div>
@@ -457,28 +838,44 @@ export function ExpertGoogleCalendarSection({
 
                           {cellSlots.map((slot) => {
                             const isBlocked = slot.status === "blocked";
-                            const isFree = slot.session_type === "CHAT_FREE";
+                            const st = (slot.session_type || "").toUpperCase();
+                            const slotStyle = isBlocked
+                              ? "bg-surface-muted text-ink-muted border-border line-through hover:border-primary"
+                              : st === "CHAT_FREE"
+                                ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/40 hover:bg-emerald-500/25"
+                                : st === "CALL_PAID"
+                                  ? "bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-500/40 hover:bg-sky-500/25"
+                                  : "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40 hover:bg-amber-500/25";
                             return (
                               <button
                                 key={slot.id}
                                 type="button"
                                 disabled={busySlotId === slot.id}
-                                onClick={() => handleToggleSlot(slot)}
-                                className={`w-full text-left px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center justify-between gap-1 transition-all duration-150 motion-reduce:transition-none ${
-                                  isBlocked
-                                    ? "bg-surface-muted text-ink-muted border-border line-through hover:border-primary"
-                                    : isFree
-                                    ? "bg-primary/15 text-primary border-primary/40 hover:bg-primary/25 hover:-translate-y-0.5"
-                                    : "bg-surface-raised text-ink border-strong hover:border-primary hover:-translate-y-0.5"
-                                }`}
+                                onClick={() => {
+                                  setSelectedApt(null);
+                                  setSelectedSlot(slot);
+                                }}
+                                className={`w-full text-left px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center justify-between gap-1 transition-all duration-150 motion-reduce:transition-none ${slotStyle}`}
                               >
                                 <span>{formatTimeHHMM(slot.starts_at)}</span>
                                 <span className="truncate">
-                                  {isBlocked ? "Bận" : isFree ? "Miễn phí 0đ" : "Có phí"}
+                                  {isBlocked ? "Bận" : getSlotTypeShortLabel(slot.session_type)}
                                 </span>
                               </button>
                             );
                           })}
+
+                          {cellApts.length === 0 && cellSlots.length === 0 && (
+                            <button
+                              type="button"
+                              aria-label={`Thêm khung giờ ${String(hour).padStart(2, "0")}:00`}
+                              onClick={() => openQuickCreate(day, hour)}
+                              className="opacity-0 group-hover:opacity-100 focus:opacity-100 w-full h-full min-h-[44px] rounded-lg border border-dashed border-primary/40 text-primary text-[10px] font-bold flex items-center justify-center gap-0.5 hover:bg-primary/10 transition-all"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Thêm</span>
+                            </button>
+                          )}
                         </div>
                       );
                     })}
@@ -486,6 +883,91 @@ export function ExpertGoogleCalendarSection({
                 );
               })}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* INLINE QUICK SLOT ACTION BAR (Google Calendar Style) */}
+      {selectedSlot && (
+        <div className="rounded-2xl border border-primary/35 bg-surface-muted p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold text-ink">
+              Khung giờ{" "}
+              {new Date(selectedSlot.starts_at).toLocaleString("vi-VN", {
+                weekday: "short",
+                day: "2-digit",
+                month: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </p>
+            <p className="text-[11px] text-ink-muted">
+              Hiện tại:{" "}
+              <strong>
+                {selectedSlot.status === "blocked"
+                  ? "Đã khóa bận"
+                  : getSlotTypeShortLabel(selectedSlot.session_type)}
+              </strong>
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { k: "CHAT_FREE", label: "Online 0đ" },
+                { k: "CALL_PAID", label: "Online Phí" },
+                { k: "OFFLINE_PAID", label: "Offline Phí" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.k}
+                type="button"
+                disabled={busySlotId === selectedSlot.id}
+                onClick={() => void handleChangeSlotType(selectedSlot, opt.k)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${
+                  (selectedSlot.session_type || "OFFLINE_PAID") === opt.k
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface text-ink border-border hover:border-primary"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              disabled={busySlotId === selectedSlot.id}
+              onClick={() => void handleToggleSlotStatus(selectedSlot)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-surface text-ink inline-flex items-center gap-1 hover:border-primary"
+            >
+              {selectedSlot.status === "blocked" ? (
+                <>
+                  <Unlock className="w-3 h-3" /> Mở rảnh
+                </>
+              ) : (
+                <>
+                  <Lock className="w-3 h-3" /> Khóa bận
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={busySlotId === selectedSlot.id}
+              onClick={() => void handleDeleteInlineSlot(selectedSlot)}
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300 inline-flex items-center gap-1"
+            >
+              <Trash2 className="w-3 h-3" /> Xóa
+            </button>
+
+            <button
+              type="button"
+              aria-label="Đóng thanh quản lý khung giờ"
+              onClick={() => setSelectedSlot(null)}
+              className="p-1.5 rounded-lg text-ink-muted hover:text-ink"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}
@@ -505,22 +987,25 @@ export function ExpertGoogleCalendarSection({
                 </h3>
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
-                    selectedApt.format === "offline"
-                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
-                      : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                    selectedApt.session_type === "CHAT_FREE"
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-300"
+                      : selectedApt.format === "offline"
+                        ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                        : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
                   }`}
                 >
-                  {selectedApt.format === "offline" ? (
+                  {selectedApt.format === "offline" && selectedApt.session_type !== "CHAT_FREE" ? (
                     <MapPin className="w-3 h-3" />
                   ) : (
                     <Video className="w-3 h-3" />
                   )}
                   <span>
-                    {selectedApt.format === "offline" ? "Trực tiếp (Offline)" : "Trực tuyến (Online)"}
+                    {selectedApt.session_type === "CHAT_FREE"
+                      ? "Online • Miễn phí 0đ"
+                      : selectedApt.format === "offline"
+                        ? "Offline • Trực tiếp có phí"
+                        : "Online • Tham vấn có phí"}
                   </span>
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/15 text-primary border border-primary/30">
-                  {selectedApt.session_type === "CHAT_FREE" ? "Miễn phí (0đ)" : "Có phí"}
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface text-ink border border-border">
                   {selectedApt.status}

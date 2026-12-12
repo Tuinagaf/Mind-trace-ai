@@ -72,7 +72,7 @@ export default function ProAvailabilityScreen() {
   }, []);
 
   const [selectedDayKey, setSelectedDayKey] = useState(calendarDays[0].key);
-  const [slotTypeFilter, setSlotTypeFilter] = useState<"all" | "free" | "paid">("all");
+  const [slotTypeFilter, setSlotTypeFilter] = useState<"all" | "online_free" | "online_paid" | "offline">("all");
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [daysOffOpen, setDaysOffOpen] = useState(false);
 
@@ -143,15 +143,17 @@ export default function ProAvailabilityScreen() {
       sessionType: nextType,
     }: {
       id: string;
-      sessionType: "CHAT_FREE" | "OFFLINE_PAID";
+      sessionType: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID";
     }) => api.patch(`/professionals/me/slots/${id}`, { session_type: nextType }),
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["pro-slots"] });
       showToast({
         title:
           vars.sessionType === "CHAT_FREE"
-            ? "Đã đổi sang lịch Miễn phí (0đ)"
-            : "Đã đổi sang lịch Có phí",
+            ? "Đã đổi sang Online • Miễn phí (0đ)"
+            : vars.sessionType === "CALL_PAID"
+              ? "Đã đổi sang Online • Gọi điện có phí"
+              : "Đã đổi sang Offline • Trực tiếp có phí",
         variant: "success",
       });
     },
@@ -204,17 +206,41 @@ export default function ProAvailabilityScreen() {
   }, [allSlots]);
 
   const daySlots = slotsByDay[selectedDayKey] || [];
-  const dayFreeCount = daySlots.filter((s) => s.session_type === "CHAT_FREE").length;
-  const dayPaidCount = daySlots.filter((s) => s.session_type !== "CHAT_FREE").length;
+  const dayOnlineFreeCount = daySlots.filter((s) => s.session_type === "CHAT_FREE").length;
+  const dayOnlinePaidCount = daySlots.filter((s) => s.session_type === "CALL_PAID").length;
+  const dayOfflineCount = daySlots.filter(
+    (s) => s.session_type !== "CHAT_FREE" && s.session_type !== "CALL_PAID"
+  ).length;
   const filteredDaySlots = useMemo(() => {
-    if (slotTypeFilter === "free") {
+    if (slotTypeFilter === "online_free") {
       return daySlots.filter((s) => s.session_type === "CHAT_FREE");
     }
-    if (slotTypeFilter === "paid") {
-      return daySlots.filter((s) => s.session_type !== "CHAT_FREE");
+    if (slotTypeFilter === "online_paid") {
+      return daySlots.filter((s) => s.session_type === "CALL_PAID");
+    }
+    if (slotTypeFilter === "offline") {
+      return daySlots.filter(
+        (s) => s.session_type !== "CHAT_FREE" && s.session_type !== "CALL_PAID"
+      );
     }
     return daySlots;
   }, [daySlots, slotTypeFilter]);
+  const dayPeriodGroups = useMemo(() => {
+    const morning: any[] = [];
+    const afternoon: any[] = [];
+    const evening: any[] = [];
+    for (const s of filteredDaySlots) {
+      const h = new Date(s.starts_at).getHours();
+      if (h < 12) morning.push(s);
+      else if (h < 17) afternoon.push(s);
+      else evening.push(s);
+    }
+    return [
+      { key: "morning", label: "Buổi sáng (trước 12:00)", items: morning },
+      { key: "afternoon", label: "Buổi chiều (12:00 – 17:00)", items: afternoon },
+      { key: "evening", label: "Buổi tối (từ 17:00)", items: evening },
+    ].filter((g) => g.items.length > 0);
+  }, [filteredDaySlots]);
   const openCount = allSlots.filter((s) => s.status === "open").length;
   const openFreeCount = allSlots.filter(
     (s) => s.status === "open" && s.session_type === "CHAT_FREE"
@@ -337,26 +363,26 @@ export default function ProAvailabilityScreen() {
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
-            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
-              Rảnh • Miễn phí (0đ)
+            <Text style={{ fontSize: fs(11), color: colors.inkMuted, fontWeight: "700" }}>
+              Online • 0đ
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.cool }]} />
+            <Text style={{ fontSize: fs(11), color: colors.inkMuted, fontWeight: "700" }}>
+              Online • Có phí
             </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.warm }]} />
-            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
-              Rảnh • Có phí
+            <Text style={{ fontSize: fs(11), color: colors.inkMuted, fontWeight: "700" }}>
+              Offline • Trực tiếp
             </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.sun }]} />
-            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
+            <Text style={{ fontSize: fs(11), color: colors.inkMuted, fontWeight: "700" }}>
               Đã có khách
-            </Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendDot, { backgroundColor: colors.border }]} />
-            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
-              Khóa (Bận)
             </Text>
           </View>
         </View>
@@ -373,47 +399,48 @@ export default function ProAvailabilityScreen() {
               </Text>
             </View>
 
-            {/* Filter pills: All / Free / Paid */}
+            {/* Filter pills: All / Online 0đ / Online Paid / Offline */}
             {daySlots.length > 0 && (
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                 {(
                   [
                     { k: "all", label: `Tất cả (${daySlots.length})` },
-                    { k: "free", label: `Miễn phí 0đ (${dayFreeCount})` },
-                    { k: "paid", label: `Có phí (${dayPaidCount})` },
+                    { k: "online_free", label: `Online 0đ (${dayOnlineFreeCount})` },
+                    { k: "online_paid", label: `Online Phí (${dayOnlinePaidCount})` },
+                    { k: "offline", label: `Offline (${dayOfflineCount})` },
                   ] as const
                 ).map((tab) => {
                   const active = slotTypeFilter === tab.k;
+                  const bg =
+                    tab.k === "offline"
+                      ? colors.warmSoft
+                      : tab.k === "online_paid"
+                        ? colors.coolSoft
+                        : colors.primarySoft;
+                  const fg =
+                    tab.k === "offline"
+                      ? colors.warm
+                      : tab.k === "online_paid"
+                        ? colors.cool
+                        : colors.primary;
                   return (
                     <BouncyPressable
                       key={tab.k}
                       onPress={() => setSlotTypeFilter(tab.k)}
                       style={{
-                        paddingHorizontal: isCompact ? 9 : 11,
+                        paddingHorizontal: isCompact ? 8 : 10,
                         paddingVertical: 6,
                         borderRadius: 999,
                         borderWidth: 1,
-                        backgroundColor: active
-                          ? tab.k === "paid"
-                            ? colors.warmSoft
-                            : colors.primarySoft
-                          : colors.surfaceAlt,
-                        borderColor: active
-                          ? tab.k === "paid"
-                            ? colors.warm
-                            : colors.primary
-                          : colors.border,
+                        backgroundColor: active ? bg : colors.surfaceAlt,
+                        borderColor: active ? fg : colors.border,
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: fs(11.5),
+                          fontSize: fs(11),
                           fontWeight: "800",
-                          color: active
-                            ? tab.k === "paid"
-                              ? colors.warm
-                              : colors.primary
-                            : colors.inkMuted,
+                          color: active ? fg : colors.inkMuted,
                         }}
                       >
                         {tab.label}
@@ -433,128 +460,181 @@ export default function ProAvailabilityScreen() {
                   Ngày này chưa có khung giờ làm việc. Nhấn “Tạo lịch lặp lại” để thêm nhanh!
                 </Text>
               </View>
-            ) : filteredDaySlots.length === 0 ? (
+            ) : dayPeriodGroups.length === 0 ? (
               <View style={{ alignItems: "center", paddingVertical: 18 }}>
                 <Text style={{ color: colors.inkMuted, fontSize: 12.5, textAlign: "center" }}>
                   Không có khung giờ nào thuộc nhóm lọc này trong ngày.
                 </Text>
               </View>
             ) : (
-              <View style={styles.slotGrid}>
-                {filteredDaySlots.map((s: any) => {
-                  const isOpen = s.status === "open";
-                  const isBooked = s.status === "booked";
-                  const isFree = s.session_type === "CHAT_FREE";
-                  const priceVnd = Number(s.price_vnd || 0);
-                  const tStr = new Date(s.starts_at).toLocaleTimeString("vi-VN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  });
-                  const openBg = isFree ? colors.primarySoft : colors.warmSoft;
-                  const openBorder = isFree ? colors.primary : colors.warm;
-                  const openText = isFree ? colors.primary : colors.warm;
-                  return (
-                    <BouncyPressable
-                      key={s.id}
-                      disabled={isBooked}
-                      onPress={() =>
-                        !isBooked &&
-                        toggleSlotMut.mutate({
-                          id: s.id,
-                          nextStatus: isOpen ? "blocked" : "open",
-                        })
-                      }
-                      onLongPress={() =>
-                        !isBooked &&
-                        Alert.alert(
-                          `Khung giờ ${tStr}`,
-                          isFree
-                            ? "Đang cấu hình: Miễn phí (0đ • Hỗ trợ nhắn tin)"
-                            : "Đang cấu hình: Có phí (Tham vấn 1-1)",
-                          [
-                            {
-                              text: isFree ? "Đổi sang Lịch Có phí" : "Đổi sang Miễn phí (0đ)",
-                              onPress: () =>
-                                switchSlotTypeMut.mutate({
-                                  id: s.id,
-                                  sessionType: isFree ? "OFFLINE_PAID" : "CHAT_FREE",
-                                }),
-                            },
-                            {
-                              text: "Xóa khung giờ",
-                              style: "destructive",
-                              onPress: () => delSlotMut.mutate(s.id),
-                            },
-                            { text: "Hủy", style: "cancel" },
-                          ]
-                        )
-                      }
-                      style={[
-                        styles.slotPill,
-                        {
-                          backgroundColor: isBooked
-                            ? colors.sunSoft
-                            : isOpen
-                            ? openBg
-                            : colors.surfaceAlt,
-                          borderColor: isBooked
-                            ? colors.sun
-                            : isOpen
-                            ? openBorder
-                            : colors.border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          fontSize: fs(13.5),
-                          fontWeight: "900",
-                          color: isBooked
-                            ? colors.sun
-                            : isOpen
-                            ? openText
-                            : colors.inkMuted,
-                        }}
-                      >
-                        {tStr}
-                      </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                        {isBooked ? (
-                          <Text style={{ fontSize: 9.5, fontWeight: "800", color: colors.sun }}>
-                            {isFree ? "Đặt • 0đ" : "Đặt • Phí"}
-                          </Text>
-                        ) : isOpen ? (
-                          <>
-                            <Unlock size={10} color={openText} />
+              <View style={{ gap: 12 }}>
+                {dayPeriodGroups.map((grp) => (
+                  <View key={grp.key} style={{ gap: 6 }}>
+                    <Text style={{ fontSize: fs(11.5), fontWeight: "800", color: colors.inkMuted }}>
+                      {grp.label}
+                    </Text>
+                    <View style={styles.slotGrid}>
+                      {grp.items.map((s: any) => {
+                        const isOpen = s.status === "open";
+                        const isBooked = s.status === "booked";
+                        const st = String(s.session_type || "OFFLINE_PAID").toUpperCase();
+                        const isFree = st === "CHAT_FREE";
+                        const isCallPaid = st === "CALL_PAID";
+                        const priceVnd = Number(s.price_vnd || 0);
+                        const tStr = new Date(s.starts_at).toLocaleTimeString("vi-VN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        });
+                        const openBg = isFree
+                          ? colors.primarySoft
+                          : isCallPaid
+                            ? colors.coolSoft
+                            : colors.warmSoft;
+                        const openBorder = isFree
+                          ? colors.primary
+                          : isCallPaid
+                            ? colors.cool
+                            : colors.warm;
+                        const openText = openBorder;
+                        return (
+                          <BouncyPressable
+                            key={s.id}
+                            disabled={isBooked}
+                            onPress={() =>
+                              !isBooked &&
+                              toggleSlotMut.mutate({
+                                id: s.id,
+                                nextStatus: isOpen ? "blocked" : "open",
+                              })
+                            }
+                            onLongPress={() =>
+                              !isBooked &&
+                              Alert.alert(
+                                `Khung giờ ${tStr}`,
+                                isFree
+                                  ? "Đang cấu hình: Online • Miễn phí (0đ)"
+                                  : isCallPaid
+                                    ? "Đang cấu hình: Online • Gọi điện có phí"
+                                    : "Đang cấu hình: Offline • Trực tiếp có phí",
+                                [
+                                  ...(!isFree
+                                    ? [
+                                        {
+                                          text: "Đổi sang Online • 0đ",
+                                          onPress: () =>
+                                            switchSlotTypeMut.mutate({
+                                              id: s.id,
+                                              sessionType: "CHAT_FREE",
+                                            }),
+                                        },
+                                      ]
+                                    : []),
+                                  ...(!isCallPaid
+                                    ? [
+                                        {
+                                          text: "Đổi sang Online • Có phí",
+                                          onPress: () =>
+                                            switchSlotTypeMut.mutate({
+                                              id: s.id,
+                                              sessionType: "CALL_PAID",
+                                            }),
+                                        },
+                                      ]
+                                    : []),
+                                  ...(isFree || isCallPaid
+                                    ? [
+                                        {
+                                          text: "Đổi sang Offline • Trực tiếp",
+                                          onPress: () =>
+                                            switchSlotTypeMut.mutate({
+                                              id: s.id,
+                                              sessionType: "OFFLINE_PAID",
+                                            }),
+                                        },
+                                      ]
+                                    : []),
+                                  {
+                                    text: "Xóa khung giờ",
+                                    style: "destructive",
+                                    onPress: () => delSlotMut.mutate(s.id),
+                                  },
+                                  { text: "Hủy", style: "cancel" },
+                                ]
+                              )
+                            }
+                            style={[
+                              styles.slotPill,
+                              {
+                                backgroundColor: isBooked
+                                  ? colors.sunSoft
+                                  : isOpen
+                                    ? openBg
+                                    : colors.surfaceAlt,
+                                borderColor: isBooked
+                                  ? colors.sun
+                                  : isOpen
+                                    ? openBorder
+                                    : colors.border,
+                              },
+                            ]}
+                          >
                             <Text
-                              numberOfLines={1}
-                              style={{ fontSize: 9.5, fontWeight: "800", color: openText }}
+                              style={{
+                                fontSize: fs(13.5),
+                                fontWeight: "900",
+                                color: isBooked
+                                  ? colors.sun
+                                  : isOpen
+                                    ? openText
+                                    : colors.inkMuted,
+                              }}
                             >
-                              {isFree
-                                ? "Miễn phí 0đ"
-                                : priceVnd > 0
-                                  ? `Phí • ${Math.round(priceVnd / 1000)}k`
-                                  : "Có phí"}
+                              {tStr}
                             </Text>
-                          </>
-                        ) : (
-                          <>
-                            <Lock size={10} color={colors.inkMuted} />
-                            <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.inkMuted }}>
-                              {isFree ? "Bận (0đ)" : "Bận (Phí)"}
-                            </Text>
-                          </>
-                        )}
-                      </View>
-                    </BouncyPressable>
-                  );
-                })}
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                              {isBooked ? (
+                                <Text style={{ fontSize: 9.5, fontWeight: "800", color: colors.sun }}>
+                                  {isFree ? "Đặt • 0đ" : isCallPaid ? "Đặt • Onl" : "Đặt • Off"}
+                                </Text>
+                              ) : isOpen ? (
+                                <>
+                                  <Unlock size={10} color={openText} />
+                                  <Text
+                                    numberOfLines={1}
+                                    style={{ fontSize: 9.5, fontWeight: "800", color: openText }}
+                                  >
+                                    {isFree
+                                      ? "Online 0đ"
+                                      : isCallPaid
+                                        ? priceVnd > 0
+                                          ? `Onl • ${Math.round(priceVnd / 1000)}k`
+                                          : "Online Phí"
+                                        : priceVnd > 0
+                                          ? `Off • ${Math.round(priceVnd / 1000)}k`
+                                          : "Offline"}
+                                  </Text>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock size={10} color={colors.inkMuted} />
+                                  <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.inkMuted }}>
+                                    Bận
+                                  </Text>
+                                </>
+                              )}
+                            </View>
+                          </BouncyPressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))}
               </View>
             )}
 
             {daySlots.length > 0 && (
               <Text style={{ fontSize: 11.5, color: colors.inkMuted, textAlign: "center", lineHeight: 17 }}>
-                Mẹo: Chạm 1 lần để đổi Rảnh ↔ Bận • Nhấn giữ để đổi Miễn phí ↔ Có phí hoặc xóa slot
+                Mẹo: Chạm 1 lần để đổi Rảnh ↔ Bận • Nhấn giữ để đổi Online 0đ / Online Phí / Offline hoặc xóa slot
               </Text>
             )}
           </View>

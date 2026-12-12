@@ -50,6 +50,7 @@ vi.mock("@/lib/expertPortalApi", () => ({
   createSingleExpertSlots: vi.fn(),
   createRecurringExpertSlots: (...args: unknown[]) => mockCreateRecurring(...args),
   updateExpertSlotStatus: (...args: unknown[]) => mockUpdateSlotStatus(...args),
+  updateExpertSlotType: vi.fn(),
   deleteExpertSlot: (...args: unknown[]) => mockDeleteSlot(...args),
   getEnrichedClientDetail: (...args: unknown[]) => mockGetClientDetail(...args),
 }));

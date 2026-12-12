@@ -206,7 +206,8 @@ def test_pagination_user_and_professional_appointments_and_clients():
     rc_def = client.get("/api/v1/professionals/me/clients", headers=pro_h)
     assert rc_def.status_code == 200
     assert len(rc_def.json()["data"]) <= 50
-    _assert_no_sensitive_fields(rc_def, [pro_em, pro_fn, u1_em, u1_fn, u2_em, u2_fn])
+    # Consented clients intentionally expose display_name to their expert, but NEVER email or private tokens
+    _assert_no_sensitive_fields(rc_def, [pro_em, pro_fn, u1_em, u2_em])
 
     rc1 = client.get("/api/v1/professionals/me/clients?limit=1&offset=0", headers=pro_h)
     rc2 = client.get("/api/v1/professionals/me/clients?limit=1&offset=1", headers=pro_h)

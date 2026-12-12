@@ -1,7 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Plus, Trash2, Lock, Unlock, ArrowLeftRight } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  CalendarClock,
+  Plus,
+  Trash2,
+  Lock,
+  Unlock,
+  Sun,
+  Sunset,
+  Moon,
+  Video,
+  MapPin,
+} from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
@@ -26,11 +37,25 @@ const WEEKDAY_BTNS = [
   { value: 6, label: "Chủ nhật" },
 ];
 
+const DAY_SHORT_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+type SlotSessionType = "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID";
+
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function ExpertAvailabilitySection() {
   const [slots, setSlots] = useState<ExpertSlotItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Compact creator tab: default "recurring" so existing tests find "Áp dụng lịch cố định" immediately
+  const [creatorTab, setCreatorTab] = useState<"recurring" | "single">("recurring");
 
   // Recurring weekly form
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
@@ -38,7 +63,7 @@ export function ExpertAvailabilitySection() {
   const [endHour, setEndHour] = useState(11);
   const [weeks, setWeeks] = useState(2);
   const [recurringMode, setRecurringMode] = useState<"open" | "blocked">("open");
-  const [sessionType, setSessionType] = useState<"CHAT_FREE" | "OFFLINE_PAID" | "CALL_PAID">("OFFLINE_PAID");
+  const [sessionType, setSessionType] = useState<SlotSessionType>("OFFLINE_PAID");
   const [slotDuration, setSlotDuration] = useState<number>(30);
   const [creatingRecurring, setCreatingRecurring] = useState(false);
 
@@ -46,12 +71,32 @@ export function ExpertAvailabilitySection() {
   const [singleDate, setSingleDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    return toLocalDateKey(d);
   });
   const [singleTime, setSingleTime] = useState("14:00");
   const [creatingSingle, setCreatingSingle] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [listTypeFilter, setListTypeFilter] = useState<"all" | "free" | "paid">("all");
+
+  // Clean 14-day Date Picker Strip + 4 type filters
+  const calendarDays = useMemo(() => {
+    const out: Array<{ key: string; dow: string; dayNum: number; month: number }> = [];
+    const today = new Date();
+    for (let i = 0; i < 14; i += 1) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      out.push({
+        key: toLocalDateKey(d),
+        dow: DAY_SHORT_VI[d.getDay()],
+        dayNum: d.getDate(),
+        month: d.getMonth() + 1,
+      });
+    }
+    return out;
+  }, []);
+
+  const [selectedDayKey, setSelectedDayKey] = useState(() => toLocalDateKey(new Date()));
+  const [listTypeFilter, setListTypeFilter] = useState<
+    "all" | "online_free" | "online_paid" | "offline"
+  >("all");
 
   const loadSlots = useCallback(async () => {
     setLoading(true);
@@ -61,9 +106,7 @@ export function ExpertAvailabilitySection() {
       setSlots(rows);
     } catch (err) {
       setError(
-        err instanceof ApiError
-          ? err.message
-          : "Không thể tải danh sách khung giờ."
+        err instanceof ApiError ? err.message : "Không thể tải danh sách khung giờ."
       );
     } finally {
       setLoading(false);
@@ -73,6 +116,76 @@ export function ExpertAvailabilitySection() {
   useEffect(() => {
     void loadSlots();
   }, [loadSlots]);
+
+  const slotsByDay = useMemo(() => {
+    const map: Record<string, ExpertSlotItem[]> = {};
+    for (const s of slots) {
+      const key = toLocalDateKey(new Date(s.starts_at));
+      if (!map[key]) map[key] = [];
+      map[key].push(s);
+    }
+    Object.values(map).forEach((arr) =>
+      arr.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+    );
+    return map;
+  }, [slots]);
+
+  // If today has 0 slots, auto-select the first upcoming day that has slots on initial load
+  useEffect(() => {
+    if (slots.length === 0) return;
+    if ((slotsByDay[selectedDayKey] || []).length > 0) return;
+    const firstWithSlots = calendarDays.find((d) => (slotsByDay[d.key] || []).length > 0);
+    if (firstWithSlots) {
+      setSelectedDayKey(firstWithSlots.key);
+    }
+  }, [slots.length, slotsByDay, calendarDays, selectedDayKey]);
+
+  const daySlots = useMemo(() => slotsByDay[selectedDayKey] || [], [slotsByDay, selectedDayKey]);
+
+  const dayCounts = useMemo(() => {
+    let onlineFree = 0;
+    let onlinePaid = 0;
+    let offline = 0;
+    for (const s of daySlots) {
+      const st = (s.session_type || "").toUpperCase();
+      if (st === "CHAT_FREE") onlineFree += 1;
+      else if (st === "CALL_PAID") onlinePaid += 1;
+      else offline += 1;
+    }
+    return { onlineFree, onlinePaid, offline };
+  }, [daySlots]);
+
+  const filteredDaySlots = useMemo(() => {
+    if (listTypeFilter === "online_free") {
+      return daySlots.filter((s) => s.session_type === "CHAT_FREE");
+    }
+    if (listTypeFilter === "online_paid") {
+      return daySlots.filter((s) => s.session_type === "CALL_PAID");
+    }
+    if (listTypeFilter === "offline") {
+      return daySlots.filter(
+        (s) => s.session_type !== "CHAT_FREE" && s.session_type !== "CALL_PAID"
+      );
+    }
+    return daySlots;
+  }, [daySlots, listTypeFilter]);
+
+  const periodGroups = useMemo(() => {
+    const morning: ExpertSlotItem[] = [];
+    const afternoon: ExpertSlotItem[] = [];
+    const evening: ExpertSlotItem[] = [];
+    for (const s of filteredDaySlots) {
+      const h = new Date(s.starts_at).getHours();
+      if (h < 12) morning.push(s);
+      else if (h < 17) afternoon.push(s);
+      else evening.push(s);
+    }
+    return [
+      { id: "morning", label: "Buổi sáng (trước 12:00)", icon: Sun, items: morning },
+      { id: "afternoon", label: "Buổi chiều (12:00 – 17:00)", icon: Sunset, items: afternoon },
+      { id: "evening", label: "Buổi tối (từ 17:00)", icon: Moon, items: evening },
+    ].filter((g) => g.items.length > 0);
+  }, [filteredDaySlots]);
 
   const toggleWeekday = (day: number) => {
     setWeekdays((prev) =>
@@ -100,20 +213,10 @@ export function ExpertAvailabilitySection() {
         session_type: sessionType,
         duration_minutes: slotDuration,
       });
-      setNotice(
-        `Đã tạo ${created.length} khung giờ cố định (${
-          recurringMode === "open"
-            ? sessionType === "CHAT_FREE"
-              ? "Hỗ trợ nhắn tin Miễn phí 0đ"
-              : "Tham vấn có phí"
-            : "Lịch bận"
-        }).`
-      );
+      setNotice(`Đã tạo ${created.length} khung giờ cố định.`);
       await loadSlots();
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Không thể tạo lịch cố định."
-      );
+      setError(err instanceof ApiError ? err.message : "Không thể tạo lịch cố định.");
     } finally {
       setCreatingRecurring(false);
     }
@@ -131,16 +234,11 @@ export function ExpertAvailabilitySection() {
         session_type: sessionType,
         duration_minutes: slotDuration,
       });
-      setNotice(
-        sessionType === "CHAT_FREE"
-          ? "Đã thêm khung giờ Hỗ trợ nhắn tin miễn phí (0đ)."
-          : "Đã thêm khung giờ Tham vấn có phí mới."
-      );
+      setNotice("Đã thêm khung giờ lẻ mới.");
+      setSelectedDayKey(singleDate);
       await loadSlots();
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Không thể thêm khung giờ lẻ."
-      );
+      setError(err instanceof ApiError ? err.message : "Không thể thêm khung giờ lẻ.");
     } finally {
       setCreatingSingle(false);
     }
@@ -155,27 +253,19 @@ export function ExpertAvailabilitySection() {
       const updated = await updateExpertSlotStatus(slot.id, next);
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái slot."
-      );
+      setError(err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái slot.");
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleSwitchSlotType = async (slot: ExpertSlotItem) => {
+  const handleCycleSlotType = async (slot: ExpertSlotItem, nextType: SlotSessionType) => {
     if (busyId || slot.status === "booked") return;
     setBusyId(slot.id);
     setError(null);
     try {
-      const nextType = slot.session_type === "CHAT_FREE" ? "OFFLINE_PAID" : "CHAT_FREE";
       const updated = await updateExpertSlotType(slot.id, nextType);
       setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
-      setNotice(
-        nextType === "CHAT_FREE"
-          ? "Đã chuyển khung giờ sang Hỗ trợ nhắn tin Miễn phí (0đ)."
-          : "Đã chuyển khung giờ sang Tham vấn có phí."
-      );
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể đổi loại khung giờ.");
     } finally {
@@ -191,9 +281,7 @@ export function ExpertAvailabilitySection() {
       await deleteExpertSlot(slotId);
       setSlots((prev) => prev.filter((s) => s.id !== slotId));
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Không thể xóa khung giờ."
-      );
+      setError(err instanceof ApiError ? err.message : "Không thể xóa khung giờ.");
     } finally {
       setBusyId(null);
     }
@@ -204,48 +292,107 @@ export function ExpertAvailabilitySection() {
       {error && <Alert variant="warning">{error}</Alert>}
       {notice && <Alert variant="info">{notice}</Alert>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Recurring Weekly Schedule */}
-        <Card className="p-6 space-y-4">
-          <div className="space-y-1 border-b border-border pb-3">
-            <h2 className="text-base font-bold text-ink flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-primary" />
-              <span>Thiết lập lịch cố định hàng tuần</span>
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Tự động sinh các khung giờ 30 phút (Rảnh hoặc Bận) lặp lại cho 1–4 tuần tới.
-            </p>
+      {/* COMPACT TABBED CREATOR */}
+      <Card className="p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+          <h2 className="text-base font-bold text-ink flex items-center gap-2">
+            <CalendarClock className="w-4 h-4 text-primary" />
+            <span>Tạo khung giờ làm việc mới</span>
+          </h2>
+          <div className="inline-flex rounded-xl bg-surface-muted p-1 border border-border">
+            <button
+              type="button"
+              onClick={() => setCreatorTab("recurring")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                creatorTab === "recurring"
+                  ? "bg-primary text-white"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Lịch cố định hàng tuần
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreatorTab("single")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                creatorTab === "single"
+                  ? "bg-primary text-white"
+                  : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              Thêm khung giờ lẻ
+            </button>
           </div>
+        </div>
 
+        {/* Shared Session Type Selector */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {(
+            [
+              {
+                k: "CHAT_FREE",
+                label: "Online • Hỗ trợ nhắn tin (0đ)",
+                icon: Video,
+                activeCls: "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-200",
+              },
+              {
+                k: "CALL_PAID",
+                label: "Online • Gọi điện tham vấn (Có phí)",
+                icon: Video,
+                activeCls: "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200",
+              },
+              {
+                k: "OFFLINE_PAID",
+                label: "Offline • Tham vấn trực tiếp (Có phí)",
+                icon: MapPin,
+                activeCls: "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200",
+              },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            return (
+              <button
+                key={opt.k}
+                type="button"
+                onClick={() => setSessionType(opt.k)}
+                className={`min-h-[42px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-2 transition-colors ${
+                  sessionType === opt.k
+                    ? opt.activeCls
+                    : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{opt.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {creatorTab === "recurring" ? (
           <form onSubmit={handleCreateRecurring} className="space-y-4">
-            <div>
-              <p className="text-xs font-semibold text-ink mb-2">Chọn các thứ:</p>
-              <div className="flex flex-wrap gap-1.5">
-                {WEEKDAY_BTNS.map((d) => {
-                  const selected = weekdays.includes(d.value);
-                  return (
-                    <button
-                      key={d.value}
-                      type="button"
-                      onClick={() => toggleWeekday(d.value)}
-                      className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
-                        selected
-                          ? "bg-primary text-white border-primary"
-                          : "bg-surface-muted text-ink-muted border-border hover:text-ink"
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex flex-wrap gap-1.5">
+              {WEEKDAY_BTNS.map((d) => {
+                const selected = weekdays.includes(d.value);
+                return (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => toggleWeekday(d.value)}
+                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                      selected
+                        ? "bg-primary text-white border-primary"
+                        : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                );
+              })}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
               <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  Từ giờ
-                </label>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">Từ giờ</label>
                 <input
                   type="number"
                   min={0}
@@ -256,9 +403,7 @@ export function ExpertAvailabilitySection() {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  Đến giờ
-                </label>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">Đến giờ</label>
                 <input
                   type="number"
                   min={1}
@@ -269,311 +414,290 @@ export function ExpertAvailabilitySection() {
                 />
               </div>
               <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  Số tuần
-                </label>
-                <select
+                <label className="text-xs font-semibold text-ink-muted block mb-1">Số tuần</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={4}
                   value={weeks}
                   onChange={(e) => setWeeks(Number(e.target.value))}
                   className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
-                >
-                  <option value={1}>1 tuần</option>
-                  <option value={2}>2 tuần</option>
-                  <option value={3}>3 tuần</option>
-                  <option value={4}>4 tuần</option>
-                </select>
+                />
               </div>
-            </div>
-
-            {/* PR 1: 2-type Session Toggle (Hỗ trợ nhắn tin 0đ vs Tham vấn có phí) */}
-            <div className="space-y-2 rounded-2xl border border-border bg-surface-muted/50 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-ink">Loại hình khung giờ:</p>
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">Thời lượng</label>
                 <select
                   value={slotDuration}
                   onChange={(e) => setSlotDuration(Number(e.target.value))}
-                  className="min-h-[34px] rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink"
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
                 >
-                  <option value={15}>15 phút / slot</option>
-                  <option value={30}>30 phút / slot (mặc định)</option>
-                  <option value={45}>45 phút / slot</option>
-                  <option value={60}>60 phút / slot</option>
+                  <option value={30}>30 phút</option>
+                  <option value={45}>45 phút</option>
+                  <option value={60}>60 phút</option>
                 </select>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {(
-                  [
-                    { k: "CHAT_FREE", label: "Hỗ trợ nhắn tin (0đ)" },
-                    { k: "OFFLINE_PAID", label: "Tham vấn trực tiếp (Có phí)" },
-                    { k: "CALL_PAID", label: "Gọi điện tham vấn (Có phí)" },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.k}
-                    type="button"
-                    onClick={() => setSessionType(opt.k)}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-bold border transition-colors ${
-                      sessionType === opt.k
-                        ? "bg-primary text-white border-primary"
-                        : "bg-surface text-ink-muted border-border hover:border-primary"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+              <div>
+                <label className="text-xs font-semibold text-ink-muted block mb-1">Trạng thái</label>
+                <select
+                  value={recurringMode}
+                  onChange={(e) => setRecurringMode(e.target.value === "blocked" ? "blocked" : "open")}
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                >
+                  <option value="open">Mở đặt lịch (Rảnh)</option>
+                  <option value="blocked">Khóa giờ (Bận)</option>
+                </select>
               </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setRecurringMode("open")}
-                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border ${
-                  recurringMode === "open"
-                    ? "bg-primary/15 text-primary border-primary/50"
-                    : "bg-surface-muted text-ink-muted border-border"
-                }`}
-              >
-                Mở lịch rảnh (cho khách đặt)
-              </button>
-              <button
-                type="button"
-                onClick={() => setRecurringMode("blocked")}
-                className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border ${
-                  recurringMode === "blocked"
-                    ? "bg-accent/15 text-accent border-accent/50"
-                    : "bg-surface-muted text-ink-muted border-border"
-                }`}
-              >
-                Đánh dấu lịch bận cố định
-              </button>
             </div>
 
             <button
               type="submit"
               disabled={creatingRecurring}
-              className="min-h-[42px] w-full rounded-xl bg-primary text-white text-xs font-semibold hover:opacity-90 disabled:opacity-60"
+              className="min-h-[42px] px-5 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-60 hover:opacity-90"
             >
-              {creatingRecurring ? "Đang tạo khung giờ..." : "Áp dụng lịch cố định"}
+              <CalendarClock className="w-4 h-4" />
+              <span>{creatingRecurring ? "Đang tạo lịch..." : "Áp dụng lịch cố định"}</span>
             </button>
           </form>
-        </Card>
-
-        {/* Single Slot Picker */}
-        <Card className="p-6 space-y-4">
-          <div className="space-y-1 border-b border-border pb-3">
-            <h2 className="text-base font-bold text-ink flex items-center gap-2">
-              <Plus className="w-4 h-4 text-primary" />
-              <span>Thêm khung giờ rảnh lẻ (30 phút)</span>
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Mở thêm một khung giờ cụ thể ngoài lịch cố định hàng tuần.
-            </p>
-          </div>
-
-          <form onSubmit={handleCreateSingle} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  Ngày
-                </label>
-                <input
-                  type="date"
-                  value={singleDate}
-                  onChange={(e) => setSingleDate(e.target.value)}
-                  className="w-full min-h-[42px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">
-                  Giờ bắt đầu (mốc :00 hoặc :30)
-                </label>
-                <select
-                  value={singleTime}
-                  onChange={(e) => setSingleTime(e.target.value)}
-                  className="w-full min-h-[42px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
-                >
-                  {Array.from({ length: 28 }, (_, idx) => {
-                    const h = 7 + Math.floor(idx / 2);
-                    const m = idx % 2 === 0 ? "00" : "30";
-                    const val = `${String(h).padStart(2, "0")}:${m}`;
-                    return (
-                      <option key={val} value={val}>
-                        {val}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
+        ) : (
+          <form onSubmit={handleCreateSingle} className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label className="text-xs font-semibold text-ink-muted block mb-1">Ngày</label>
+              <input
+                type="date"
+                value={singleDate}
+                onChange={(e) => setSingleDate(e.target.value)}
+                className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+              />
             </div>
-
+            <div>
+              <label className="text-xs font-semibold text-ink-muted block mb-1">Giờ bắt đầu</label>
+              <input
+                type="time"
+                value={singleTime}
+                onChange={(e) => setSingleTime(e.target.value)}
+                className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold text-ink-muted block mb-1">Thời lượng</label>
+              <select
+                value={slotDuration}
+                onChange={(e) => setSlotDuration(Number(e.target.value))}
+                className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+              >
+                <option value={30}>30 phút</option>
+                <option value={45}>45 phút</option>
+                <option value={60}>60 phút</option>
+              </select>
+            </div>
             <button
               type="submit"
               disabled={creatingSingle}
-              className="min-h-[42px] w-full rounded-xl bg-surface-muted text-primary border border-primary hover:bg-primary hover:text-white text-xs font-semibold disabled:opacity-60 transition-colors motion-reduce:transition-none"
+              className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 hover:opacity-90"
             >
-              {creatingSingle ? "Đang thêm..." : "Thêm khung giờ rảnh"}
+              <Plus className="w-4 h-4" />
+              <span>{creatingSingle ? "Đang thêm..." : "Thêm khung giờ"}</span>
             </button>
           </form>
-        </Card>
-      </div>
+        )}
+      </Card>
 
-      {/* Current Slots List with Clear Free vs Paid Separation */}
-      {(() => {
-        const freeSlots = slots.filter((s) => s.session_type === "CHAT_FREE");
-        const paidSlots = slots.filter((s) => s.session_type !== "CHAT_FREE");
-        const filteredSlots =
-          listTypeFilter === "free"
-            ? freeSlots
-            : listTypeFilter === "paid"
-            ? paidSlots
-            : slots;
-        return (
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-ink">
-                  Danh sách khung giờ đã mở ({slots.length})
-                </h3>
-                <p className="text-xs text-ink-muted mt-0.5">
-                  Miễn phí (0đ): <strong className="text-primary">{freeSlots.length}</strong> • Có phí:{" "}
-                  <strong className="text-ink">{paidSlots.length}</strong> — Bấm nút{" "}
-                  <strong>0đ ↔ Có phí</strong> để đổi loại khung giờ chưa đặt.
+      {/* CLEAN 14-DAY DATE STRIP + MORNING/AFTERNOON/EVENING SLOT MANAGER */}
+      <Card className="p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <div>
+            <h2 className="text-base font-bold text-ink">
+              Quản lý khung giờ theo ngày ({slots.length} tổng cộng)
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Chọn một ngày bên dưới để xem gọn theo buổi Sáng / Chiều / Tối — không bị rối danh sách dài.
+            </p>
+          </div>
+        </div>
+
+        {/* 14-day Date Picker Strip */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {calendarDays.map((day) => {
+            const active = selectedDayKey === day.key;
+            const count = (slotsByDay[day.key] || []).length;
+            return (
+              <button
+                key={day.key}
+                type="button"
+                onClick={() => setSelectedDayKey(day.key)}
+                className={`shrink-0 min-w-[62px] py-2.5 px-2 rounded-2xl border text-center transition-all ${
+                  active
+                    ? "bg-primary text-white border-primary shadow-sm"
+                    : "bg-surface-muted text-ink border-border hover:border-primary/60"
+                }`}
+              >
+                <p className={`text-[10px] font-bold ${active ? "text-white/85" : "text-ink-muted"}`}>
+                  {day.dow}
                 </p>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { k: "all", label: `Tất cả (${slots.length})` },
-                    { k: "free", label: `Miễn phí 0đ (${freeSlots.length})` },
-                    { k: "paid", label: `Có phí (${paidSlots.length})` },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.k}
-                    type="button"
-                    onClick={() => setListTypeFilter(f.k)}
-                    className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border transition-colors ${
-                      listTypeFilter === f.k
-                        ? "bg-primary text-white border-primary"
-                        : "bg-surface-muted text-ink-muted border-border hover:border-primary"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+                <p className="text-base font-extrabold leading-tight my-0.5">{day.dayNum}</p>
+                <span
+                  className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : count > 0
+                        ? "bg-primary/15 text-primary"
+                        : "text-ink-muted"
+                  }`}
+                >
+                  {count > 0 ? `${count} slot` : "Trống"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-            {loading ? (
-              <LoadingSkeleton lines={4} />
-            ) : filteredSlots.length === 0 ? (
-              <EmptyState
-                title="Chưa có khung giờ nào trong mục này"
-                description="Hãy tạo lịch cố định hàng tuần hoặc thêm khung giờ rảnh lẻ ở trên."
-              />
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                {filteredSlots.map((slot) => {
-                  const dt = new Date(slot.starts_at);
-                  const label = Number.isNaN(dt.getTime())
-                    ? slot.starts_at
-                    : dt.toLocaleString("vi-VN", {
-                        weekday: "short",
-                        day: "2-digit",
-                        month: "2-digit",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                  const isBooked = slot.status === "booked";
-                  const isBlocked = slot.status === "blocked";
-                  const isFree = slot.session_type === "CHAT_FREE";
-                  const typeLabel = isFree
-                    ? "Miễn phí • Nhắn tin (0đ)"
-                    : slot.session_type === "CALL_PAID"
-                    ? `Có phí • Gọi điện${slot.price_vnd ? ` (${slot.price_vnd.toLocaleString("vi-VN")}đ)` : ""}`
-                    : `Có phí • Trực tiếp${slot.price_vnd ? ` (${slot.price_vnd.toLocaleString("vi-VN")}đ)` : ""}`;
-                  return (
-                    <div
-                      key={slot.id}
-                      className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
-                        isFree
-                          ? "bg-primary/5 border-primary/30"
-                          : "bg-surface-muted border-border"
-                      }`}
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <p className="text-xs font-bold text-ink truncate">
-                          {label} ({slot.duration_minutes}p)
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              isFree
-                                ? "bg-primary text-white"
-                                : "bg-surface text-ink border border-border"
-                            }`}
-                          >
-                            {typeLabel}
-                          </span>
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              isBooked
-                                ? "bg-primary/20 text-primary"
-                                : isBlocked
-                                ? "bg-surface text-ink-muted border border-border"
-                                : "bg-primary/15 text-primary"
-                            }`}
-                          >
-                            {isBooked ? "Đã đặt" : isBlocked ? "Lịch bận" : "Đang rảnh"}
-                          </span>
-                        </div>
-                      </div>
+        {/* Filter Pills for Selected Day */}
+        {daySlots.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { k: "all", label: `Tất cả (${daySlots.length})` },
+                { k: "online_free", label: `Online • 0đ (${dayCounts.onlineFree})` },
+                { k: "online_paid", label: `Online • Có phí (${dayCounts.onlinePaid})` },
+                { k: "offline", label: `Offline • Trực tiếp (${dayCounts.offline})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.k}
+                type="button"
+                onClick={() => setListTypeFilter(tab.k)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  listTypeFilter === tab.k
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface-muted text-ink-muted border-border hover:text-ink"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-                      {!isBooked && (
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            disabled={busyId === slot.id}
-                            onClick={() => void handleSwitchSlotType(slot)}
-                            title={isFree ? "Đổi sang Lịch có phí" : "Đổi sang Miễn phí (0đ)"}
-                            className="min-h-[34px] px-2 flex items-center justify-center gap-1 rounded-lg bg-surface border border-border text-[10px] font-bold text-ink hover:text-primary hover:border-primary"
-                          >
-                            <ArrowLeftRight className="w-3 h-3" />
-                            <span>{isFree ? "Có phí" : "0đ"}</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === slot.id}
-                            onClick={() => handleToggleSlot(slot)}
-                            title={isBlocked ? "Mở lại lịch rảnh" : "Đánh dấu bận"}
-                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-primary hover:border-primary"
-                          >
-                            {isBlocked ? (
-                              <Unlock className="w-3.5 h-3.5" />
-                            ) : (
-                              <Lock className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === slot.id}
-                            onClick={() => handleDeleteSlot(slot.id)}
-                            title="Xóa khung giờ"
-                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-accent hover:border-accent"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+        {loading ? (
+          <LoadingSkeleton lines={4} />
+        ) : daySlots.length === 0 ? (
+          <EmptyState
+            title={`Ngày ${selectedDayKey.split("-").reverse().join("/")} chưa có khung giờ`}
+            description="Chọn ngày khác ở thanh trên hoặc tạo nhanh khung giờ mới."
+          />
+        ) : periodGroups.length === 0 ? (
+          <p className="text-xs text-ink-muted text-center py-6">
+            Không có khung giờ nào thuộc nhóm lọc này trong ngày.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {periodGroups.map((group) => {
+              const Icon = group.icon;
+              return (
+                <div key={group.id} className="space-y-2">
+                  <p className="text-xs font-bold text-ink-muted flex items-center gap-1.5">
+                    <Icon className="w-3.5 h-3.5 text-primary" />
+                    <span>{group.label}</span>
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {group.items.map((slot) => {
+                      const isBooked = slot.status === "booked";
+                      const isBlocked = slot.status === "blocked";
+                      const st = (slot.session_type || "OFFLINE_PAID").toUpperCase();
+                      const badgeCls =
+                        st === "CHAT_FREE"
+                          ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/35"
+                          : st === "CALL_PAID"
+                            ? "bg-sky-500/15 text-sky-800 dark:text-sky-200 border-sky-500/35"
+                            : "bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/35";
+                      const badgeText =
+                        st === "CHAT_FREE"
+                          ? "Online • 0đ"
+                          : st === "CALL_PAID"
+                            ? "Online • Có phí"
+                            : "Offline • Trực tiếp";
+
+                      return (
+                        <div
+                          key={slot.id}
+                          className={`p-3 rounded-xl border flex flex-col gap-2 ${
+                            isBooked
+                              ? "bg-primary/10 border-primary/40"
+                              : isBlocked
+                                ? "bg-surface-muted border-border opacity-75"
+                                : "bg-surface border-border"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-extrabold text-ink">
+                              {new Date(slot.starts_at).toLocaleTimeString("vi-VN", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}{" "}
+                              <span className="text-[11px] font-semibold text-ink-muted">
+                                ({slot.duration_minutes}p)
+                              </span>
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}`}>
+                              {isBooked ? "Đã đặt" : isBlocked ? "Khóa bận" : badgeText}
+                            </span>
+                          </div>
+
+                          {!isBooked && (
+                            <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-border/60">
+                              <select
+                                aria-label="Đổi loại khung giờ"
+                                disabled={busyId === slot.id}
+                                value={st === "CHAT_FREE" || st === "CALL_PAID" ? st : "OFFLINE_PAID"}
+                                onChange={(e) =>
+                                  void handleCycleSlotType(slot, e.target.value as SlotSessionType)
+                                }
+                                className="min-h-[30px] rounded-lg border border-border bg-surface-muted px-2 text-[11px] font-semibold text-ink"
+                              >
+                                <option value="CHAT_FREE">Online • 0đ</option>
+                                <option value="CALL_PAID">Online • Có phí</option>
+                                <option value="OFFLINE_PAID">Offline • Trực tiếp</option>
+                              </select>
+
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={busyId === slot.id}
+                                  onClick={() => void handleToggleSlot(slot)}
+                                  className="px-2 py-1 rounded-lg text-[11px] font-semibold border border-border bg-surface-muted text-ink hover:border-primary inline-flex items-center gap-1"
+                                >
+                                  {isBlocked ? (
+                                    <>
+                                      <Unlock className="w-3 h-3" /> Mở
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Lock className="w-3 h-3" /> Bận
+                                    </>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === slot.id}
+                                  onClick={() => void handleDeleteSlot(slot.id)}
+                                  aria-label="Xóa khung giờ"
+                                  className="p-1.5 rounded-lg border border-border bg-surface-muted text-ink-muted hover:text-rose-600"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </Card>
-        );
-      })()}
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

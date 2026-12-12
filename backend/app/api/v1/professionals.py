@@ -537,7 +537,9 @@ def get_my_professional_stats(
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
-    """Thống kê tổng hợp của chính chuyên gia (không trả danh tính khách)."""
+    """Thống kê tổng hợp chuyên sâu của chính chuyên gia (không trả danh tính khách)."""
+    from app.models.professional import ExpertReview
+
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
     apts = db.query(Appointment).filter(Appointment.professional_id == pro.id).all()
 
@@ -545,6 +547,7 @@ def get_my_professional_stats(
     cutoff_30d = now - timedelta(days=30)
 
     first_seen_by_client: dict[str, datetime] = {}
+    sessions_per_client: dict[str, int] = {}
     status_counts: dict[str, int] = {
         "requested": 0,
         "accepted": 0,
@@ -552,22 +555,129 @@ def get_my_professional_stats(
         "completed": 0,
         "cancelled": 0,
     }
+    breakdown_by_type = {"chat_free": 0, "online_paid": 0, "offline_paid": 0}
+
+    total_revenue_vnd = 0
+    month_revenue_vnd = 0
+    paid_completed_count = 0
+    total_minutes_completed = 0
+
+    # Prepare 6-month trend buckets (oldest -> current month)
+    month_buckets: list[tuple[int, int]] = []
+    y, m = now.year, now.month
+    for _ in range(6):
+        month_buckets.append((y, m))
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+    month_buckets.reverse()
+    trend_map: dict[tuple[int, int], dict[str, int]] = {
+        k: {"sessions": 0, "revenue_vnd": 0} for k in month_buckets
+    }
+
+    def _apt_price_vnd(a: Appointment) -> int:
+        if (getattr(a, "session_type", None) or "").upper() == "CHAT_FREE":
+            return 0
+        if getattr(a, "price_vnd", None) is not None and int(a.price_vnd or 0) > 0:
+            return int(a.price_vnd)
+        raw = str(getattr(a, "price_total", "") or "").strip()
+        digits = "".join(ch for ch in raw if ch.isdigit())
+        return int(digits) if digits else 0
+
     for a in apts:
         status_counts[a.status] = status_counts.get(a.status, 0) + 1
+        ref_dt = a.scheduled_at or a.created_at
+        if ref_dt is not None:
+            ref_utc = ref_dt.replace(tzinfo=timezone.utc) if ref_dt.tzinfo is None else ref_dt.astimezone(timezone.utc)
+        else:
+            ref_utc = now
+
         if a.created_at is not None:
-            dt = a.created_at.replace(tzinfo=timezone.utc) if a.created_at.tzinfo is None else a.created_at.astimezone(timezone.utc)
+            c_dt = a.created_at.replace(tzinfo=timezone.utc) if a.created_at.tzinfo is None else a.created_at.astimezone(timezone.utc)
             prev = first_seen_by_client.get(a.user_id)
-            if prev is None or dt < prev:
-                first_seen_by_client[a.user_id] = dt
+            if prev is None or c_dt < prev:
+                first_seen_by_client[a.user_id] = c_dt
         elif a.user_id not in first_seen_by_client:
             first_seen_by_client[a.user_id] = now
 
+        if a.status in ("accepted", "confirmed", "completed"):
+            sessions_per_client[a.user_id] = sessions_per_client.get(a.user_id, 0) + 1
+
+        st_type = (getattr(a, "session_type", None) or "OFFLINE_PAID").upper()
+        if st_type == "CHAT_FREE":
+            breakdown_by_type["chat_free"] += 1
+        elif (a.format or "").lower() == "offline":
+            breakdown_by_type["offline_paid"] += 1
+        else:
+            breakdown_by_type["online_paid"] += 1
+
+        apt_vnd = _apt_price_vnd(a)
+        is_settled_revenue = (
+            a.status == "completed"
+            or getattr(a, "payment_status", None) == "RELEASED_TO_EXPERT"
+        )
+        if is_settled_revenue:
+            total_revenue_vnd += apt_vnd
+            if apt_vnd > 0:
+                paid_completed_count += 1
+            if ref_utc.year == now.year and ref_utc.month == now.month:
+                month_revenue_vnd += apt_vnd
+
+        if a.status == "completed":
+            total_minutes_completed += int(getattr(a, "duration_minutes_total", None) or 30)
+
+        ym = (ref_utc.year, ref_utc.month)
+        if ym in trend_map and a.status in ("accepted", "confirmed", "completed"):
+            trend_map[ym]["sessions"] += 1
+            if is_settled_revenue:
+                trend_map[ym]["revenue_vnd"] += apt_vnd
+
     total_clients = len(first_seen_by_client)
     new_clients_30d = sum(1 for dt in first_seen_by_client.values() if dt >= cutoff_30d)
+    engaged_clients = len(sessions_per_client)
+    returning_clients_count = sum(1 for cnt in sessions_per_client.values() if cnt >= 2)
+    returning_client_rate_pct = (
+        round((returning_clients_count / engaged_clients) * 100.0, 1)
+        if engaged_clients > 0
+        else 0.0
+    )
+
     completed = status_counts.get("completed", 0)
     cancelled = status_counts.get("cancelled", 0)
+    pending_count = status_counts.get("requested", 0) + status_counts.get("pending", 0)
+    confirmed_count = status_counts.get("accepted", 0) + status_counts.get("confirmed", 0)
     denom = completed + cancelled
     completion_rate = round(completed / denom, 4) if denom > 0 else 0.0
+
+    published_reviews = (
+        db.query(ExpertReview)
+        .filter(
+            ExpertReview.professional_id == pro.id,
+            ExpertReview.moderation_status == "published",
+        )
+        .all()
+    )
+    reviews_count = len(published_reviews)
+    avg_rating = (
+        round(sum(int(r.rating or 0) for r in published_reviews) / reviews_count, 2)
+        if reviews_count > 0
+        else 0.0
+    )
+
+    avg_session_value_vnd = (
+        int(round(total_revenue_vnd / paid_completed_count))
+        if paid_completed_count > 0
+        else 0
+    )
+    monthly_trend = [
+        {
+            "month_label": f"T{mm:02d}/{yy}",
+            "sessions": trend_map[(yy, mm)]["sessions"],
+            "revenue_vnd": trend_map[(yy, mm)]["revenue_vnd"],
+        }
+        for (yy, mm) in month_buckets
+    ]
 
     return ok(
         {
@@ -575,6 +685,23 @@ def get_my_professional_stats(
             "new_clients_30d": new_clients_30d,
             "appointments_by_status": status_counts,
             "completion_rate": completion_rate,
+            "total_appointments": len(apts),
+            "pending_appointments": pending_count,
+            "confirmed_appointments": confirmed_count,
+            "completed_appointments": completed,
+            "cancelled_appointments": cancelled,
+            "total_revenue_vnd": total_revenue_vnd,
+            "month_revenue_vnd": month_revenue_vnd,
+            "avg_session_value_vnd": avg_session_value_vnd,
+            "wallet_available_vnd": int(getattr(pro, "wallet_available_vnd", 0) or 0),
+            "wallet_held_vnd": int(getattr(pro, "wallet_held_vnd", 0) or 0),
+            "returning_clients_count": returning_clients_count,
+            "returning_client_rate_pct": returning_client_rate_pct,
+            "total_hours_completed": round(total_minutes_completed / 60.0, 1),
+            "avg_rating": avg_rating,
+            "reviews_count": reviews_count,
+            "breakdown_by_type": breakdown_by_type,
+            "monthly_trend": monthly_trend,
         }
     )
 
@@ -1018,6 +1145,7 @@ def get_my_consented_clients(
     all_entries = list(merged_by_uid.values())[offset : offset + limit]
     client_uids = [e["user_id"] for e in all_entries]
     avatars_by_uid: dict[str, Optional[str]] = {}
+    names_by_uid: dict[str, str] = {}
     apts_by_uid: dict[str, list] = {uid: [] for uid in client_uids}
     mood_avg_by_uid: dict[str, Optional[float]] = {}
     latest_scr_by_uid: dict[str, dict] = {}
@@ -1028,12 +1156,18 @@ def get_my_consented_clients(
 
         u_rows = (
             db.query(User)
-            .options(joinedload(User.profile))
+            .options(joinedload(User.profile), joinedload(User.identity_vault))
             .filter(User.id.in_(client_uids))
             .all()
         )
         for u in u_rows:
             avatars_by_uid[u.id] = u.profile.avatar_url if u.profile and u.profile.avatar_url else None
+            resolved_name = ""
+            if u.identity_vault and u.identity_vault.full_name_encrypted:
+                resolved_name = (decrypt_field(u.identity_vault.full_name_encrypted) or "").strip()
+            if not resolved_name and u.profile and getattr(u.profile, "display_name", None):
+                resolved_name = str(u.profile.display_name).strip()
+            names_by_uid[u.id] = resolved_name or "Khách hàng"
 
         all_pro_apts = (
             db.query(Appointment)
@@ -1113,6 +1247,7 @@ def get_my_consented_clients(
     return ok([
         {
             "user_id": e["user_id"],
+            "display_name": names_by_uid.get(e["user_id"], "Khách hàng"),
             "avatar_url": avatars_by_uid.get(e["user_id"]),
             "scope": e["scope"],
             "granted_at": e["granted_at"],

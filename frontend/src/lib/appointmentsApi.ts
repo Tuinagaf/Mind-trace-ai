@@ -436,8 +436,12 @@ export async function listProfessionalAppointments(
 
 export interface ConsentedClientItem {
   user_id: string;
+  display_name?: string;
+  avatar_url?: string | null;
   scope: string;
   granted_at?: string | null;
+  completed_sessions?: number;
+  total_appointments?: number;
 }
 
 export async function listProfessionalClients(

@@ -969,6 +969,9 @@ class ExpertSlotService:
                 message="Không thể gộp khung giờ miễn phí và có phí trong cùng một lịch hẹn.",
             )
         session_type = next(iter(slot_types))
+        # Enforce canonical online format for online-only session types
+        if session_type in ("CHAT_FREE", "CALL_PAID"):
+            fmt = "online"
 
         # Kiểm tra liên tiếp theo duration slot
         for idx in range(len(slots) - 1):
