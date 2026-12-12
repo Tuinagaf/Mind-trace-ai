@@ -371,7 +371,7 @@ class StressTopicService:
         # Fallback enrichment from historical check-ins, journals, AI analyses & screenings when no events exist yet
         if not events:
             import json as _json
-            from app.models.wellness import ScreeningResult
+            from app.models.clinical import ScreeningResult
 
             checkins = (
                 db.query(EmotionCheckin)
