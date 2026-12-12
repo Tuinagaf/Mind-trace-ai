@@ -70,6 +70,17 @@ export default function ProAgendaScreen() {
     queryFn: async () => api.get<any>("/professionals/me/stats"),
   });
 
+  const walletQ = useQuery({
+    queryKey: ["pro-wallet"],
+    queryFn: async () => {
+      try {
+        return await api.get<any>("/professionals/me/wallet");
+      } catch {
+        return null;
+      }
+    },
+  });
+
   const actionMut = useMutation({
     mutationFn: async ({
       id,
@@ -162,7 +173,7 @@ export default function ProAgendaScreen() {
             onRefresh={async () => {
               setManualRefreshing(true);
               try {
-                await Promise.all([apptsQ.refetch(), statsQ.refetch()]);
+                await Promise.all([apptsQ.refetch(), statsQ.refetch(), walletQ.refetch()]);
               } finally {
                 setManualRefreshing(false);
               }
@@ -264,6 +275,38 @@ export default function ProAgendaScreen() {
             );
           })}
         </View>
+
+        {/* Pro Escrow Wallet Summary */}
+        {walletQ.data && (
+          <View
+            style={{
+              padding: 14,
+              borderRadius: 18,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.primary,
+              gap: 6,
+            }}
+          >
+            <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
+              VÍ CHUYÊN GIA (ESCROW)
+            </Text>
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <View style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: colors.primarySoft }}>
+                <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.primary }}>Khả dụng</Text>
+                <Text style={{ fontSize: 15, fontWeight: "900", color: colors.primary, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+                  {Number(walletQ.data.wallet_available_vnd || 0).toLocaleString("vi-VN")}đ
+                </Text>
+              </View>
+              <View style={{ flex: 1, padding: 10, borderRadius: 12, backgroundColor: colors.surfaceAlt }}>
+                <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.inkMuted }}>Đang giữ Escrow</Text>
+                <Text style={{ fontSize: 15, fontWeight: "900", color: colors.ink, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+                  {Number(walletQ.data.wallet_held_vnd || 0).toLocaleString("vi-VN")}đ
+                </Text>
+              </View>
+            </View>
+          </View>
+        )}
 
         {/* Timeline Agenda Cards */}
         {apptsQ.isLoading ? (
@@ -390,13 +433,24 @@ export default function ProAgendaScreen() {
                     )}
 
                     {["confirmed", "accepted"].includes(a.status) && (
-                      <BouncyPressable
-                        onPress={() => actionMut.mutate({ id: a.id, action: "complete" })}
-                        style={[styles.actBtn, { backgroundColor: colors.primary }]}
-                      >
-                        <CheckCircle2 size={15} color="#FFFFFF" />
-                        <Text style={styles.actBtnWhite}>Hoàn tất</Text>
-                      </BouncyPressable>
+                      <>
+                        <BouncyPressable
+                          onPress={() => router.push(`/features/checkout?appointmentId=${a.id}` as any)}
+                          style={[styles.actBtn, { backgroundColor: colors.warmSoft }]}
+                        >
+                          <CheckCircle2 size={15} color={colors.warm} />
+                          <Text style={{ color: colors.warm, fontWeight: "800", fontSize: 12 }}>
+                            {a.expert_checked_in_at ? "Đã check-in ✓" : "Tôi đã tham gia"}
+                          </Text>
+                        </BouncyPressable>
+                        <BouncyPressable
+                          onPress={() => actionMut.mutate({ id: a.id, action: "complete" })}
+                          style={[styles.actBtn, { backgroundColor: colors.primary }]}
+                        >
+                          <CheckCircle2 size={15} color="#FFFFFF" />
+                          <Text style={styles.actBtnWhite}>Hoàn tất</Text>
+                        </BouncyPressable>
+                      </>
                     )}
 
                     {["confirmed", "accepted", "completed"].includes(a.status) && (

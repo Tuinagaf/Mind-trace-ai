@@ -446,15 +446,48 @@ export default function ExpertsAndAppointmentsScreen() {
                   )}
 
                   {["requested", "accepted", "completed"].includes(apt.status) && (
-                    <BouncyPressable
-                      onPress={() => router.push(`/consultation/${apt.id}` as any)}
-                      style={[styles.chatRoomBtn, { backgroundColor: colors.coolSoft }]}
-                    >
-                      <MessageSquare size={15} color={colors.cool} />
-                      <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.cool }}>
-                        Mở phòng nhắn tin 1-1 với chuyên gia
-                      </Text>
-                    </BouncyPressable>
+                    <View style={{ gap: 8 }}>
+                      <BouncyPressable
+                        onPress={() => router.push(`/features/checkout?appointmentId=${apt.id}` as any)}
+                        style={[
+                          styles.chatRoomBtn,
+                          {
+                            backgroundColor:
+                              apt.payment_status === "PENDING_PAYMENT"
+                                ? colors.primary
+                                : colors.primarySoft,
+                          },
+                        ]}
+                      >
+                        <ShieldCheck
+                          size={15}
+                          color={
+                            apt.payment_status === "PENDING_PAYMENT" ? "#FFFFFF" : colors.primary
+                          }
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: "800",
+                            color:
+                              apt.payment_status === "PENDING_PAYMENT" ? "#FFFFFF" : colors.primary,
+                          }}
+                        >
+                          {apt.payment_status === "PENDING_PAYMENT"
+                            ? "Thanh toán tạm giữ Escrow ngay →"
+                            : "Trạng thái Escrow & Tôi đã tham gia →"}
+                        </Text>
+                      </BouncyPressable>
+                      <BouncyPressable
+                        onPress={() => router.push(`/consultation/${apt.id}` as any)}
+                        style={[styles.chatRoomBtn, { backgroundColor: colors.coolSoft }]}
+                      >
+                        <MessageSquare size={15} color={colors.cool} />
+                        <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.cool }}>
+                          Mở phòng nhắn tin 1-1 với chuyên gia
+                        </Text>
+                      </BouncyPressable>
+                    </View>
                   )}
 
                   {isCompleted && (

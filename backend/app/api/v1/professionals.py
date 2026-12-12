@@ -774,6 +774,9 @@ def get_my_professional_appointments(
 
 class CreateSlotsRequest(BaseModel):
     starts_at: List[datetime] = Field(..., min_length=1)
+    session_type: str = Field(default="OFFLINE_PAID", max_length=24)
+    duration_minutes: int = Field(default=30, ge=15, le=60)
+    price_override_vnd: Optional[int] = Field(default=None, ge=0)
 
 
 class CreateRecurringSlotsRequest(BaseModel):
@@ -783,10 +786,15 @@ class CreateRecurringSlotsRequest(BaseModel):
     weeks: int = Field(2, ge=1, le=4)
     status: str = Field("open")
     tz_offset_hours: int = Field(7, ge=-12, le=14)
+    session_type: str = Field(default="OFFLINE_PAID", max_length=24)
+    duration_minutes: int = Field(default=30, ge=15, le=60)
+    price_override_vnd: Optional[int] = Field(default=None, ge=0)
 
 
 class UpdateSlotStatusRequest(BaseModel):
-    status: str
+    status: Optional[str] = None
+    session_type: Optional[str] = None
+    price_override_vnd: Optional[int] = Field(default=None, ge=0)
 
 
 @router.post("/me/slots/recurring", status_code=status.HTTP_201_CREATED)
@@ -796,7 +804,7 @@ def create_my_recurring_slots(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Tạo lịch cố định (rảnh hoặc bận) lặp lại hàng tuần cho chuyên gia."""
+    """Tạo lịch cố định (rảnh hoặc bận, phân loại CHAT_FREE / CALL_PAID / OFFLINE_PAID) lặp lại hàng tuần."""
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
     return ok(
         ExpertSlotService.create_recurring_slots(
@@ -808,6 +816,9 @@ def create_my_recurring_slots(
             weeks=payload.weeks,
             slot_status=payload.status,
             tz_offset_hours=payload.tz_offset_hours,
+            session_type=payload.session_type,
+            duration_minutes=payload.duration_minutes,
+            price_override_vnd=payload.price_override_vnd,
         )
     )
 
@@ -820,11 +831,16 @@ def update_my_slot_status(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Chuyển trạng thái slot chưa đặt giữa rảnh ('open') và bận ('blocked')."""
+    """Cập nhật trạng thái ('open'/'blocked') hoặc loại lịch ('CHAT_FREE'/'CALL_PAID'/'OFFLINE_PAID') cho slot chưa đặt."""
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
     return ok(
         ExpertSlotService.update_slot_status(
-            db, pro, slot_id, slot_status=payload.status
+            db,
+            pro,
+            slot_id,
+            slot_status=payload.status,
+            session_type=payload.session_type,
+            price_override_vnd=payload.price_override_vnd,
         )
     )
 
@@ -837,7 +853,28 @@ def create_my_slots(
     _csrf: None = Depends(verify_web_csrf),
 ):
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
-    return ok(ExpertSlotService.create_slots(db, pro, payload.starts_at))
+    return ok(
+        ExpertSlotService.create_slots(
+            db,
+            pro,
+            payload.starts_at,
+            session_type=payload.session_type,
+            duration_minutes=payload.duration_minutes,
+            price_override_vnd=payload.price_override_vnd,
+        )
+    )
+
+
+@router.get("/me/wallet")
+def get_my_professional_wallet(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """Xem số dư khả dụng, tiền đang tạm giữ Escrow và lịch sử giao dịch ví của chuyên gia."""
+    from app.services.escrow_service import EscrowService
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(EscrowService.get_professional_wallet(db, pro))
 
 
 @router.get("/me/slots")

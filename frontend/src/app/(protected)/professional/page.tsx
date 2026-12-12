@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, BarChart3, MessageSquare } from "lucide-react";
+import { CalendarClock, BarChart3, MessageSquare, Wallet } from "lucide-react";
+import {
+  formatMoneyVnd,
+  getMyProfessionalWallet,
+  type ProfessionalWalletData,
+} from "@/lib/billingApi";
 import { ExpertApplicationSection } from "@/components/professional/ExpertApplicationSection";
 import {
   ExpertGoogleCalendarSection,
@@ -59,6 +64,7 @@ export default function ProfessionalPortalPage() {
   const [profile, setProfile] = useState<ProProfile | null>(null);
   const [appointments, setAppointments] = useState<CalendarAppointmentItem[]>([]);
   const [slots, setSlots] = useState<ExpertSlotItem[]>([]);
+  const [wallet, setWallet] = useState<ProfessionalWalletData | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -116,6 +122,9 @@ export default function ProfessionalPortalPage() {
         setClients(cRes);
         setHasMoreClients(cRes.length >= LIST_PAGE_SIZE);
         setSlots(Array.isArray(sRes) ? sRes : []);
+        void getMyProfessionalWallet().then((w) => {
+          if (active) setWallet(w);
+        }).catch(() => {});
       } catch {
         if (active) setPortalError(COPY_VI.professional.loadError);
       } finally {
@@ -257,6 +266,30 @@ export default function ProfessionalPortalPage() {
                   </Link>
                 </div>
               </div>
+            </Card>
+          )}
+
+          {wallet && (
+            <Card className="p-4 flex flex-wrap items-center justify-between gap-4 border-primary/25 bg-primary/5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                  <Wallet className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-ink-muted">Ví Chuyên gia (Escrow)</p>
+                  <div className="flex flex-wrap items-center gap-4 mt-0.5 text-sm">
+                    <span className="font-bold text-primary">
+                      Khả dụng: {formatMoneyVnd(wallet.wallet_available_vnd)}
+                    </span>
+                    <span className="font-semibold text-ink">
+                      Đang tạm giữ Escrow: {formatMoneyVnd(wallet.wallet_held_vnd)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs text-ink-muted">
+                Tiền tạm giữ sẽ tự động chuyển sang Khả dụng khi cả hai bấm &ldquo;Tôi đã tham gia&rdquo;.
+              </p>
             </Card>
           )}
 

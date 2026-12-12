@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
+from sqlalchemy import BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import relationship
 
 from app.models.base import Base, generate_uuid, utc_now
@@ -12,6 +12,10 @@ class Professional(Base):
     title = Column(String(255), nullable=False)
     bio = Column(Text, nullable=False)
     hourly_rate = Column(String(100), nullable=False)
+    hourly_rate_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    overtime_rate_per_10m_vnd = Column(BigInteger, nullable=True)
+    wallet_available_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    wallet_held_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
     specializations_json = Column(Text, nullable=False)
     specialization_text = Column(String(255), nullable=True)
     education = Column(String(255), nullable=True)
@@ -79,10 +83,20 @@ class Appointment(Base):
     )
     scheduled_time = Column(String(100), nullable=False)
     scheduled_at = Column(DateTime(timezone=True), nullable=True)  # Chuẩn hóa ISO-8601 UTC cho v1.1
+    scheduled_end_at = Column(DateTime(timezone=True), nullable=True)
+    duration_minutes_total = Column(Integer, nullable=False, default=30, server_default="30")
     format = Column(String(50), default="online_video")
-    status = Column(String(50), default="pending")  # requested, accepted, declined, completed, cancelled (+ legacy pending/confirmed)
+    session_type = Column(String(24), nullable=False, default="OFFLINE_PAID", server_default="OFFLINE_PAID")  # CHAT_FREE | CALL_PAID | OFFLINE_PAID
+    status = Column(String(50), default="pending")  # requested, accepted, declined, completed, cancelled, expert_no_show, user_no_show, expired_no_show
     notes = Column(Text, nullable=True)
     price_total = Column(String(50), nullable=True)
+    price_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    payment_status = Column(String(32), nullable=False, default="NOT_REQUIRED", server_default="NOT_REQUIRED")  # NOT_REQUIRED | PENDING_PAYMENT | HELD_IN_ESCROW | RELEASED_TO_EXPERT | REFUNDED_TO_USER | DISPUTED
+    payment_expires_at = Column(DateTime(timezone=True), nullable=True)
+    user_checked_in_at = Column(DateTime(timezone=True), nullable=True)
+    expert_checked_in_at = Column(DateTime(timezone=True), nullable=True)
+    no_show_outcome = Column(String(32), nullable=True)  # EXPERT_NO_SHOW | USER_NO_SHOW | EXPIRED_NO_SHOW
+    escrow_settled_at = Column(DateTime(timezone=True), nullable=True)
     location_text = Column(String(255), nullable=True)
     decline_reason = Column(Text, nullable=True)
     proposed_alt_time = Column(DateTime(timezone=True), nullable=True)
@@ -105,6 +119,8 @@ class ExpertSlot(Base):
     professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
     starts_at = Column(DateTime(timezone=True), nullable=False)
     duration_minutes = Column(Integer, nullable=False, default=30, server_default="30")
+    session_type = Column(String(24), nullable=False, default="OFFLINE_PAID", server_default="OFFLINE_PAID")  # CHAT_FREE | CALL_PAID | OFFLINE_PAID
+    price_override_vnd = Column(BigInteger, nullable=True)
     status = Column(String(20), nullable=False, default="open", server_default="open")  # open, booked, blocked
     appointment_id = Column(
         String(36),
@@ -194,3 +210,101 @@ class ExpertReview(Base):
 
     professional = relationship("Professional")
     user = relationship("User")
+
+
+class EscrowTransaction(Base):
+    """Append-only escrow & wallet ledger with DB-enforced unique idempotency_key."""
+
+    __tablename__ = "escrow_transactions"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", name="uq_escrow_tx_idempotency_key"),
+        Index("ix_escrow_tx_appointment_created", "appointment_id", "created_at"),
+        Index("ix_escrow_tx_pro_created", "professional_id", "created_at"),
+        Index("ix_escrow_tx_user_created", "user_id", "created_at"),
+        Index("ix_escrow_tx_type_created", "tx_type", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="SET NULL"), nullable=True)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="SET NULL"), nullable=True)
+    tx_type = Column(String(32), nullable=False)  # ESCROW_HOLD | ESCROW_RELEASE | ESCROW_REFUND | OVERTIME_PAYMENT | EXPERT_PAYOUT | ADMIN_ADJUST
+    amount_vnd = Column(BigInteger, nullable=False)
+    payment_method = Column(String(32), nullable=True)  # DEMO_WALLET | VIETQR_DEMO | CARD_DEMO | SYSTEM
+    idempotency_key = Column(String(128), nullable=False)
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class OvertimeInvoice(Base):
+    """Overtime billing invoice tied to an appointment; blocks new bookings while UNPAID_OVERTIME."""
+
+    __tablename__ = "overtime_invoices"
+    __table_args__ = (
+        UniqueConstraint("appointment_id", name="uq_overtime_invoices_appointment_id"),
+        Index("ix_overtime_invoices_user_status", "user_id", "status"),
+        Index("ix_overtime_invoices_pro_status", "professional_id", "status"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    overtime_seconds = Column(Integer, nullable=False, default=0, server_default="0")
+    billable_minutes = Column(Integer, nullable=False, default=0, server_default="0")
+    suggested_amount_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    final_amount_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    status = Column(String(32), nullable=False, default="UNPAID_OVERTIME", server_default="UNPAID_OVERTIME")  # UNPAID_OVERTIME | PAID | WAIVED | DISPUTED_OVERTIME
+    booking_unlock_override = Column(Boolean, nullable=False, default=False, server_default=false())
+    due_at = Column(DateTime(timezone=True), nullable=True)
+    paid_at = Column(DateTime(timezone=True), nullable=True)
+    admin_note = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class BookingDispute(Base):
+    """Dispute ticket for check-in/no-show, escrow settlement, or overtime fee review by ops_admin."""
+
+    __tablename__ = "booking_disputes"
+    __table_args__ = (
+        Index("ix_booking_disputes_status_created", "status", "created_at"),
+        Index("ix_booking_disputes_appointment", "appointment_id", "status"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
+    overtime_invoice_id = Column(String(36), ForeignKey("overtime_invoices.id", ondelete="SET NULL"), nullable=True)
+    opened_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    opened_by_role = Column(String(20), nullable=False)  # user | professional
+    dispute_type = Column(String(32), nullable=False)  # CHECKIN_NO_SHOW | ESCROW_SETTLEMENT | OVERTIME_DISPUTE | SESSION_QUALITY
+    reason = Column(Text, nullable=False)
+    evidence_urls_json = Column(Text, nullable=True)
+    status = Column(String(32), nullable=False, default="OPEN", server_default="OPEN")  # OPEN | UNDER_REVIEW | RESOLVED | REJECTED
+    resolution_action = Column(String(40), nullable=True)  # FORCE_RELEASE_TO_EXPERT | FORCE_REFUND_TO_USER | PARTIAL_SPLIT | WAIVE_OVERTIME | ADJUST_OVERTIME | REJECT_DISPUTE
+    refund_amount_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    release_amount_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
+    resolved_by_admin_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    admin_note = Column(Text, nullable=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+
+
+class PlatformBillingPolicy(Base):
+    """Dynamic billing, check-in, no-show, overtime, and chat auto-pause policy editable by ops_admin."""
+
+    __tablename__ = "platform_billing_policies"
+
+    id = Column(String(36), primary_key=True, default="default")
+    checkin_open_before_minutes = Column(Integer, nullable=False, default=15, server_default="15")
+    checkin_grace_after_minutes = Column(Integer, nullable=False, default=15, server_default="15")
+    free_cancel_hours_before = Column(Integer, nullable=False, default=4, server_default="4")
+    payment_hold_minutes = Column(Integer, nullable=False, default=10, server_default="10")
+    user_no_show_expert_share_pct = Column(Integer, nullable=False, default=100, server_default="100")
+    platform_fee_pct = Column(Integer, nullable=False, default=0, server_default="0")
+    overtime_grace_minutes = Column(Integer, nullable=False, default=3, server_default="3")
+    overtime_block_minutes = Column(Integer, nullable=False, default=5, server_default="5")
+    chat_auto_pause_hours = Column(Integer, nullable=False, default=8, server_default="8")
+    max_overtime_alert_minutes = Column(Integer, nullable=False, default=60, server_default="60")
+    updated_by_admin_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

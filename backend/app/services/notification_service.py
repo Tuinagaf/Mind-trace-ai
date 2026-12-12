@@ -118,6 +118,41 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Đơn kháng nghị của bạn đã được chấp nhận và hồ sơ chuyên gia đã được khôi phục.",
         "info",
     ),
+    "escrow_held": (
+        "Thanh toán tạm giữ thành công",
+        "Khoản thanh toán lịch hẹn đang được hệ thống tạm giữ an toàn (Escrow) cho tới khi cả hai xác nhận tham gia.",
+        "info",
+    ),
+    "escrow_released_expert": (
+        "Đã giải ngân học phí tham vấn",
+        "Cả hai bên đã xác nhận tham gia. Khoản tiền tạm giữ đã được chuyển vào số dư khả dụng của chuyên gia.",
+        "info",
+    ),
+    "escrow_refunded_user": (
+        "Đã hoàn tiền lịch hẹn",
+        "Khoản tiền tạm giữ từ lịch hẹn đã được hoàn trả về tài khoản của bạn theo chính sách nền tảng.",
+        "info",
+    ),
+    "booking_dispute_opened": (
+        "Có khiếu nại lịch hẹn mới",
+        "Một khiếu nại liên quan đến lịch hẹn/Escrow vừa được mở và đang chờ quản trị viên xem xét.",
+        "warning",
+    ),
+    "booking_dispute_resolved": (
+        "Kết quả xử lý khiếu nại",
+        "Quản trị viên đã hoàn tất xử lý khiếu nại lịch hẹn của bạn. Hãy kiểm tra chi tiết thanh toán.",
+        "info",
+    ),
+    "overtime_invoice_paid": (
+        "Đã tất toán phí phát sinh",
+        "Khoản phí phát sinh đã được thanh toán hoàn tất. Bạn có thể tiếp tục đặt lịch mới bình thường.",
+        "info",
+    ),
+    "overtime_invoice_waived": (
+        "Cập nhật công nợ quá giờ",
+        "Quản trị viên đã cập nhật hoặc miễn khoản công nợ quá giờ của bạn. Quyền đặt lịch đã được mở lại.",
+        "info",
+    ),
     "expert_appeal_upheld": (
         "Kết quả kháng nghị hồ sơ",
         "Đơn kháng nghị của bạn đã được xem xét và quyết định tạm ngưng vẫn được giữ nguyên.",

@@ -1,0 +1,584 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  RefreshCw,
+  Scale,
+  ShieldCheck,
+  Sliders,
+  Wallet,
+} from "lucide-react";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { ApiError } from "@/lib/apiClient";
+import { formatDateTimeVi } from "@/lib/appointmentsApi";
+import {
+  formatMoneyVnd,
+  getAdminBillingOverview,
+  listAdminDisputes,
+  listAdminEscrowTransactions,
+  listAdminOvertimeInvoices,
+  listAdminProfessionalWallets,
+  overrideAdminOvertimeInvoice,
+  recordAdminExpertPayout,
+  resolveAdminDispute,
+  settleDueEscrowByAdmin,
+  updateAdminBillingPolicies,
+  type AdminBillingOverview,
+  type BillingPolicy,
+  type BookingDisputeItem,
+  type EscrowTransactionItem,
+  type OvertimeInvoiceItem,
+} from "@/lib/billingApi";
+
+type SubTab = "disputes" | "overtime" | "wallets" | "policies";
+
+export function AdminFinanceEscrowSection() {
+  const [subTab, setSubTab] = useState<SubTab>("disputes");
+  const [overview, setOverview] = useState<AdminBillingOverview | null>(null);
+  const [disputes, setDisputes] = useState<BookingDisputeItem[]>([]);
+  const [invoices, setInvoices] = useState<OvertimeInvoiceItem[]>([]);
+  const [wallets, setWallets] = useState<
+    Array<{
+      professional_id: string;
+      user_id: string;
+      title: string;
+      hourly_rate: string;
+      hourly_rate_vnd: number;
+      wallet_available_vnd: number;
+      wallet_held_vnd: number;
+    }>
+  >([]);
+  const [transactions, setTransactions] = useState<EscrowTransactionItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+
+  // Dispute resolve state
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [resolveAction, setResolveAction] = useState("FORCE_REFUND_TO_USER");
+  const [resolveReason, setResolveReason] = useState("");
+  const [splitRefundVnd, setSplitRefundVnd] = useState(0);
+  const [splitReleaseVnd, setSplitReleaseVnd] = useState(0);
+
+  // Policy form state
+  const [policyDraft, setPolicyDraft] = useState<Partial<BillingPolicy>>({});
+  const [policyReason, setPolicyReason] = useState("");
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const [ov, dList, iList, wList, txList] = await Promise.all([
+        getAdminBillingOverview(),
+        listAdminDisputes("all"),
+        listAdminOvertimeInvoices("all"),
+        listAdminProfessionalWallets(),
+        listAdminEscrowTransactions({ limit: 40 }),
+      ]);
+      setOverview(ov);
+      setDisputes(dList);
+      setInvoices(iList);
+      setWallets(wList);
+      setTransactions(txList);
+      setPolicyDraft(ov.policy);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Không thể tải dữ liệu Tài chính & Escrow (yêu cầu quyền ops_admin)."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  async function handleSettleDue() {
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const res = await settleDueEscrowByAdmin();
+      setNoticeMsg(
+        `Đã quét chốt tự động: Hết hạn TT=${res.PAYMENT_EXPIRED || 0}, Chuyên gia vắng=${res.EXPERT_NO_SHOW || 0}, Khách vắng=${res.USER_NO_SHOW || 0}, Cả 2 vắng=${res.EXPIRED_NO_SHOW || 0}.`
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể chạy chốt tự động.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResolveDispute(disputeId: string) {
+    if (resolveReason.trim().length < 10) {
+      setErrorMsg("Vui lòng nhập lý do phán quyết tối thiểu 10 ký tự để lưu Audit Log.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await resolveAdminDispute(disputeId, {
+        resolution_action: resolveAction,
+        reason: resolveReason.trim(),
+        refund_amount_vnd: resolveAction === "PARTIAL_SPLIT" ? splitRefundVnd : 0,
+        release_amount_vnd: resolveAction === "PARTIAL_SPLIT" ? splitReleaseVnd : 0,
+      });
+      setResolvingId(null);
+      setResolveReason("");
+      setNoticeMsg("Đã phán quyết tranh chấp thành công và ghi nhận Audit Log.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể phán quyết tranh chấp.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleOverrideOvertime(
+    invoiceId: string,
+    action: "WAIVE" | "MARK_PAID" | "UNLOCK_BOOKING"
+  ) {
+    const reason = window.prompt("Nhập lý do can thiệp công nợ quá giờ (tối thiểu 10 ký tự):") || "";
+    if (reason.trim().length < 10) {
+      setErrorMsg("Bắt buộc nhập lý do tối thiểu 10 ký tự để ghi Audit Log.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await overrideAdminOvertimeInvoice(invoiceId, { action, reason: reason.trim() });
+      setNoticeMsg(`Đã thực hiện ${action} trên hóa đơn quá giờ và lưu Audit Log.`);
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Thao tác thất bại.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePayout(proId: string, maxAvailable: number) {
+    const rawAmt = window.prompt(`Nhập số tiền chi trả (VNĐ, tối đa ${maxAvailable}):`, String(maxAvailable));
+    if (!rawAmt) return;
+    const amt = Number(rawAmt.replace(/[^\d]/g, ""));
+    const reason = window.prompt("Nhập mã chứng từ / lý do chi trả (tối thiểu 10 ký tự):") || "";
+    if (reason.trim().length < 10 || amt <= 0) {
+      setErrorMsg("Số tiền phải > 0 và lý do/chứng từ tối thiểu 10 ký tự.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      await recordAdminExpertPayout(proId, { amount_vnd: amt, reason: reason.trim() });
+      setNoticeMsg(`Đã ghi nhận chi trả ${formatMoneyVnd(amt)} cho chuyên gia và lưu Audit Log.`);
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể ghi nhận chi trả.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSavePolicy(e: React.FormEvent) {
+    e.preventDefault();
+    if (policyReason.trim().length < 10) {
+      setErrorMsg("Bắt buộc nhập lý do thay đổi chính sách tối thiểu 10 ký tự.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await updateAdminBillingPolicies({ ...policyDraft, reason: policyReason.trim() });
+      setPolicyReason("");
+      setNoticeMsg("Đã cập nhật Chính sách vận hành động và ghi nhận Audit Log.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể lưu chính sách.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return <LoadingSkeleton lines={8} />;
+  }
+
+  return (
+    <div className="space-y-6">
+      {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
+      {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
+
+      {/* KPI Overview + Reconciliation Bar */}
+      {overview && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="p-4 space-y-1">
+              <p className="text-xs font-semibold text-ink-muted">Đang tạm giữ (Escrow)</p>
+              <p className="text-xl font-extrabold text-primary">
+                {formatMoneyVnd(overview.totals.held_in_escrow_vnd)}
+              </p>
+            </Card>
+            <Card className="p-4 space-y-1">
+              <p className="text-xs font-semibold text-ink-muted">Đã giải ngân chuyên gia</p>
+              <p className="text-xl font-extrabold text-ink">
+                {formatMoneyVnd(overview.totals.released_to_experts_vnd)}
+              </p>
+            </Card>
+            <Card className="p-4 space-y-1">
+              <p className="text-xs font-semibold text-ink-muted">Đã hoàn người dùng</p>
+              <p className="text-xl font-extrabold text-ink">
+                {formatMoneyVnd(overview.totals.refunded_to_users_vnd)}
+              </p>
+            </Card>
+            <Card className="p-4 space-y-1">
+              <p className="text-xs font-semibold text-ink-muted">Công nợ quá giờ chưa thu</p>
+              <p className="text-xl font-extrabold text-ink">
+                {formatMoneyVnd(overview.totals.unpaid_overtime_vnd)}
+              </p>
+            </Card>
+          </div>
+
+          <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-sm">
+              {overview.reconciliation.is_balanced ? (
+                <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 text-primary shrink-0" />
+              )}
+              <div>
+                <p className="font-bold text-ink">
+                  {overview.reconciliation.is_balanced
+                    ? "Đối soát sổ cái Escrow: Khớp tuyệt đối (Lệch 0 VNĐ)"
+                    : `Cảnh báo đối soát: Lệch ${formatMoneyVnd(overview.reconciliation.discrepancy_vnd)}`}
+                </p>
+                <p className="text-xs text-ink-muted">
+                  Tranh chấp đang mở: {overview.open_disputes_count} • Tổng số dư ví khả dụng:{" "}
+                  {formatMoneyVnd(overview.totals.wallet_available_sum_vnd)}
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void handleSettleDue()}
+              className="min-h-[40px] text-xs"
+            >
+              <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Chốt tự động No-show & Quá hạn
+            </Button>
+          </Card>
+
+          {overview.risk_alerts.length > 0 && (
+            <Alert variant="warning">
+              <strong>Cảnh báo rủi ro No-show (30 ngày):</strong>{" "}
+              {overview.risk_alerts.map((a) => `${a.professional_title} (${a.count_30d} lần)`).join(", ")}
+            </Alert>
+          )}
+        </>
+      )}
+
+      {/* Sub-navigation */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            { k: "disputes", label: `Tranh chấp (${disputes.length})`, icon: Scale },
+            { k: "overtime", label: `Công nợ quá giờ (${invoices.length})`, icon: AlertTriangle },
+            { k: "wallets", label: `Ví & Sổ cái (${wallets.length})`, icon: Wallet },
+            { k: "policies", label: "Chính sách động", icon: Sliders },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = subTab === t.k;
+          return (
+            <button
+              key={t.k}
+              type="button"
+              onClick={() => setSubTab(t.k)}
+              className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border transition-colors ${
+                active
+                  ? "bg-primary text-white border-primary"
+                  : "bg-surface text-ink-muted border-border hover:border-primary"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sub-tab 1: Disputes */}
+      {subTab === "disputes" && (
+        <div className="space-y-3">
+          {disputes.length === 0 ? (
+            <EmptyState
+              title="Chưa có hồ sơ tranh chấp nào"
+              description="Các khiếu nại về check-in, vắng mặt hoặc giữ tiền Escrow sẽ xuất hiện tại đây."
+            />
+          ) : (
+            disputes.map((d) => (
+              <Card key={d.id} className="p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-surface-muted border border-border text-primary">
+                      {d.dispute_type} • {d.status}
+                    </span>
+                    <p className="text-sm font-bold text-ink mt-1.5">
+                      Lịch #{d.appointment_id.slice(0, 8)} • {formatMoneyVnd(d.price_vnd)} (Mở bởi: {d.opened_by_role})
+                    </p>
+                    <p className="text-xs text-ink-muted mt-1">{d.reason}</p>
+                  </div>
+                  {d.status === "OPEN" && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={() => {
+                        setResolvingId(resolvingId === d.id ? null : d.id);
+                        setSplitRefundVnd(Math.floor((d.price_vnd || 0) / 2));
+                        setSplitReleaseVnd((d.price_vnd || 0) - Math.floor((d.price_vnd || 0) / 2));
+                      }}
+                      className="min-h-[38px] text-xs"
+                    >
+                      Phán quyết
+                    </Button>
+                  )}
+                </div>
+
+                {d.resolution_action && (
+                  <p className="text-xs text-primary font-semibold">
+                    Đã xử lý: {d.resolution_action} • Hoàn: {formatMoneyVnd(d.refund_amount_vnd)} • Giải ngân:{" "}
+                    {formatMoneyVnd(d.release_amount_vnd)} — {d.admin_note}
+                  </p>
+                )}
+
+                {resolvingId === d.id && (
+                  <div className="rounded-2xl border border-border bg-surface-muted/60 p-4 space-y-3">
+                    <select
+                      value={resolveAction}
+                      onChange={(e) => setResolveAction(e.target.value)}
+                      className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-ink"
+                    >
+                      <option value="FORCE_REFUND_TO_USER">Hoàn 100% tiền về Người dùng</option>
+                      <option value="FORCE_RELEASE_TO_EXPERT">Giải ngân 100% cho Chuyên gia</option>
+                      <option value="PARTIAL_SPLIT">Chia tỷ lệ (PARTIAL_SPLIT)</option>
+                      <option value="WAIVE_OVERTIME">Miễn phí quá giờ</option>
+                      <option value="REJECT_DISPUTE">Từ chối khiếu nại</option>
+                    </select>
+                    {resolveAction === "PARTIAL_SPLIT" && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input
+                          type="number"
+                          value={splitRefundVnd}
+                          onChange={(e) => setSplitRefundVnd(Number(e.target.value) || 0)}
+                          placeholder="Hoàn khách (VNĐ)"
+                          className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                        />
+                        <input
+                          type="number"
+                          value={splitReleaseVnd}
+                          onChange={(e) => setSplitReleaseVnd(Number(e.target.value) || 0)}
+                          placeholder="Giải ngân chuyên gia (VNĐ)"
+                          className="min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                        />
+                      </div>
+                    )}
+                    <textarea
+                      value={resolveReason}
+                      onChange={(e) => setResolveReason(e.target.value)}
+                      rows={2}
+                      placeholder="Bắt buộc nhập lý do phán quyết (≥ 10 ký tự) để lưu Audit Log..."
+                      className="w-full rounded-xl border border-border bg-surface p-3 text-xs text-ink"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="ghost" onClick={() => setResolvingId(null)}>
+                        Đóng
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() => void handleResolveDispute(d.id)}
+                      >
+                        Xác nhận phán quyết
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Sub-tab 2: Overtime Invoices */}
+      {subTab === "overtime" && (
+        <div className="space-y-3">
+          {invoices.length === 0 ? (
+            <EmptyState
+              title="Chưa có hóa đơn phí quá giờ"
+              description="Khi phát sinh thời gian lố giờ được chuyên gia xác nhận thu phí, hóa đơn sẽ hiển thị tại đây."
+            />
+          ) : (
+            invoices.map((inv) => (
+              <Card key={inv.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-ink">
+                    {inv.status} • {formatMoneyVnd(inv.final_amount_vnd)} ({inv.billable_minutes}p)
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    Lịch #{inv.appointment_id.slice(0, 8)} • Mở khóa khẩn cấp:{" "}
+                    {inv.booking_unlock_override ? "Có" : "Không"}
+                  </p>
+                </div>
+                {inv.status === "UNPAID_OVERTIME" && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void handleOverrideOvertime(inv.id, "UNLOCK_BOOKING")}
+                      className="min-h-[36px] text-xs"
+                    >
+                      Mở khóa đặt lịch
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void handleOverrideOvertime(inv.id, "MARK_PAID")}
+                      className="min-h-[36px] text-xs"
+                    >
+                      Xác nhận đã thu
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => void handleOverrideOvertime(inv.id, "WAIVE")}
+                      className="min-h-[36px] text-xs"
+                    >
+                      Miễn nợ
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Sub-tab 3: Wallets & Ledger */}
+      {subTab === "wallets" && (
+        <div className="space-y-5">
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-ink">Ví chuyên gia đã xác minh</h3>
+            {wallets.map((w) => (
+              <Card key={w.professional_id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-bold text-ink">{w.title}</p>
+                  <p className="text-xs text-ink-muted">
+                    Khả dụng: <strong className="text-primary">{formatMoneyVnd(w.wallet_available_vnd)}</strong> •
+                    Đang giữ Escrow: <strong>{formatMoneyVnd(w.wallet_held_vnd)}</strong>
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy || w.wallet_available_vnd <= 0}
+                  onClick={() => void handlePayout(w.professional_id, w.wallet_available_vnd)}
+                  className="min-h-[38px] text-xs"
+                >
+                  Ghi nhận chi trả (Payout)
+                </Button>
+              </Card>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-sm font-bold text-ink">Sổ cái Escrow gần nhất ({transactions.length})</h3>
+            {transactions.map((tx) => (
+              <div
+                key={tx.id}
+                className="rounded-xl border border-border bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <div>
+                  <span className="font-bold text-ink">{tx.tx_type}</span>
+                  <span className="text-ink-muted ml-2">({tx.idempotency_key})</span>
+                  {tx.note && <p className="text-ink-muted mt-0.5">{tx.note}</p>}
+                </div>
+                <div className="text-right">
+                  <p className="font-bold text-primary">{formatMoneyVnd(tx.amount_vnd)}</p>
+                  <p className="text-ink-muted">{tx.created_at ? formatDateTimeVi(tx.created_at) : ""}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Sub-tab 4: Dynamic Billing Policies */}
+      {subTab === "policies" && (
+        <Card className="p-6">
+          <form onSubmit={handleSavePolicy} className="space-y-4">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-primary" />
+              <h3 className="text-base font-bold text-ink">Cấu hình Chính sách Vận hành Động</h3>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              {(
+                [
+                  { k: "checkin_open_before_minutes", label: "Mở check-in trước giờ (phút)" },
+                  { k: "checkin_grace_after_minutes", label: "Thời gian chờ No-show sau giờ (phút)" },
+                  { k: "free_cancel_hours_before", label: "Hủy miễn phí hoàn 100% trước (giờ)" },
+                  { k: "payment_hold_minutes", label: "Giữ slot chờ thanh toán (phút)" },
+                  { k: "user_no_show_expert_share_pct", label: "% giải ngân chuyên gia khi User vắng" },
+                  { k: "overtime_grace_minutes", label: "Ân hạn miễn phí quá giờ (phút)" },
+                  { k: "overtime_block_minutes", label: "Block làm tròn quá giờ (phút)" },
+                  { k: "chat_auto_pause_hours", label: "Tự động tạm dừng chat sau (giờ)" },
+                  { k: "max_overtime_alert_minutes", label: "Cảnh báo phiên treo quá (phút)" },
+                ] as const
+              ).map((field) => (
+                <label key={field.k} className="space-y-1 block">
+                  <span className="font-semibold text-ink">{field.label}</span>
+                  <input
+                    type="number"
+                    value={Number(policyDraft[field.k] ?? 0)}
+                    onChange={(e) =>
+                      setPolicyDraft((prev) => ({ ...prev, [field.k]: Number(e.target.value) || 0 }))
+                    }
+                    className="w-full min-h-[40px] rounded-xl border border-border bg-surface-muted px-3 text-sm text-ink"
+                  />
+                </label>
+              ))}
+            </div>
+            <input
+              type="text"
+              required
+              minLength={10}
+              value={policyReason}
+              onChange={(e) => setPolicyReason(e.target.value)}
+              placeholder="Bắt buộc nhập lý do thay đổi chính sách (≥ 10 ký tự) để lưu Audit Log..."
+              className="w-full min-h-[42px] rounded-xl border border-border bg-surface-muted px-3 text-sm text-ink"
+            />
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" disabled={busy} className="min-h-[44px]">
+                Lưu Chính sách & Ghi Audit Log
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+    </div>
+  );
+}

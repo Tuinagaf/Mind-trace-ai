@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.core.deps import get_current_user, get_db
 from app.core.responses import ok
 from app.models.user import User
 from app.services.chat_media_service import MAX_CHAT_VIDEO_BYTES
+from app.services.escrow_service import EscrowService
 from app.services.expert_review_service import ExpertReviewService
 from app.services.expert_slot_service import ExpertSlotService
 
@@ -234,5 +235,113 @@ def submit_appointment_review(
             rating=payload.rating,
             comment=payload.comment,
             is_anonymous=payload.is_anonymous,
+        )
+    )
+
+
+# ---------------------------------------------------------------------------
+# PR 1: Billing / Overdue Guard / Escrow Checkout / 2-Way Check-In / Disputes
+# ---------------------------------------------------------------------------
+@appointments_router.get("/billing/status")
+def get_my_billing_status(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Kiểm tra dư nợ quá giờ (UNPAID_OVERTIME) chặn đặt lịch & lịch sử giao dịch Escrow của người dùng."""
+    return ok(EscrowService.get_user_billing_status(db, current_user.id))
+
+
+class PayEscrowRequest(BaseModel):
+    payment_method: str = Field(default="DEMO_WALLET", max_length=32)
+
+
+@appointments_router.post("/{appointment_id}/pay")
+def pay_appointment_escrow(
+    appointment_id: str,
+    payload: PayEscrowRequest = PayEscrowRequest(),
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Thanh toán tạm giữ tiền (HELD_IN_ESCROW) — idempotent chống bấm đúp."""
+    return ok(
+        EscrowService.pay_appointment_escrow(
+            db,
+            current_user,
+            appointment_id,
+            payment_method=payload.payment_method,
+            idempotency_key=idempotency_key,
+        )
+    )
+
+
+@appointments_router.get("/{appointment_id}/escrow")
+def get_appointment_escrow(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Chi tiết trạng thái thanh toán/Escrow, cửa sổ check-in 2 phía và tranh chấp của lịch hẹn."""
+    return ok(EscrowService.get_appointment_escrow_detail(db, current_user, appointment_id))
+
+
+@appointments_router.post("/{appointment_id}/check-in")
+def check_in_appointment(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xác nhận 'Tôi đã tham gia' (User & Chuyên gia). Đủ cả 2 bên -> tự động giải ngân HELD_IN_ESCROW."""
+    return ok(EscrowService.check_in_appointment(db, current_user, appointment_id))
+
+
+class OpenDisputeRequest(BaseModel):
+    dispute_type: str = Field(default="CHECKIN_NO_SHOW", max_length=32)
+    reason: str = Field(..., min_length=10, max_length=1000)
+    evidence_urls: Optional[List[str]] = None
+    overtime_invoice_id: Optional[str] = None
+
+
+@appointments_router.post("/{appointment_id}/disputes", status_code=status.HTTP_201_CREATED)
+def open_appointment_dispute(
+    appointment_id: str,
+    payload: OpenDisputeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Mở khiếu nại Check-in/No-show/Escrow để Admin (ops_admin) phân xử (tự đóng băng khoản đang HELD)."""
+    return ok(
+        EscrowService.open_dispute(
+            db,
+            current_user,
+            appointment_id,
+            dispute_type=payload.dispute_type,
+            reason=payload.reason,
+            evidence_urls=payload.evidence_urls,
+            overtime_invoice_id=payload.overtime_invoice_id,
+        )
+    )
+
+
+@appointments_router.post("/overtime/{invoice_id}/pay")
+def pay_my_overtime_invoice(
+    invoice_id: str,
+    payload: PayEscrowRequest = PayEscrowRequest(),
+    idempotency_key: Optional[str] = Header(default=None, alias="Idempotency-Key"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tất toán hóa đơn phí quá giờ (UNPAID_OVERTIME) để mở khóa đặt lịch mới."""
+    return ok(
+        EscrowService.pay_overtime_invoice(
+            db,
+            current_user,
+            invoice_id,
+            payment_method=payload.payment_method,
+            idempotency_key=idempotency_key,
         )
     )

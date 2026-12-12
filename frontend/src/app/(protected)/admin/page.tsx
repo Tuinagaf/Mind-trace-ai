@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { AdminAuditLogsSection } from "@/components/admin/AdminAuditLogsSection";
 import { AdminCommunityKnowledgePublisher } from "@/components/admin/AdminCommunityKnowledgePublisher";
 import { AdminExpertReviewSection } from "@/components/admin/AdminExpertReviewSection";
+import { AdminFinanceEscrowSection } from "@/components/admin/AdminFinanceEscrowSection";
 import { AdminKnowledgeSection } from "@/components/admin/AdminKnowledgeSection";
 import { AdminOverviewSection } from "@/components/admin/AdminOverviewSection";
 import { AdminReportsSection } from "@/components/admin/AdminReportsSection";
@@ -20,7 +21,7 @@ import { COPY_VI } from "../../../../../shared/copy/vi";
 export default function AdminPage() {
   const { adminRoles } = useAuth();
   const { activeSpace, setSpace } = useSpace();
-  const [activeTab, setActiveTab] = useState<"all" | "knowledge" | "exercises" | "audit">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "finance" | "knowledge" | "exercises" | "audit">("all");
 
   const canAccessAdmin = hasAdminRole(adminRoles);
 
@@ -83,6 +84,19 @@ export default function AdminPage() {
             >
               Tổng hợp
             </button>
+            {isOpsAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("finance")}
+                className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors motion-reduce:transition-none ${
+                  activeTab === "finance"
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface-muted text-ink border-border hover:border-primary"
+                }`}
+              >
+                Tài chính & Escrow
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActiveTab("knowledge")}
@@ -131,6 +145,8 @@ export default function AdminPage() {
             {!isOpsAdmin && isContentEditor && <AdminKnowledgeSection />}
           </>
         )}
+
+        {activeTab === "finance" && isOpsAdmin && <AdminFinanceEscrowSection />}
 
         {activeTab === "knowledge" && (isOpsAdmin || isContentEditor) && (
           <div className="space-y-6">

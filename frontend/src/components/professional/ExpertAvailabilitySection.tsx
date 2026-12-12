@@ -37,6 +37,8 @@ export function ExpertAvailabilitySection() {
   const [endHour, setEndHour] = useState(11);
   const [weeks, setWeeks] = useState(2);
   const [recurringMode, setRecurringMode] = useState<"open" | "blocked">("open");
+  const [sessionType, setSessionType] = useState<"CHAT_FREE" | "OFFLINE_PAID" | "CALL_PAID">("OFFLINE_PAID");
+  const [slotDuration, setSlotDuration] = useState<number>(30);
   const [creatingRecurring, setCreatingRecurring] = useState(false);
 
   // Single slot form
@@ -93,10 +95,16 @@ export function ExpertAvailabilitySection() {
         end_hour: endHour,
         weeks,
         status: recurringMode,
+        session_type: sessionType,
+        duration_minutes: slotDuration,
       });
       setNotice(
         `Đã tạo ${created.length} khung giờ cố định (${
-          recurringMode === "open" ? "Lịch rảnh" : "Lịch bận"
+          recurringMode === "open"
+            ? sessionType === "CHAT_FREE"
+              ? "Hỗ trợ nhắn tin Miễn phí 0đ"
+              : "Tham vấn có phí"
+            : "Lịch bận"
         }).`
       );
       await loadSlots();
@@ -117,8 +125,15 @@ export function ExpertAvailabilitySection() {
     setNotice(null);
     try {
       const iso = new Date(`${singleDate}T${singleTime}:00`).toISOString();
-      await createSingleExpertSlots([iso]);
-      setNotice("Đã thêm khung giờ rảnh mới.");
+      await createSingleExpertSlots([iso], {
+        session_type: sessionType,
+        duration_minutes: slotDuration,
+      });
+      setNotice(
+        sessionType === "CHAT_FREE"
+          ? "Đã thêm khung giờ Hỗ trợ nhắn tin miễn phí (0đ)."
+          : "Đã thêm khung giờ Tham vấn có phí mới."
+      );
       await loadSlots();
     } catch (err) {
       setError(
@@ -245,6 +260,45 @@ export function ExpertAvailabilitySection() {
                   <option value={3}>3 tuần</option>
                   <option value={4}>4 tuần</option>
                 </select>
+              </div>
+            </div>
+
+            {/* PR 1: 2-type Session Toggle (Hỗ trợ nhắn tin 0đ vs Tham vấn có phí) */}
+            <div className="space-y-2 rounded-2xl border border-border bg-surface-muted/50 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-ink">Loại hình khung giờ:</p>
+                <select
+                  value={slotDuration}
+                  onChange={(e) => setSlotDuration(Number(e.target.value))}
+                  className="min-h-[34px] rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-ink"
+                >
+                  <option value={15}>15 phút / slot</option>
+                  <option value={30}>30 phút / slot (mặc định)</option>
+                  <option value={45}>45 phút / slot</option>
+                  <option value={60}>60 phút / slot</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    { k: "CHAT_FREE", label: "Hỗ trợ nhắn tin (0đ)" },
+                    { k: "OFFLINE_PAID", label: "Tham vấn trực tiếp (Có phí)" },
+                    { k: "CALL_PAID", label: "Gọi điện tham vấn (Có phí)" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.k}
+                    type="button"
+                    onClick={() => setSessionType(opt.k)}
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-bold border transition-colors ${
+                      sessionType === opt.k
+                        ? "bg-primary text-white border-primary"
+                        : "bg-surface text-ink-muted border-border hover:border-primary"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
 

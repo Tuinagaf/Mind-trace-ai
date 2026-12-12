@@ -40,6 +40,8 @@ type SlotItem = {
   starts_at: string;
   ends_at: string;
   status: string;
+  session_type?: string;
+  price_vnd?: number;
 };
 
 type ReviewItem = {
@@ -93,6 +95,17 @@ export default function ExpertDetailScreen() {
     },
   });
 
+  const billingQ = useQuery({
+    queryKey: ["mobile", "billing", "status"],
+    queryFn: async () => {
+      try {
+        return await api.get<any>("/appointments/billing/status");
+      } catch {
+        return null;
+      }
+    },
+  });
+
   const bookMut = useMutation({
     mutationFn: async () => {
       // Sort slot_ids chronologically so backend consecutive 30-min validation always passes cleanly
@@ -109,20 +122,46 @@ export default function ExpertDetailScreen() {
         reason_topic: reason.trim() || undefined,
       });
     },
-    onSuccess: () => {
+    onSuccess: (created: any) => {
       qc.invalidateQueries({ queryKey: ["my-appointments"] });
       qc.invalidateQueries({ queryKey: ["expert-detail", id] });
       setSelectedSlotIds([]);
       setReason("");
-      showToast({
-        title: "Đặt lịch thành công!",
-        body: "Chuyên gia sẽ xác nhận lịch hẹn của bạn sớm nhất.",
-        tone: "success",
-      });
-      router.push("/(user)/experts");
+      if (created?.payment_status === "PENDING_PAYMENT" && created?.id) {
+        showToast({
+          title: "Đã giữ chỗ 10 phút!",
+          body: "Tiếp tục thanh toán vào Ví tạm giữ Escrow để xác nhận lịch.",
+          tone: "success",
+        });
+        router.push(`/features/checkout?appointmentId=${created.id}` as any);
+      } else {
+        showToast({
+          title: "Đặt lịch thành công!",
+          body:
+            created?.session_type === "CHAT_FREE"
+              ? "Lịch hỗ trợ nhắn tin miễn phí đã được xác nhận ngay lập tức."
+              : "Chuyên gia sẽ xác nhận lịch hẹn của bạn sớm nhất.",
+          tone: "success",
+        });
+        router.push("/(user)/experts");
+      }
     },
     onError: (e: any) => {
-      Alert.alert("Không thể đặt lịch", e?.message || "Vui lòng chọn khung giờ liên tiếp.");
+      if (e?.status === 402 || e?.code === "OVERDUE_OVERTIME") {
+        Alert.alert(
+          "Cần thanh toán công nợ quá giờ",
+          e?.message || "Tài khoản đang có khoản phí quá giờ chưa thanh toán.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Thanh toán ngay",
+              onPress: () => router.push("/features/checkout?mode=debt" as any),
+            },
+          ]
+        );
+      } else {
+        Alert.alert("Không thể đặt lịch", e?.message || "Vui lòng chọn khung giờ liên tiếp cùng loại.");
+      }
     },
   });
 
@@ -553,12 +592,12 @@ export default function ExpertDetailScreen() {
                             >
                               <Text
                                 style={{
-                                  fontSize: 12.5,
+                                  fontSize: 12,
                                   fontWeight: "800",
                                   color: picked ? "#FFFFFF" : colors.text,
                                 }}
                               >
-                                {fmtHourMin(slot.starts_at)}
+                                {fmtHourMin(slot.starts_at)} {slot.session_type === "CHAT_FREE" ? "• 0đ" : ""}
                               </Text>
                             </BouncyPressable>
                           );
@@ -613,6 +652,29 @@ export default function ExpertDetailScreen() {
                   <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: "700", textAlign: "center" }}>
                     Đây là hồ sơ Chuyên gia của chính bạn — bạn không thể tự đặt lịch tham vấn với mình.
                   </Text>
+                </View>
+              ) : billingQ.data?.has_overdue_overtime ? (
+                <View
+                  style={{
+                    marginTop: 12,
+                    padding: 14,
+                    borderRadius: 16,
+                    backgroundColor: colors.warmSoft,
+                    gap: 8,
+                  }}
+                >
+                  <Text style={{ color: colors.warm, fontSize: 13, fontWeight: "800", lineHeight: 19 }}>
+                    Tài khoản đang có công nợ quá giờ{" "}
+                    {Number(billingQ.data.total_overdue_vnd || 0).toLocaleString("vi-VN")}đ. Vui lòng tất toán để đặt lịch mới.
+                  </Text>
+                  <BouncyPressable
+                    onPress={() => router.push("/features/checkout?mode=debt" as any)}
+                    style={[styles.bookBtn, { backgroundColor: colors.warm, marginTop: 0 }]}
+                  >
+                    <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 13.5 }}>
+                      Đi tới trang thanh toán công nợ →
+                    </Text>
+                  </BouncyPressable>
                 </View>
               ) : (
                 <BouncyPressable

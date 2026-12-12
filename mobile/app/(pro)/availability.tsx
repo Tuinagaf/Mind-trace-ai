@@ -78,6 +78,8 @@ export default function ProAvailabilityScreen() {
   const [endHour, setEndHour] = useState("17");
   const [weeks, setWeeks] = useState("2");
   const [slotMode, setSlotMode] = useState<"open" | "blocked">("open");
+  const [sessionType, setSessionType] = useState<"CHAT_FREE" | "OFFLINE_PAID" | "CALL_PAID">("OFFLINE_PAID");
+  const [slotDuration, setSlotDuration] = useState<number>(30);
   const [daysOffText, setDaysOffText] = useState("");
   const [daysOffReason, setDaysOffReason] = useState("");
 
@@ -107,13 +109,18 @@ export default function ProAvailabilityScreen() {
         end_hour: Number(endHour) || 17,
         weeks: Math.min(4, Math.max(1, Number(weeks) || 2)),
         status: slotMode,
+        session_type: sessionType,
+        duration_minutes: slotDuration,
         tz_offset_hours: 7,
       }),
     onSuccess: () => {
       setRecurringOpen(false);
       qc.invalidateQueries({ queryKey: ["pro-slots"] });
       showToast({
-        title: "Đã tạo lịch định kỳ 30 phút!",
+        title:
+          sessionType === "CHAT_FREE"
+            ? "Đã tạo lịch Hỗ trợ nhắn tin (0đ)!"
+            : "Đã tạo lịch Tham vấn có phí!",
         body: slotMode === "open" ? "Khách hàng có thể đặt lịch ngay." : "Đã khóa khung giờ bận.",
         variant: "success",
       });
@@ -389,7 +396,7 @@ export default function ProAvailabilityScreen() {
                           <>
                             <Unlock size={10} color={colors.primary} />
                             <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary }}>
-                              Rảnh
+                              {s.session_type === "CHAT_FREE" ? "Chat 0đ" : "Có phí"}
                             </Text>
                           </>
                         ) : (
@@ -425,6 +432,65 @@ export default function ProAvailabilityScreen() {
               <Pressable onPress={() => setRecurringOpen(false)}>
                 <X size={21} color={colors.inkMuted} />
               </Pressable>
+            </View>
+
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Loại hình khung giờ & Thời lượng</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+              {(
+                [
+                  { k: "CHAT_FREE", l: "Hỗ trợ nhắn tin (0đ)" },
+                  { k: "OFFLINE_PAID", l: "Trực tiếp (Có phí)" },
+                  { k: "CALL_PAID", l: "Gọi điện (Có phí)" },
+                ] as const
+              ).map((opt) => (
+                <BouncyPressable
+                  key={opt.k}
+                  onPress={() => setSessionType(opt.k)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 11,
+                    backgroundColor: sessionType === opt.k ? colors.primary : colors.surfaceAlt,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: "800",
+                      color: sessionType === opt.k ? "#FFFFFF" : colors.inkMuted,
+                    }}
+                  >
+                    {opt.l}
+                  </Text>
+                </BouncyPressable>
+              ))}
+            </View>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {[15, 30, 45, 60].map((m) => (
+                <BouncyPressable
+                  key={`dur-${m}`}
+                  onPress={() => setSlotDuration(m)}
+                  style={{
+                    flex: 1,
+                    paddingVertical: 7,
+                    borderRadius: 10,
+                    alignItems: "center",
+                    backgroundColor: slotDuration === m ? colors.primarySoft : colors.surfaceAlt,
+                    borderWidth: 1,
+                    borderColor: slotDuration === m ? colors.primary : colors.border,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "800",
+                      color: slotDuration === m ? colors.primary : colors.inkMuted,
+                    }}
+                  >
+                    {m}p
+                  </Text>
+                </BouncyPressable>
+              ))}
             </View>
 
             <Text style={[styles.lbl, { color: colors.inkMuted }]}>Chọn các ngày trong tuần</Text>
