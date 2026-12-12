@@ -41,11 +41,11 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 
 const MOOD_CHOICES = [
-  { score: 1, label: "Kiệt sức", emoji: "🌧️" },
-  { score: 2, label: "Lo âu", emoji: "🌥️" },
-  { score: 3, label: "Ổn", emoji: "☁️" },
-  { score: 4, label: "Bình yên", emoji: "🌿" },
-  { score: 5, label: "Vui vẻ", emoji: "☀️" },
+  { score: 1, label: "Mệt", fullLabel: "Kiệt sức", emoji: "🌧️" },
+  { score: 2, label: "Lo âu", fullLabel: "Lo âu", emoji: "🌥️" },
+  { score: 3, label: "Ổn", fullLabel: "Bình thường", emoji: "☁️" },
+  { score: 4, label: "Bình yên", fullLabel: "Bình yên", emoji: "🌿" },
+  { score: 5, label: "Vui vẻ", fullLabel: "Vui vẻ", emoji: "☀️" },
 ];
 
 function extractYoutubeId(url?: string | null): string | null {
@@ -81,6 +81,11 @@ export default function UserHomeScreen() {
     queryFn: () => api.get<any>("/dashboard/overview"),
   });
 
+  const todayCheckinQuery = useQuery({
+    queryKey: ["mobile", "dashboard", "checkin-today"],
+    queryFn: () => api.get<any>("/dashboard/checkin/today"),
+  });
+
   const stressSummaryQuery = useQuery({
     queryKey: ["mobile", "dashboard", "stress-summary"],
     queryFn: () => api.get<any>("/dashboard/stress-summary"),
@@ -92,18 +97,36 @@ export default function UserHomeScreen() {
   });
 
   const refreshing =
-    overviewQuery.isRefetching || stressSummaryQuery.isRefetching || wellnessQuery.isRefetching;
+    overviewQuery.isRefetching ||
+    todayCheckinQuery.isRefetching ||
+    stressSummaryQuery.isRefetching ||
+    wellnessQuery.isRefetching;
 
   const onRefresh = async () => {
     await Promise.all([
       overviewQuery.refetch(),
+      todayCheckinQuery.refetch(),
       stressSummaryQuery.refetch(),
       wellnessQuery.refetch(),
       refreshUnread(),
     ]);
   };
 
+  const todayCheckin = todayCheckinQuery.data;
+  const todayCheckinItems: any[] = todayCheckin?.items || [];
+  const canCheckinNow = todayCheckin ? Boolean(todayCheckin.can_checkin) : true;
+  const nextAllowedLabel = useMemo(() => {
+    if (!todayCheckin?.next_allowed_at) return null;
+    try {
+      const dt = new Date(todayCheckin.next_allowed_at);
+      return dt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return null;
+    }
+  }, [todayCheckin?.next_allowed_at]);
+
   const handleCheckin = async () => {
+    if (!canCheckinNow || submittingCheckin) return;
     setSubmittingCheckin(true);
     try {
       const moodObj = MOOD_CHOICES.find((m) => m.score === selectedMood) || MOOD_CHOICES[3];
@@ -111,7 +134,7 @@ export default function UserHomeScreen() {
         "/dashboard/checkin",
         {
           mood_score: selectedMood,
-          mood_label: moodObj.label,
+          mood_label: moodObj.fullLabel,
           energy_level: selectedMood,
           stress_level: selectedStress,
           note: checkinNote.trim() || undefined,
@@ -121,14 +144,18 @@ export default function UserHomeScreen() {
       setCheckinNote("");
       showToast({
         title: "Đã lưu điểm danh cảm xúc!",
-        body: `Trạng thái "${moodObj.label}" đã được cập nhật vào biểu đồ 7 ngày.`,
+        body: `Trạng thái "${moodObj.fullLabel}" đã được cập nhật (tối đa 2 lần/ngày, cách nhau ≥8 giờ).`,
         variant: "success",
       });
-      await queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] }),
+        todayCheckinQuery.refetch(),
+      ]);
     } catch (err: any) {
+      await todayCheckinQuery.refetch();
       showToast({
-        title: "Chưa thể lưu điểm danh",
-        body: err?.message || "Bạn có thể đã check-in đủ 2 lần hôm nay.",
+        title: "Chưa thể lưu điểm danh tiếp",
+        body: err?.message || "Mỗi ngày tối đa 2 lần điểm danh, mỗi lần cách nhau ít nhất 8 giờ.",
         variant: "warning",
       });
     } finally {
@@ -253,7 +280,7 @@ export default function UserHomeScreen() {
                 {greeting.text}
               </Text>
             </View>
-            <Text style={[styles.greetingName, { color: colors.ink }]} numberOfLines={1}>
+            <Text style={[styles.greetingName, { color: colors.ink }]} numberOfLines={2}>
               {firstName} ơi, hôm nay sao rồi?
             </Text>
           </View>
@@ -392,10 +419,13 @@ export default function UserHomeScreen() {
                       style={{
                         fontSize: 10.5,
                         fontWeight: "700",
-                        marginTop: 2,
+                        marginTop: 3,
+                        textAlign: "center",
                         color: active ? "#FFFFFF" : colors.inkMuted,
                       }}
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.72}
                     >
                       {m.label}
                     </Text>
@@ -455,18 +485,43 @@ export default function UserHomeScreen() {
             />
 
             <BouncyPressable
-              disabled={submittingCheckin}
+              disabled={submittingCheckin || !canCheckinNow}
               onPress={() => void handleCheckin()}
-              style={[styles.checkinBtn, { backgroundColor: colors.primary }]}
+              style={[
+                styles.checkinBtn,
+                {
+                  backgroundColor: canCheckinNow ? colors.primary : colors.surfaceAlt,
+                  borderWidth: canCheckinNow ? 0 : 1,
+                  borderColor: colors.border,
+                },
+              ]}
             >
               {submittingCheckin ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
-                  Lưu điểm danh cảm xúc
+                <Text
+                  style={{
+                    color: canCheckinNow ? "#FFFFFF" : colors.inkMuted,
+                    fontWeight: "800",
+                    fontSize: 13.5,
+                    textAlign: "center",
+                  }}
+                >
+                  {canCheckinNow
+                    ? `Lưu điểm danh cảm xúc (${todayCheckinItems.length}/2 hôm nay)`
+                    : todayCheckinItems.length >= 2
+                    ? "Đã hoàn tất 2/2 lượt điểm danh hôm nay"
+                    : `Đã lưu (1/2) • Lượt tiếp từ ${nextAllowedLabel || "sau 8 giờ"}`}
                 </Text>
               )}
             </BouncyPressable>
+            {!canCheckinNow && (
+              <Text style={{ fontSize: 11.5, color: colors.inkMuted, textAlign: "center", lineHeight: 16 }}>
+                {todayCheckinItems.length >= 2
+                  ? "Giới hạn tối đa 2 lần điểm danh/ngày (Sáng & Tối). Hẹn gặp lại bạn ngày mai nhé!"
+                  : `Giới hạn 2 lần/ngày (cách nhau tối thiểu 8 giờ). Bạn có thể lưu tiếp lúc ${nextAllowedLabel || "buổi sau"}.`}
+              </Text>
+            )}
           </View>
         </FadeSlideView>
 
@@ -652,8 +707,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   greetingRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  greetingSmall: { fontSize: 12.5, fontWeight: "700" },
-  greetingName: { fontSize: 21, fontWeight: "900", letterSpacing: -0.3, marginTop: 2 },
+  greetingSmall: { fontSize: 12, fontWeight: "700" },
+  greetingName: { fontSize: 18, fontWeight: "900", letterSpacing: -0.3, lineHeight: 24, marginTop: 2 },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   modeChip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999 },
   modeChipText: { fontSize: 12, fontWeight: "800" },

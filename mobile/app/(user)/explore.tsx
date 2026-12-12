@@ -31,6 +31,7 @@ import {
   Play,
   Plus,
   Search,
+  Share2,
   ShieldCheck,
   Sparkles,
   Star,
@@ -41,6 +42,7 @@ import { api, resolveMediaUrl } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
+import { AuthImage } from "@/components/AuthImage";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -79,6 +81,8 @@ export default function ExploreScreen() {
   const [postAnon, setPostAnon] = useState(false);
   const [pickedImages, setPickedImages] = useState<string[]>([]);
   const [posting, setPosting] = useState(false);
+  const [sharePostTarget, setSharePostTarget] = useState<any | null>(null);
+  const [sharingToFriend, setSharingToFriend] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -92,8 +96,17 @@ export default function ExploreScreen() {
   }, [params.segment]);
 
   const exercisesQuery = useQuery({
-    queryKey: ["mobile", "wellness", "exercises"],
-    queryFn: () => api.get<any>("/wellness/exercises"),
+    queryKey: ["mobile", "wellness", "library"],
+    queryFn: () => api.get<any>("/wellness/library"),
+  });
+
+  const friendsForShareQ = useQuery({
+    queryKey: ["social-friends"],
+    enabled: Boolean(sharePostTarget),
+    queryFn: async () => {
+      const res = await api.get<any>("/social/friends");
+      return Array.isArray(res) ? res : res?.items || [];
+    },
   });
 
   const communityQuery = useQuery({
@@ -127,11 +140,18 @@ export default function ExploreScreen() {
     if (!selectedExercise) return;
     setCompleting(true);
     try {
-      await api.post("/wellness/feedback", {
-        activity_code: selectedExercise.code || selectedExercise.id,
-        activity_title: selectedExercise.title,
-        outcome: "completed",
-      });
+      const actId = selectedExercise.id || selectedExercise.code;
+      try {
+        await api.post(`/wellness/daily/activities/${actId}/feedback`, {
+          outcome: "completed",
+        });
+      } catch {
+        // If not yet in today's plan, add it first then mark completed!
+        await api.post("/wellness/daily/activities/add", { activity_id: actId }).catch(() => {});
+        await api.post(`/wellness/daily/activities/${actId}/feedback`, {
+          outcome: "completed",
+        });
+      }
       showToast({
         title: "Tuyệt vời quá! Bạn đã hoàn thành bài tập",
         body: "Nhịp thở và tinh thần của bạn đang tích cực hơn mỗi ngày.",
@@ -147,6 +167,33 @@ export default function ExploreScreen() {
       });
     } finally {
       setCompleting(false);
+    }
+  };
+
+  const handleSharePostToFriend = async (friend: any) => {
+    if (!sharePostTarget) return;
+    const fuid = friend.user_id || friend.friend_id || friend.id;
+    setSharingToFriend(fuid);
+    try {
+      await api.post(`/social/messages/${fuid}`, {
+        content: `Mình chia sẻ bài viết này với bạn: ${sharePostTarget.title || "Bài viết cộng đồng"}`,
+        message_type: "share_post",
+        attachment: {
+          post_id: sharePostTarget.id,
+          title: sharePostTarget.title || sharePostTarget.content?.slice(0, 60),
+          topic_code: sharePostTarget.hashtag || sharePostTarget.topic_code,
+        },
+      });
+      setSharePostTarget(null);
+      showToast({
+        title: `Đã chia sẻ cho ${friend.display_name || "bạn bè"}!`,
+        body: "Bài viết đã được gửi vào khung nhắn tin.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      showToast({ title: "Không chia sẻ được", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setSharingToFriend(null);
     }
   };
 
@@ -408,7 +455,7 @@ export default function ExploreScreen() {
                           {ex.title}
                         </Text>
                         <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
-                          {ex.description || ex.instructions}
+                          {ex.short_description || ex.description_vi || ex.description || ex.instructions}
                         </Text>
                       </View>
                     </BouncyPressable>
@@ -588,29 +635,17 @@ export default function ExploreScreen() {
                         )}
 
                         {/* Inline Media Preview right in Feed (like Reddit) */}
-                        {images.length === 1 && resolveMediaUrl(images[0]) ? (
-                          <Image
-                            source={{ uri: resolveMediaUrl(images[0])! }}
-                            style={styles.redditSingleImg}
-                            resizeMode="cover"
-                          />
+                        {images.length === 1 ? (
+                          <AuthImage uri={images[0]} style={styles.redditSingleImg} />
                         ) : images.length > 1 ? (
                           <ScrollView
                             horizontal
                             showsHorizontalScrollIndicator={false}
                             contentContainerStyle={{ gap: 8 }}
                           >
-                            {images.map((img, i) => {
-                              const full = resolveMediaUrl(img);
-                              return full ? (
-                                <Image
-                                  key={i}
-                                  source={{ uri: full }}
-                                  style={styles.redditMultiImg}
-                                  resizeMode="cover"
-                                />
-                              ) : null;
-                            })}
+                            {images.map((img, i) => (
+                              <AuthImage key={i} uri={img} style={styles.redditMultiImg} />
+                            ))}
                           </ScrollView>
                         ) : null}
                       </Pressable>
@@ -623,7 +658,7 @@ export default function ExploreScreen() {
                         >
                           <Heart size={15} color={colors.warm} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.reaction_count ?? 0} Đồng cảm
+                            {p.reaction_count ?? 0}
                           </Text>
                         </BouncyPressable>
 
@@ -633,7 +668,17 @@ export default function ExploreScreen() {
                         >
                           <MessageCircle size={15} color={colors.primary} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.comment_count ?? 0} Bình luận
+                            {p.comment_count ?? 0}
+                          </Text>
+                        </BouncyPressable>
+
+                        <BouncyPressable
+                          onPress={() => setSharePostTarget(p)}
+                          style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
+                        >
+                          <Share2 size={15} color={colors.cool} />
+                          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                            Chia sẻ
                           </Text>
                         </BouncyPressable>
 
@@ -797,8 +842,25 @@ export default function ExploreScreen() {
               ) : null}
 
               <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21 }}>
-                {selectedExercise?.instructions || selectedExercise?.description}
+                {selectedExercise?.short_description ||
+                  selectedExercise?.description_vi ||
+                  selectedExercise?.instructions ||
+                  selectedExercise?.description}
               </Text>
+
+              {Array.isArray(selectedExercise?.guide_steps) &&
+                selectedExercise.guide_steps.length > 0 && (
+                  <View style={{ gap: 6, marginTop: 4 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}>
+                      Hướng dẫn từng bước:
+                    </Text>
+                    {selectedExercise.guide_steps.map((st: string, i: number) => (
+                      <Text key={`step-${i}`} style={{ fontSize: 13.5, color: colors.textSecondary, lineHeight: 20 }}>
+                        {i + 1}. {st}
+                      </Text>
+                    ))}
+                  </View>
+                )}
             </ScrollView>
 
             <BouncyPressable
@@ -909,6 +971,62 @@ export default function ExploreScreen() {
                 <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>Đăng bài ngay</Text>
               )}
             </BouncyPressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Share Community Post to Friend Modal */}
+      <Modal
+        visible={Boolean(sharePostTarget)}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setSharePostTarget(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHead}>
+              <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+                Chia sẻ bài viết cho bạn bè
+              </Text>
+              <Pressable onPress={() => setSharePostTarget(null)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            {friendsForShareQ.isLoading ? (
+              <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
+            ) : (friendsForShareQ.data || []).length === 0 ? (
+              <Text style={{ color: colors.inkMuted, textAlign: "center", paddingVertical: 18 }}>
+                Bạn chưa có bạn bè nào để chia sẻ. Hãy vào mục Nhắn tin → Tìm & Gợi ý bạn để kết nối!
+              </Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 300 }} contentContainerStyle={{ gap: 8 }}>
+                {(friendsForShareQ.data || []).map((f: any) => {
+                  const fuid = f.user_id || f.friend_id || f.id;
+                  const fname = f.display_name || f.full_name || "Bạn bè";
+                  return (
+                    <BouncyPressable
+                      key={`sf-${fuid}`}
+                      disabled={sharingToFriend === fuid}
+                      onPress={() => void handleSharePostToFriend(f)}
+                      style={[
+                        styles.actionPill,
+                        {
+                          backgroundColor: colors.surfaceAlt,
+                          justifyContent: "space-between",
+                          paddingVertical: 12,
+                          borderRadius: 16,
+                        },
+                      ]}
+                    >
+                      <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 14 }}>{fname}</Text>
+                      <Text style={{ fontWeight: "800", color: colors.primary, fontSize: 12.5 }}>
+                        {sharingToFriend === fuid ? "Đang gửi..." : "Gửi →"}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
+              </ScrollView>
+            )}
           </View>
         </View>
       </Modal>

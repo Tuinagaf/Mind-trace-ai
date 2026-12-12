@@ -24,6 +24,7 @@ import {
   FadeSlideView,
   FormattedArticleText,
 } from "../../src/components/MotionPrimitives";
+import { AuthImage } from "../../src/components/AuthImage";
 
 export default function CommunityPostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -138,12 +139,9 @@ export default function CommunityPostDetailScreen() {
                 {images.length > 0 ? (
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                     <View style={{ flexDirection: "row", gap: 8 }}>
-                      {images.map((u, i) => {
-                        const full = resolveMediaUrl(u);
-                        return full ? (
-                          <Image key={i} source={{ uri: full }} style={styles.postImg} />
-                        ) : null;
-                      })}
+                      {images.map((u, i) => (
+                        <AuthImage key={i} uri={u} style={styles.postImg} />
+                      ))}
                     </View>
                   </ScrollView>
                 ) : null}
