@@ -409,7 +409,8 @@ export default function ProClientsScreen() {
           </View>
         ) : (
           clients.map((c: any, idx: number) => {
-            const cname = c.display_name || c.full_name || "Khách hàng";
+            const shortCode = String(c.user_id || c.id || "").slice(0, 6).toUpperCase();
+            const cname = c.display_name || c.full_name || `Khách hàng #${shortCode || idx + 1}`;
             const av = resolveMediaUrl(c.avatar_url);
             return (
               <FadeSlideView key={c.user_id || c.id} delay={Math.min(idx * 40, 180)}>

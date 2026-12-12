@@ -307,7 +307,6 @@ def get_my_client_detail(
 
     return ok(
         {
-            "user_id": user_id,
             "display_name": display_name,
             "avatar_url": avatar_url,
             "bio": client_user.profile.bio if client_user.profile else None,
@@ -982,8 +981,6 @@ def get_my_consented_clients(
     all_entries = list(merged_by_uid.values())[offset : offset + limit]
     client_uids = [e["user_id"] for e in all_entries]
     avatars_by_uid: dict[str, Optional[str]] = {}
-    names_by_uid: dict[str, str] = {}
-    bios_by_uid: dict[str, Optional[str]] = {}
     apts_by_uid: dict[str, list] = {uid: [] for uid in client_uids}
     mood_avg_by_uid: dict[str, Optional[float]] = {}
     latest_scr_by_uid: dict[str, dict] = {}
@@ -994,17 +991,12 @@ def get_my_consented_clients(
 
         u_rows = (
             db.query(User)
-            .options(joinedload(User.profile), joinedload(User.identity_vault))
+            .options(joinedload(User.profile))
             .filter(User.id.in_(client_uids))
             .all()
         )
         for u in u_rows:
             avatars_by_uid[u.id] = u.profile.avatar_url if u.profile and u.profile.avatar_url else None
-            bios_by_uid[u.id] = u.profile.bio if u.profile and u.profile.bio else None
-            if u.identity_vault and u.identity_vault.full_name_encrypted:
-                names_by_uid[u.id] = decrypt_field(u.identity_vault.full_name_encrypted) or "Khách hàng"
-            else:
-                names_by_uid[u.id] = "Khách hàng"
 
         all_pro_apts = (
             db.query(Appointment)
@@ -1084,9 +1076,7 @@ def get_my_consented_clients(
     return ok([
         {
             "user_id": e["user_id"],
-            "display_name": names_by_uid.get(e["user_id"], "Khách hàng"),
             "avatar_url": avatars_by_uid.get(e["user_id"]),
-            "bio": bios_by_uid.get(e["user_id"]),
             "scope": e["scope"],
             "granted_at": e["granted_at"],
             "completed_sessions": sum(
