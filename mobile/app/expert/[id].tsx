@@ -1,0 +1,616 @@
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Award,
+  Briefcase,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  GraduationCap,
+  Languages,
+  MapPin,
+  ShieldCheck,
+  Star,
+} from "lucide-react-native";
+import { api, resolveMediaUrl } from "../../src/api/client";
+import { useTheme } from "../../src/theme/ThemeContext";
+import { useToast } from "../../src/components/ToastContext";
+import { ScreenHeader } from "../../src/components/ScreenHeader";
+import {
+  BouncyPressable,
+  FadeSlideView,
+  FormattedArticleText,
+} from "../../src/components/MotionPrimitives";
+
+type SlotItem = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  status: string;
+};
+
+type ReviewItem = {
+  id: string;
+  rating: number;
+  comment?: string;
+  author_display: string;
+  created_at: string;
+};
+
+export default function ExpertDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const { showToast } = useToast();
+
+  const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [format, setFormat] = useState<"online" | "offline">("online");
+  const [reason, setReason] = useState("");
+
+  const detailQ = useQuery({
+    queryKey: ["expert-detail", id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const res = await api.get<any>(`/experts/${id}`);
+      return res;
+    },
+  });
+
+  const reviewsQ = useQuery({
+    queryKey: ["expert-reviews", id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const res = await api.get<any>(`/experts/${id}/reviews?limit=20`);
+      return res;
+    },
+  });
+
+  const bookMut = useMutation({
+    mutationFn: async () => {
+      return api.post("/appointments", {
+        slot_ids: selectedSlotIds,
+        format,
+        reason_topic: reason.trim() || undefined,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["my-appointments"] });
+      qc.invalidateQueries({ queryKey: ["expert-detail", id] });
+      setSelectedSlotIds([]);
+      setReason("");
+      showToast({
+        title: "Đặt lịch thành công!",
+        body: "Chuyên gia sẽ xác nhận lịch hẹn của bạn sớm nhất.",
+        tone: "success",
+      });
+      router.push("/(user)/experts");
+    },
+    onError: (e: any) => {
+      Alert.alert("Không thể đặt lịch", e?.message || "Vui lòng chọn khung giờ liên tiếp.");
+    },
+  });
+
+  const expert = detailQ.data;
+  const openSlots: SlotItem[] = (expert?.open_slots || expert?.slots || []).filter(
+    (s: SlotItem) => s.status === "open"
+  );
+  const ratingAvg = expert?.rating_avg ?? reviewsQ.data?.rating_avg ?? 0;
+  const reviewCount = expert?.review_count ?? reviewsQ.data?.review_count ?? 0;
+  const breakdown: Record<string, number> =
+    reviewsQ.data?.rating_breakdown || expert?.rating_breakdown || {};
+  const reviews: ReviewItem[] = reviewsQ.data?.items || [];
+
+  const toggleSlot = (slotId: string) => {
+    setSelectedSlotIds((prev) =>
+      prev.includes(slotId) ? prev.filter((x) => x !== slotId) : [...prev, slotId]
+    );
+  };
+
+  const fmtSlotTime = (iso: string) => {
+    const d = new Date(iso);
+    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(
+      2,
+      "0"
+    )} • ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+      <ScreenHeader
+        title="Hồ sơ Chuyên gia"
+        subtitle={expert?.display_name || "Thông tin & Đặt lịch"}
+      />
+
+      {detailQ.isLoading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
+      ) : !expert ? (
+        <View style={styles.center}>
+          <Text style={{ color: colors.textMuted }}>Không tìm thấy hồ sơ chuyên gia.</Text>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          {/* Hero LinkedIn-style Header Card */}
+          <FadeSlideView delay={0}>
+            <View
+              style={[
+                styles.heroCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.coverBand, { backgroundColor: colors.primarySoft }]} />
+              <View style={styles.heroBody}>
+                <View style={styles.avatarRow}>
+                  {resolveMediaUrl(expert.avatar_url) ? (
+                    <Image
+                      source={{ uri: resolveMediaUrl(expert.avatar_url)! }}
+                      style={[styles.avatar, { borderColor: colors.surface }]}
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.avatar,
+                        {
+                          backgroundColor: colors.primary,
+                          borderColor: colors.surface,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        },
+                      ]}
+                    >
+                      <Text style={styles.avatarInitial}>
+                        {(expert.display_name || expert.title || "C")[0].toUpperCase()}
+                      </Text>
+                    </View>
+                  )}
+                  <View
+                    style={[
+                      styles.verifiedBadge,
+                      { backgroundColor: colors.primarySoft },
+                    ]}
+                  >
+                    <ShieldCheck size={14} color={colors.primary} />
+                    <Text style={[styles.verifiedText, { color: colors.primary }]}>
+                      Đã xác minh
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.name, { color: colors.text }]}>
+                  {expert.display_name || expert.title}
+                </Text>
+                {expert.title && expert.display_name !== expert.title ? (
+                  <Text style={[styles.roleTitle, { color: colors.textSecondary }]}>
+                    {expert.title}
+                  </Text>
+                ) : null}
+
+                <View style={styles.statsRow}>
+                  <View style={[styles.statPill, { backgroundColor: colors.surfaceAlt }]}>
+                    <Star size={14} color={colors.warning} fill={colors.warning} />
+                    <Text style={[styles.statText, { color: colors.text }]}>
+                      {reviewCount > 0 ? `${Number(ratingAvg).toFixed(1)} (${reviewCount})` : "Mới"}
+                    </Text>
+                  </View>
+                  {expert.experience_years ? (
+                    <View style={[styles.statPill, { backgroundColor: colors.surfaceAlt }]}>
+                      <Clock size={14} color={colors.primary} />
+                      <Text style={[styles.statText, { color: colors.text }]}>
+                        {expert.experience_years} năm KN
+                      </Text>
+                    </View>
+                  ) : null}
+                  {expert.hourly_rate ? (
+                    <View style={[styles.statPill, { backgroundColor: colors.accentSoft }]}>
+                      <Text style={[styles.statText, { color: colors.accent }]}>
+                        {expert.hourly_rate}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {Array.isArray(expert.specializations) && expert.specializations.length > 0 ? (
+                  <View style={styles.tagRow}>
+                    {expert.specializations.map((sp: string) => (
+                      <View
+                        key={sp}
+                        style={[
+                          styles.tag,
+                          { backgroundColor: colors.primarySoft },
+                        ]}
+                      >
+                        <Text style={[styles.tagText, { color: colors.primary }]}>{sp}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          </FadeSlideView>
+
+          {/* Credentials */}
+          <FadeSlideView delay={60}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>
+                Thông tin chuyên môn
+              </Text>
+              {expert.education ? (
+                <View style={styles.infoRow}>
+                  <GraduationCap size={16} color={colors.primary} />
+                  <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    {expert.education}
+                  </Text>
+                </View>
+              ) : null}
+              {expert.workplace ? (
+                <View style={styles.infoRow}>
+                  <MapPin size={16} color={colors.primary} />
+                  <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    {expert.workplace}
+                  </Text>
+                </View>
+              ) : null}
+              {expert.approach ? (
+                <View style={styles.infoRow}>
+                  <Briefcase size={16} color={colors.primary} />
+                  <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    Phương pháp: {expert.approach}
+                  </Text>
+                </View>
+              ) : null}
+              {expert.languages ? (
+                <View style={styles.infoRow}>
+                  <Languages size={16} color={colors.primary} />
+                  <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    Ngôn ngữ: {expert.languages}
+                  </Text>
+                </View>
+              ) : null}
+              {expert.license_number ? (
+                <View style={styles.infoRow}>
+                  <Award size={16} color={colors.primary} />
+                  <Text style={[styles.infoText, { color: colors.textSecondary }]}>
+                    Chứng chỉ: {expert.license_number}
+                    {expert.issuing_authority ? ` • ${expert.issuing_authority}` : ""}
+                  </Text>
+                </View>
+              ) : null}
+
+              {expert.introduction || expert.bio ? (
+                <View style={{ marginTop: 12 }}>
+                  <FormattedArticleText content={expert.introduction || expert.bio} />
+                </View>
+              ) : null}
+            </View>
+          </FadeSlideView>
+
+          {/* Booking Slots Section */}
+          <FadeSlideView delay={120}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Calendar size={18} color={colors.primary} />
+                  <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>
+                    Đặt lịch tham vấn (30 phút/slot)
+                  </Text>
+                </View>
+              </View>
+              <Text style={[styles.hint, { color: colors.textMuted }]}>
+                Chọn 1 hoặc nhiều khung giờ liên tiếp còn trống trong 14 ngày tới.
+              </Text>
+
+              {/* Online / Offline toggle */}
+              <View style={styles.formatRow}>
+                {(["online", "offline"] as const).map((f) => {
+                  const active = format === f;
+                  return (
+                    <BouncyPressable
+                      key={f}
+                      onPress={() => setFormat(f)}
+                      style={[
+                        styles.formatPill,
+                        {
+                          backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontWeight: "700",
+                          fontSize: 13,
+                          color: active ? "#FFFFFF" : colors.textSecondary,
+                        }}
+                      >
+                        {f === "online" ? "Trực tuyến (Online)" : "Trực tiếp (Offline)"}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
+              </View>
+
+              {openSlots.length === 0 ? (
+                <Text style={{ color: colors.textMuted, marginTop: 10 }}>
+                  Hiện chưa có khung giờ trống trong 14 ngày tới.
+                </Text>
+              ) : (
+                <View style={styles.slotsGrid}>
+                  {openSlots.slice(0, 24).map((slot) => {
+                    const picked = selectedSlotIds.includes(slot.id);
+                    return (
+                      <BouncyPressable
+                        key={slot.id}
+                        onPress={() => toggleSlot(slot.id)}
+                        style={[
+                          styles.slotChip,
+                          {
+                            backgroundColor: picked ? colors.primary : colors.surfaceAlt,
+                            borderColor: picked ? colors.primary : colors.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "700",
+                            color: picked ? "#FFFFFF" : colors.text,
+                          }}
+                        >
+                          {fmtSlotTime(slot.starts_at)}
+                        </Text>
+                      </BouncyPressable>
+                    );
+                  })}
+                </View>
+              )}
+
+              <TextInput
+                value={reason}
+                onChangeText={setReason}
+                placeholder="Chủ đề bạn muốn trao đổi (không bắt buộc)..."
+                placeholderTextColor={colors.textMuted}
+                multiline
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.surfaceAlt,
+                    borderColor: colors.border,
+                    color: colors.text,
+                  },
+                ]}
+              />
+
+              <BouncyPressable
+                disabled={selectedSlotIds.length === 0 || bookMut.isPending}
+                onPress={() => bookMut.mutate()}
+                style={[
+                  styles.bookBtn,
+                  {
+                    backgroundColor:
+                      selectedSlotIds.length > 0 ? colors.primary : colors.border,
+                  },
+                ]}
+              >
+                {bookMut.isPending ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.bookBtnText}>
+                    {selectedSlotIds.length > 0
+                      ? `Đặt lịch (${selectedSlotIds.length} khung giờ • ${
+                          selectedSlotIds.length * 30
+                        } phút)`
+                      : "Chọn khung giờ để đặt lịch"}
+                  </Text>
+                )}
+              </BouncyPressable>
+            </View>
+          </FadeSlideView>
+
+          {/* Verified Reviews & Histogram */}
+          <FadeSlideView delay={180}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <View style={styles.rowBetween}>
+                <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>
+                  Đánh giá đã xác thực ({reviewCount})
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <CheckCircle2 size={14} color={colors.primary} />
+                  <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
+                    Chống spam
+                  </Text>
+                </View>
+              </View>
+
+              {reviewCount > 0 ? (
+                <View style={{ marginTop: 12, gap: 6 }}>
+                  {[5, 4, 3, 2, 1].map((star) => {
+                    const count = Number(breakdown[String(star)] || 0);
+                    const pct = reviewCount > 0 ? (count / reviewCount) * 100 : 0;
+                    return (
+                      <View key={star} style={styles.histRow}>
+                        <Text style={[styles.histLabel, { color: colors.textSecondary }]}>
+                          {star}★
+                        </Text>
+                        <View style={[styles.histTrack, { backgroundColor: colors.surfaceAlt }]}>
+                          <View
+                            style={[
+                              styles.histFill,
+                              { width: `${pct}%`, backgroundColor: colors.warning },
+                            ]}
+                          />
+                        </View>
+                        <Text style={[styles.histCount, { color: colors.textMuted }]}>
+                          {count}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <View style={{ marginTop: 14, gap: 10 }}>
+                {reviews.length === 0 ? (
+                  <Text style={{ color: colors.textMuted, fontSize: 13 }}>
+                    Chưa có đánh giá nào sau buổi tham vấn hoàn tất.
+                  </Text>
+                ) : (
+                  reviews.map((rv) => (
+                    <View
+                      key={rv.id}
+                      style={[
+                        styles.reviewCard,
+                        { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                      ]}
+                    >
+                      <View style={styles.rowBetween}>
+                        <Text style={{ fontWeight: "700", color: colors.text, fontSize: 13 }}>
+                          {rv.author_display}
+                        </Text>
+                        <Text style={{ color: colors.warning, fontWeight: "800", fontSize: 13 }}>
+                          {"★".repeat(rv.rating)}
+                        </Text>
+                      </View>
+                      {rv.comment ? (
+                        <Text
+                          style={{
+                            color: colors.textSecondary,
+                            fontSize: 13,
+                            marginTop: 4,
+                            lineHeight: 19,
+                          }}
+                        >
+                          {rv.comment}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ))
+                )}
+              </View>
+            </View>
+          </FadeSlideView>
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center" },
+  scroll: { padding: 16, paddingBottom: 40, gap: 14 },
+  heroCard: { borderRadius: 24, borderWidth: 1, overflow: "hidden" },
+  coverBand: { height: 68 },
+  heroBody: { paddingHorizontal: 18, paddingBottom: 18, marginTop: -36 },
+  avatarRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+  },
+  avatar: {
+    width: 74,
+    height: 74,
+    borderRadius: 26,
+    borderWidth: 4,
+  },
+  avatarInitial: { color: "#FFFFFF", fontSize: 28, fontWeight: "800" },
+  verifiedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  verifiedText: { fontSize: 12, fontWeight: "700" },
+  name: { fontSize: 21, fontWeight: "800", marginTop: 10 },
+  roleTitle: { fontSize: 14, marginTop: 3 },
+  statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  statPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  statText: { fontSize: 12, fontWeight: "700" },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 },
+  tag: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  tagText: { fontSize: 12, fontWeight: "600" },
+  card: { borderRadius: 22, borderWidth: 1, padding: 16 },
+  sectionTitle: { fontSize: 16, fontWeight: "800", marginBottom: 10 },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  infoText: { flex: 1, fontSize: 13.5, lineHeight: 19 },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  hint: { fontSize: 12.5, marginTop: 6, marginBottom: 12 },
+  formatRow: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  formatPill: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  slotsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  slotChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  input: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 12,
+    minHeight: 72,
+    marginTop: 12,
+    textAlignVertical: "top",
+    fontSize: 14,
+  },
+  bookBtn: {
+    marginTop: 12,
+    borderRadius: 16,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  bookBtnText: { color: "#FFFFFF", fontSize: 14.5, fontWeight: "800" },
+  histRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  histLabel: { width: 26, fontSize: 12, fontWeight: "700" },
+  histTrack: { flex: 1, height: 8, borderRadius: 999, overflow: "hidden" },
+  histFill: { height: "100%", borderRadius: 999 },
+  histCount: { width: 24, fontSize: 12, textAlign: "right" },
+  reviewCard: { padding: 12, borderRadius: 14, borderWidth: 1 },
+});
