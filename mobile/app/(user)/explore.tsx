@@ -475,11 +475,13 @@ export default function ExploreScreen() {
             >
               <Text
                 style={{
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: active ? "800" : "600",
                   color: active ? colors.primary : colors.inkMuted,
                 }}
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
                 {s.label}
               </Text>
@@ -1070,77 +1072,192 @@ export default function ExploreScreen() {
           </View>
         )}
 
-        {/* 3. VERIFIED EXPERTS PREVIEW & DIRECTORY ENTRY */}
+        {/* 3. VERIFIED EXPERTS PREVIEW & DIRECTORY ENTRY (Rich & Zero-Overflow!) */}
         {segment === "experts" && (
-          <View style={{ gap: 12 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={[styles.secHeading, { color: colors.ink }]}>
-                Chuyên gia Tâm lý Đã xác minh
+          <View style={{ gap: 14 }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+              <Text
+                style={[styles.secHeading, { color: colors.ink, flex: 1, minWidth: 0 }]}
+                numberOfLines={1}
+              >
+                Chuyên gia đã xác minh
               </Text>
-              <Pressable onPress={() => router.push("/(user)/experts")}>
-                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
-                  Lịch hẹn của tôi →
+              <BouncyPressable
+                onPress={() => router.push("/(user)/experts")}
+                style={{
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: colors.primarySoft,
+                  flexShrink: 0,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                  Lịch hẹn →
                 </Text>
-              </Pressable>
+              </BouncyPressable>
             </View>
 
             {expertsQuery.isLoading ? (
               <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+            ) : experts.length === 0 ? (
+              <Text style={{ color: colors.inkMuted, textAlign: "center", paddingVertical: 24 }}>
+                Chưa có chuyên gia nào khả dụng lúc này.
+              </Text>
             ) : (
-              experts.map((ex: any) => (
-                <BouncyPressable
-                  key={ex.id}
-                  onPress={() => router.push(`/expert/${ex.id}` as any)}
-                  style={[
-                    styles.expertCard,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                  ]}
-                >
-                  <View style={[styles.expertAvatar, { backgroundColor: colors.primarySoft }]}>
-                    {resolveMediaUrl(ex.avatar_url) ? (
-                      <Image
-                        source={{ uri: resolveMediaUrl(ex.avatar_url)! }}
-                        style={styles.expertAvatarImg}
-                      />
-                    ) : (
-                      <Text style={{ fontWeight: "900", fontSize: 18, color: colors.primary }}>
-                        {(ex.display_name || ex.title || "C")[0].toUpperCase()}
-                      </Text>
-                    )}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.ink }}>
-                      {ex.display_name || ex.title}
-                    </Text>
-                    <Text style={{ fontSize: 12.5, color: colors.inkMuted }} numberOfLines={1}>
-                      {ex.title}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 5 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                        <Star size={13} color={colors.sun} fill={colors.sun} />
-                        <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
-                          {ex.review_count > 0
-                            ? `${Number(ex.rating_avg || 0).toFixed(1)} (${ex.review_count})`
-                            : "Chuyên gia mới"}
-                        </Text>
+              experts.map((ex: any, idx: number) => {
+                const reviewsCnt = Number(ex.reviews_count ?? ex.review_count ?? 0);
+                const avgRating = Number(ex.rating ?? ex.rating_avg ?? 0);
+                const openCount = Array.isArray(ex.open_slots) ? ex.open_slots.length : 0;
+                const specs: string[] = Array.isArray(ex.specializations) ? ex.specializations : [];
+                const priceDisplay =
+                  Number(ex.hourly_rate_vnd || 0) > 0
+                    ? `${Number(ex.hourly_rate_vnd).toLocaleString("vi-VN")}đ/giờ`
+                    : ex.hourly_rate || "Liên hệ";
+
+                return (
+                  <FadeSlideView key={ex.id || idx} delay={Math.min(idx * 35, 160)}>
+                    <BouncyPressable
+                      onPress={() => router.push(`/expert/${ex.id}` as any)}
+                      style={[
+                        styles.expertRichCard,
+                        { backgroundColor: colors.card, borderColor: colors.border },
+                      ]}
+                    >
+                      {/* Top: Avatar + Name + Title + Experience */}
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                        <View style={[styles.expertAvatar, { backgroundColor: colors.primarySoft }]}>
+                          {ex.avatar_url ? (
+                            <AuthImage uri={ex.avatar_url} style={styles.expertAvatarImg} />
+                          ) : (
+                            <Text style={{ fontWeight: "900", fontSize: 19, color: colors.primary }}>
+                              {(ex.display_name || ex.title || "C")[0].toUpperCase()}
+                            </Text>
+                          )}
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                            <Text
+                              style={{ fontSize: 15.5, fontWeight: "900", color: colors.ink, flexShrink: 1 }}
+                              numberOfLines={1}
+                            >
+                              {ex.display_name || ex.title}
+                            </Text>
+                            <ShieldCheck size={14} color={colors.primary} />
+                          </View>
+                          {ex.title && ex.title !== ex.display_name ? (
+                            <Text style={{ fontSize: 12.5, color: colors.inkMuted }} numberOfLines={1}>
+                              {ex.title}
+                            </Text>
+                          ) : null}
+                          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 2 }}>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                              <Star size={12.5} color={colors.sun} fill={colors.sun} />
+                              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
+                                {reviewsCnt > 0
+                                  ? `${avgRating.toFixed(1)} (${reviewsCnt})`
+                                  : "Mới tham gia"}
+                              </Text>
+                            </View>
+                            {ex.experience_years ? (
+                              <Text style={{ fontSize: 12, color: colors.inkMuted, fontWeight: "600" }}>
+                                • {ex.experience_years} năm KN
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
                       </View>
-                      {ex.hourly_rate ? (
-                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
-                          {ex.hourly_rate}
+
+                      {/* Bio summary */}
+                      {ex.bio ? (
+                        <Text
+                          style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19 }}
+                          numberOfLines={2}
+                        >
+                          {ex.bio}
                         </Text>
                       ) : null}
-                    </View>
-                  </View>
-                </BouncyPressable>
-              ))
+
+                      {/* Specializations tags */}
+                      {specs.length > 0 && (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                          {specs.slice(0, 3).map((sp, i) => (
+                            <View
+                              key={`sp-${i}`}
+                              style={{
+                                paddingHorizontal: 9,
+                                paddingVertical: 4,
+                                borderRadius: 999,
+                                backgroundColor: colors.surfaceAlt,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.inkMuted }}>
+                                {sp}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+
+                      {/* Bottom Bar: Price + Open Slots + Book CTA */}
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 8,
+                          paddingTop: 10,
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: colors.border,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text
+                            style={{ fontSize: 14, fontWeight: "900", color: colors.primary }}
+                            numberOfLines={1}
+                          >
+                            {priceDisplay}
+                          </Text>
+                          <Text
+                            style={{
+                              fontSize: 11.5,
+                              fontWeight: "700",
+                              color: openCount > 0 ? "#16A34A" : colors.inkMuted,
+                              marginTop: 1,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {openCount > 0
+                              ? `● ${openCount} khung giờ trống`
+                              : "Chưa có khung giờ trống"}
+                          </Text>
+                        </View>
+                        <View
+                          style={{
+                            paddingHorizontal: 13,
+                            paddingVertical: 8,
+                            borderRadius: 12,
+                            backgroundColor: colors.primary,
+                            flexShrink: 0,
+                          }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                            Xem & Đặt lịch →
+                          </Text>
+                        </View>
+                      </View>
+                    </BouncyPressable>
+                  </FadeSlideView>
+                );
+              })
             )}
 
             <BouncyPressable
               onPress={() => router.push("/(user)/experts")}
-              style={[styles.fullDirBtn, { backgroundColor: colors.primary }]}
+              style={[styles.fullDirBtn, { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border }]}
             >
-              <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
-                Mở đầy đủ Chuyên gia & Quản lý Lịch hẹn
+              <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13.5 }}>
+                Xem tất cả chuyên gia & Lịch hẹn của tôi →
               </Text>
             </BouncyPressable>
           </View>
@@ -1455,6 +1572,7 @@ const styles = StyleSheet.create({
   segBtn: {
     flex: 1,
     paddingVertical: 10,
+    paddingHorizontal: 3,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
@@ -1567,6 +1685,12 @@ const styles = StyleSheet.create({
     padding: 14,
     borderRadius: 20,
     borderWidth: 1,
+  },
+  expertRichCard: {
+    padding: 15,
+    borderRadius: 22,
+    borderWidth: 1,
+    gap: 10,
   },
   expertAvatar: {
     width: 54,

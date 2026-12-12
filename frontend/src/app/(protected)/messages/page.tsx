@@ -49,8 +49,35 @@ interface FriendItem {
   user_id: string;
   display_name: string;
   avatar_url: string | null;
+  is_online?: boolean;
+  last_active_at?: string | null;
   last_message: string | null;
   last_message_at: string | null;
+  last_message_is_mine?: boolean;
+  unread_count?: number;
+}
+
+function formatMessengerRelativeTime(iso?: string | null): string {
+  if (!iso) return "";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms) || ms < 0) return "";
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return "Vừa xong";
+  if (mins < 60) return `${mins}p`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}g`;
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatPresenceLabel(isOnline?: boolean, lastActiveAt?: string | null): string {
+  if (isOnline) return "Đang hoạt động";
+  if (!lastActiveAt) return "Tin nhắn riêng tư đã mã hóa";
+  const mins = Math.max(1, Math.floor((Date.now() - new Date(lastActiveAt).getTime()) / 60000));
+  if (mins < 60) return `Hoạt động ${mins} phút trước`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `Hoạt động ${hrs} giờ trước`;
+  return "Ngoại tuyến";
 }
 
 interface FriendReqItem {
@@ -143,6 +170,12 @@ export default function SocialMessagesPage() {
   useEffect(() => {
     void loadSocial();
     void loadSuggestions();
+    // Periodically refresh online presence & conversation order
+    const presenceTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void loadSocial();
+    }, 20000);
+    return () => clearInterval(presenceTimer);
   }, [loadSocial, loadSuggestions]);
 
   const loadMessages = useCallback(async (friendId: string, silent = false) => {
@@ -192,11 +225,18 @@ export default function SocialMessagesPage() {
           void loadSocial();
           return prev;
         }
+        const isCurrentlyOpen = selectedFriendIdRef.current === peerId;
+        const nextUnread =
+          isMine || isCurrentlyOpen ? 0 : (prev[idx].unread_count ?? 0) + 1;
         const updated: FriendItem = {
           ...prev[idx],
+          is_online: isMine ? prev[idx].is_online : true,
           last_message: ev.content,
           last_message_at: ev.created_at,
+          last_message_is_mine: isMine,
+          unread_count: nextUnread,
         };
+        // Immediately bump conversation to the top of the list (like Messenger)
         return [updated, ...prev.filter((_, i) => i !== idx)];
       });
     },
@@ -254,13 +294,18 @@ export default function SocialMessagesPage() {
         { method: "POST", body: fd }
       );
       setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
-      setFriends((prev) =>
-        prev.map((f) =>
-          f.user_id === selectedFriend.user_id
-            ? { ...f, last_message: created.content, last_message_at: created.created_at }
-            : f
-        )
-      );
+      setFriends((prev) => {
+        const target = prev.find((f) => f.user_id === selectedFriend.user_id);
+        if (!target) return prev;
+        const bumped: FriendItem = {
+          ...target,
+          last_message: created.content,
+          last_message_at: created.created_at,
+          last_message_is_mine: true,
+          unread_count: 0,
+        };
+        return [bumped, ...prev.filter((f) => f.user_id !== selectedFriend.user_id)];
+      });
       setDraft("");
     } catch (err) {
       setError(
@@ -375,13 +420,18 @@ export default function SocialMessagesPage() {
       );
       setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       setDraft("");
-      setFriends((prev) =>
-        prev.map((f) =>
-          f.user_id === selectedFriend.user_id
-            ? { ...f, last_message: msg.content, last_message_at: msg.created_at }
-            : f
-        )
-      );
+      setFriends((prev) => {
+        const target = prev.find((f) => f.user_id === selectedFriend.user_id);
+        if (!target) return prev;
+        const bumped: FriendItem = {
+          ...target,
+          last_message: msg.content,
+          last_message_at: msg.created_at,
+          last_message_is_mine: true,
+          unread_count: 0,
+        };
+        return [bumped, ...prev.filter((f) => f.user_id !== selectedFriend.user_id)];
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Không thể gửi tin nhắn.");
     } finally {
@@ -525,16 +575,30 @@ export default function SocialMessagesPage() {
                   <ul className="space-y-1.5">
                     {filteredFriends.map((f) => {
                       const active = selectedFriend?.user_id === f.user_id;
+                      const unread = active ? 0 : (f.unread_count ?? 0);
+                      const relTime = formatMessengerRelativeTime(f.last_message_at);
+                      const previewText = f.last_message
+                        ? `${f.last_message_is_mine ? "Bạn: " : ""}${f.last_message}`
+                        : "Bắt đầu cuộc trò chuyện mới...";
                       return (
                         <li key={f.user_id}>
                           <button
                             type="button"
-                            onClick={() => setSelectedFriend(f)}
+                            onClick={() => {
+                              setSelectedFriend({ ...f, unread_count: 0 });
+                              setFriends((prev) =>
+                                prev.map((x) =>
+                                  x.user_id === f.user_id ? { ...x, unread_count: 0 } : x
+                                )
+                              );
+                            }}
                             className={cn(
                               "w-full text-left p-3 rounded-2xl border transition-all duration-150 flex items-center gap-3",
                               active
                                 ? "bg-[var(--sage-soft)] border-primary/35 shadow-sm"
-                                : "bg-transparent border-transparent hover:bg-[var(--surface-secondary)]"
+                                : unread > 0
+                                  ? "bg-[var(--surface-secondary)]/85 border-primary/20 hover:bg-[var(--surface-secondary)]"
+                                  : "bg-transparent border-transparent hover:bg-[var(--surface-secondary)]"
                             )}
                           >
                             <div className="relative shrink-0">
@@ -549,17 +613,50 @@ export default function SocialMessagesPage() {
                                   f.display_name.charAt(0).toUpperCase()
                                 )}
                               </div>
-                              <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-[var(--card)]" />
+                              <span
+                                title={f.is_online ? "Đang hoạt động" : "Ngoại tuyến"}
+                                className={cn(
+                                  "absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-[var(--card)]",
+                                  f.is_online ? "bg-emerald-500" : "bg-slate-400/60"
+                                )}
+                              />
                             </div>
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center justify-between gap-2">
-                                <p className="text-sm font-bold text-ink truncate">
+                                <p
+                                  className={cn(
+                                    "text-sm truncate",
+                                    unread > 0 ? "font-extrabold text-ink" : "font-bold text-ink"
+                                  )}
+                                >
                                   {f.display_name}
                                 </p>
+                                {relTime && (
+                                  <span
+                                    className={cn(
+                                      "text-[11px] shrink-0",
+                                      unread > 0 ? "font-bold text-primary" : "text-ink-muted"
+                                    )}
+                                  >
+                                    {relTime}
+                                  </span>
+                                )}
                               </div>
-                              <p className="text-xs text-ink-muted truncate mt-0.5">
-                                {f.last_message || "Bắt đầu cuộc trò chuyện mới..."}
-                              </p>
+                              <div className="flex items-center justify-between gap-2 mt-0.5">
+                                <p
+                                  className={cn(
+                                    "text-xs truncate",
+                                    unread > 0 ? "font-semibold text-ink" : "text-ink-muted"
+                                  )}
+                                >
+                                  {previewText}
+                                </p>
+                                {unread > 0 && (
+                                  <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold inline-flex items-center justify-center shrink-0">
+                                    {unread > 9 ? "9+" : unread}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </button>
                         </li>
@@ -790,7 +887,12 @@ export default function SocialMessagesPage() {
                         selectedFriend.display_name.charAt(0).toUpperCase()
                       )}
                     </div>
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-[var(--card)]" />
+                    <span
+                      className={cn(
+                        "absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[var(--card)]",
+                        selectedFriend.is_online ? "bg-emerald-500" : "bg-slate-400/60"
+                      )}
+                    />
                   </div>
                   <div className="min-w-0">
                     <Link
@@ -799,9 +901,20 @@ export default function SocialMessagesPage() {
                     >
                       {selectedFriend.display_name}
                     </Link>
-                    <p className="text-[11px] text-primary flex items-center gap-1 font-medium">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Tin nhắn riêng tư đã mã hóa</span>
+                    <p
+                      className={cn(
+                        "text-[11px] flex items-center gap-1.5 font-medium",
+                        selectedFriend.is_online ? "text-emerald-600 dark:text-emerald-400" : "text-ink-muted"
+                      )}
+                    >
+                      {selectedFriend.is_online ? (
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      ) : (
+                        <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                      )}
+                      <span>
+                        {formatPresenceLabel(selectedFriend.is_online, selectedFriend.last_active_at)}
+                      </span>
                     </p>
                   </div>
                 </div>

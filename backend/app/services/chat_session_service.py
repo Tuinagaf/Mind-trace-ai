@@ -3,7 +3,7 @@
 import inspect
 import json
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -64,27 +64,153 @@ _STRESS_TRIGGER_KEYWORDS: tuple[str, ...] = (
 )
 
 
+_EXPLICIT_EXERCISE_REQUEST_KEYWORDS: tuple[str, ...] = (
+    "bài tập",
+    "bai tap",
+    "gợi ý bài",
+    "goi y bai",
+    "hướng dẫn thở",
+    "huong dan tho",
+    "cách giảm stress",
+    "cach giam stress",
+    "cách giảm căng thẳng",
+    "cách bình tĩnh",
+    "cach binh tinh",
+    "cách thư giãn",
+    "cach thu gian",
+    "cách dễ ngủ",
+    "cach de ngu",
+    "giúp mình thư giãn",
+    "làm sao để đỡ",
+    "làm gì để đỡ",
+    "làm sao để bình tĩnh",
+    "làm sao để ngủ",
+    "lộ trình chăm sóc",
+    "cho mình bài tập",
+)
+
+_HIGH_DISTRESS_KEYWORDS: tuple[str, ...] = (
+    "mất ngủ",
+    "mat ngu",
+    "kiệt sức",
+    "kiet suc",
+    "quá tải",
+    "qua tai",
+    "hoảng loạn",
+    "hoang loan",
+    "bế tắc",
+    "be tac",
+    "căng thẳng quá",
+    "áp lực quá",
+    "stress quá",
+    "mệt mỏi quá",
+    "lo âu quá",
+)
+
+_RELIEF_NEGATION_KEYWORDS: tuple[str, ...] = (
+    "đỡ căng thẳng",
+    "hết căng thẳng",
+    "không còn căng thẳng",
+    "đỡ lo",
+    "hết lo",
+    "ổn hơn rồi",
+    "thấy ổn rồi",
+    "thoải mái rồi",
+    "nhẹ nhõm hơn",
+    "do cang thang",
+    "het cang thang",
+    "on hon roi",
+)
+
+_EXERCISE_COOLDOWN_ASSISTANT_TURNS = 4
+
+
+def _inspect_session_exercise_history(
+    db: Session, session_id: str
+) -> Tuple[int, Optional[int], List[str]]:
+    """Trả về (tổng lượt trợ lý trước đó, số lượt từ lần gợi ý gần nhất hoặc None, danh sách exercise_id đã gợi ý)."""
+    rows = (
+        db.query(Message)
+        .filter(Message.session_id == session_id, Message.sender_type == "companion")
+        .order_by(Message.created_at.asc(), Message.id.asc())
+        .all()
+    )
+    assistant_count = len(rows)
+    turns_since_last: Optional[int] = None
+    seen_ids: List[str] = []
+    for idx, row in enumerate(rows):
+        raw = decrypt_field(row.content) or ""
+        _, ex_list = _split_wellness_share(raw)
+        if ex_list:
+            turns_since_last = assistant_count - idx
+            for item in ex_list:
+                eid = item.get("id")
+                if eid and eid not in seen_ids:
+                    seen_ids.append(eid)
+    return assistant_count, turns_since_last, seen_ids
+
+
 def _detect_stress_and_suggest_exercises(
     db: Session,
     content: str,
     daily_moods: List[Dict[str, Any]],
+    *,
+    session_id: Optional[str] = None,
 ) -> Tuple[bool, List[Dict[str, Any]], List[str]]:
-    """Phát hiện tín hiệu căng thẳng/mệt mỏi và chọn 1-2 bài tập Lộ trình chăm sóc phù hợp."""
+    """Tiết chế gợi ý bài tập tự nhiên:
+    - Nếu người dùng chủ động hỏi bài tập/cách thư giãn -> luôn gợi ý 1-2 bài phù hợp.
+    - Nếu người dùng báo đã đỡ/ổn hơn hoặc tin nhắn bình thường -> không gợi ý.
+    - Nếu đang trong thời gian giãn cách (4 lượt trợ lý gần nhất đã gợi ý) -> không lặp lại.
+    - Lượt đầu tiên của phiên: chỉ gợi ý 1 bài nếu mức căng thẳng rõ rệt/cấp tính; nếu chỉ chia sẻ nhẹ thì lắng nghe trước.
+    """
     from app.services.deep_questions_service import detect_topics_from_text
     from app.services.wellness_library import recommend_exercises_for_topics
 
     lower = (content or "").lower()
-    text_stressed = any(kw in lower for kw in _STRESS_TRIGGER_KEYWORDS)
-    recent_low_mood = bool(daily_moods and int(daily_moods[0].get("label", 3)) <= 2)
     topics = detect_topics_from_text(content)
 
-    if not text_stressed and not recent_low_mood:
+    explicit_request = any(kw in lower for kw in _EXPLICIT_EXERCISE_REQUEST_KEYWORDS)
+    relief_signal = any(kw in lower for kw in _RELIEF_NEGATION_KEYWORDS)
+
+    if relief_signal and not explicit_request:
+        return False, [], topics
+
+    stress_hits = sum(1 for kw in _STRESS_TRIGGER_KEYWORDS if kw in lower)
+    high_distress = any(kw in lower for kw in _HIGH_DISTRESS_KEYWORDS) or stress_hits >= 2
+
+    assistant_count = 0
+    turns_since_last: Optional[int] = None
+    seen_ids: List[str] = []
+    if session_id:
+        assistant_count, turns_since_last, seen_ids = _inspect_session_exercise_history(
+            db, session_id
+        )
+
+    should_suggest = False
+    limit = 1
+    if explicit_request:
+        should_suggest = True
+        limit = 2
+    elif stress_hits > 0:
+        # Tôn trọng giãn cách tự nhiên giữa các lần gợi ý bài tập trong cùng 1 phiên
+        if turns_since_last is not None and turns_since_last < _EXERCISE_COOLDOWN_ASSISTANT_TURNS:
+            should_suggest = False
+        elif assistant_count == 0:
+            # Lượt đầu tiên: chỉ đính kèm 1 bài tập nếu người dùng thể hiện căng thẳng rõ rệt/mất ngủ/quá tải
+            should_suggest = high_distress
+        else:
+            should_suggest = True
+
+    if not should_suggest:
         return False, [], topics
 
     seed_topics = list(topics)
     if not seed_topics:
         seed_topics = ["anxiety"]
-    raw_ex = recommend_exercises_for_topics(db, topics=seed_topics, limit=2)
+    raw_ex = recommend_exercises_for_topics(db, topics=seed_topics, limit=max(limit + len(seen_ids), 4))
+    # Ưu tiên bài tập mới chưa từng gợi ý trong phiên này
+    fresh = [ex for ex in raw_ex if ex.get("id") not in seen_ids]
+    chosen = (fresh if len(fresh) >= limit else fresh + [ex for ex in raw_ex if ex not in fresh])[:limit]
     cards = [
         {
             "id": ex["id"],
@@ -96,9 +222,9 @@ def _detect_stress_and_suggest_exercises(
             "guide_steps": ex.get("guide_steps") or [],
             "target_audiences": ex.get("target_audiences") or [],
         }
-        for ex in raw_ex
+        for ex in chosen
     ]
-    return True, cards, topics
+    return bool(cards), cards, topics
 
 
 def _build_empathetic_local_reply(
@@ -334,7 +460,7 @@ def send_session_message(
                 redacted_turns = [
                     {
                         "role": "user" if t["sender_type"] == "user" else "model",
-                        "text": redact(t["content"], known_names=known_names),
+                        "text": redact(_split_wellness_share(t["content"])[0], known_names=known_names),
                     }
                     for t in (ctx.get("turns") or [])
                 ]
@@ -365,7 +491,10 @@ def send_session_message(
                         logger.warning("counsel_audit_record_failed session_id=%s", session.id)
                 else:
                     is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
-                        db, content, ctx.get("daily_moods") or []
+                        db,
+                        content,
+                        ctx.get("daily_moods") or [],
+                        session_id=session.id,
                     )
                     bg_with_exercises = redacted_background
                     if is_stressed and suggested_exercises:
@@ -373,8 +502,9 @@ def send_session_message(
                             f"- {ex['title']} ({ex['duration_minutes']} phút): {ex['short_description']}"
                             for ex in suggested_exercises
                         ]
-                        ex_block = "[Bài tập Lộ trình chăm sóc có thể gợi ý khi người dùng căng thẳng]\n" + "\n".join(
-                            ex_lines
+                        ex_block = (
+                            "[Bài tập Lộ trình chăm sóc được đính kèm cho lượt này]\n"
+                            + "\n".join(ex_lines)
                         )
                         bg_with_exercises = (
                             f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block

@@ -25,6 +25,12 @@ class RealtimeChatHub:
         entry = (loop, queue)
         with self._lock:
             self._subscribers.setdefault(user_id, set()).add(entry)
+        try:
+            from app.services.presence_service import touch_user
+
+            touch_user(user_id)
+        except Exception:
+            pass
         return entry
 
     def unsubscribe(
@@ -39,6 +45,16 @@ class RealtimeChatHub:
             subs.discard(entry)
             if not subs:
                 self._subscribers.pop(user_id, None)
+        try:
+            from app.services.presence_service import touch_user
+
+            touch_user(user_id)
+        except Exception:
+            pass
+
+    def is_connected(self, user_id: str) -> bool:
+        with self._lock:
+            return bool(self._subscribers.get(user_id))
 
     def publish_to_users(
         self,

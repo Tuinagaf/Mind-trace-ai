@@ -70,6 +70,12 @@ def get_current_user(
     )
     if user is None:
         raise credentials_exception
+    try:
+        from app.services.presence_service import touch_user
+
+        touch_user(user.id)
+    except Exception:
+        pass
     return user
 
 

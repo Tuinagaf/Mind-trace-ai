@@ -24,6 +24,7 @@ import { api } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
+import { AuthImage } from "@/components/AuthImage";
 
 export default function ExpertsAndAppointmentsScreen() {
   const { colors } = useTheme();
@@ -193,7 +194,11 @@ export default function ExpertsAndAppointmentsScreen() {
               />
             </View>
 
-            <View style={{ flexDirection: "row", gap: 6 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+            >
               {(
                 [
                   { k: "rating", l: "Đánh giá cao nhất" },
@@ -214,7 +219,7 @@ export default function ExpertsAndAppointmentsScreen() {
                 >
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: "700",
                       color: sort === s.k ? colors.primaryForeground : colors.inkMuted,
                     }}
@@ -223,67 +228,114 @@ export default function ExpertsAndAppointmentsScreen() {
                   </Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
 
-            {experts.map((ex) => (
-              <BouncyPressable
-                key={ex.id}
-                onPress={() => router.push(`/expert/${ex.id}` as any)}
-                style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
-              >
-                <View style={styles.expertTop}>
-                  <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
-                    <Text style={{ fontSize: 17, fontWeight: "900", color: colors.primary }}>
-                      {(ex.display_name || ex.title || "C").charAt(0).toUpperCase()}
-                    </Text>
+            {experts.map((ex) => {
+              const specs: string[] = Array.isArray(ex.specializations) ? ex.specializations : [];
+              const priceText =
+                Number(ex.hourly_rate_vnd || 0) > 0
+                  ? `${Number(ex.hourly_rate_vnd).toLocaleString("vi-VN")}đ/giờ`
+                  : ex.hourly_rate || "Liên hệ";
+              return (
+                <BouncyPressable
+                  key={ex.id}
+                  onPress={() => router.push(`/expert/${ex.id}` as any)}
+                  style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <View style={styles.expertTop}>
+                    {ex.avatar_url ? (
+                      <AuthImage uri={ex.avatar_url} style={styles.avatar} />
+                    ) : (
+                      <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={{ fontSize: 17, fontWeight: "900", color: colors.primary }}>
+                          {(ex.display_name || ex.title || "C").charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <Text style={[styles.expertName, { color: colors.ink, flexShrink: 1 }]} numberOfLines={1}>
+                          {ex.display_name || ex.title}
+                        </Text>
+                        <ShieldCheck size={14} color={colors.primary} />
+                      </View>
+                      {ex.title && ex.title !== ex.display_name ? (
+                        <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }} numberOfLines={1}>
+                          {ex.title}
+                        </Text>
+                      ) : null}
+                      <View style={[styles.starRow, { flexWrap: "wrap" }]}>
+                        <Star size={13} color="#D99B38" fill="#D99B38" />
+                        <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
+                          {(ex.reviews_count ?? 0) > 0
+                            ? `${Number(ex.rating || 0).toFixed(1)} (${ex.reviews_count})`
+                            : "Chuyên gia mới"}
+                        </Text>
+                        {ex.experience_years ? (
+                          <Text style={{ fontSize: 11.5, color: colors.inkMuted }}>
+                            • {ex.experience_years} năm KN
+                          </Text>
+                        ) : null}
+                      </View>
+                    </View>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.expertName, { color: colors.ink }]} numberOfLines={1}>
-                      {ex.display_name || ex.title}
+
+                  {ex.bio ? (
+                    <Text style={{ fontSize: 12.5, color: colors.inkMuted, lineHeight: 19 }} numberOfLines={2}>
+                      {ex.bio}
                     </Text>
-                    <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }} numberOfLines={1}>
-                      {ex.title}
+                  ) : null}
+
+                  {specs.length > 0 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {specs.slice(0, 3).map((sp, i) => (
+                        <View
+                          key={`esp-${i}`}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: colors.surfaceAlt,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                            {sp}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+
+                  <View style={[styles.expertFooter, { gap: 8 }]}>
+                    <Text
+                      style={{ fontSize: 13.5, fontWeight: "900", color: colors.ink, flex: 1 }}
+                      numberOfLines={1}
+                    >
+                      {priceText}
                     </Text>
-                    <View style={styles.starRow}>
-                      <Star size={13} color="#D99B38" fill="#D99B38" />
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
-                        {(ex.reviews_count ?? 0) > 0
-                          ? `${Number(ex.rating || 0).toFixed(1)} (${ex.reviews_count} đánh giá)`
-                          : "Chưa có đánh giá"}
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: colors.inkMuted }}>
-                        • {ex.experience_years} năm KN
+                    <View style={[styles.slotPill, { backgroundColor: colors.primarySoft, flexShrink: 0 }]}>
+                      <Calendar size={13} color={colors.primary} />
+                      <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
+                        {ex.open_slots?.length || 0} khung trống →
                       </Text>
                     </View>
                   </View>
-                </View>
-
-                <Text style={{ fontSize: 12.5, color: colors.inkMuted, lineHeight: 18 }} numberOfLines={2}>
-                  {ex.bio}
-                </Text>
-
-                <View style={styles.expertFooter}>
-                  <Text style={{ fontSize: 13, fontWeight: "800", color: colors.ink }}>
-                    {ex.hourly_rate}
-                  </Text>
-                  <View style={[styles.slotPill, { backgroundColor: colors.primarySoft }]}>
-                    <Calendar size={13} color={colors.primary} />
-                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
-                      {ex.open_slots?.length || 0} khung giờ trống →
-                    </Text>
-                  </View>
-                </View>
-              </BouncyPressable>
-            ))}
+                </BouncyPressable>
+              );
+            })}
           </FadeSlideView>
         ) : (
           <FadeSlideView style={{ gap: 12 }}>
-            <View style={{ flexDirection: "row", gap: 6 }}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingVertical: 2 }}
+            >
               {(
                 [
                   { k: "all", l: `Tất cả (${appointments.length})` },
                   { k: "active", l: "Đang diễn ra" },
-                  { k: "completed", l: "Đã hoàn tất & Đánh giá" },
+                  { k: "completed", l: "Hoàn tất & Đánh giá" },
                 ] as const
               ).map((f) => (
                 <Pressable
@@ -299,7 +351,7 @@ export default function ExpertsAndAppointmentsScreen() {
                 >
                   <Text
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: "700",
                       color: aptFilter === f.k ? colors.primaryForeground : colors.inkMuted,
                     }}
@@ -308,7 +360,7 @@ export default function ExpertsAndAppointmentsScreen() {
                   </Text>
                 </Pressable>
               ))}
-            </View>
+            </ScrollView>
 
             {shownAppointments.map((apt) => {
               const canShare = ["requested", "accepted", "completed"].includes(apt.status);

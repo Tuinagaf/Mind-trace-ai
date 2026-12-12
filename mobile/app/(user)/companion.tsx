@@ -19,7 +19,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Bookmark,
   Brain,
+  Check,
+  Clock,
   History,
+  Play,
   Plus,
   Send,
   ShieldCheck,
@@ -44,7 +47,13 @@ interface ChatMsg {
   id: string;
   sender_type: "user" | "assistant" | string;
   content: string;
-  suggested_exercises?: Array<{ id: string; title: string; duration_minutes?: number }>;
+  suggested_exercises?: Array<{
+    id: string;
+    title: string;
+    duration_minutes?: number;
+    short_description?: string;
+    category?: string;
+  }>;
   created_at?: string;
 }
 
@@ -91,6 +100,8 @@ export default function CompanionScreen() {
 
   const [memories, setMemories] = useState<Array<{ id: string; content: string }>>([]);
   const [newMemory, setNewMemory] = useState("");
+  const [addedExerciseIds, setAddedExerciseIds] = useState<Record<string, boolean>>({});
+  const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
 
   const listRef = useRef<FlatList<ChatMsg>>(null);
 
@@ -248,6 +259,29 @@ export default function CompanionScreen() {
       });
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleAddSuggestedExercise = async (ex: { id: string; title: string }) => {
+    if (!ex?.id || addingExerciseId === ex.id || addedExerciseIds[ex.id]) return;
+    setAddingExerciseId(ex.id);
+    try {
+      await api.post("/wellness/daily/activities/add", { activity_id: ex.id });
+      setAddedExerciseIds((prev) => ({ ...prev, [ex.id]: true }));
+      void queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+      showToast({
+        title: "Đã thêm vào Lộ trình hôm nay!",
+        body: ex.title,
+        variant: "success",
+      });
+    } catch (err: any) {
+      showToast({
+        title: "Không thêm được bài tập",
+        body: err?.message || "Thử lại sau nhé.",
+        variant: "warning",
+      });
+    } finally {
+      setAddingExerciseId(null);
     }
   };
 
@@ -484,36 +518,174 @@ export default function CompanionScreen() {
 
                       {Array.isArray(item.suggested_exercises) &&
                         item.suggested_exercises.length > 0 && (
-                          <View style={{ marginTop: 10, gap: 6 }}>
-                            {item.suggested_exercises.map((ex, exIdx) => (
-                              <Pressable
-                                key={ex.id || `ex-${exIdx}`}
-                                onPress={() =>
-                                  router.push(
-                                    `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(
-                                      ex.id || ex.title
-                                    )}` as any
-                                  )
-                                }
-                                style={[
-                                  styles.exChip,
-                                  {
-                                    backgroundColor: colors.primarySoft,
-                                    borderColor: colors.primary,
-                                  },
-                                ]}
+                          <View
+                            style={{
+                              marginTop: 12,
+                              paddingTop: 10,
+                              borderTopWidth: StyleSheet.hairlineWidth,
+                              borderTopColor: colors.border,
+                              gap: 8,
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                              <Sparkles size={13} color={colors.primary} />
+                              <Text
+                                style={{
+                                  fontSize: 11.5,
+                                  fontWeight: "800",
+                                  color: colors.primary,
+                                }}
                               >
-                                <Text
-                                  style={{
-                                    fontSize: 12.5,
-                                    fontWeight: "800",
-                                    color: colors.primary,
-                                  }}
+                                Gợi ý nhỏ khi bạn sẵn sàng
+                              </Text>
+                            </View>
+                            {item.suggested_exercises.map((ex, exIdx) => {
+                              const isAdded = Boolean(addedExerciseIds[ex.id]);
+                              const isAdding = addingExerciseId === ex.id;
+                              return (
+                                <View
+                                  key={ex.id || `ex-${exIdx}`}
+                                  style={[
+                                    styles.exChip,
+                                    {
+                                      backgroundColor: colors.surfaceAlt,
+                                      borderColor: colors.border,
+                                    },
+                                  ]}
                                 >
-                                  ▶ Mở chi tiết bài tập: {ex.title}
-                                </Text>
-                              </Pressable>
-                            ))}
+                                  <View
+                                    style={{
+                                      flexDirection: "row",
+                                      alignItems: "flex-start",
+                                      justifyContent: "space-between",
+                                      gap: 8,
+                                    }}
+                                  >
+                                    <Text
+                                      style={{
+                                        flex: 1,
+                                        fontSize: 13.5,
+                                        fontWeight: "800",
+                                        color: colors.ink,
+                                        lineHeight: 19,
+                                      }}
+                                    >
+                                      {ex.title}
+                                    </Text>
+                                    {ex.duration_minutes ? (
+                                      <View
+                                        style={{
+                                          flexDirection: "row",
+                                          alignItems: "center",
+                                          gap: 3,
+                                          backgroundColor: colors.primarySoft,
+                                          paddingHorizontal: 7,
+                                          paddingVertical: 3,
+                                          borderRadius: 999,
+                                        }}
+                                      >
+                                        <Clock size={11} color={colors.primary} />
+                                        <Text
+                                          style={{
+                                            fontSize: 11,
+                                            fontWeight: "800",
+                                            color: colors.primary,
+                                          }}
+                                        >
+                                          {ex.duration_minutes}p
+                                        </Text>
+                                      </View>
+                                    ) : null}
+                                  </View>
+
+                                  {ex.short_description ? (
+                                    <Text
+                                      style={{
+                                        fontSize: 12,
+                                        color: colors.inkMuted,
+                                        lineHeight: 17,
+                                        marginTop: 4,
+                                      }}
+                                      numberOfLines={2}
+                                    >
+                                      {ex.short_description}
+                                    </Text>
+                                  ) : null}
+
+                                  <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
+                                    <BouncyPressable
+                                      onPress={() =>
+                                        router.push(
+                                          `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(
+                                            ex.id || ex.title
+                                          )}` as any
+                                        )
+                                      }
+                                      style={{
+                                        flex: 1,
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        gap: 5,
+                                        paddingVertical: 8,
+                                        paddingHorizontal: 10,
+                                        borderRadius: 11,
+                                        backgroundColor: colors.primary,
+                                      }}
+                                    >
+                                      <Play size={12} color="#FFFFFF" fill="#FFFFFF" />
+                                      <Text
+                                        style={{
+                                          fontSize: 12,
+                                          fontWeight: "800",
+                                          color: "#FFFFFF",
+                                        }}
+                                      >
+                                        Tập ngay
+                                      </Text>
+                                    </BouncyPressable>
+
+                                    <BouncyPressable
+                                      disabled={isAdded || isAdding}
+                                      onPress={() => void handleAddSuggestedExercise(ex)}
+                                      style={{
+                                        flexDirection: "row",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        gap: 4,
+                                        paddingVertical: 8,
+                                        paddingHorizontal: 11,
+                                        borderRadius: 11,
+                                        borderWidth: 1,
+                                        borderColor: isAdded ? colors.primary : colors.border,
+                                        backgroundColor: isAdded
+                                          ? colors.primarySoft
+                                          : colors.card,
+                                      }}
+                                    >
+                                      {isAdded ? (
+                                        <Check size={13} color={colors.primary} />
+                                      ) : (
+                                        <Plus size={13} color={colors.ink} />
+                                      )}
+                                      <Text
+                                        style={{
+                                          fontSize: 12,
+                                          fontWeight: "800",
+                                          color: isAdded ? colors.primary : colors.ink,
+                                        }}
+                                      >
+                                        {isAdded
+                                          ? "Đã thêm"
+                                          : isAdding
+                                          ? "Đang thêm..."
+                                          : "Lộ trình"}
+                                      </Text>
+                                    </BouncyPressable>
+                                  </View>
+                                </View>
+                              );
+                            })}
                           </View>
                         )}
                     </View>
@@ -699,9 +871,8 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   exChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: 12,
+    padding: 11,
+    borderRadius: 14,
     borderWidth: 1,
   },
   composerWrap: {

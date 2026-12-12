@@ -26,6 +26,12 @@ from app.services.chat_media_service import (
 from app.services.community_service import _detect_image_magic
 from app.services.image_storage import get_image_storage
 from app.services.notification_service import create_notification_from_template
+from app.services.presence_service import (
+    get_last_active_iso,
+    get_thread_read_at,
+    is_user_online,
+    mark_thread_read,
+)
 from app.services.realtime_chat import realtime_chat_hub
 
 router = APIRouter(prefix="/social", tags=["Social Messenger"])
@@ -491,9 +497,16 @@ def list_my_friends(
         .filter(User.id.in_(friend_ids))
         .all()
     )
+    from datetime import timezone as _tz
+
+    def _as_utc(dt):
+        if dt is None:
+            return None
+        return dt.replace(tzinfo=_tz.utc) if dt.tzinfo is None else dt.astimezone(_tz.utc)
+
     out = []
     for u in users:
-        last_msg = (
+        msgs = (
             db.query(DirectMessage)
             .filter(
                 or_(
@@ -502,17 +515,45 @@ def list_my_friends(
                 )
             )
             .order_by(DirectMessage.created_at.desc())
-            .first()
+            .limit(30)
+            .all()
         )
+        last_msg = msgs[0] if msgs else None
+        read_at = get_thread_read_at(current_user.id, u.id)
+
+        unread_count = 0
+        for m in msgs:
+            if m.sender_id == current_user.id:
+                # Reached our own reply — earlier incoming messages were already seen
+                break
+            m_dt = _as_utc(m.created_at)
+            if read_at is not None and m_dt is not None and m_dt <= read_at:
+                break
+            unread_count += 1
+
+        last_dt = _as_utc(last_msg.created_at) if last_msg and last_msg.created_at else None
+        online = is_user_online(u.id)
+        display_name = _user_display_name(u)
         out.append(
             {
+                "_sort_ts": last_dt.timestamp() if last_dt else 0.0,
                 "user_id": u.id,
-                "display_name": _user_display_name(u),
+                "display_name": display_name,
                 "avatar_url": _user_avatar(u),
+                "is_online": online,
+                "last_active_at": get_last_active_iso(u.id),
                 "last_message": decrypt_field(last_msg.content_encrypted) if last_msg else None,
-                "last_message_at": last_msg.created_at.isoformat() if last_msg and last_msg.created_at else None,
+                "last_message_at": last_dt.isoformat() if last_dt else None,
+                "last_message_is_mine": bool(last_msg and last_msg.sender_id == current_user.id),
+                "last_message_type": (getattr(last_msg, "message_type", None) or "text") if last_msg else None,
+                "unread_count": unread_count,
             }
         )
+
+    # Messenger-style ordering: newest conversation ALWAYS pushed to the top!
+    out.sort(key=lambda item: (-item["_sort_ts"], not item["is_online"], item["display_name"].lower()))
+    for item in out:
+        item.pop("_sort_ts", None)
     return ok(out)
 
 
@@ -562,6 +603,7 @@ def list_direct_messages(
         .limit(limit)
         .all()
     )
+    mark_thread_read(current_user.id, friend_user_id)
     return ok([_serialize_direct_message(m, current_user.id) for m in rows])
 
 
@@ -601,6 +643,7 @@ def send_direct_message(
     create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
     db.commit()
     db.refresh(msg)
+    mark_thread_read(current_user.id, friend_user_id)
     serialized = _serialize_direct_message(msg, current_user.id)
     event_data = {
         **serialized,

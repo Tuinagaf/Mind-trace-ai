@@ -261,4 +261,24 @@ def test_companion_shares_wellness_exercises_when_user_is_stressed_and_rotates_o
     assert r_det.status_code == 200
     reloaded_comp = r_det.json()["data"]["messages"][-1]
     assert "__WELLNESS_SHARE__" not in reloaded_comp["content"]
-    assert len(reloaded_comp.get("suggested_exercises") or []) >= 1
+    assert len(reloaded_comp.get("suggested_exercises") or []) == 1
+
+    # 3. Natural restraint: immediately sending another stressed message respects cooldown (no spam)
+    r_msg2 = client.post(
+        f"/api/v1/chat/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Mình vẫn còn hơi áp lực vì deadline tuần này."},
+    )
+    assert r_msg2.status_code in (200, 201), r_msg2.text
+    comp_msg2 = r_msg2.json()["data"]["companion_message"]
+    assert not comp_msg2.get("suggested_exercises")
+
+    # 4. Explicit user request for an exercise ALWAYS returns clickable suggested_exercises even during cooldown
+    r_msg3 = client.post(
+        f"/api/v1/chat/sessions/{sid}/messages",
+        headers=headers,
+        json={"content": "Bạn có bài tập thở nào giúp mình thư giãn ngay không?"},
+    )
+    assert r_msg3.status_code in (200, 201), r_msg3.text
+    comp_msg3 = r_msg3.json()["data"]["companion_message"]
+    assert len(comp_msg3.get("suggested_exercises") or []) >= 1

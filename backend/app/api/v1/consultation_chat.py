@@ -26,6 +26,7 @@ from app.models.professional import Appointment, ExpertAppointmentMessage, Profe
 from app.models.user import User
 from app.services.chat_media_service import MAX_CHAT_VIDEO_BYTES
 from app.services.expert_slot_service import ACTIVE_MESSAGE_STATUSES, ExpertSlotService
+from app.services.presence_service import get_last_active_iso, is_user_online
 
 router = APIRouter(prefix="/consultation-chat", tags=["Consultation Chat"])
 
@@ -117,6 +118,7 @@ def list_consultation_rooms(
             else (last_activity_dt.timestamp() if last_activity_dt else 0.0)
         )
 
+        peer_uid = apt.user_id if is_pro_viewer else (pro.user_id if pro else None)
         rooms.append(
             {
                 "_sort_ts": sort_ts,
@@ -125,6 +127,8 @@ def list_consultation_rooms(
                 "peer_role": "user" if is_pro_viewer else "professional",
                 "peer_display_name": "Người dùng" if is_pro_viewer else (pro.title if pro else "Chuyên gia"),
                 "peer_is_verified": bool(pro.is_verified) if pro else False,
+                "peer_is_online": is_user_online(peer_uid),
+                "peer_last_active_at": get_last_active_iso(peer_uid),
                 "scheduled_time": apt.scheduled_time,
                 "appointment_status": apt.status,
                 "format": apt.format,

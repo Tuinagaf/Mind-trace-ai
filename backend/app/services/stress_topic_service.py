@@ -368,8 +368,11 @@ class StressTopicService:
             b["last_updated_at"] = ev_dt
             sources_seen.add(f"{ev.source_type}:{ev.id}")
 
-        # Fallback enrichment from historical check-ins, journals & AI analyses when no events exist yet
+        # Fallback enrichment from historical check-ins, journals, AI analyses & screenings when no events exist yet
         if not events:
+            import json as _json
+            from app.models.wellness import ScreeningResult
+
             checkins = (
                 db.query(EmotionCheckin)
                 .filter(EmotionCheckin.user_id == user_id, EmotionCheckin.created_at >= since)
@@ -384,9 +387,23 @@ class StressTopicService:
                         note_txt = decrypt_field(ck.note) or ck.note
                     except Exception:
                         note_txt = ck.note
-                for tkey, direction, delta in extract_topic_signals_from_text(
-                    note_txt, base_stress_1_5=ck.stress_level
+                combined_ck = f"{ck.mood_label or ''} {note_txt}".strip()
+                extracted_ck = extract_topic_signals_from_text(
+                    combined_ck, base_stress_1_5=ck.stress_level
+                )
+                # Even if user checked in with high stress (>=4) or low mood (<=2) without typing a note
+                if not extracted_ck and (
+                    (ck.stress_level is not None and int(ck.stress_level) >= 4)
+                    or (ck.mood_score is not None and int(ck.mood_score) <= 2)
                 ):
+                    extracted_ck = [
+                        (
+                            "self_pressure",
+                            "stress",
+                            34.0 if (ck.stress_level or 0) >= 5 else 24.0,
+                        )
+                    ]
+                for tkey, direction, delta in extracted_ck:
                     if tkey == "_general_relief":
                         continue
                     b = _ensure_bucket(tkey)
@@ -410,12 +427,24 @@ class StressTopicService:
                 .all()
             )
             for an in analyses:
-                raw_txt = ""
+                parts: List[str] = []
                 if getattr(an, "input_text", None):
                     try:
-                        raw_txt = decrypt_field(an.input_text) or an.input_text
+                        parts.append(decrypt_field(an.input_text) or an.input_text)
                     except Exception:
-                        raw_txt = an.input_text
+                        parts.append(an.input_text)
+                if getattr(an, "summary", None):
+                    parts.append(str(an.summary))
+                for jfield in ("topics_json", "stress_signals_json"):
+                    raw_j = getattr(an, jfield, None)
+                    if raw_j:
+                        try:
+                            arr = _json.loads(raw_j)
+                            if isinstance(arr, list):
+                                parts.extend(str(x) for x in arr if x)
+                        except Exception:
+                            pass
+                raw_txt = " ".join(parts).strip()
                 for tkey, direction, delta in extract_topic_signals_from_text(raw_txt, base_stress_1_5=4):
                     if tkey == "_general_relief":
                         continue
@@ -431,6 +460,26 @@ class StressTopicService:
                         b["last_direction"] = "stress"
                     b["last_updated_at"] = _to_utc(an.created_at)
                     sources_seen.add(f"ai_analysis:{an.id}")
+
+            # Also incorporate elevated DASS-21 / PHQ-4 screenings when user hasn't chatted yet
+            screenings = (
+                db.query(ScreeningResult)
+                .filter(ScreeningResult.user_id == user_id, ScreeningResult.created_at >= since)
+                .order_by(ScreeningResult.created_at.desc())
+                .limit(3)
+                .all()
+            )
+            for sc in screenings:
+                sev = (sc.severity_level or "").lower()
+                if sev in ("moderate", "severe", "extremely_severe"):
+                    delta = 42.0 if sev in ("severe", "extremely_severe") else 28.0
+                    b = _ensure_bucket("self_pressure")
+                    b["score"] = min(100.0, max(b["score"], delta))
+                    b["peak_score"] = max(b["peak_score"], b["score"])
+                    b["mentions_count"] += 1
+                    b["last_direction"] = "stress"
+                    b["last_updated_at"] = _to_utc(sc.created_at)
+                    sources_seen.add(f"screening:{sc.id}")
 
             journals = (
                 db.query(JournalEntry)
@@ -547,6 +596,7 @@ class StressTopicService:
             "overall_level": overall_level,
             "overall_score": overall_score,
             "summary_text_vi": summary_text_vi,
+            "summary_vi": summary_text_vi,
             "data_sources_count": len(sources_seen),
             "active_stressors": active_stressors[:5],
             "relieved_stressors": relieved_stressors[:4],

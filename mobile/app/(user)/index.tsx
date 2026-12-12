@@ -229,7 +229,8 @@ export default function UserHomeScreen() {
   const stressData = stressSummaryQuery.data;
   const activeStressors: any[] = stressData?.active_stressors || [];
   const relievedStressors: any[] = stressData?.relieved_stressors || [];
-  const todayActivities: any[] = wellnessQuery.data?.today?.activities || [];
+  const todayActivities: any[] =
+    wellnessQuery.data?.daily_plan?.activities || wellnessQuery.data?.today?.activities || [];
   const featuredActivity = todayActivities[0];
   const featuredYtId = extractYoutubeId(
     featuredActivity?.youtube_url || featuredActivity?.video_url
@@ -382,22 +383,30 @@ export default function UserHomeScreen() {
           <View style={styles.kpiStrip}>
             <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Flame size={16} color={colors.warm} />
-              <Text style={[styles.kpiValue, { color: colors.ink }]}>{streakDays || 0} ngày</Text>
-              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Chuỗi chăm sóc</Text>
+              <Text style={[styles.kpiValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {streakDays || 0} ngày
+              </Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]} numberOfLines={1} adjustsFontSizeToFit>
+                Chuỗi chăm sóc
+              </Text>
             </View>
             <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Sun size={16} color={colors.sun} />
-              <Text style={[styles.kpiValue, { color: colors.ink }]}>
+              <Text style={[styles.kpiValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
                 {avgMood7d != null ? `${Number(avgMood7d).toFixed(1)}/5` : "—"}
               </Text>
-              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Cảm xúc TB 7N</Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]} numberOfLines={1} adjustsFontSizeToFit>
+                Cảm xúc 7N
+              </Text>
             </View>
             <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <CheckCircle2 size={16} color={colors.primary} />
-              <Text style={[styles.kpiValue, { color: colors.ink }]}>
-                {completedToday}/{todayActivities.length || 3}
+              <Text style={[styles.kpiValue, { color: colors.ink }]} numberOfLines={1} adjustsFontSizeToFit>
+                {completedToday}/{todayActivities.length || 0}
               </Text>
-              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Bài tập hôm nay</Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]} numberOfLines={1} adjustsFontSizeToFit>
+                Bài hôm nay
+              </Text>
             </View>
           </View>
         </FadeSlideView>
@@ -684,9 +693,9 @@ export default function UserHomeScreen() {
               </Pressable>
             </View>
 
-            {stressData?.summary_vi ? (
+            {stressData?.summary_text_vi || stressData?.summary_vi ? (
               <Text style={[styles.summaryText, { color: colors.inkMuted }]}>
-                {stressData.summary_vi}
+                {stressData.summary_text_vi || stressData.summary_vi}
               </Text>
             ) : (
               <Text style={[styles.summaryText, { color: colors.inkMuted }]}>
@@ -695,31 +704,67 @@ export default function UserHomeScreen() {
             )}
 
             {activeStressors.length > 0 && (
-              <View style={{ gap: 10 }}>
-                {activeStressors.slice(0, 3).map((st: any) => (
-                  <View key={st.topic_key} style={{ gap: 5 }}>
-                    <View style={styles.cardHeaderRow}>
-                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.ink, flex: 1 }}>
-                        {st.topic_label}
-                      </Text>
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.warm }}>
-                        {st.intensity_score}% • {st.severity_label_vi}
-                      </Text>
+              <View style={{ gap: 11, marginTop: 4 }}>
+                {activeStressors.slice(0, 4).map((st: any) => {
+                  const scoreNum = Number(st.score ?? st.intensity_score ?? 0);
+                  const levelVi =
+                    st.severity_label_vi ||
+                    (st.level === "high"
+                      ? "Cao"
+                      : st.level === "moderate"
+                      ? "Trung bình"
+                      : "Nhẹ");
+                  const trendLabel =
+                    st.trend === "decreasing"
+                      ? " ↓ Giảm"
+                      : st.trend === "increasing"
+                      ? " ↑ Tăng"
+                      : "";
+                  const labelText = st.label_vi || st.topic_label || st.topic_key;
+                  return (
+                    <View key={st.topic_key} style={{ gap: 5 }}>
+                      <View style={styles.cardHeaderRow}>
+                        <Text
+                          style={{ fontSize: 13, fontWeight: "800", color: colors.ink, flex: 1 }}
+                          numberOfLines={1}
+                        >
+                          {labelText}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "800",
+                            color:
+                              scoreNum >= 65
+                                ? colors.danger
+                                : st.trend === "decreasing"
+                                ? colors.primary
+                                : colors.warm,
+                          }}
+                        >
+                          {scoreNum}% • {levelVi}
+                          {trendLabel}
+                        </Text>
+                      </View>
+                      <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              width: `${Math.min(100, Math.max(8, scoreNum))}%`,
+                              backgroundColor:
+                                scoreNum >= 65
+                                  ? colors.danger
+                                  : scoreNum >= 35
+                                  ? colors.warm
+                                  : colors.sun,
+                            },
+                          ]}
+                        />
+                      </View>
                     </View>
-                    <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
-                      <View
-                        style={[
-                          styles.barFill,
-                          {
-                            width: `${Math.min(100, Math.max(8, Number(st.intensity_score || 0)))}%`,
-                            backgroundColor:
-                              Number(st.intensity_score) >= 65 ? colors.danger : colors.warm,
-                          },
-                        ]}
-                      />
-                    </View>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
 
@@ -728,7 +773,7 @@ export default function UserHomeScreen() {
                 <ArrowDownRight size={15} color={colors.primary} />
                 <Text style={{ flex: 1, fontSize: 12.5, color: colors.primary, fontWeight: "700" }}>
                   Đã giảm căng thẳng:{" "}
-                  {relievedStressors.map((r: any) => r.topic_label).join(", ")}
+                  {relievedStressors.map((r: any) => r.label_vi || r.topic_label || r.topic_key).join(", ")}
                 </Text>
               </View>
             )}

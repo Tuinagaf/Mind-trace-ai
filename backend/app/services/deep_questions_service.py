@@ -1155,6 +1155,19 @@ def start_deep_session(db: Session, user_id: str, statement: str) -> Dict[str, A
 
     _store_turn_message(db, session.id, "user", {"kind": "opening", "text": raw_statement})
     _store_turn_message(db, session.id, "companion", {"kind": "question", "round": 1, "question": question})
+    try:
+        from app.services.stress_topic_service import StressTopicService
+
+        StressTopicService.record_text_signals(
+            db,
+            user_id=user_id,
+            text=raw_statement,
+            source_type="deep_questions",
+            base_stress_1_5=4,
+            commit=False,
+        )
+    except Exception:
+        pass
     db.commit()
     db.refresh(session)
 
