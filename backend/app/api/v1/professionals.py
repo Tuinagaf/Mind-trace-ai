@@ -654,7 +654,7 @@ def get_my_professional_stats(
         db.query(ExpertReview)
         .filter(
             ExpertReview.professional_id == pro.id,
-            ExpertReview.status == "published",
+            ExpertReview.moderation_status == "published",
         )
         .all()
     )
