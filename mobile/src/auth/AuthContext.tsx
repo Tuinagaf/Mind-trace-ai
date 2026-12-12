@@ -159,6 +159,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const rawMe = await api.get<any>("/auth/me");
     const normalized = normalizeUser(rawMe);
+    // Auto-enable default consents for brand-new users so AI & features work immediately
+    // (users can toggle any of them off anytime in Profile -> Settings)
+    await Promise.allSettled([
+      api.put("/me/consents", {
+        ai_sharing: { accepted: true },
+        analytics: { accepted: true },
+      }),
+      api.put("/me/consents/personal_mood_view", { granted: true }),
+      api.put("/me/consents/ai_deep_questions", { granted: true }),
+      api.put("/me/consents/anonymous_analytics", { granted: true }),
+      api.put("/me/consents/community_profile_public", { granted: true }),
+    ]);
     await AsyncStorage.setItem(`${ONBOARDING_KEY_PREFIX}${normalized.id}`, "pending");
     setUser(normalized);
     setActiveSpace("user");

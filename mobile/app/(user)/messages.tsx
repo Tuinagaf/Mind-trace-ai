@@ -1,0 +1,1060 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
+import {
+  Check,
+  ChevronLeft,
+  Flag,
+  HeartHandshake,
+  Image as ImageIcon,
+  Lock,
+  MessageCircle,
+  Search,
+  Send,
+  Share2,
+  Shield,
+  Sparkles,
+  User as UserIcon,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react-native";
+import { api, resolveMediaUrl } from "@/api/client";
+import { useAuth } from "@/auth/AuthContext";
+import { useTheme } from "@/theme/ThemeContext";
+import { useToast } from "@/components/ToastContext";
+import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
+
+export default function MessagesHubScreen() {
+  const { colors } = useTheme();
+  const { user } = useAuth();
+  const router = useRouter();
+  const qc = useQueryClient();
+  const { showToast } = useToast();
+
+  // Top mode: Friends (default) vs Expert 1-1 Consultation Chats
+  const [channelMode, setChannelMode] = useState<"friends" | "experts">("friends");
+  const [friendTab, setFriendTab] = useState<"chats" | "discover" | "requests">("chats");
+  const [activeFriend, setActiveFriend] = useState<any>(null);
+  const [searchQ, setSearchQ] = useState("");
+  const [msgText, setMsgText] = useState("");
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  // Pro Messenger modals inside active friend thread
+  const [shareOpen, setShareOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [allowAdminRead, setAllowAdminRead] = useState(true);
+
+  const listRef = useRef<FlatList>(null);
+
+  useEffect(() => {
+    const showEv = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEv = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const s1 = Keyboard.addListener(showEv, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const s2 = Keyboard.addListener(hideEv, () => setKeyboardVisible(false));
+    return () => {
+      s1.remove();
+      s2.remove();
+    };
+  }, []);
+
+  const friendsQ = useQuery({
+    queryKey: ["social-friends"],
+    queryFn: async () => {
+      const res = await api.get<any>("/social/friends");
+      return Array.isArray(res) ? res : res?.items || [];
+    },
+  });
+
+  const suggestionsQ = useQuery({
+    queryKey: ["social-suggestions", searchQ],
+    enabled: channelMode === "friends" && friendTab === "discover",
+    queryFn: async () => {
+      const url = searchQ.trim()
+        ? `/social/users/search?q=${encodeURIComponent(searchQ.trim())}`
+        : "/social/users/suggestions";
+      const res = await api.get<any>(url);
+      return Array.isArray(res) ? res : res?.items || [];
+    },
+  });
+
+  const requestsQ = useQuery({
+    queryKey: ["social-requests"],
+    queryFn: async () => api.get<any>("/social/friends/requests"),
+  });
+
+  const expertRoomsQ = useQuery({
+    queryKey: ["consultation-chat-rooms"],
+    enabled: channelMode === "experts",
+    queryFn: async () => {
+      const res = await api.get<any>("/consultation-chat/rooms?limit=50");
+      return Array.isArray(res) ? res : res?.items || [];
+    },
+  });
+
+  const shareableQ = useQuery({
+    queryKey: ["social-shareable-items"],
+    enabled: shareOpen,
+    queryFn: async () => api.get<any>("/social/shareable-items"),
+  });
+
+  const activeFriendId = activeFriend?.user_id || activeFriend?.friend_id || activeFriend?.id;
+
+  const threadQ = useQuery({
+    queryKey: ["social-thread", activeFriendId],
+    enabled: Boolean(activeFriendId),
+    refetchInterval: 3000,
+    queryFn: async () => {
+      const res = await api.get<any>(`/social/messages/${activeFriendId}`);
+      return Array.isArray(res) ? res : res?.items || [];
+    },
+  });
+
+  const addFriendMut = useMutation({
+    mutationFn: async (receiverId: string) =>
+      api.post("/social/friends/request", { receiver_id: receiverId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["social-suggestions"] });
+      qc.invalidateQueries({ queryKey: ["social-requests"] });
+      showToast({ title: "Đã gửi lời mời kết bạn!", variant: "success" });
+    },
+    onError: (e: any) => Alert.alert("Thông báo", e?.message || "Không gửi được lời mời."),
+  });
+
+  const handleReqMut = useMutation({
+    mutationFn: async ({ id, action }: { id: string; action: "accept" | "decline" }) =>
+      api.patch(`/social/friends/requests/${id}`, { action }),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["social-requests"] });
+      qc.invalidateQueries({ queryKey: ["social-friends"] });
+      showToast({
+        title: vars.action === "accept" ? "Đã kết bạn!" : "Đã từ chối lời mời",
+        variant: "success",
+      });
+    },
+  });
+
+  const sendMut = useMutation({
+    mutationFn: async (payload: { content: string; message_type?: string; attachment?: any }) =>
+      api.post(`/social/messages/${activeFriendId}`, {
+        content: payload.content,
+        message_type: payload.message_type || "text",
+        attachment: payload.attachment,
+      }),
+    onSuccess: () => {
+      setMsgText("");
+      setShareOpen(false);
+      qc.invalidateQueries({ queryKey: ["social-thread", activeFriendId] });
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+    },
+  });
+
+  const sendMediaMut = useMutation({
+    mutationFn: async (asset: ImagePicker.ImagePickerAsset) => {
+      const fd = new FormData();
+      const isVideo = asset.type === "video";
+      fd.append("file", {
+        uri: asset.uri,
+        name: asset.fileName || (isVideo ? "video.mp4" : "photo.jpg"),
+        type: asset.mimeType || (isVideo ? "video/mp4" : "image/jpeg"),
+      } as any);
+      fd.append("caption", msgText.trim());
+      return api.postForm(`/social/messages/${activeFriendId}/media`, fd);
+    },
+    onSuccess: () => {
+      setMsgText("");
+      qc.invalidateQueries({ queryKey: ["social-thread", activeFriendId] });
+      showToast({ title: "Đã gửi tệp đính kèm", variant: "success" });
+    },
+    onError: (e: any) => Alert.alert("Lỗi gửi ảnh/video", e?.message || "Thử lại sau."),
+  });
+
+  const reportMut = useMutation({
+    mutationFn: async () =>
+      api.post(`/social/users/${activeFriendId}/report`, {
+        reason: reportReason.trim(),
+        allow_admin_chat_access: allowAdminRead,
+      }),
+    onSuccess: () => {
+      setReportOpen(false);
+      setReportReason("");
+      showToast({
+        title: "Đã gửi báo cáo tới Quản trị viên",
+        body: "Đội ngũ kiểm duyệt sẽ xem xét sớm nhất.",
+        variant: "success",
+      });
+    },
+    onError: (e: any) => Alert.alert("Lỗi báo cáo", e?.message || "Vui lòng nhập lý do rõ ràng."),
+  });
+
+  const pickMedia = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images", "videos"],
+      quality: 0.78,
+    });
+    if (!res.canceled && res.assets[0]) {
+      sendMediaMut.mutate(res.assets[0]);
+    }
+  };
+
+  // ACTIVE 1-1 FRIEND THREAD (Pro Messenger View)
+  if (activeFriend) {
+    const friendName = activeFriend.display_name || activeFriend.full_name || "Bạn bè";
+    const friendAvatar = resolveMediaUrl(activeFriend.avatar_url);
+
+    return (
+      <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+        <View style={[styles.chatHeader, { backgroundColor: colors.card, borderBottomColor: colors.border }]}>
+          <BouncyPressable
+            onPress={() => setActiveFriend(null)}
+            style={[styles.headerIconBtn, { backgroundColor: colors.surfaceAlt }]}
+          >
+            <ChevronLeft size={20} color={colors.ink} />
+          </BouncyPressable>
+
+          <Pressable
+            onPress={() => router.push(`/features/user-profile?userId=${activeFriendId}` as any)}
+            style={styles.chatHeaderUser}
+          >
+            {friendAvatar ? (
+              <Image source={{ uri: friendAvatar }} style={styles.chatHeaderAvatar} />
+            ) : (
+              <View style={[styles.chatHeaderAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                <Text style={{ fontWeight: "900", color: colors.primary }}>
+                  {friendName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.chatName, { color: colors.ink }]} numberOfLines={1}>
+                {friendName}
+              </Text>
+              <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
+                Chạm xem trang cá nhân • Trực tuyến
+              </Text>
+            </View>
+          </Pressable>
+
+          <BouncyPressable
+            onPress={() => setReportOpen(true)}
+            style={[styles.headerIconBtn, { backgroundColor: colors.dangerSoft }]}
+          >
+            <Flag size={16} color={colors.danger} />
+          </BouncyPressable>
+        </View>
+
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+          <FlatList
+            ref={listRef}
+            data={threadQ.data || []}
+            keyExtractor={(m: any) => m.id}
+            keyboardDismissMode="interactive"
+            contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 16 }}
+            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+            ListEmptyComponent={
+              <View style={styles.emptyWrap}>
+                <MessageCircle size={28} color={colors.inkMuted} />
+                <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center" }}>
+                  Hãy gửi lời chào hoặc chia sẻ bài tập thư giãn cùng {friendName}!
+                </Text>
+              </View>
+            }
+            renderItem={({ item }: any) => {
+              const mine = item.sender_id === user?.id || item.sender_user_id === user?.id;
+              const imgUri = item.media_url ? resolveMediaUrl(item.media_url) : null;
+              const isShare = item.message_type === "share_post" || item.message_type === "share_exercise";
+
+              return (
+                <View style={{ flexDirection: "row", justifyContent: mine ? "flex-end" : "flex-start" }}>
+                  <View
+                    style={[
+                      styles.bubble,
+                      {
+                        backgroundColor: mine ? colors.primary : colors.card,
+                        borderColor: mine ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    {imgUri ? <Image source={{ uri: imgUri }} style={styles.msgImg} /> : null}
+
+                    {isShare && item.attachment ? (
+                      <Pressable
+                        onPress={() => {
+                          if (item.message_type === "share_post" && item.attachment?.id) {
+                            router.push(`/features/community-post?id=${item.attachment.id}` as any);
+                          } else {
+                            router.push("/(user)/explore?segment=wellness" as any);
+                          }
+                        }}
+                        style={[
+                          styles.shareCard,
+                          {
+                            backgroundColor: mine ? "rgba(255,255,255,0.16)" : colors.primarySoft,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: "800",
+                            color: mine ? "rgba(255,255,255,0.85)" : colors.primary,
+                          }}
+                        >
+                          {item.message_type === "share_post" ? "BÀI VIẾT CHIA SẺ" : "BÀI TẬP WELLNESS"}
+                        </Text>
+                        <Text
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: "800",
+                            color: mine ? "#FFFFFF" : colors.ink,
+                            marginTop: 2,
+                          }}
+                          numberOfLines={2}
+                        >
+                          {item.attachment.title || "Nội dung trên Mind Trace"}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+
+                    {item.content ? (
+                      <Text
+                        style={{
+                          color: mine ? "#FFFFFF" : colors.ink,
+                          fontSize: 14.5,
+                          lineHeight: 20,
+                        }}
+                      >
+                        {item.content}
+                      </Text>
+                    ) : null}
+
+                    {item.created_at ? (
+                      <Text
+                        style={{
+                          fontSize: 10,
+                          marginTop: 4,
+                          textAlign: "right",
+                          color: mine ? "rgba(255,255,255,0.75)" : colors.inkMuted,
+                        }}
+                      >
+                        {new Date(item.created_at).toLocaleTimeString("vi-VN", {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            }}
+          />
+
+          <View
+            style={[
+              styles.composer,
+              {
+                backgroundColor: colors.card,
+                borderTopColor: colors.border,
+                paddingBottom: keyboardVisible ? 10 : 96,
+              },
+            ]}
+          >
+            <BouncyPressable
+              onPress={() => void pickMedia()}
+              disabled={sendMediaMut.isPending}
+              style={[styles.composerIconBtn, { backgroundColor: colors.surfaceAlt }]}
+            >
+              {sendMediaMut.isPending ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <ImageIcon size={19} color={colors.primary} />
+              )}
+            </BouncyPressable>
+            <BouncyPressable
+              onPress={() => setShareOpen(true)}
+              style={[styles.composerIconBtn, { backgroundColor: colors.warmSoft }]}
+            >
+              <Share2 size={18} color={colors.warm} />
+            </BouncyPressable>
+            <TextInput
+              value={msgText}
+              onChangeText={setMsgText}
+              placeholder="Nhắn tin..."
+              placeholderTextColor={colors.inkMuted}
+              multiline
+              style={[styles.chatInput, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <BouncyPressable
+              disabled={!msgText.trim() || sendMut.isPending}
+              onPress={() => sendMut.mutate({ content: msgText.trim() })}
+              style={[
+                styles.sendBtn,
+                { backgroundColor: msgText.trim() ? colors.primary : colors.border },
+              ]}
+            >
+              <Send size={17} color="#FFFFFF" />
+            </BouncyPressable>
+          </View>
+        </KeyboardAvoidingView>
+
+        {/* Share Post / Exercise Modal */}
+        <Modal visible={shareOpen} transparent animationType="slide" onRequestClose={() => setShareOpen(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                  Chia sẻ Bài tập / Bài viết
+                </Text>
+                <Pressable onPress={() => setShareOpen(false)}>
+                  <X size={21} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+              {shareableQ.isLoading ? (
+                <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
+              ) : (
+                <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
+                  {(shareableQ.data?.exercises || []).slice(0, 6).map((ex: any) => (
+                    <BouncyPressable
+                      key={`ex-${ex.id}`}
+                      onPress={() =>
+                        sendMut.mutate({
+                          content: `Mình chia sẻ bài tập: ${ex.title}`,
+                          message_type: "share_exercise",
+                          attachment: { id: ex.id, title: ex.title },
+                        })
+                      }
+                      style={[styles.shareRow, { backgroundColor: colors.primarySoft }]}
+                    >
+                      <Sparkles size={16} color={colors.primary} />
+                      <Text style={{ flex: 1, fontWeight: "700", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
+                        {ex.title}
+                      </Text>
+                    </BouncyPressable>
+                  ))}
+                  {(shareableQ.data?.posts || []).slice(0, 6).map((p: any) => (
+                    <BouncyPressable
+                      key={`p-${p.id}`}
+                      onPress={() =>
+                        sendMut.mutate({
+                          content: `Xem bài chia sẻ này nhé: ${p.title || "Bài viết cộng đồng"}`,
+                          message_type: "share_post",
+                          attachment: { id: p.id, title: p.title || p.content?.slice(0, 50) },
+                        })
+                      }
+                      style={[styles.shareRow, { backgroundColor: colors.surfaceAlt }]}
+                    >
+                      <Users size={16} color={colors.warm} />
+                      <Text style={{ flex: 1, fontWeight: "700", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
+                        {p.title || p.content?.slice(0, 50)}
+                      </Text>
+                    </BouncyPressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </View>
+        </Modal>
+
+        {/* Report Friend Modal (Messenger-style) */}
+        <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
+          <View style={styles.modalBackdrop}>
+            <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.modalTitle, { color: colors.ink }]}>Báo cáo người dùng</Text>
+                <Pressable onPress={() => setReportOpen(false)}>
+                  <X size={21} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+              <Text style={{ fontSize: 13, color: colors.inkMuted, lineHeight: 19 }}>
+                Mô tả hành vi vi phạm để Quản trị viên kiểm tra và bảo vệ an toàn cho bạn.
+              </Text>
+              <TextInput
+                value={reportReason}
+                onChangeText={setReportReason}
+                placeholder="VD: Quấy rối, gửi nội dung không phù hợp..."
+                placeholderTextColor={colors.inkMuted}
+                multiline
+                style={[styles.modalInput, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <View style={styles.rowBetween}>
+                <Text style={{ flex: 1, fontSize: 13, color: colors.ink, fontWeight: "600" }}>
+                  Cho phép Admin xem đoạn chat này làm minh chứng
+                </Text>
+                <Switch value={allowAdminRead} onValueChange={setAllowAdminRead} />
+              </View>
+              <BouncyPressable
+                disabled={!reportReason.trim() || reportMut.isPending}
+                onPress={() => reportMut.mutate()}
+                style={[styles.submitBtn, { backgroundColor: colors.danger }]}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14.5 }}>
+                  Gửi báo cáo an toàn
+                </Text>
+              </BouncyPressable>
+            </View>
+          </View>
+        </Modal>
+      </SafeAreaView>
+    );
+  }
+
+  const friends: any[] = friendsQ.data || [];
+  const incoming: any[] = requestsQ.data?.incoming || requestsQ.data?.received || [];
+  const expertRooms: any[] = expertRoomsQ.data || [];
+
+  return (
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+      <View style={styles.topHeader}>
+        <Text style={[styles.pageTitle, { color: colors.ink }]}>Nhắn tin</Text>
+        <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
+          Trò chuyện bạn bè & tham vấn 1-1 cùng chuyên gia
+        </Text>
+      </View>
+
+      {/* Primary Switcher: Friends (default) vs Expert Consultation 1-1 */}
+      <View style={[styles.channelSwitch, { backgroundColor: colors.surfaceAlt }]}>
+        <BouncyPressable
+          onPress={() => setChannelMode("friends")}
+          style={[
+            styles.channelBtn,
+            channelMode === "friends" && { backgroundColor: colors.card },
+          ]}
+        >
+          <Users
+            size={15}
+            color={channelMode === "friends" ? colors.primary : colors.inkMuted}
+          />
+          <Text
+            style={{
+              fontWeight: "800",
+              fontSize: 13,
+              color: channelMode === "friends" ? colors.primary : colors.inkMuted,
+            }}
+          >
+            Bạn bè ({friends.length})
+          </Text>
+        </BouncyPressable>
+
+        <BouncyPressable
+          onPress={() => setChannelMode("experts")}
+          style={[
+            styles.channelBtn,
+            channelMode === "experts" && { backgroundColor: colors.card },
+          ]}
+        >
+          <HeartHandshake
+            size={15}
+            color={channelMode === "experts" ? colors.primary : colors.inkMuted}
+          />
+          <Text
+            style={{
+              fontWeight: "800",
+              fontSize: 13,
+              color: channelMode === "experts" ? colors.primary : colors.inkMuted,
+            }}
+          >
+            Chuyên gia (1-1)
+          </Text>
+        </BouncyPressable>
+      </View>
+
+      {channelMode === "friends" ? (
+        <>
+          {/* Friends Sub-tabs */}
+          <View style={styles.subTabsRow}>
+            {(
+              [
+                { k: "chats", label: "Đoạn chat" },
+                { k: "discover", label: "Tìm & Gợi ý bạn" },
+                { k: "requests", label: `Lời mời (${incoming.length})` },
+              ] as const
+            ).map((st) => {
+              const active = friendTab === st.k;
+              return (
+                <BouncyPressable
+                  key={st.k}
+                  onPress={() => setFriendTab(st.k)}
+                  style={[
+                    styles.subPill,
+                    {
+                      backgroundColor: active ? colors.primarySoft : colors.surfaceAlt,
+                      borderColor: active ? colors.primary : "transparent",
+                    },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: "800",
+                      color: active ? colors.primary : colors.inkMuted,
+                    }}
+                  >
+                    {st.label}
+                  </Text>
+                </BouncyPressable>
+              );
+            })}
+          </View>
+
+          <ScrollView
+            contentContainerStyle={styles.scroll}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={friendsQ.isRefetching}
+                onRefresh={() => {
+                  void friendsQ.refetch();
+                  void requestsQ.refetch();
+                }}
+                tintColor={colors.primary}
+              />
+            }
+          >
+            {friendTab === "chats" ? (
+              <>
+                {/* Messenger-style Horizontal Active Friends Bar */}
+                {friends.length > 0 && (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={{ gap: 14, paddingVertical: 4 }}
+                  >
+                    {friends.map((f: any) => {
+                      const fname = f.display_name || f.full_name || "Bạn";
+                      const av = resolveMediaUrl(f.avatar_url);
+                      return (
+                        <Pressable
+                          key={`story-${f.user_id || f.id}`}
+                          onPress={() => setActiveFriend(f)}
+                          style={{ alignItems: "center", width: 64, gap: 5 }}
+                        >
+                          <View style={[styles.storyRing, { borderColor: colors.primary }]}>
+                            {av ? (
+                              <Image source={{ uri: av }} style={styles.storyImg} />
+                            ) : (
+                              <View style={[styles.storyImg, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                                <Text style={{ fontWeight: "900", fontSize: 18, color: colors.primary }}>
+                                  {fname.charAt(0).toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={[styles.onlineDot, { borderColor: colors.canvas }]} />
+                          </View>
+                          <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
+                            {fname.split(" ").pop()}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                )}
+
+                {friends.length === 0 ? (
+                  <View style={styles.emptyWrap}>
+                    <Users size={30} color={colors.inkMuted} />
+                    <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center" }}>
+                      Chưa có cuộc trò chuyện nào. Chuyển sang “Tìm & Gợi ý bạn” để kết bạn nhé!
+                    </Text>
+                  </View>
+                ) : (
+                  friends.map((f: any, idx: number) => {
+                    const fname = f.display_name || f.full_name || "Bạn";
+                    const av = resolveMediaUrl(f.avatar_url);
+                    const fuid = f.user_id || f.friend_id || f.id;
+                    return (
+                      <FadeSlideView key={fuid} delay={Math.min(idx * 35, 160)}>
+                        <View
+                          style={[
+                            styles.threadCard,
+                            { backgroundColor: colors.card, borderColor: colors.border },
+                          ]}
+                        >
+                          <Pressable
+                            onPress={() => setActiveFriend(f)}
+                            style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}
+                          >
+                            {av ? (
+                              <Image source={{ uri: av }} style={styles.threadAvatar} />
+                            ) : (
+                              <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                                <Text style={{ fontWeight: "900", fontSize: 17, color: colors.primary }}>
+                                  {fname.charAt(0).toUpperCase()}
+                                </Text>
+                              </View>
+                            )}
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
+                                {fname}
+                              </Text>
+                              <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }} numberOfLines={1}>
+                                {f.last_message || "Nhấn để mở cuộc trò chuyện 1-1"}
+                              </Text>
+                            </View>
+                          </Pressable>
+
+                          <BouncyPressable
+                            onPress={() => router.push(`/features/user-profile?userId=${fuid}` as any)}
+                            style={[styles.profileChipBtn, { backgroundColor: colors.surfaceAlt }]}
+                          >
+                            <UserIcon size={16} color={colors.inkMuted} />
+                          </BouncyPressable>
+                        </View>
+                      </FadeSlideView>
+                    );
+                  })
+                )}
+              </>
+            ) : friendTab === "discover" ? (
+              <>
+                <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Search size={17} color={colors.inkMuted} />
+                  <TextInput
+                    value={searchQ}
+                    onChangeText={setSearchQ}
+                    placeholder="Tìm kiếm thành viên theo tên..."
+                    placeholderTextColor={colors.inkMuted}
+                    style={{ flex: 1, color: colors.ink, fontSize: 14 }}
+                  />
+                </View>
+
+                {suggestionsQ.isLoading ? (
+                  <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+                ) : (
+                  (suggestionsQ.data || []).map((u: any) => {
+                    const uid = u.id || u.user_id;
+                    const uname = u.display_name || u.full_name || "Thành viên";
+                    return (
+                      <View
+                        key={uid}
+                        style={[
+                          styles.threadCard,
+                          { backgroundColor: colors.card, borderColor: colors.border },
+                        ]}
+                      >
+                        <Pressable
+                          onPress={() => router.push(`/features/user-profile?userId=${uid}` as any)}
+                          style={{ flexDirection: "row", alignItems: "center", gap: 11, flex: 1 }}
+                        >
+                          <View style={[styles.threadAvatar, { backgroundColor: colors.warmSoft, alignItems: "center", justifyContent: "center" }]}>
+                            <Text style={{ fontWeight: "900", fontSize: 16, color: colors.warm }}>
+                              {uname.charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 14.5, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
+                              {uname}
+                            </Text>
+                            <Text style={{ fontSize: 12, color: colors.inkMuted }} numberOfLines={1}>
+                              {u.bio || "Chạm xem trang cá nhân"}
+                            </Text>
+                          </View>
+                        </Pressable>
+                        <BouncyPressable
+                          onPress={() => addFriendMut.mutate(uid)}
+                          style={[styles.addBtn, { backgroundColor: colors.primary }]}
+                        >
+                          <UserPlus size={14} color="#FFFFFF" />
+                          <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>
+                            Kết bạn
+                          </Text>
+                        </BouncyPressable>
+                      </View>
+                    );
+                  })
+                )}
+              </>
+            ) : incoming.length === 0 ? (
+              <View style={styles.emptyWrap}>
+                <Text style={{ color: colors.inkMuted }}>Không có lời mời kết bạn nào đang chờ.</Text>
+              </View>
+            ) : (
+              incoming.map((r: any) => (
+                <View
+                  key={r.id}
+                  style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 14.5 }}>
+                      {r.sender_name || r.sender_display_name || "Người dùng"}
+                    </Text>
+                    <Text style={{ color: colors.inkMuted, fontSize: 12 }}>Muốn kết bạn với bạn</Text>
+                  </View>
+                  <BouncyPressable
+                    onPress={() => handleReqMut.mutate({ id: r.id, action: "accept" })}
+                    style={[styles.circleBtn, { backgroundColor: colors.primary }]}
+                  >
+                    <Check size={16} color="#FFFFFF" />
+                  </BouncyPressable>
+                  <BouncyPressable
+                    onPress={() => handleReqMut.mutate({ id: r.id, action: "decline" })}
+                    style={[styles.circleBtn, { backgroundColor: colors.surfaceAlt }]}
+                  >
+                    <X size={16} color={colors.inkMuted} />
+                  </BouncyPressable>
+                </View>
+              ))
+            )}
+          </ScrollView>
+        </>
+      ) : (
+        /* EXPERT 1-1 CONSULTATION ROOMS */
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={expertRoomsQ.isRefetching}
+              onRefresh={() => void expertRoomsQ.refetch()}
+              tintColor={colors.primary}
+            />
+          }
+        >
+          <View style={[styles.infoBanner, { backgroundColor: colors.primarySoft }]}>
+            <Shield size={16} color={colors.primary} />
+            <Text style={{ flex: 1, fontSize: 12.5, color: colors.primary, fontWeight: "700" }}>
+              Phòng nhắn tin 1-1 gắn với lịch hẹn tham vấn cùng Chuyên gia được mã hóa bảo mật.
+            </Text>
+          </View>
+
+          {expertRoomsQ.isLoading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+          ) : expertRooms.length === 0 ? (
+            <View style={styles.emptyWrap}>
+              <Lock size={28} color={colors.inkMuted} />
+              <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center" }}>
+                Bạn chưa có phòng tham vấn nào với Chuyên gia. Đặt lịch ngay để mở phòng chat 1-1!
+              </Text>
+              <BouncyPressable
+                onPress={() => router.push("/(user)/experts")}
+                style={[styles.bookCta, { backgroundColor: colors.primary }]}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }}>
+                  Tìm Chuyên gia & Đặt lịch
+                </Text>
+              </BouncyPressable>
+            </View>
+          ) : (
+            expertRooms.map((room: any) => {
+              const roomId = room.appointment_id || room.room_id || room.id;
+              const partner = room.partner_name || room.professional_name || room.counterpart_name || "Chuyên gia";
+              return (
+                <BouncyPressable
+                  key={roomId}
+                  onPress={() => router.push(`/consultation/${roomId}` as any)}
+                  style={[styles.threadCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <View style={[styles.threadAvatar, { backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }]}>
+                    <HeartHandshake size={20} color={colors.primary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink }} numberOfLines={1}>
+                      {partner}
+                    </Text>
+                    <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }} numberOfLines={1}>
+                      {room.last_message || room.reason_topic || "Nhấn để vào phòng tham vấn 1-1"}
+                    </Text>
+                  </View>
+                  <View style={[styles.statusChip, { backgroundColor: colors.primarySoft }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                      {room.status === "completed" ? "Chỉ đọc" : "Đang mở"}
+                    </Text>
+                  </View>
+                </BouncyPressable>
+              );
+            })
+          )}
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  topHeader: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 8 },
+  pageTitle: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4 },
+  channelSwitch: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    padding: 4,
+    borderRadius: 18,
+    gap: 6,
+  },
+  channelBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  subTabsRow: {
+    flexDirection: "row",
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+    gap: 8,
+  },
+  subPill: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  scroll: { padding: 16, paddingBottom: 118, gap: 11 },
+  storyRing: {
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    borderWidth: 2,
+    padding: 2,
+    position: "relative",
+  },
+  storyImg: { width: "100%", height: "100%", borderRadius: 26 },
+  onlineDot: {
+    position: "absolute",
+    right: 1,
+    bottom: 1,
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: "#22C55E",
+    borderWidth: 2,
+  },
+  threadCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    padding: 13,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  threadAvatar: { width: 48, height: 48, borderRadius: 24 },
+  profileChipBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 14,
+  },
+  circleBtn: { width: 36, height: 36, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  infoBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    padding: 12,
+    borderRadius: 16,
+  },
+  statusChip: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  emptyWrap: { alignItems: "center", paddingTop: 48, paddingHorizontal: 24 },
+  bookCta: { marginTop: 14, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 16 },
+  chatHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  headerIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chatHeaderUser: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1 },
+  chatHeaderAvatar: { width: 38, height: 38, borderRadius: 19 },
+  chatName: { fontSize: 15.5, fontWeight: "900" },
+  bubble: {
+    maxWidth: "80%",
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  msgImg: { width: 200, height: 150, borderRadius: 12, marginBottom: 6 },
+  shareCard: { padding: 10, borderRadius: 12, marginBottom: 6 },
+  composer: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+  },
+  composerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  chatInput: {
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 100,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 14.5,
+  },
+  sendBtn: { width: 40, height: 40, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
+    justifyContent: "flex-end",
+  },
+  modalCard: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 12 },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 },
+  modalTitle: { fontSize: 17, fontWeight: "900" },
+  shareRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 13, borderRadius: 14 },
+  modalInput: { borderRadius: 14, padding: 12, minHeight: 84, textAlignVertical: "top", fontSize: 14 },
+  submitBtn: { height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+});

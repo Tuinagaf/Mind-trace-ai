@@ -283,12 +283,61 @@ def get_my_client_detail(
     skipped_act = sum(1 for f in feedback_rows if f.outcome == "skipped")
     total_act = completed_act + skipped_act
 
+    now_utc = datetime.now(timezone.utc)
+    upcoming_apts = sorted(
+        [
+            a
+            for a in apts
+            if a.status in ("requested", "accepted", "confirmed", "pending")
+            and a.scheduled_at is not None
+        ],
+        key=lambda a: a.scheduled_at,
+    )
+    future_apts = [
+        a
+        for a in upcoming_apts
+        if (
+            a.scheduled_at.replace(tzinfo=timezone.utc)
+            if a.scheduled_at.tzinfo is None
+            else a.scheduled_at
+        )
+        >= now_utc
+    ]
+    next_apt = future_apts[0] if future_apts else (upcoming_apts[-1] if upcoming_apts else None)
+
     return ok(
         {
+            "user_id": user_id,
             "display_name": display_name,
             "avatar_url": avatar_url,
+            "bio": client_user.profile.bio if client_user.profile else None,
+            "gender": client_user.profile.gender if client_user.profile else None,
             "joined_at": client_user.created_at.isoformat() if client_user.created_at else None,
             "completed_sessions": completed_sessions,
+            "total_appointments": len(apts),
+            "next_appointment": (
+                {
+                    "id": next_apt.id,
+                    "scheduled_at": next_apt.scheduled_at.isoformat() if next_apt.scheduled_at else None,
+                    "scheduled_time": next_apt.scheduled_time,
+                    "status": next_apt.status,
+                    "format": next_apt.format,
+                    "reason_topic": getattr(next_apt, "reason_topic", None),
+                }
+                if next_apt is not None
+                else None
+            ),
+            "upcoming_appointments": [
+                {
+                    "id": a.id,
+                    "scheduled_at": a.scheduled_at.isoformat() if a.scheduled_at else None,
+                    "scheduled_time": a.scheduled_time,
+                    "status": a.status,
+                    "format": a.format,
+                    "reason_topic": getattr(a, "reason_topic", None),
+                }
+                for a in future_apts
+            ],
             "wellness_metrics": {
                 "avg_mood_7d": avg_mood_7d,
                 "avg_energy_7d": round(sum(energies) / len(energies), 2) if energies else None,
@@ -933,22 +982,120 @@ def get_my_consented_clients(
     all_entries = list(merged_by_uid.values())[offset : offset + limit]
     client_uids = [e["user_id"] for e in all_entries]
     avatars_by_uid: dict[str, Optional[str]] = {}
+    names_by_uid: dict[str, str] = {}
+    bios_by_uid: dict[str, Optional[str]] = {}
+    apts_by_uid: dict[str, list] = {uid: [] for uid in client_uids}
+    mood_avg_by_uid: dict[str, Optional[float]] = {}
+    latest_scr_by_uid: dict[str, dict] = {}
+
     if client_uids:
+        from app.models.companion import DailyMood
+        from app.models.models import ScreeningResult
+
         u_rows = (
             db.query(User)
-            .options(joinedload(User.profile))
+            .options(joinedload(User.profile), joinedload(User.identity_vault))
             .filter(User.id.in_(client_uids))
             .all()
         )
         for u in u_rows:
             avatars_by_uid[u.id] = u.profile.avatar_url if u.profile and u.profile.avatar_url else None
+            bios_by_uid[u.id] = u.profile.bio if u.profile and u.profile.bio else None
+            if u.identity_vault and u.identity_vault.full_name_encrypted:
+                names_by_uid[u.id] = decrypt_field(u.identity_vault.full_name_encrypted) or "Khách hàng"
+            else:
+                names_by_uid[u.id] = "Khách hàng"
+
+        all_pro_apts = (
+            db.query(Appointment)
+            .filter(
+                Appointment.professional_id == pro.id,
+                Appointment.user_id.in_(client_uids),
+            )
+            .order_by(Appointment.scheduled_at.asc())
+            .all()
+        )
+        for a in all_pro_apts:
+            apts_by_uid.setdefault(a.user_id, []).append(a)
+
+        for uid in client_uids:
+            m_rows = (
+                db.query(DailyMood)
+                .filter(DailyMood.user_id == uid)
+                .order_by(DailyMood.day.desc())
+                .limit(7)
+                .all()
+            )
+            if m_rows:
+                mood_avg_by_uid[uid] = round(
+                    sum(
+                        float(m.label)
+                        if m.label is not None
+                        else max(1.0, min(5.0, (float(m.score) + 1.0) * 2.0 + 1.0))
+                        for m in m_rows
+                    )
+                    / len(m_rows),
+                    2,
+                )
+            scr = (
+                db.query(ScreeningResult)
+                .filter(ScreeningResult.user_id == uid)
+                .order_by(ScreeningResult.created_at.desc())
+                .first()
+            )
+            if scr:
+                latest_scr_by_uid[uid] = {
+                    "code": scr.questionnaire_code,
+                    "score": scr.score,
+                    "severity": scr.severity_level,
+                }
+
+    now_utc = datetime.now(timezone.utc)
+
+    def _next_apt_for(uid: str) -> Optional[dict]:
+        rows = [
+            a
+            for a in apts_by_uid.get(uid, [])
+            if a.status in ("requested", "accepted", "confirmed", "pending")
+            and a.scheduled_at is not None
+        ]
+        future = [
+            a
+            for a in rows
+            if (
+                a.scheduled_at.replace(tzinfo=timezone.utc)
+                if a.scheduled_at.tzinfo is None
+                else a.scheduled_at
+            )
+            >= now_utc
+        ]
+        pick = future[0] if future else (rows[-1] if rows else None)
+        if not pick:
+            return None
+        return {
+            "id": pick.id,
+            "scheduled_at": pick.scheduled_at.isoformat() if pick.scheduled_at else None,
+            "scheduled_time": pick.scheduled_time,
+            "status": pick.status,
+            "format": pick.format,
+            "reason_topic": getattr(pick, "reason_topic", None),
+        }
 
     return ok([
         {
             "user_id": e["user_id"],
+            "display_name": names_by_uid.get(e["user_id"], "Khách hàng"),
             "avatar_url": avatars_by_uid.get(e["user_id"]),
+            "bio": bios_by_uid.get(e["user_id"]),
             "scope": e["scope"],
             "granted_at": e["granted_at"],
+            "completed_sessions": sum(
+                1 for a in apts_by_uid.get(e["user_id"], []) if a.status == "completed"
+            ),
+            "total_appointments": len(apts_by_uid.get(e["user_id"], [])),
+            "next_appointment": _next_apt_for(e["user_id"]),
+            "avg_mood_7d": mood_avg_by_uid.get(e["user_id"]),
+            "latest_screening": latest_scr_by_uid.get(e["user_id"]),
         }
         for e in all_entries
     ])

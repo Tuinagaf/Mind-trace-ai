@@ -1,6 +1,8 @@
-import React from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import React, { useRef, useState } from "react";
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
+import { Brain, MessageCircleHeart } from "lucide-react-native";
 import { BouncyPressable } from "@/components/MotionPrimitives";
 import { useTheme } from "@/theme/ThemeContext";
 
@@ -15,6 +17,7 @@ export interface FloatingTabBarProps {
       options: {
         tabBarLabel?: unknown;
         title?: string;
+        href?: string | null;
         tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => React.ReactNode;
       };
     }
@@ -28,6 +31,10 @@ export interface FloatingTabBarProps {
   };
   navigateToTab?: (routeKey: string) => void;
   elevatedRouteName?: string;
+  onElevatedDoubleTap?: () => void;
+  onSelectAiCounsel?: () => void;
+  onSelectAiAnalysis?: () => void;
+  hiddenRouteNames?: string[];
 }
 
 export function FloatingTabBar({
@@ -37,93 +44,266 @@ export function FloatingTabBar({
   emitter,
   navigateToTab,
   elevatedRouteName,
+  onElevatedDoubleTap,
+  onSelectAiCounsel,
+  onSelectAiAnalysis,
+  hiddenRouteNames = [],
 }: FloatingTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const [aiMenuOpen, setAiMenuOpen] = useState(false);
+
+  const popupAnim = useRef(new Animated.Value(0)).current;
+  const tapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastTapRef = useRef<number>(0);
+
+  const openAiMenu = () => {
+    setAiMenuOpen(true);
+    popupAnim.setValue(0);
+    Animated.spring(popupAnim, {
+      toValue: 1,
+      damping: 14,
+      stiffness: 220,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const closeAiMenu = () => {
+    Animated.timing(popupAnim, {
+      toValue: 0,
+      duration: 150,
+      useNativeDriver: true,
+    }).start(() => setAiMenuOpen(false));
+  };
+
+  const visibleRoutes = state.routes
+    .map((route, idx) => ({ route, idx }))
+    .filter(({ route }) => {
+      if (hiddenRouteNames.includes(route.name)) return false;
+      const opts = descriptors[route.key]?.options;
+      if (opts && opts.href === null) return false;
+      return true;
+    });
+
+  const bottomOffset = Math.max(insets.bottom, Platform.OS === "ios" ? 10 : 12);
 
   return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.outer,
-        {
-          bottom: Math.max(insets.bottom, Platform.OS === "ios" ? 10 : 12),
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.dock,
-          {
-            backgroundColor: colors.tabDockBg,
-            borderColor: colors.border,
-            shadowColor: colors.shadowColor,
-          },
-        ]}
-      >
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const label =
-            typeof options.tabBarLabel === "string"
-              ? options.tabBarLabel
-              : typeof options.title === "string"
-              ? options.title
-              : route.name;
-          const isFocused = state.index === index;
-          const isElevated = elevatedRouteName === route.name;
+    <>
+      {/* Backdrop + Split Twin AI Popup on Long Press */}
+      {aiMenuOpen && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <Pressable
+            onPress={closeAiMenu}
+            style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(15, 23, 21, 0.28)" }]}
+          />
+          <View
+            pointerEvents="box-none"
+            style={[styles.aiPopupAnchor, { bottom: bottomOffset + 86 }]}
+          >
+            <Animated.View
+              style={[
+                styles.aiPopupRow,
+                {
+                  opacity: popupAnim,
+                  transform: [
+                    {
+                      translateY: popupAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [26, 0],
+                      }),
+                    },
+                    {
+                      scale: popupAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.82, 1],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              {/* Left Bubble: AI Tâm sự */}
+              <BouncyPressable
+                onPress={() => {
+                  closeAiMenu();
+                  onSelectAiCounsel?.();
+                }}
+                style={[
+                  styles.aiChoicePill,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.primary,
+                    shadowColor: colors.shadowColor,
+                  },
+                ]}
+              >
+                <View style={[styles.aiChoiceIcon, { backgroundColor: colors.primarySoft }]}>
+                  <MessageCircleHeart size={18} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={[styles.aiChoiceTitle, { color: colors.ink }]}>AI Tâm sự</Text>
+                  <Text style={[styles.aiChoiceSub, { color: colors.inkMuted }]}>Trò chuyện 1-1</Text>
+                </View>
+              </BouncyPressable>
 
-          const onPress = () => {
-            const event = (emitter ?? navigation)?.emit({
-              type: "tabPress",
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event?.defaultPrevented) {
-              if (navigateToTab) {
-                navigateToTab(route.key);
-              } else {
-                navigation?.navigate(route.name);
+              {/* Right Bubble: AI Phân tích */}
+              <BouncyPressable
+                onPress={() => {
+                  closeAiMenu();
+                  onSelectAiAnalysis?.();
+                }}
+                style={[
+                  styles.aiChoicePill,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.warm,
+                    shadowColor: colors.shadowColor,
+                  },
+                ]}
+              >
+                <View style={[styles.aiChoiceIcon, { backgroundColor: colors.warmSoft }]}>
+                  <Brain size={18} color={colors.warm} />
+                </View>
+                <View>
+                  <Text style={[styles.aiChoiceTitle, { color: colors.ink }]}>AI Phân tích</Text>
+                  <Text style={[styles.aiChoiceSub, { color: colors.inkMuted }]}>Hỏi sâu cảm xúc</Text>
+                </View>
+              </BouncyPressable>
+            </Animated.View>
+          </View>
+        </View>
+      )}
+
+      <View pointerEvents="box-none" style={[styles.outer, { bottom: bottomOffset }]}>
+        <View
+          style={[
+            styles.dock,
+            {
+              backgroundColor: colors.tabDockBg,
+              borderColor: colors.border,
+              shadowColor: colors.shadowColor,
+            },
+          ]}
+        >
+          {visibleRoutes.map(({ route, idx }) => {
+            const { options } = descriptors[route.key];
+            const label =
+              typeof options.tabBarLabel === "string"
+                ? options.tabBarLabel
+                : typeof options.title === "string"
+                ? options.title
+                : route.name;
+            const isFocused = state.index === idx;
+            const isElevated = elevatedRouteName === route.name;
+
+            const navigateDirect = () => {
+              const event = (emitter ?? navigation)?.emit({
+                type: "tabPress",
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!isFocused && !event?.defaultPrevented) {
+                if (navigateToTab) {
+                  navigateToTab(route.key);
+                } else {
+                  navigation?.navigate(route.name);
+                }
               }
+            };
+
+            const onElevatedPress = () => {
+              if (aiMenuOpen) {
+                closeAiMenu();
+                return;
+              }
+              const now = Date.now();
+              if (onElevatedDoubleTap && now - lastTapRef.current < 280) {
+                if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+                lastTapRef.current = 0;
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                onElevatedDoubleTap();
+                return;
+              }
+              lastTapRef.current = now;
+              if (onElevatedDoubleTap) {
+                tapTimerRef.current = setTimeout(() => {
+                  lastTapRef.current = 0;
+                  navigateDirect();
+                }, 220);
+              } else {
+                navigateDirect();
+              }
+            };
+
+            const iconColor = isElevated
+              ? colors.primaryForeground
+              : isFocused
+              ? colors.primary
+              : colors.inkMuted;
+
+            const renderedIcon = options.tabBarIcon
+              ? options.tabBarIcon({
+                  focused: isFocused,
+                  color: iconColor,
+                  size: isElevated ? 23 : 20,
+                })
+              : null;
+
+            if (isElevated) {
+              return (
+                <BouncyPressable
+                  key={route.key}
+                  onPress={onElevatedPress}
+                  onLongPress={onSelectAiCounsel || onSelectAiAnalysis ? openAiMenu : undefined}
+                  delayLongPress={280}
+                  style={styles.centerSlot}
+                >
+                  <View
+                    style={[
+                      styles.centerBubble,
+                      {
+                        backgroundColor: colors.primary,
+                        shadowColor: colors.primary,
+                        borderColor: colors.canvas,
+                      },
+                    ]}
+                  >
+                    {renderedIcon}
+                  </View>
+                  <Text
+                    style={[
+                      styles.centerLabel,
+                      { color: isFocused || aiMenuOpen ? colors.primary : colors.inkMuted },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </Text>
+                </BouncyPressable>
+              );
             }
-          };
 
-          const iconColor = isElevated
-            ? colors.primaryForeground
-            : isFocused
-            ? colors.primary
-            : colors.inkMuted;
-
-          const renderedIcon = options.tabBarIcon
-            ? options.tabBarIcon({
-                focused: isFocused,
-                color: iconColor,
-                size: isElevated ? 23 : 20,
-              })
-            : null;
-
-          if (isElevated) {
             return (
               <BouncyPressable
                 key={route.key}
-                onPress={onPress}
-                style={styles.centerSlot}
+                onPress={navigateDirect}
+                style={styles.tabBtn}
               >
                 <View
                   style={[
-                    styles.centerBubble,
-                    {
-                      backgroundColor: colors.primary,
-                      shadowColor: colors.primary,
-                      borderColor: colors.canvas,
-                    },
+                    styles.iconPill,
+                    isFocused && { backgroundColor: colors.primarySoft },
                   ]}
                 >
                   {renderedIcon}
                 </View>
                 <Text
                   style={[
-                    styles.centerLabel,
-                    { color: isFocused ? colors.primary : colors.inkMuted },
+                    styles.label,
+                    {
+                      color: isFocused ? colors.primary : colors.inkMuted,
+                      fontWeight: isFocused ? "800" : "600",
+                    },
                   ]}
                   numberOfLines={1}
                 >
@@ -131,39 +311,10 @@ export function FloatingTabBar({
                 </Text>
               </BouncyPressable>
             );
-          }
-
-          return (
-            <BouncyPressable
-              key={route.key}
-              onPress={onPress}
-              style={styles.tabBtn}
-            >
-              <View
-                style={[
-                  styles.iconPill,
-                  isFocused && { backgroundColor: colors.primarySoft },
-                ]}
-              >
-                {renderedIcon}
-              </View>
-              <Text
-                style={[
-                  styles.label,
-                  {
-                    color: isFocused ? colors.primary : colors.inkMuted,
-                    fontWeight: isFocused ? "800" : "600",
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {label}
-              </Text>
-            </BouncyPressable>
-          );
-        })}
+          })}
+        </View>
       </View>
-    </View>
+    </>
   );
 }
 
@@ -203,16 +354,16 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
   },
   centerSlot: {
-    flex: 1.1,
+    flex: 1.05,
     alignItems: "center",
     justifyContent: "center",
     marginTop: -24,
     gap: 3,
   },
   centerBubble: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 3.5,
     alignItems: "center",
     justifyContent: "center",
@@ -224,5 +375,47 @@ const styles = StyleSheet.create({
   centerLabel: {
     fontSize: 10.5,
     fontWeight: "800",
+  },
+  aiPopupAnchor: {
+    position: "absolute",
+    left: 14,
+    right: 14,
+    zIndex: 60,
+    alignItems: "center",
+  },
+  aiPopupRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 12,
+    width: "100%",
+  },
+  aiChoicePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 12,
+  },
+  aiChoiceIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  aiChoiceTitle: {
+    fontSize: 13.5,
+    fontWeight: "800",
+  },
+  aiChoiceSub: {
+    fontSize: 11,
+    marginTop: 1,
   },
 });

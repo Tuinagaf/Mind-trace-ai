@@ -11,6 +11,50 @@ import {
 import * as Haptics from "expo-haptics";
 import { useTheme } from "@/theme/ThemeContext";
 
+const OUTER_KEYS = new Set<keyof ViewStyle>([
+  "flex",
+  "flexGrow",
+  "flexShrink",
+  "flexBasis",
+  "width",
+  "minWidth",
+  "maxWidth",
+  "alignSelf",
+  "margin",
+  "marginTop",
+  "marginBottom",
+  "marginLeft",
+  "marginRight",
+  "marginHorizontal",
+  "marginVertical",
+  "position",
+  "top",
+  "bottom",
+  "left",
+  "right",
+  "zIndex",
+]);
+
+function splitBoxStyle(style?: StyleProp<ViewStyle>): {
+  outer: ViewStyle;
+  inner: ViewStyle;
+} {
+  const flat = (StyleSheet.flatten(style) || {}) as ViewStyle;
+  const outer: Record<string, any> = {};
+  const inner: Record<string, any> = {};
+  for (const [k, v] of Object.entries(flat)) {
+    if (OUTER_KEYS.has(k as keyof ViewStyle)) {
+      outer[k] = v;
+    } else {
+      inner[k] = v;
+    }
+  }
+  if (outer.width !== undefined || outer.flex !== undefined || outer.flexGrow !== undefined) {
+    inner.width = "100%";
+  }
+  return { outer, inner };
+}
+
 export function FadeSlideView({
   children,
   delay = 0,
@@ -29,7 +73,7 @@ export function FadeSlideView({
     Animated.parallel([
       Animated.timing(opacity, {
         toValue: 1,
-        duration: 320,
+        duration: 300,
         delay,
         useNativeDriver: true,
       }),
@@ -37,7 +81,7 @@ export function FadeSlideView({
         toValue: 0,
         delay,
         damping: 18,
-        stiffness: 160,
+        stiffness: 165,
         useNativeDriver: true,
       }),
     ]).start();
@@ -53,17 +97,22 @@ export function FadeSlideView({
 export function BouncyPressable({
   children,
   onPress,
+  onLongPress,
+  delayLongPress = 320,
   disabled = false,
   haptic = true,
   style,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
+  delayLongPress?: number;
   disabled?: boolean;
   haptic?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const scale = useRef(new Animated.Value(1)).current;
+  const { outer, inner } = splitBoxStyle(style);
 
   const handlePressIn = () => {
     Animated.spring(scale, {
@@ -91,17 +140,36 @@ export function BouncyPressable({
     onPress?.();
   };
 
+  const handleLongPress = () => {
+    if (disabled || !onLongPress) return;
+    if (haptic) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    onLongPress();
+  };
+
   return (
-    <Pressable
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      onPress={handlePress}
-      disabled={disabled}
+    <Animated.View
+      style={[
+        outer,
+        {
+          transform: [{ scale }],
+          opacity: disabled ? 0.55 : 1,
+        },
+      ]}
     >
-      <Animated.View style={[style, { transform: [{ scale }], opacity: disabled ? 0.55 : 1 }]}>
+      <Pressable
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        onPress={handlePress}
+        onLongPress={onLongPress ? handleLongPress : undefined}
+        delayLongPress={delayLongPress}
+        disabled={disabled}
+        style={inner}
+      >
         {children}
-      </Animated.View>
-    </Pressable>
+      </Pressable>
+    </Animated.View>
   );
 }
 

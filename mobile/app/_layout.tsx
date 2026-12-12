@@ -129,6 +129,10 @@ function RootNavigator() {
           name="features/vip"
           options={{ animation: "fade_from_bottom" }}
         />
+        <Stack.Screen
+          name="features/user-profile"
+          options={{ animation: "slide_from_right" }}
+        />
       </Stack>
 
       <NewUserTourModal

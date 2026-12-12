@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,23 +20,27 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  Clock,
   FileEdit,
+  MapPin,
   MessageSquare,
+  Video,
   X,
 } from "lucide-react-native";
-import { api } from "../../src/api/client";
-import { useAuth } from "../../src/auth/AuthContext";
-import { useTheme } from "../../src/theme/ThemeContext";
-import { useToast } from "../../src/components/ToastContext";
-import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimitives";
+import { api } from "@/api/client";
+import { useAuth } from "@/auth/AuthContext";
+import { useTheme } from "@/theme/ThemeContext";
+import { useToast } from "@/components/ToastContext";
+import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 
-const STATUS_VI: Record<string, string> = {
-  requested: "Chờ xác nhận",
-  pending: "Chờ xác nhận",
-  confirmed: "Đã xác nhận",
-  completed: "Đã hoàn tất",
-  cancelled: "Đã hủy",
-  declined: "Đã từ chối",
+const STATUS_META: Record<string, { label: string; tone: "sun" | "primary" | "muted" | "danger" }> = {
+  requested: { label: "Chờ duyệt", tone: "sun" },
+  pending: { label: "Chờ duyệt", tone: "sun" },
+  accepted: { label: "Đã xác nhận", tone: "primary" },
+  confirmed: { label: "Đã xác nhận", tone: "primary" },
+  completed: { label: "Hoàn tất", tone: "muted" },
+  cancelled: { label: "Đã hủy", tone: "danger" },
+  declined: { label: "Từ chối", tone: "danger" },
 };
 
 export default function ProAgendaScreen() {
@@ -61,10 +66,7 @@ export default function ProAgendaScreen() {
 
   const statsQ = useQuery({
     queryKey: ["pro-stats"],
-    queryFn: async () => {
-      const res = await api.get<any>("/professionals/me/stats");
-      return res;
-    },
+    queryFn: async () => api.get<any>("/professionals/me/stats"),
   });
 
   const actionMut = useMutation({
@@ -86,29 +88,30 @@ export default function ProAgendaScreen() {
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["pro-appointments"] });
       qc.invalidateQueries({ queryKey: ["pro-stats"] });
-      const label =
-        vars.action === "accept"
-          ? "Đã xác nhận lịch hẹn"
-          : vars.action === "complete"
-          ? "Đã hoàn tất buổi tham vấn"
-          : "Đã cập nhật trạng thái lịch";
-      showToast({ title: label, tone: "success" });
+      showToast({
+        title:
+          vars.action === "accept"
+            ? "Đã xác nhận lịch hẹn"
+            : vars.action === "complete"
+            ? "Đã hoàn tất buổi tham vấn"
+            : "Đã cập nhật trạng thái lịch",
+        variant: "success",
+      });
     },
     onError: (e: any) => Alert.alert("Lỗi", e?.message || "Không thể cập nhật lịch hẹn."),
   });
 
   const saveNotesMut = useMutation({
-    mutationFn: async () => {
-      return api.post(`/professionals/me/appointments/${noteAppt.id}/notes`, {
+    mutationFn: async () =>
+      api.post(`/professionals/me/appointments/${noteAppt.id}/notes`, {
         summary_shareable: summaryShareable.trim() || undefined,
         private_notes: privateNotes.trim() || undefined,
         follow_up_plan: followUp.trim() || undefined,
-      });
-    },
+      }),
     onSuccess: () => {
       setNoteAppt(null);
       qc.invalidateQueries({ queryKey: ["pro-appointments"] });
-      showToast({ title: "Đã lưu tóm tắt & ghi chú mã hóa", tone: "success" });
+      showToast({ title: "Đã lưu tóm tắt & ghi chú mã hóa", variant: "success" });
     },
     onError: (e: any) => Alert.alert("Lỗi", e?.message || "Không lưu được ghi chú."),
   });
@@ -126,19 +129,29 @@ export default function ProAgendaScreen() {
         setFollowUp(res.follow_up_plan || "");
       }
     } catch {
-      // No notes yet
+      // ignore
     }
   };
 
   const allAppts: any[] = apptsQ.data || [];
+  const pendingCount =
+    statsQ.data?.pending_appointments ??
+    allAppts.filter((a) => ["requested", "pending"].includes(a.status)).length;
+  const confirmedCount =
+    statsQ.data?.confirmed_appointments ??
+    allAppts.filter((a) => ["confirmed", "accepted"].includes(a.status)).length;
+  const completedCount =
+    statsQ.data?.completed_appointments ??
+    allAppts.filter((a) => a.status === "completed").length;
+
   const filtered = allAppts.filter((a) => {
-    if (filter === "active") return ["requested", "pending", "confirmed"].includes(a.status);
+    if (filter === "active") return ["requested", "pending", "accepted", "confirmed"].includes(a.status);
     if (filter === "completed") return a.status === "completed";
     return true;
   });
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -146,20 +159,20 @@ export default function ProAgendaScreen() {
           <RefreshControl
             refreshing={apptsQ.isRefetching}
             onRefresh={() => {
-              apptsQ.refetch();
-              statsQ.refetch();
+              void apptsQ.refetch();
+              void statsQ.refetch();
             }}
             tintColor={colors.primary}
           />
         }
       >
-        {/* Top Bar with Mode Switcher & Synced Bell */}
-        <View style={styles.topBar}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.badgeLabel, { color: colors.primary }]}>
-              KHÔNG GIAN CHUYÊN GIA
+        {/* Clean Pro Header */}
+        <View style={styles.topHeader}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={[styles.roleLabel, { color: colors.primary }]}>
+              CỔNG CHUYÊN GIA
             </Text>
-            <Text style={[styles.heading, { color: colors.text }]} numberOfLines={1}>
+            <Text style={[styles.heading, { color: colors.ink }]} numberOfLines={1}>
               {user?.fullName || "Chuyên gia"}
             </Text>
           </View>
@@ -179,12 +192,9 @@ export default function ProAgendaScreen() {
 
           <BouncyPressable
             onPress={() => router.push("/features/notifications")}
-            style={[
-              styles.bellBtn,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
+            style={[styles.bellBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <Bell size={18} color={colors.text} />
+            <Bell size={18} color={colors.ink} />
             {unreadCount > 0 ? (
               <View style={[styles.bellDot, { backgroundColor: colors.danger }]}>
                 <Text style={styles.bellDotText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
@@ -193,44 +203,34 @@ export default function ProAgendaScreen() {
           </BouncyPressable>
         </View>
 
-        {/* Stats Strip */}
-        <FadeSlideView delay={0}>
-          <View style={styles.statsRow}>
-            {[
-              {
-                label: "Chờ duyệt",
-                val:
-                  statsQ.data?.pending_appointments ??
-                  allAppts.filter((a) => ["requested", "pending"].includes(a.status)).length,
-              },
-              {
-                label: "Đã xác nhận",
-                val:
-                  statsQ.data?.confirmed_appointments ??
-                  allAppts.filter((a) => a.status === "confirmed").length,
-              },
-              {
-                label: "Hoàn tất",
-                val:
-                  statsQ.data?.completed_appointments ??
-                  allAppts.filter((a) => a.status === "completed").length,
-              },
-            ].map((s) => (
-              <View
-                key={s.label}
-                style={[
-                  styles.statBox,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.statVal, { color: colors.primary }]}>{s.val}</Text>
-                <Text style={[styles.statLbl, { color: colors.textMuted }]}>{s.label}</Text>
+        {/* 3-Card Clinical KPI Strip */}
+        <FadeSlideView>
+          <View style={styles.kpiRow}>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.kpiDot, { backgroundColor: colors.sunSoft }]}>
+                <Clock size={15} color={colors.sun} />
               </View>
-            ))}
+              <Text style={[styles.kpiVal, { color: colors.ink }]}>{pendingCount}</Text>
+              <Text style={[styles.kpiLbl, { color: colors.inkMuted }]}>Chờ duyệt</Text>
+            </View>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.kpiDot, { backgroundColor: colors.primarySoft }]}>
+                <Calendar size={15} color={colors.primary} />
+              </View>
+              <Text style={[styles.kpiVal, { color: colors.primary }]}>{confirmedCount}</Text>
+              <Text style={[styles.kpiLbl, { color: colors.inkMuted }]}>Đã xác nhận</Text>
+            </View>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <View style={[styles.kpiDot, { backgroundColor: colors.coolSoft }]}>
+                <CheckCircle2 size={15} color={colors.cool} />
+              </View>
+              <Text style={[styles.kpiVal, { color: colors.ink }]}>{completedCount}</Text>
+              <Text style={[styles.kpiLbl, { color: colors.inkMuted }]}>Hoàn tất</Text>
+            </View>
           </View>
         </FadeSlideView>
 
-        {/* Filter Segment */}
+        {/* Evenly Spaced Segment Control */}
         <View style={[styles.segRow, { backgroundColor: colors.surfaceAlt }]}>
           {(
             [
@@ -238,91 +238,153 @@ export default function ProAgendaScreen() {
               { k: "completed", label: "Hoàn tất" },
               { k: "all", label: "Tất cả" },
             ] as const
-          ).map((s) => (
-            <BouncyPressable
-              key={s.k}
-              onPress={() => setFilter(s.k)}
-              style={[styles.segBtn, filter === s.k && { backgroundColor: colors.surface }]}
-            >
-              <Text
-                style={{
-                  fontWeight: "700",
-                  fontSize: 13,
-                  color: filter === s.k ? colors.primary : colors.textMuted,
-                }}
+          ).map((s) => {
+            const active = filter === s.k;
+            return (
+              <BouncyPressable
+                key={s.k}
+                onPress={() => setFilter(s.k)}
+                style={[styles.segBtn, active && { backgroundColor: colors.card }]}
               >
-                {s.label}
-              </Text>
-            </BouncyPressable>
-          ))}
+                <Text
+                  style={{
+                    fontWeight: active ? "800" : "600",
+                    fontSize: 13,
+                    color: active ? colors.primary : colors.inkMuted,
+                  }}
+                >
+                  {s.label}
+                </Text>
+              </BouncyPressable>
+            );
+          })}
         </View>
 
-        {/* Appointments List */}
+        {/* Timeline Agenda Cards */}
         {apptsQ.isLoading ? (
-          <ActivityIndicator color={colors.primary} style={{ marginTop: 28 }} />
+          <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
         ) : filtered.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Calendar size={30} color={colors.textMuted} />
-            <Text style={{ color: colors.textMuted, marginTop: 8 }}>
-              Không có lịch hẹn nào trong mục này.
+          <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.emptyIcon, { backgroundColor: colors.primarySoft }]}>
+              <Calendar size={26} color={colors.primary} />
+            </View>
+            <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.ink }}>
+              Chưa có lịch hẹn nào
             </Text>
+            <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
+              Hãy mở thêm khung giờ rảnh trong tab “Lịch rảnh” để khách hàng có thể đặt lịch cùng bạn.
+            </Text>
+            <BouncyPressable
+              onPress={() => router.push("/(pro)/availability")}
+              style={[styles.emptyCta, { backgroundColor: colors.primary }]}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+                Mở Lịch rảnh ngay →
+              </Text>
+            </BouncyPressable>
           </View>
         ) : (
           filtered.map((a: any, idx: number) => {
-            const when = a.starts_at || a.scheduled_at;
+            const whenIso = a.starts_at || a.scheduled_at;
+            const d = whenIso ? new Date(whenIso) : null;
+            const meta = STATUS_META[a.status] || { label: a.status, tone: "muted" };
+            const pillBg =
+              meta.tone === "sun"
+                ? colors.sunSoft
+                : meta.tone === "primary"
+                ? colors.primarySoft
+                : meta.tone === "danger"
+                ? colors.dangerSoft
+                : colors.surfaceAlt;
+            const pillFg =
+              meta.tone === "sun"
+                ? colors.sun
+                : meta.tone === "primary"
+                ? colors.primary
+                : meta.tone === "danger"
+                ? colors.danger
+                : colors.inkMuted;
+
             return (
-              <FadeSlideView key={a.id} delay={Math.min(idx * 40, 200)}>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <View style={styles.rowBetween}>
-                    <Text style={{ fontWeight: "800", color: colors.text, fontSize: 15.5 }}>
-                      {a.user_display_name || a.client_name || "Khách hàng"}
-                    </Text>
-                    <View style={[styles.statusBadge, { backgroundColor: colors.primarySoft }]}>
-                      <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 11.5 }}>
-                        {STATUS_VI[a.status] || a.status}
+              <FadeSlideView key={a.id} delay={Math.min(idx * 35, 180)}>
+                <View style={[styles.agendaCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.agendaTop}>
+                    {/* Date Badge Tile */}
+                    <View style={[styles.dateTile, { backgroundColor: colors.primarySoft }]}>
+                      <Text style={{ fontSize: 18, fontWeight: "900", color: colors.primary }}>
+                        {d ? String(d.getDate()).padStart(2, "0") : "--"}
                       </Text>
+                      <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                        {d ? `TH${d.getMonth() + 1}` : ""}
+                      </Text>
+                    </View>
+
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <View style={styles.rowBetween}>
+                        <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 15.5, flex: 1 }} numberOfLines={1}>
+                          {a.user_display_name || a.client_name || "Khách hàng"}
+                        </Text>
+                        <View style={[styles.statusBadge, { backgroundColor: pillBg }]}>
+                          <Text style={{ color: pillFg, fontWeight: "800", fontSize: 11 }}>
+                            {meta.label}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                          <Clock size={12.5} color={colors.inkMuted} />
+                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.textSecondary }}>
+                            {d
+                              ? d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+                              : a.scheduled_time || "—"}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                          {a.format === "offline" ? (
+                            <MapPin size={12.5} color={colors.warm} />
+                          ) : (
+                            <Video size={12.5} color={colors.primary} />
+                          )}
+                          <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
+                            {a.format === "offline" ? "Trực tiếp" : "Trực tuyến"}
+                          </Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
 
-                  <Text style={{ color: colors.textSecondary, fontSize: 13 }}>
-                    {when ? new Date(when).toLocaleString("vi-VN") : "Chưa có giờ"} •{" "}
-                    {a.format === "offline" ? "Trực tiếp" : "Trực tuyến"}
-                  </Text>
-
                   {a.reason_topic ? (
-                    <Text style={{ color: colors.textSecondary, fontSize: 13, fontStyle: "italic" }}>
-                      Chủ đề: “{a.reason_topic}”
-                    </Text>
+                    <View style={[styles.topicBox, { backgroundColor: colors.surfaceAlt }]}>
+                      <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 19 }}>
+                        Chủ đề: “{a.reason_topic}”
+                      </Text>
+                    </View>
                   ) : null}
 
                   <View style={styles.actionsWrap}>
-                    {["requested", "pending"].includes(a.status) ? (
+                    {["requested", "pending"].includes(a.status) && (
                       <>
                         <BouncyPressable
                           onPress={() => actionMut.mutate({ id: a.id, action: "accept" })}
-                          style={[styles.actBtn, { backgroundColor: colors.primary }]}
+                          style={[styles.actBtn, { flex: 1, backgroundColor: colors.primary }]}
                         >
                           <Check size={15} color="#FFFFFF" />
                           <Text style={styles.actBtnWhite}>Xác nhận</Text>
                         </BouncyPressable>
                         <BouncyPressable
                           onPress={() => actionMut.mutate({ id: a.id, action: "decline" })}
-                          style={[styles.actBtn, { backgroundColor: colors.dangerSoft }]}
+                          style={[styles.actBtn, { flex: 1, backgroundColor: colors.dangerSoft }]}
                         >
                           <X size={15} color={colors.danger} />
-                          <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 12.5 }}>
+                          <Text style={{ color: colors.danger, fontWeight: "800", fontSize: 12.5 }}>
                             Từ chối
                           </Text>
                         </BouncyPressable>
                       </>
-                    ) : null}
+                    )}
 
-                    {a.status === "confirmed" ? (
+                    {["confirmed", "accepted"].includes(a.status) && (
                       <BouncyPressable
                         onPress={() => actionMut.mutate({ id: a.id, action: "complete" })}
                         style={[styles.actBtn, { backgroundColor: colors.primary }]}
@@ -330,31 +392,31 @@ export default function ProAgendaScreen() {
                         <CheckCircle2 size={15} color="#FFFFFF" />
                         <Text style={styles.actBtnWhite}>Hoàn tất</Text>
                       </BouncyPressable>
-                    ) : null}
+                    )}
 
-                    {["confirmed", "completed"].includes(a.status) ? (
+                    {["confirmed", "accepted", "completed"].includes(a.status) && (
                       <>
                         <BouncyPressable
                           onPress={() => router.push(`/consultation/${a.id}` as any)}
                           style={[styles.actBtn, { backgroundColor: colors.primarySoft }]}
                         >
                           <MessageSquare size={15} color={colors.primary} />
-                          <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 12.5 }}>
+                          <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12.5 }}>
                             Chat 1-1
                           </Text>
                         </BouncyPressable>
 
                         <BouncyPressable
-                          onPress={() => openNotesModal(a)}
+                          onPress={() => void openNotesModal(a)}
                           style={[styles.actBtn, { backgroundColor: colors.surfaceAlt }]}
                         >
-                          <FileEdit size={15} color={colors.text} />
-                          <Text style={{ color: colors.text, fontWeight: "700", fontSize: 12.5 }}>
+                          <FileEdit size={15} color={colors.ink} />
+                          <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 12.5 }}>
                             Ghi chú
                           </Text>
                         </BouncyPressable>
                       </>
-                    ) : null}
+                    )}
                   </View>
                 </View>
               </FadeSlideView>
@@ -364,65 +426,49 @@ export default function ProAgendaScreen() {
       </ScrollView>
 
       {/* Appointment Notes Modal */}
-      <Modal visible={Boolean(noteAppt)} animationType="slide" transparent>
+      <Modal visible={Boolean(noteAppt)} animationType="slide" transparent onRequestClose={() => setNoteAppt(null)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.surface }]}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.modalTitle, { color: colors.text }]}>
-                Ghi chú & Tóm tắt buổi hẹn
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                Tóm tắt & Ghi chú buổi hẹn
               </Text>
-              <BouncyPressable onPress={() => setNoteAppt(null)}>
-                <X size={22} color={colors.textMuted} />
-              </BouncyPressable>
+              <Pressable onPress={() => setNoteAppt(null)}>
+                <X size={22} color={colors.inkMuted} />
+              </Pressable>
             </View>
 
-            <Text style={[styles.lbl, { color: colors.textSecondary }]}>
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>
               Tóm tắt chia sẻ cho khách hàng
             </Text>
             <TextInput
               value={summaryShareable}
               onChangeText={setSummaryShareable}
               placeholder="Khách hàng có thể xem lại phần tóm tắt này..."
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={colors.inkMuted}
               multiline
-              style={[
-                styles.input,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-              ]}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
             />
 
-            <Text style={[styles.lbl, { color: colors.textSecondary }]}>
-              Ghi chú chuyên môn riêng tư (Mã hóa)
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>
+              Ghi chú lâm sàng riêng tư (Mã hóa)
             </Text>
             <TextInput
               value={privateNotes}
               onChangeText={setPrivateNotes}
-              placeholder="Chỉ mình bạn thấy ghi chú này..."
-              placeholderTextColor={colors.textMuted}
+              placeholder="Chỉ mình bạn xem được ghi chú này..."
+              placeholderTextColor={colors.inkMuted}
               multiline
-              style={[
-                styles.input,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-              ]}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
             />
 
-            <Text style={[styles.lbl, { color: colors.textSecondary }]}>
-              Đề xuất theo dõi tiếp theo
-            </Text>
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Đề xuất theo dõi</Text>
             <TextInput
               value={followUp}
               onChangeText={setFollowUp}
-              placeholder="VD: Duy trì bài thở 4-7-8 trước khi ngủ..."
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                {
-                  minHeight: 44,
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor: colors.border,
-                  color: colors.text,
-                },
-              ]}
+              placeholder="VD: Duy trì bài thở 4-4-6 mỗi tối..."
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { minHeight: 46, backgroundColor: colors.surfaceAlt, color: colors.ink }]}
             />
 
             <BouncyPressable
@@ -447,30 +493,30 @@ export default function ProAgendaScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 120, gap: 14 },
-  topBar: { flexDirection: "row", alignItems: "center", gap: 8 },
-  badgeLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.7 },
-  heading: { fontSize: 22, fontWeight: "800" },
+  scroll: { padding: 16, paddingBottom: 118, gap: 14 },
+  topHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  roleLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.8 },
+  heading: { fontSize: 22, fontWeight: "900", marginTop: 1 },
   switchPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 11,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 999,
   },
   bellBtn: {
     width: 40,
     height: 40,
-    borderRadius: 14,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   bellDot: {
     position: "absolute",
-    top: -4,
-    right: -4,
+    top: -3,
+    right: -3,
     minWidth: 18,
     height: 18,
     borderRadius: 9,
@@ -479,46 +525,68 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   bellDotText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
-  statsRow: { flexDirection: "row", gap: 10 },
-  statBox: { flex: 1, padding: 14, borderRadius: 18, borderWidth: 1, alignItems: "center" },
-  statVal: { fontSize: 22, fontWeight: "900" },
-  statLbl: { fontSize: 12, marginTop: 2, fontWeight: "600" },
-  segRow: { flexDirection: "row", padding: 4, borderRadius: 16 },
-  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 12, alignItems: "center" },
-  card: { padding: 15, borderRadius: 20, borderWidth: 1, gap: 8 },
+  kpiRow: { flexDirection: "row", gap: 10 },
+  kpiCard: {
+    flex: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  kpiDot: { width: 32, height: 32, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  kpiVal: { fontSize: 22, fontWeight: "900" },
+  kpiLbl: { fontSize: 11.5, fontWeight: "700" },
+  segRow: { flexDirection: "row", padding: 4, borderRadius: 18, gap: 4 },
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 14, alignItems: "center" },
+  emptyCard: {
+    padding: 24,
+    borderRadius: 24,
+    borderWidth: 1,
+    alignItems: "center",
+    gap: 10,
+    marginTop: 6,
+  },
+  emptyIcon: { width: 56, height: 56, borderRadius: 20, alignItems: "center", justifyContent: "center" },
+  emptyCta: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 14, marginTop: 4 },
+  agendaCard: { padding: 15, borderRadius: 22, borderWidth: 1, gap: 11 },
+  agendaTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dateTile: {
+    width: 50,
+    height: 54,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  actionsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+  topicBox: { padding: 11, borderRadius: 14 },
+  actionsWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   actBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 14,
   },
-  actBtnWhite: { color: "#FFFFFF", fontWeight: "700", fontSize: 12.5 },
-  emptyWrap: { alignItems: "center", paddingTop: 48 },
+  actBtnWhite: { color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
     justifyContent: "flex-end",
   },
-  modalCard: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    padding: 20,
-    gap: 10,
-  },
-  modalTitle: { fontSize: 18, fontWeight: "800" },
-  lbl: { fontSize: 12.5, fontWeight: "700", marginTop: 4 },
+  modalCard: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 10 },
+  modalTitle: { fontSize: 18, fontWeight: "900" },
+  lbl: { fontSize: 12.5, fontWeight: "700", marginTop: 2 },
   input: {
     borderRadius: 14,
-    borderWidth: 1,
     padding: 12,
     minHeight: 74,
     textAlignVertical: "top",
     fontSize: 14,
   },
-  saveBtn: { paddingVertical: 14, borderRadius: 16, alignItems: "center", marginTop: 6 },
+  saveBtn: { height: 50, borderRadius: 16, alignItems: "center", justifyContent: "center", marginTop: 6 },
 });

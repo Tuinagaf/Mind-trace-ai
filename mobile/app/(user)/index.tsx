@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,6 +23,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Crown,
+  Flame,
   HeartHandshake,
   MessageCircle,
   Moon,
@@ -30,6 +32,7 @@ import {
   Sparkles,
   Sun,
   Sunrise,
+  Users,
 } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
@@ -38,12 +41,18 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 
 const MOOD_CHOICES = [
-  { score: 1, label: "Kiệt sức", short: "1" },
-  { score: 2, label: "Lo âu", short: "2" },
-  { score: 3, label: "Bình thường", short: "3" },
-  { score: 4, label: "Bình yên", short: "4" },
-  { score: 5, label: "Vui vẻ", short: "5" },
+  { score: 1, label: "Kiệt sức", emoji: "🌧️" },
+  { score: 2, label: "Lo âu", emoji: "🌥️" },
+  { score: 3, label: "Ổn", emoji: "☁️" },
+  { score: 4, label: "Bình yên", emoji: "🌿" },
+  { score: 5, label: "Vui vẻ", emoji: "☀️" },
 ];
+
+function extractYoutubeId(url?: string | null): string | null {
+  if (!url) return null;
+  const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
 
 function getTimeGreeting(): { text: string; period: "morning" | "afternoon" | "evening" } {
   const hour = new Date().getHours();
@@ -112,7 +121,7 @@ export default function UserHomeScreen() {
       setCheckinNote("");
       showToast({
         title: "Đã lưu điểm danh cảm xúc!",
-        body: `Trạng thái "${moodObj.label}" đã được cập nhật vào biểu đồ xu hướng.`,
+        body: `Trạng thái "${moodObj.label}" đã được cập nhật vào biểu đồ 7 ngày.`,
         variant: "success",
       });
       await queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] });
@@ -127,21 +136,93 @@ export default function UserHomeScreen() {
     }
   };
 
+  const overview = overviewQuery.data;
   const stressData = stressSummaryQuery.data;
   const activeStressors: any[] = stressData?.active_stressors || [];
   const relievedStressors: any[] = stressData?.relieved_stressors || [];
   const todayActivities: any[] = wellnessQuery.data?.today?.activities || [];
   const featuredActivity = todayActivities[0];
+  const featuredYtId = extractYoutubeId(
+    featuredActivity?.youtube_url || featuredActivity?.video_url
+  );
 
-  const QUICK_TOOLS = [
-    { label: "Sàng lọc\nDASS-21", icon: ClipboardList, bg: colors.primarySoft, tint: colors.primary, route: "/features/screening" },
-    { label: "Phân tích\ncảm xúc AI", icon: Brain, bg: colors.warmSoft, tint: colors.warm, route: "/features/ai-analysis" },
-    { label: "Nhật ký\nriêng tư", icon: BookOpen, bg: colors.sunSoft, tint: colors.sun, route: "/features/journal" },
-    { label: "Tin nhắn\nBạn bè", icon: MessageCircle, bg: colors.coolSoft, tint: colors.cool, route: "/features/messages" },
-    { label: "Tarot\nhàng ngày", icon: Sparkles, bg: colors.warmSoft, tint: colors.warm, route: "/features/tarot" },
-    { label: "Thần số\nhọc", icon: Sun, bg: colors.sunSoft, tint: colors.sun, route: "/features/numerology" },
-    { label: "Hỗ trợ\nkhẩn cấp", icon: PhoneCall, bg: colors.dangerSoft, tint: colors.danger, route: "/features/support" },
-    { label: "Thành viên\nVIP", icon: Crown, bg: colors.primarySoft, tint: colors.primary, route: "/features/vip" },
+  // 7-day trend bars
+  const moodSeries: Array<{ label: string; score: number }> = useMemo(() => {
+    const raw: any[] =
+      overview?.mood_trend ||
+      overview?.daily_moods ||
+      overview?.recent_checkins ||
+      [];
+    if (raw.length === 0) return [];
+    return raw.slice(-7).map((item: any, idx: number) => {
+      const val = Number(item.mood_score ?? item.label ?? item.avg_mood ?? 3);
+      const dayStr = item.day || item.local_day || item.date || "";
+      const shortDay = dayStr ? dayStr.slice(-2) : `N${idx + 1}`;
+      return { label: shortDay, score: Math.max(1, Math.min(5, val)) };
+    });
+  }, [overview]);
+
+  const avgMood7d = overview?.mood_avg_7d ?? overview?.avg_mood_7d;
+  const streakDays = overview?.streak_days ?? overview?.checkin_streak ?? moodSeries.length;
+  const completedToday = todayActivities.filter((a) => a.completed || a.status === "completed").length;
+
+  const FEATURE_HUB_CARDS = [
+    {
+      title: "Cộng đồng Chia sẻ",
+      desc: "Lướt bài viết, đồng cảm & kết nối cộng đồng",
+      icon: Users,
+      bg: colors.primarySoft,
+      tint: colors.primary,
+      route: "/(user)/explore?segment=community",
+    },
+    {
+      title: "Lộ trình Bài tập",
+      desc: "26+ bài thở, thư giãn kèm video hướng dẫn",
+      icon: Play,
+      bg: colors.sunSoft,
+      tint: colors.sun,
+      route: "/(user)/explore?segment=wellness",
+    },
+    {
+      title: "Nhật ký Riêng tư",
+      desc: "Ghi chép cảm xúc mã hóa, chỉ mình bạn đọc",
+      icon: BookOpen,
+      bg: colors.warmSoft,
+      tint: colors.warm,
+      route: "/features/journal",
+    },
+    {
+      title: "Sàng lọc Tâm lý",
+      desc: "PHQ-4, DASS-21 đầy đủ, PHQ-9 & GAD-7",
+      icon: ClipboardList,
+      bg: colors.coolSoft,
+      tint: colors.cool,
+      route: "/features/screening",
+    },
+    {
+      title: "Phân tích Sâu AI",
+      desc: "Hỏi sâu từng bước & tự tạo lịch luyện tập",
+      icon: Brain,
+      bg: colors.warmSoft,
+      tint: colors.warm,
+      route: "/features/ai-analysis",
+    },
+    {
+      title: "Chuyên gia Tâm lý",
+      desc: "Đặt lịch tham vấn 1-1 & xem đánh giá sao",
+      icon: HeartHandshake,
+      bg: colors.primarySoft,
+      tint: colors.primary,
+      route: "/(user)/experts",
+    },
+  ];
+
+  const EXTRA_TOOLS = [
+    { label: "Nhắn tin", icon: MessageCircle, bg: colors.coolSoft, tint: colors.cool, route: "/(user)/messages" },
+    { label: "Tarot", icon: Sparkles, bg: colors.warmSoft, tint: colors.warm, route: "/features/tarot" },
+    { label: "Thần số", icon: Sun, bg: colors.sunSoft, tint: colors.sun, route: "/features/numerology" },
+    { label: "Khẩn cấp", icon: PhoneCall, bg: colors.dangerSoft, tint: colors.danger, route: "/features/support" },
+    { label: "Gói VIP", icon: Crown, bg: colors.primarySoft, tint: colors.primary, route: "/features/vip" },
   ];
 
   return (
@@ -150,26 +231,30 @@ export default function UserHomeScreen() {
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={colors.primary}
+          />
         }
       >
-        {/* Top Greeting Header + Space Switcher + Bell */}
+        {/* Top Greeting Header */}
         <FadeSlideView style={styles.headerRow}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <View style={styles.greetingRow}>
               {greeting.period === "morning" ? (
-                <Sunrise size={18} color={colors.sun} />
+                <Sunrise size={15} color={colors.sun} />
               ) : greeting.period === "afternoon" ? (
-                <Sun size={18} color={colors.warm} />
+                <Sun size={15} color={colors.warm} />
               ) : (
-                <Moon size={18} color={colors.cool} />
+                <Moon size={15} color={colors.cool} />
               )}
-              <Text style={[styles.greetingEyebrow, { color: colors.inkMuted }]}>
-                {greeting.text},
+              <Text style={[styles.greetingSmall, { color: colors.inkMuted }]}>
+                {greeting.text}
               </Text>
             </View>
             <Text style={[styles.greetingName, { color: colors.ink }]} numberOfLines={1}>
-              {firstName}
+              {firstName} ơi, hôm nay sao rồi?
             </Text>
           </View>
 
@@ -180,16 +265,11 @@ export default function UserHomeScreen() {
                   setSpace("expert");
                   router.replace("/(pro)");
                 }}
-                style={[
-                  styles.spaceChip,
-                  { backgroundColor: colors.warmSoft, borderColor: colors.warm },
-                ]}
+                style={[styles.modeChip, { backgroundColor: colors.primarySoft }]}
               >
-                <HeartHandshake size={14} color={colors.warm} />
-                <Text style={[styles.spaceChipText, { color: colors.warm }]}>Chuyên gia</Text>
+                <Text style={[styles.modeChipText, { color: colors.primary }]}>Chuyên gia</Text>
               </BouncyPressable>
             )}
-
             <BouncyPressable
               onPress={() => router.push("/features/notifications")}
               style={[
@@ -197,43 +277,77 @@ export default function UserHomeScreen() {
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <Bell size={20} color={colors.ink} />
+              <Bell size={19} color={colors.ink} />
               {unreadCount > 0 && (
-                <View style={[styles.badgeDot, { backgroundColor: colors.warm }]}>
-                  <Text style={styles.badgeNum}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+                <View style={[styles.badge, { backgroundColor: colors.danger }]}>
+                  <Text style={styles.badgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
                 </View>
               )}
             </BouncyPressable>
           </View>
         </FadeSlideView>
 
-        {/* Featured Today's Wellness Hero Card (Headspace-style) */}
+        {/* KPI Overview Strip (matching Web Overview) */}
+        <FadeSlideView delay={30}>
+          <View style={styles.kpiStrip}>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Flame size={16} color={colors.warm} />
+              <Text style={[styles.kpiValue, { color: colors.ink }]}>{streakDays || 0} ngày</Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Chuỗi chăm sóc</Text>
+            </View>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Sun size={16} color={colors.sun} />
+              <Text style={[styles.kpiValue, { color: colors.ink }]}>
+                {avgMood7d != null ? `${Number(avgMood7d).toFixed(1)}/5` : "—"}
+              </Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Cảm xúc TB 7N</Text>
+            </View>
+            <View style={[styles.kpiCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <CheckCircle2 size={16} color={colors.primary} />
+              <Text style={[styles.kpiValue, { color: colors.ink }]}>
+                {completedToday}/{todayActivities.length || 3}
+              </Text>
+              <Text style={[styles.kpiLabel, { color: colors.inkMuted }]}>Bài tập hôm nay</Text>
+            </View>
+          </View>
+        </FadeSlideView>
+
+        {/* Hero Today's Wellness Session with Thumbnail */}
         <FadeSlideView delay={60}>
           <BouncyPressable
-            onPress={() => router.push("/(user)/explore")}
-            style={[
-              styles.heroCard,
-              { backgroundColor: colors.primary, shadowColor: colors.primary },
-            ]}
+            onPress={() => router.push("/(user)/explore?segment=wellness" as any)}
+            style={[styles.heroCard, { backgroundColor: colors.primary }]}
           >
-            <View style={styles.heroTop}>
-              <View style={styles.heroBadge}>
-                <Sparkles size={13} color="#FFFFFF" />
-                <Text style={styles.heroBadgeText}>LỘ TRÌNH HÔM NAY</Text>
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroPill}>
+                <Sparkles size={12} color="#FFFFFF" />
+                <Text style={styles.heroPillText}>LỘ TRÌNH HÔM NAY</Text>
               </View>
               <View style={styles.playCircle}>
                 <Play size={16} color={colors.primary} fill={colors.primary} />
               </View>
             </View>
-            <Text style={styles.heroTitle}>
-              {featuredActivity?.title || "Hít thở chậm 4-7-8 giải tỏa căng thẳng"}
-            </Text>
-            <Text style={styles.heroSub}>
-              {featuredActivity?.short_description ||
-                "Dành 5 phút lắng nghe nhịp thở để dịu lại hệ thần kinh ngay lúc này."}
-            </Text>
-            <View style={styles.heroMetaRow}>
-              <Text style={styles.heroMeta}>
+
+            <View style={styles.heroMainRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.heroTitle} numberOfLines={2}>
+                  {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
+                </Text>
+                <Text style={styles.heroDesc} numberOfLines={2}>
+                  {featuredActivity?.description ||
+                    "Dành 3 phút nhẹ nhàng giúp hệ thần kinh thả lỏng và cân bằng năng lượng."}
+                </Text>
+              </View>
+              {featuredYtId ? (
+                <Image
+                  source={{ uri: `https://img.youtube.com/vi/${featuredYtId}/hqdefault.jpg` }}
+                  style={styles.heroThumb}
+                />
+              ) : null}
+            </View>
+
+            <View style={styles.heroFooter}>
+              <Text style={styles.heroMeta} numberOfLines={1}>
                 {featuredActivity?.duration_minutes || 5} phút • Có video hướng dẫn YouTube
               </Text>
               <ArrowRight size={16} color="#FFFFFF" />
@@ -241,21 +355,23 @@ export default function UserHomeScreen() {
           </BouncyPressable>
         </FadeSlideView>
 
-        {/* Quick Check-in Card */}
-        <FadeSlideView delay={110}>
+        {/* Quick Mood & Stress Check-in Card (100% overflow-free!) */}
+        <FadeSlideView delay={95}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.cardHeader}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>
+            <View style={styles.cardHeaderRow}>
+              <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]}>
                 Hôm nay tâm trạng bạn thế nào?
               </Text>
-              <Text style={[styles.cardHint, { color: colors.inkMuted }]}>
-                TB 7 ngày:{" "}
-                {overviewQuery.data?.weekly_mood_average != null
-                  ? `${overviewQuery.data.weekly_mood_average}/5`
-                  : "—"}
-              </Text>
+              {avgMood7d != null && (
+                <View style={[styles.miniPill, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                    TB {Number(avgMood7d).toFixed(1)}/5
+                  </Text>
+                </View>
+              )}
             </View>
 
+            {/* 5 Evenly Distributed Mood Pills */}
             <View style={styles.moodRow}>
               {MOOD_CHOICES.map((m) => {
                 const active = selectedMood === m.score;
@@ -264,26 +380,21 @@ export default function UserHomeScreen() {
                     key={m.score}
                     onPress={() => setSelectedMood(m.score)}
                     style={[
-                      styles.moodPill,
+                      styles.moodBtn,
                       {
                         backgroundColor: active ? colors.primary : colors.surfaceAlt,
-                        borderColor: active ? colors.primary : colors.border,
+                        borderColor: active ? colors.primary : "transparent",
                       },
                     ]}
                   >
+                    <Text style={{ fontSize: 16 }}>{m.emoji}</Text>
                     <Text
-                      style={[
-                        styles.moodScore,
-                        { color: active ? colors.primaryForeground : colors.ink },
-                      ]}
-                    >
-                      {m.short}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.moodLabel,
-                        { color: active ? colors.primaryForeground : colors.inkMuted },
-                      ]}
+                      style={{
+                        fontSize: 10.5,
+                        fontWeight: "700",
+                        marginTop: 2,
+                        color: active ? "#FFFFFF" : colors.inkMuted,
+                      }}
                       numberOfLines={1}
                     >
                       {m.label}
@@ -293,117 +404,150 @@ export default function UserHomeScreen() {
               })}
             </View>
 
-            <View style={styles.stressSelectRow}>
-              <Text style={[styles.smallLabel, { color: colors.inkMuted }]}>Mức căng thẳng (1–5):</Text>
-              <View style={styles.stressDots}>
-                {[1, 2, 3, 4, 5].map((lvl) => (
-                  <Pressable
-                    key={lvl}
-                    onPress={() => setSelectedStress(lvl)}
-                    style={[
-                      styles.stressDot,
-                      {
-                        backgroundColor:
-                          selectedStress === lvl ? colors.warm : colors.surfaceAlt,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: "800",
-                        color: selectedStress === lvl ? "#FFFFFF" : colors.inkMuted,
-                      }}
+            {/* Stress level stacked cleanly so 1-5 never overflows */}
+            <View style={{ gap: 6 }}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.inkMuted }}>
+                  Mức độ căng thẳng hiện tại
+                </Text>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.warm }}>
+                  {selectedStress}/5
+                </Text>
+              </View>
+              <View style={styles.stressRow}>
+                {[1, 2, 3, 4, 5].map((lv) => {
+                  const active = selectedStress === lv;
+                  return (
+                    <BouncyPressable
+                      key={lv}
+                      onPress={() => setSelectedStress(lv)}
+                      style={[
+                        styles.stressPill,
+                        {
+                          backgroundColor: active ? colors.warm : colors.surfaceAlt,
+                        },
+                      ]}
                     >
-                      {lvl}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: "800",
+                          color: active ? "#FFFFFF" : colors.ink,
+                        }}
+                      >
+                        {lv}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
               </View>
             </View>
 
             <TextInput
               value={checkinNote}
               onChangeText={setCheckinNote}
-              placeholder="Ghi chú ngắn (VD: áp lực deadline công việc, khó ngủ...)"
+              placeholder="Ghi chú ngắn (VD: áp lực deadline công việc...)"
               placeholderTextColor={colors.inkMuted}
               style={[
                 styles.noteInput,
-                {
-                  backgroundColor: colors.surfaceAlt,
-                  borderColor: colors.border,
-                  color: colors.ink,
-                },
+                { backgroundColor: colors.surfaceAlt, color: colors.ink },
               ]}
             />
 
             <BouncyPressable
-              onPress={() => void handleCheckin()}
               disabled={submittingCheckin}
-              style={[styles.saveBtn, { backgroundColor: colors.primarySoft }]}
+              onPress={() => void handleCheckin()}
+              style={[styles.checkinBtn, { backgroundColor: colors.primary }]}
             >
               {submittingCheckin ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={[styles.saveBtnText, { color: colors.primary }]}>
-                  Lưu điểm danh hôm nay
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
+                  Lưu điểm danh cảm xúc
                 </Text>
               )}
             </BouncyPressable>
           </View>
         </FadeSlideView>
 
-        {/* Dynamic Stress Summary Card (Synced with Companion AI relief!) */}
-        <FadeSlideView delay={160}>
+        {/* 7-day Mood Chart (if data exists) */}
+        {moodSeries.length > 0 && (
+          <FadeSlideView delay={125}>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                Nhịp cảm xúc 7 ngày gần nhất
+              </Text>
+              <View style={styles.chartRow}>
+                {moodSeries.map((pt, i) => (
+                  <View key={i} style={styles.chartCol}>
+                    <View style={[styles.chartTrack, { backgroundColor: colors.surfaceAlt }]}>
+                      <View
+                        style={[
+                          styles.chartBar,
+                          {
+                            height: `${(pt.score / 5) * 100}%`,
+                            backgroundColor: pt.score >= 4 ? colors.primary : pt.score === 3 ? colors.sun : colors.warm,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Text style={{ fontSize: 10.5, color: colors.inkMuted, fontWeight: "700" }}>
+                      {pt.label}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </FadeSlideView>
+        )}
+
+        {/* Dynamic Stress Summary Card (Overflow-free!) */}
+        <FadeSlideView delay={150}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.cardHeader}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={styles.cardHeaderRow}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
                 <Activity size={17} color={colors.primary} />
-                <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
                   Tóm tắt nguồn căng thẳng
                 </Text>
               </View>
-              <Pressable onPress={() => router.push("/(user)/companion")}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+              <Pressable onPress={() => router.push("/(user)/companion")} hitSlop={8}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
                   Tâm sự AI →
                 </Text>
               </Pressable>
             </View>
 
-            <Text style={[styles.summaryText, { color: colors.inkMuted }]}>
-              {stressData?.summary_text_vi ||
-                "Khi bạn check-in, viết nhật ký hoặc tâm sự cùng AI, hệ thống sẽ tổng hợp các nguồn gây căng thẳng và tự giảm khi bạn chia sẻ đã đỡ hơn."}
-            </Text>
+            {stressData?.summary_vi ? (
+              <Text style={[styles.summaryText, { color: colors.inkMuted }]}>
+                {stressData.summary_vi}
+              </Text>
+            ) : (
+              <Text style={[styles.summaryText, { color: colors.inkMuted }]}>
+                Hệ thống tự tổng hợp chủ đề áp lực từ điểm danh, nhật ký & trò chuyện AI — và tự giảm mức căng thẳng khi bạn chia sẻ đã nhẹ lòng hơn.
+              </Text>
+            )}
 
             {activeStressors.length > 0 && (
               <View style={{ gap: 10 }}>
-                {activeStressors.slice(0, 3).map((item: any) => (
-                  <View key={item.topic_key} style={{ gap: 4 }}>
-                    <View style={styles.stressorRow}>
-                      <Text style={[styles.stressorName, { color: colors.ink }]}>
-                        {item.label_vi}
+                {activeStressors.slice(0, 3).map((st: any) => (
+                  <View key={st.topic_key} style={{ gap: 5 }}>
+                    <View style={styles.cardHeaderRow}>
+                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.ink, flex: 1 }}>
+                        {st.topic_label}
                       </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                        {item.trend === "decreasing" && (
-                          <ArrowDownRight size={14} color={colors.primary} />
-                        )}
-                        <Text style={[styles.stressorPct, { color: colors.warm }]}>
-                          {item.score}%
-                        </Text>
-                      </View>
+                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.warm }}>
+                        {st.intensity_score}% • {st.severity_label_vi}
+                      </Text>
                     </View>
                     <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
                       <View
                         style={[
                           styles.barFill,
                           {
-                            width: `${Math.max(10, Math.min(100, item.score))}%`,
+                            width: `${Math.min(100, Math.max(8, Number(st.intensity_score || 0)))}%`,
                             backgroundColor:
-                              item.level === "high"
-                                ? colors.danger
-                                : item.level === "moderate"
-                                ? colors.warm
-                                : colors.primary,
+                              Number(st.intensity_score) >= 65 ? colors.danger : colors.warm,
                           },
                         ]}
                       />
@@ -414,57 +558,79 @@ export default function UserHomeScreen() {
             )}
 
             {relievedStressors.length > 0 && (
-              <View style={styles.relievedRow}>
-                {relievedStressors.map((r: any) => (
-                  <View
-                    key={r.topic_key}
-                    style={[styles.relievedChip, { backgroundColor: colors.primarySoft }]}
-                  >
-                    <CheckCircle2 size={13} color={colors.primary} />
-                    <Text style={[styles.relievedText, { color: colors.primary }]}>
-                      Đã lắng dịu: {r.label_vi}
-                    </Text>
-                  </View>
-                ))}
+              <View style={[styles.reliefBox, { backgroundColor: colors.primarySoft }]}>
+                <ArrowDownRight size={15} color={colors.primary} />
+                <Text style={{ flex: 1, fontSize: 12.5, color: colors.primary, fontWeight: "700" }}>
+                  Đã giảm căng thẳng:{" "}
+                  {relievedStressors.map((r: any) => r.topic_label).join(", ")}
+                </Text>
               </View>
             )}
           </View>
         </FadeSlideView>
 
-        {/* Secondary Features Quick Discovery Carousel */}
-        <FadeSlideView delay={210} style={{ gap: 10 }}>
-          <View style={styles.cardHeader}>
-            <Text style={[styles.sectionHeading, { color: colors.ink }]}>
-              Tiện ích & Chức năng nhanh
+        {/* Rich Feature Navigation Grid (Cộng đồng, Bài tập, Nhật ký, Sàng lọc, AI Phân tích, Chuyên gia) */}
+        <FadeSlideView delay={185}>
+          <View style={styles.cardHeaderRow}>
+            <Text style={[styles.sectionTitle, { color: colors.ink }]}>
+              Khám phá tính năng chăm sóc
             </Text>
             <Pressable onPress={() => router.push("/(user)/explore")}>
-              <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primary }}>
-                Xem tất cả
+              <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                Tất cả →
               </Text>
             </Pressable>
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 10, paddingRight: 16 }}
-          >
-            {QUICK_TOOLS.map((tool) => {
-              const Icon = tool.icon;
+          <View style={styles.hubGrid}>
+            {FEATURE_HUB_CARDS.map((item) => {
+              const Icon = item.icon;
               return (
                 <BouncyPressable
-                  key={tool.label}
-                  onPress={() => router.push(tool.route as any)}
+                  key={item.title}
+                  onPress={() => router.push(item.route as any)}
                   style={[
-                    styles.toolTile,
+                    styles.hubCard,
                     { backgroundColor: colors.card, borderColor: colors.border },
                   ]}
                 >
-                  <View style={[styles.toolIconWrap, { backgroundColor: tool.bg }]}>
-                    <Icon size={20} color={tool.tint} />
+                  <View style={[styles.hubIcon, { backgroundColor: item.bg }]}>
+                    <Icon size={20} color={item.tint} />
                   </View>
-                  <Text style={[styles.toolLabel, { color: colors.ink }]} numberOfLines={2}>
-                    {tool.label}
+                  <Text style={[styles.hubTitle, { color: colors.ink }]} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={[styles.hubDesc, { color: colors.inkMuted }]} numberOfLines={2}>
+                    {item.desc}
+                  </Text>
+                </BouncyPressable>
+              );
+            })}
+          </View>
+        </FadeSlideView>
+
+        {/* Extra Utilities Horizontal Strip */}
+        <FadeSlideView delay={220}>
+          <Text style={[styles.sectionTitle, { color: colors.ink, marginBottom: 10 }]}>
+            Tiện ích mở rộng
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+            {EXTRA_TOOLS.map((t) => {
+              const Icon = t.icon;
+              return (
+                <BouncyPressable
+                  key={t.label}
+                  onPress={() => router.push(t.route as any)}
+                  style={[
+                    styles.miniToolCard,
+                    { backgroundColor: colors.card, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={[styles.miniToolIcon, { backgroundColor: t.bg }]}>
+                    <Icon size={18} color={t.tint} />
+                  </View>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                    {t.label}
                   </Text>
                 </BouncyPressable>
               );
@@ -478,154 +644,183 @@ export default function UserHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 112, gap: 16 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  greetingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  greetingEyebrow: { fontSize: 13.5, fontWeight: "600" },
-  greetingName: { fontSize: 26, fontWeight: "900", letterSpacing: -0.5, marginTop: 1 },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  spaceChip: {
+  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 118, gap: 14 },
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
+    justifyContent: "space-between",
+    gap: 10,
   },
-  spaceChipText: { fontSize: 11.5, fontWeight: "800" },
+  greetingRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  greetingSmall: { fontSize: 12.5, fontWeight: "700" },
+  greetingName: { fontSize: 21, fontWeight: "900", letterSpacing: -0.3, marginTop: 2 },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  modeChip: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 999 },
+  modeChipText: { fontSize: 12, fontWeight: "800" },
   bellBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  badgeDot: {
+  badge: {
     position: "absolute",
-    top: 4,
-    right: 4,
-    minWidth: 17,
-    height: 17,
+    top: -3,
+    right: -3,
+    minWidth: 18,
+    height: 18,
     borderRadius: 9,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
   },
-  badgeNum: { color: "#FFFFFF", fontSize: 10, fontWeight: "900" },
-  heroCard: {
-    borderRadius: 28,
-    padding: 20,
-    gap: 10,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.24,
-    shadowRadius: 20,
-    elevation: 8,
+  badgeText: { color: "#FFFFFF", fontSize: 10, fontWeight: "800" },
+  kpiStrip: { flexDirection: "row", gap: 8 },
+  kpiCard: {
+    flex: 1,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    gap: 3,
   },
-  heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  heroBadge: {
+  kpiValue: { fontSize: 15.5, fontWeight: "900", marginTop: 2 },
+  kpiLabel: { fontSize: 10.5, fontWeight: "600", textAlign: "center" },
+  heroCard: { borderRadius: 24, padding: 18, gap: 12 },
+  heroTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(255,255,255,0.18)",
+    gap: 5,
+    backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  heroBadgeText: { color: "#FFFFFF", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.8 },
+  heroPillText: { color: "#FFFFFF", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.6 },
   playCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  heroTitle: { color: "#FFFFFF", fontSize: 19, fontWeight: "900", lineHeight: 25 },
-  heroSub: { color: "rgba(255,255,255,0.88)", fontSize: 13, lineHeight: 19 },
-  heroMetaRow: {
+  heroMainRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  heroThumb: { width: 88, height: 64, borderRadius: 14 },
+  heroTitle: { color: "#FFFFFF", fontSize: 17.5, fontWeight: "900", lineHeight: 23 },
+  heroDesc: { color: "rgba(255,255,255,0.88)", fontSize: 12.5, lineHeight: 18, marginTop: 4 },
+  heroFooter: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingTop: 4,
   },
-  heroMeta: { color: "rgba(255,255,255,0.92)", fontSize: 12, fontWeight: "700" },
-  card: { borderRadius: 24, padding: 18, borderWidth: 1, gap: 12 },
-  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  cardTitle: { fontSize: 15.5, fontWeight: "800" },
-  cardHint: { fontSize: 12, fontWeight: "600" },
-  moodRow: { flexDirection: "row", gap: 6 },
-  moodPill: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 4,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: "center",
-    gap: 2,
-  },
-  moodScore: { fontSize: 15, fontWeight: "900" },
-  moodLabel: { fontSize: 10, fontWeight: "700" },
-  stressSelectRow: {
+  heroMeta: { color: "rgba(255,255,255,0.92)", fontSize: 12, fontWeight: "700", flex: 1 },
+  card: { borderRadius: 22, padding: 16, borderWidth: 1, gap: 12 },
+  cardHeaderRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 8,
   },
-  smallLabel: { fontSize: 12, fontWeight: "600" },
-  stressDots: { flexDirection: "row", gap: 6 },
-  stressDot: {
-    width: 30,
-    height: 30,
+  cardTitle: { fontSize: 15.5, fontWeight: "800" },
+  miniPill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999 },
+  moodRow: { flexDirection: "row", gap: 6 },
+  moodBtn: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 10,
+    paddingHorizontal: 2,
     borderRadius: 15,
+    borderWidth: 1.5,
+  },
+  stressRow: { flexDirection: "row", gap: 8 },
+  stressPill: {
+    flex: 1,
+    height: 36,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   noteInput: {
-    height: 44,
     borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    fontSize: 13,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    fontSize: 13.5,
   },
-  saveBtn: {
-    height: 44,
+  checkinBtn: { height: 46, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  chartRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    justifyContent: "space-between",
+    height: 92,
+    gap: 8,
+    paddingTop: 6,
+  },
+  chartCol: { flex: 1, alignItems: "center", gap: 6, height: "100%" },
+  chartTrack: {
+    flex: 1,
+    width: "100%",
+    maxWidth: 26,
     borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-end",
+    overflow: "hidden",
   },
-  saveBtnText: { fontSize: 13.5, fontWeight: "800" },
-  summaryText: { fontSize: 13, lineHeight: 19 },
-  stressorRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  stressorName: { fontSize: 13, fontWeight: "700" },
-  stressorPct: { fontSize: 12, fontWeight: "800" },
-  barTrack: { height: 7, borderRadius: 999, overflow: "hidden" },
+  chartBar: { width: "100%", borderRadius: 999 },
+  summaryText: { fontSize: 13.5, lineHeight: 20 },
+  barTrack: { height: 8, borderRadius: 999, overflow: "hidden" },
   barFill: { height: "100%", borderRadius: 999 },
-  relievedRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingTop: 2 },
-  relievedChip: {
+  reliefBox: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+    gap: 6,
+    padding: 10,
+    borderRadius: 14,
   },
-  relievedText: { fontSize: 11.5, fontWeight: "700" },
-  sectionHeading: { fontSize: 16, fontWeight: "800" },
-  toolTile: {
-    width: 100,
-    padding: 12,
+  sectionTitle: { fontSize: 16, fontWeight: "900" },
+  hubGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    rowGap: 10,
+    marginTop: 10,
+  },
+  hubCard: {
+    width: "48.5%",
     borderRadius: 20,
     borderWidth: 1,
-    alignItems: "center",
-    gap: 8,
+    padding: 14,
+    gap: 6,
   },
-  toolIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 16,
+  hubIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  hubTitle: { fontSize: 14, fontWeight: "800" },
+  hubDesc: { fontSize: 12, lineHeight: 17 },
+  miniToolCard: {
+    width: 82,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    alignItems: "center",
+    gap: 6,
+  },
+  miniToolIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  toolLabel: { fontSize: 11.5, fontWeight: "700", textAlign: "center", lineHeight: 15 },
 });

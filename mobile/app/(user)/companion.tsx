@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -17,9 +18,11 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bookmark,
+  Brain,
   History,
   Plus,
   Send,
+  ShieldCheck,
   Sparkles,
   Trash2,
   X,
@@ -45,6 +48,28 @@ interface ChatMsg {
   created_at?: string;
 }
 
+function formatReadableMessage(raw: string): string {
+  const trimmed = (raw || "").trim();
+  if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return raw;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (typeof parsed === "object" && parsed !== null) {
+      return (
+        parsed.reply ||
+        parsed.message ||
+        parsed.question_text ||
+        parsed.question ||
+        parsed.label_vi ||
+        parsed.summary ||
+        "Nội dung phiên sàng lọc có cấu trúc."
+      );
+    }
+  } catch {
+    // Plain text
+  }
+  return raw;
+}
+
 export default function CompanionScreen() {
   const { colors } = useTheme();
   const { showToast } = useToast();
@@ -59,26 +84,79 @@ export default function CompanionScreen() {
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
 
-  // Memory state
+  const [aiConsentGranted, setAiConsentGranted] = useState<boolean>(true);
+  const [enablingConsent, setEnablingConsent] = useState(false);
+
   const [memories, setMemories] = useState<Array<{ id: string; content: string }>>([]);
   const [newMemory, setNewMemory] = useState("");
 
   const listRef = useRef<FlatList<ChatMsg>>(null);
 
+  useEffect(() => {
+    const showEv = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEv = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const subShow = Keyboard.addListener(showEv, () => {
+      setKeyboardVisible(true);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+    });
+    const subHide = Keyboard.addListener(hideEv, () => setKeyboardVisible(false));
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
+
+  const checkAiConsent = useCallback(async () => {
+    try {
+      const c = await api.get<any>("/me/consents");
+      const accepted = Boolean(c?.ai_sharing?.accepted ?? true);
+      setAiConsentGranted(accepted);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const enableAiConsentNow = async () => {
+    setEnablingConsent(true);
+    try {
+      await api.put("/me/consents", { ai_sharing: { accepted: true } });
+      await api.put("/me/consents/ai_deep_questions", { granted: true }).catch(() => {});
+      setAiConsentGranted(true);
+      showToast({
+        title: "Đã bật quyền chia sẻ AI!",
+        body: "Bạn có thể tâm sự cùng Trợ lý AI ngay bây giờ.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      showToast({
+        title: "Không thể bật quyền AI",
+        body: e?.message || "Thử lại sau.",
+        variant: "warning",
+      });
+    } finally {
+      setEnablingConsent(false);
+    }
+  };
+
   const loadSessionDetail = useCallback(async (sid: string) => {
     const detail = await api.get<any>(`/chat/sessions/${sid}`);
-    setActiveSession(detail?.session || { id: sid, title: "Phiên tâm sự", mode: "counsel", status: "open" });
+    setActiveSession(
+      detail?.session || { id: sid, title: "Phiên tâm sự", mode: "counsel", status: "open" }
+    );
     setMessages(Array.isArray(detail?.messages) ? detail.messages : []);
   }, []);
 
   const initSessions = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await api.get<any>("/chat/sessions?limit=20&offset=0");
-      const items: ChatSessionItem[] = Array.isArray(list) ? list : list?.items || [];
-      setSessions(items);
-      const openSession = items.find((s) => s.status === "open") || items[0];
+      const list = await api.get<any>("/chat/sessions?limit=30&offset=0");
+      const rawItems: ChatSessionItem[] = Array.isArray(list) ? list : list?.items || [];
+      // Strictly keep ONLY counsel chat sessions (never mix screening/deep_questions JSON rows!)
+      const counselItems = rawItems.filter((s) => (s.mode || "counsel") === "counsel");
+      setSessions(counselItems);
+      const openSession = counselItems.find((s) => s.status === "open") || counselItems[0];
       if (openSession) {
         await loadSessionDetail(openSession.id);
       } else {
@@ -104,9 +182,10 @@ export default function CompanionScreen() {
   }, []);
 
   useEffect(() => {
+    void checkAiConsent();
     void initSessions();
     void loadMemories();
-  }, [initSessions, loadMemories]);
+  }, [checkAiConsent, initSessions, loadMemories]);
 
   const handleNewSession = async () => {
     try {
@@ -116,7 +195,11 @@ export default function CompanionScreen() {
       setMessages([]);
       setDrawerOpen(false);
     } catch (err: any) {
-      showToast({ title: "Lỗi tạo phiên", body: err?.message || "Thử lại sau.", variant: "warning" });
+      showToast({
+        title: "Lỗi tạo phiên",
+        body: err?.message || "Thử lại sau.",
+        variant: "warning",
+      });
     }
   };
 
@@ -140,6 +223,7 @@ export default function CompanionScreen() {
       content: text,
     };
     setMessages((prev) => [...prev, optimistic]);
+    setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
 
     try {
       const resp = await api.post<any>(`/chat/sessions/${sid}/messages`, { content: text });
@@ -150,10 +234,13 @@ export default function CompanionScreen() {
         userMsg,
         ...(aiMsg ? [aiMsg] : []),
       ]);
-      // Immediately refresh Dashboard stress summary (picks up stress OR relief signals!)
+      if (aiMsg?.content?.includes("ai_sharing")) {
+        setAiConsentGranted(false);
+      }
       void queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard", "stress-summary"] });
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
     } catch (err: any) {
+      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
       showToast({
         title: "Không gửi được tin nhắn",
         body: err?.message || "Kiểm tra quyền chia sẻ AI trong Cài đặt.",
@@ -170,9 +257,17 @@ export default function CompanionScreen() {
       await api.post("/chat/memory", { content: newMemory.trim() });
       setNewMemory("");
       await loadMemories();
-      showToast({ title: "Đã lưu vào bộ nhớ AI", body: "AI sẽ hiểu bối cảnh của bạn tốt hơn.", variant: "success" });
+      showToast({
+        title: "Đã lưu vào bộ nhớ AI",
+        body: "AI sẽ hiểu bối cảnh của bạn tốt hơn.",
+        variant: "success",
+      });
     } catch (err: any) {
-      showToast({ title: "Không thể lưu", body: err?.message || "Thử lại sau.", variant: "warning" });
+      showToast({
+        title: "Không thể lưu",
+        body: err?.message || "Thử lại sau.",
+        variant: "warning",
+      });
     }
   };
 
@@ -189,7 +284,7 @@ export default function CompanionScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       {/* Top Bar */}
       <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
           <View style={[styles.aiDot, { backgroundColor: colors.primarySoft }]}>
             <Sparkles size={18} color={colors.primary} />
           </View>
@@ -205,6 +300,12 @@ export default function CompanionScreen() {
 
         <View style={{ flexDirection: "row", gap: 6 }}>
           <BouncyPressable
+            onPress={() => router.push("/features/ai-analysis")}
+            style={[styles.iconBtn, { backgroundColor: colors.warmSoft, borderColor: colors.warm }]}
+          >
+            <Brain size={17} color={colors.warm} />
+          </BouncyPressable>
+          <BouncyPressable
             onPress={() => setTab(tab === "chat" ? "memory" : "chat")}
             style={[
               styles.iconBtn,
@@ -214,16 +315,49 @@ export default function CompanionScreen() {
               },
             ]}
           >
-            <Bookmark size={18} color={tab === "memory" ? colors.primary : colors.ink} />
+            <Bookmark size={17} color={tab === "memory" ? colors.primary : colors.ink} />
           </BouncyPressable>
           <BouncyPressable
             onPress={() => setDrawerOpen(true)}
             style={[styles.iconBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
           >
-            <History size={18} color={colors.ink} />
+            <History size={17} color={colors.ink} />
           </BouncyPressable>
         </View>
       </View>
+
+      {/* One-tap AI consent banner when disabled */}
+      {!aiConsentGranted && (
+        <View
+          style={[
+            styles.consentBanner,
+            { backgroundColor: colors.warmSoft, borderColor: colors.warm },
+          ]}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 13, fontWeight: "800", color: colors.ink }}>
+              Quyền chia sẻ AI đang tắt
+            </Text>
+            <Text style={{ fontSize: 12, color: colors.inkMuted, marginTop: 2 }}>
+              Bật để Trợ lý AI có thể lắng nghe và phản hồi cảm xúc của bạn.
+            </Text>
+          </View>
+          <BouncyPressable
+            disabled={enablingConsent}
+            onPress={() => void enableAiConsentNow()}
+            style={[styles.enableBtn, { backgroundColor: colors.primary }]}
+          >
+            {enablingConsent ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <ShieldCheck size={14} color="#FFFFFF" />
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12 }}>Bật ngay</Text>
+              </>
+            )}
+          </BouncyPressable>
+        </View>
+      )}
 
       {tab === "memory" ? (
         <ScrollView contentContainerStyle={styles.memoryScroll}>
@@ -267,8 +401,8 @@ export default function CompanionScreen() {
       ) : (
         <KeyboardAvoidingView
           style={{ flex: 1 }}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={10}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
         >
           {loading ? (
             <View style={styles.center}>
@@ -279,7 +413,10 @@ export default function CompanionScreen() {
               ref={listRef}
               data={messages}
               keyExtractor={(item) => item.id}
+              keyboardDismissMode="interactive"
+              keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.msgList}
+              onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
               ListEmptyComponent={
                 <View style={styles.emptyBox}>
                   <View style={[styles.emptyOrb, { backgroundColor: colors.primarySoft }]}>
@@ -289,12 +426,33 @@ export default function CompanionScreen() {
                     Sẵn sàng lắng nghe bạn
                   </Text>
                   <Text style={[styles.emptySub, { color: colors.inkMuted }]}>
-                    Hãy chia sẻ bất kỳ điều gì đang làm bạn bận tâm. Nếu bạn đã thấy nhẹ nhõm hơn về một áp lực nào đó, cứ nói nhé — bảng tổng quan sẽ tự cập nhật theo bạn!
+                    Hãy chia sẻ bất kỳ điều gì đang làm bạn bận tâm. Nhấn đúp hoặc nhấn giữ nút AI ở thanh dưới để mở nhanh AI Phân tích cảm xúc sâu!
                   </Text>
+                  <View style={styles.quickPrompts}>
+                    {[
+                      "Hôm nay mình thấy khá áp lực công việc",
+                      "Mình khó ngủ mấy hôm nay",
+                      "Chuyện deadline vừa xong nên mình đỡ căng thẳng rồi",
+                    ].map((p) => (
+                      <BouncyPressable
+                        key={p}
+                        onPress={() => setInput(p)}
+                        style={[
+                          styles.promptChip,
+                          { backgroundColor: colors.card, borderColor: colors.border },
+                        ]}
+                      >
+                        <Text style={{ fontSize: 12.5, color: colors.ink, fontWeight: "600" }}>
+                          {p}
+                        </Text>
+                      </BouncyPressable>
+                    ))}
+                  </View>
                 </View>
               }
               renderItem={({ item }) => {
                 const isUser = item.sender_type === "user";
+                const readable = formatReadableMessage(item.content);
                 return (
                   <View
                     style={[
@@ -321,7 +479,7 @@ export default function CompanionScreen() {
                           color: isUser ? colors.primaryForeground : colors.ink,
                         }}
                       >
-                        {item.content}
+                        {readable}
                       </Text>
 
                       {Array.isArray(item.suggested_exercises) &&
@@ -339,7 +497,13 @@ export default function CompanionScreen() {
                                   },
                                 ]}
                               >
-                                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                                <Text
+                                  style={{
+                                    fontSize: 12.5,
+                                    fontWeight: "800",
+                                    color: colors.primary,
+                                  }}
+                                >
                                   ▶ Bài tập gợi ý: {ex.title}
                                 </Text>
                               </Pressable>
@@ -353,11 +517,15 @@ export default function CompanionScreen() {
             />
           )}
 
-          {/* Composer Bar above Floating Tab Bar */}
+          {/* Composer Bar — smoothly hugs keyboard when open, floats above tab bar when closed */}
           <View
             style={[
               styles.composerWrap,
-              { backgroundColor: colors.canvas, borderTopColor: colors.border },
+              {
+                backgroundColor: colors.canvas,
+                borderTopColor: colors.border,
+                paddingBottom: keyboardVisible ? 10 : 96,
+              },
             ]}
           >
             <TextInput
@@ -387,11 +555,18 @@ export default function CompanionScreen() {
       )}
 
       {/* Sessions Drawer Modal */}
-      <Modal visible={drawerOpen} transparent animationType="slide" onRequestClose={() => setDrawerOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.modalTop}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Các phiên tâm sự</Text>
+      <Modal
+        visible={drawerOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDrawerOpen(false)}
+      >
+        <View style={styles.drawerOverlay}>
+          <View style={[styles.drawerCard, { backgroundColor: colors.card }]}>
+            <View style={styles.drawerHead}>
+              <Text style={[styles.drawerTitle, { color: colors.ink }]}>
+                Lịch sử phiên tâm sự ({sessions.length})
+              </Text>
               <Pressable onPress={() => setDrawerOpen(false)}>
                 <X size={20} color={colors.inkMuted} />
               </Pressable>
@@ -402,36 +577,41 @@ export default function CompanionScreen() {
               style={[styles.newSessBtn, { backgroundColor: colors.primary }]}
             >
               <Plus size={16} color={colors.primaryForeground} />
-              <Text style={{ color: colors.primaryForeground, fontWeight: "800", fontSize: 13.5 }}>
-                Tạo phiên tâm sự mới
+              <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.primaryForeground }}>
+                Bắt đầu cuộc tâm sự mới
               </Text>
             </BouncyPressable>
 
-            <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ gap: 8 }}>
-              {sessions.map((s) => (
-                <Pressable
-                  key={s.id}
-                  onPress={() => {
-                    setDrawerOpen(false);
-                    void loadSessionDetail(s.id);
-                  }}
-                  style={[
-                    styles.sessItem,
-                    {
-                      backgroundColor:
-                        activeSession?.id === s.id ? colors.primarySoft : colors.surfaceAlt,
-                      borderColor: activeSession?.id === s.id ? colors.primary : colors.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ fontSize: 13.5, fontWeight: "700", color: colors.ink }} numberOfLines={1}>
-                    {s.title || "Phiên tâm sự mới"}
-                  </Text>
-                  <Text style={{ fontSize: 11, color: colors.inkMuted }}>
-                    {s.status === "open" ? "Đang mở" : "Đã kết thúc"}
-                  </Text>
-                </Pressable>
-              ))}
+            <ScrollView style={{ maxHeight: 360 }} contentContainerStyle={{ gap: 8 }}>
+              {sessions.map((s) => {
+                const isActive = s.id === activeSession?.id;
+                return (
+                  <Pressable
+                    key={s.id}
+                    onPress={() => {
+                      setDrawerOpen(false);
+                      void loadSessionDetail(s.id);
+                    }}
+                    style={[
+                      styles.sessRow,
+                      {
+                        backgroundColor: isActive ? colors.primarySoft : colors.surfaceAlt,
+                        borderColor: isActive ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}
+                      numberOfLines={1}
+                    >
+                      {s.title || "Phiên tâm sự"}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, color: colors.inkMuted, marginTop: 2 }}>
+                      {s.started_at ? new Date(s.started_at).toLocaleString("vi-VN") : "Đang mở"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </ScrollView>
           </View>
         </View>
@@ -446,8 +626,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     borderBottomWidth: 1,
     gap: 10,
   },
@@ -459,33 +639,58 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerTitle: { fontSize: 16, fontWeight: "900" },
-  headerSub: { fontSize: 11.5 },
+  headerSub: { fontSize: 11.5, marginTop: 1 },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
+  consentBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 14,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  enableBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-  msgList: { padding: 16, gap: 10, paddingBottom: 20 },
-  emptyBox: { alignItems: "center", paddingVertical: 54, paddingHorizontal: 20, gap: 10 },
+  msgList: { padding: 16, gap: 10, paddingBottom: 16 },
+  emptyBox: { alignItems: "center", paddingTop: 28, paddingHorizontal: 16, gap: 10 },
   emptyOrb: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyTitle: { fontSize: 18, fontWeight: "800" },
+  emptyTitle: { fontSize: 18, fontWeight: "900" },
   emptySub: { fontSize: 13.5, textAlign: "center", lineHeight: 20 },
-  bubbleWrap: { width: "100%" },
-  bubble: {
-    maxWidth: "84%",
+  quickPrompts: { width: "100%", gap: 8, marginTop: 10 },
+  promptChip: {
     paddingHorizontal: 14,
     paddingVertical: 11,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  bubbleWrap: { width: "100%" },
+  bubble: {
+    maxWidth: "85%",
     borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
   },
   exChip: {
     paddingHorizontal: 10,
@@ -499,7 +704,6 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 14,
     paddingTop: 10,
-    paddingBottom: 96,
     borderTopWidth: 1,
   },
   composerInput: {
@@ -510,7 +714,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    fontSize: 14,
+    fontSize: 14.5,
   },
   sendBtn: {
     width: 44,
@@ -519,7 +723,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  memoryScroll: { padding: 18, gap: 12, paddingBottom: 112 },
+  memoryScroll: { padding: 18, paddingBottom: 115, gap: 12 },
   memTitle: { fontSize: 18, fontWeight: "900" },
   memSub: { fontSize: 13, lineHeight: 19 },
   memInput: {
@@ -542,30 +746,30 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 10,
     padding: 14,
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  modalBackdrop: {
+  drawerOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
     justifyContent: "flex-end",
   },
-  modalSheet: {
+  drawerCard: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 20,
-    borderWidth: 1,
-    gap: 14,
+    paddingBottom: 34,
+    gap: 12,
   },
-  modalTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  modalTitle: { fontSize: 17, fontWeight: "800" },
+  drawerHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  drawerTitle: { fontSize: 17, fontWeight: "900" },
   newSessBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: 8,
     height: 46,
     borderRadius: 999,
   },
-  sessItem: { padding: 13, borderRadius: 16, borderWidth: 1, gap: 2 },
+  sessRow: { padding: 12, borderRadius: 14, borderWidth: 1 },
 });
