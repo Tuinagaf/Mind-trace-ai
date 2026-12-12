@@ -22,8 +22,11 @@ __pycache__/
 *$py.class
 .pytest_cache/
 
-# Node / Next.js
+# Node / Next.js / Expo Mobile
 frontend/node_modules/
+mobile/node_modules/
+mobile/.expo/
+mobile/.env
 node_modules/
 frontend/.next/
 frontend/out/

@@ -1,0 +1,181 @@
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+export const API_BASE_URL =
+  process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  "http://localhost:8000";
+
+const ACCESS_KEY = "mindtrace_access_token";
+const REFRESH_KEY = "mindtrace_refresh_token";
+
+export class MobileApiError extends Error {
+  status: number;
+  code: string;
+  isCrisisSignal: boolean;
+
+  constructor(message: string, status: number, code = "API_ERROR", isCrisisSignal = false) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.isCrisisSignal = isCrisisSignal;
+  }
+}
+
+export function getClientPlatform(): "ios" | "android" {
+  return Platform.OS === "ios" ? "ios" : "android";
+}
+
+export async function saveTokens(access: string, refresh?: string | null) {
+  await SecureStore.setItemAsync(ACCESS_KEY, access);
+  if (refresh) {
+    await SecureStore.setItemAsync(REFRESH_KEY, refresh);
+  }
+}
+
+export async function getAccessToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(ACCESS_KEY);
+}
+
+export async function getRefreshToken(): Promise<string | null> {
+  return SecureStore.getItemAsync(REFRESH_KEY);
+}
+
+export async function clearTokens() {
+  await SecureStore.deleteItemAsync(ACCESS_KEY);
+  await SecureStore.deleteItemAsync(REFRESH_KEY);
+}
+
+export function resolveMediaUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  if (raw.startsWith("http://") || raw.startsWith("https://")) return raw;
+  return `${API_BASE_URL}${raw.startsWith("/") ? raw : `/${raw}`}`;
+}
+
+export function generateUuidV4(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    try {
+      const rt = await getRefreshToken();
+      if (!rt) return null;
+      const res = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Client-Platform": getClientPlatform(),
+        },
+        body: JSON.stringify({ refresh_token: rt }),
+      });
+      if (!res.ok) {
+        await clearTokens();
+        return null;
+      }
+      const json = await res.json();
+      const payload = json?.data ?? json;
+      if (payload?.access_token) {
+        await saveTokens(payload.access_token, payload.refresh_token);
+        return String(payload.access_token);
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+  return refreshPromise;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: {
+    method?: string;
+    body?: unknown;
+    headers?: Record<string, string>;
+    skipAuth?: boolean;
+    idempotent?: boolean;
+  } = {}
+): Promise<T> {
+  const fullPath = path.startsWith("/api/") ? path : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+
+  const exec = async (tokenOverride?: string | null) => {
+    const token = options.skipAuth ? null : tokenOverride ?? (await getAccessToken());
+    const headers: Record<string, string> = {
+      "X-Client-Platform": getClientPlatform(),
+      ...(options.headers || {}),
+    };
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    if (options.idempotent && !headers["Idempotency-Key"]) {
+      headers["Idempotency-Key"] = generateUuidV4();
+    }
+
+    return fetch(`${API_BASE_URL}${fullPath}`, {
+      method: options.method || (options.body ? "POST" : "GET"),
+      headers,
+      body: options.body
+        ? isFormData
+          ? (options.body as FormData)
+          : JSON.stringify(options.body)
+        : undefined,
+    });
+  };
+
+  let res = await exec();
+  if (res.status === 401 && !options.skipAuth) {
+    const newAccess = await refreshAccessToken();
+    if (newAccess) {
+      res = await exec(newAccess);
+    }
+  }
+
+  if (res.status === 204) {
+    return undefined as unknown as T;
+  }
+
+  let json: any = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+
+  if (!res.ok || json?.success === false) {
+    const errObj = json?.error || {};
+    throw new MobileApiError(
+      errObj.message || json?.detail || "Không thể kết nối máy chủ. Vui lòng thử lại.",
+      res.status,
+      errObj.code || "API_ERROR",
+      Boolean(errObj.is_crisis_signal)
+    );
+  }
+
+  return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
+}
+
+export const api = {
+  get: <T,>(path: string, headers?: Record<string, string>) =>
+    apiRequest<T>(path, { method: "GET", headers }),
+  post: <T,>(path: string, body?: unknown, opts?: { idempotent?: boolean; skipAuth?: boolean }) =>
+    apiRequest<T>(path, { method: "POST", body, ...opts }),
+  postForm: <T,>(path: string, formData: FormData) =>
+    apiRequest<T>(path, { method: "POST", body: formData }),
+  put: <T,>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PUT", body }),
+  patch: <T,>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PATCH", body }),
+  del: <T,>(path: string) => apiRequest<T>(path, { method: "DELETE" }),
+  delete: <T,>(path: string) => apiRequest<T>(path, { method: "DELETE" }),
+};
