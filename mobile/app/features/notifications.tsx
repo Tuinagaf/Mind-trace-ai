@@ -11,7 +11,7 @@ import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimi
 
 function mapActionToMobileRoute(actionUrl?: string): string {
   if (!actionUrl) return "/(user)";
-  if (actionUrl.includes("/messages")) return "/features/messages";
+  if (actionUrl.includes("/messages")) return "/(user)/messages";
   if (actionUrl.includes("/expert") || actionUrl.includes("/appointments")) return "/(user)/experts";
   if (actionUrl.includes("/community")) return "/(user)/explore";
   if (actionUrl.includes("/wellness")) return "/(user)/explore";

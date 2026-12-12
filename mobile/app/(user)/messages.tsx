@@ -19,7 +19,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as ImagePicker from "expo-image-picker";
 import {
   Check,
   ChevronLeft,
@@ -45,6 +44,8 @@ import { useTheme } from "@/theme/ThemeContext";
 import { useToast } from "@/components/ToastContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { AuthImage } from "@/components/AuthImage";
+import { AppBackground } from "@/components/AppBackground";
+import { PickedUploadFile, pickMediaFromLibrary } from "@/utils/mediaPicker";
 
 export default function MessagesHubScreen() {
   const { colors } = useTheme();
@@ -177,13 +178,12 @@ export default function MessagesHubScreen() {
   });
 
   const sendMediaMut = useMutation({
-    mutationFn: async (asset: ImagePicker.ImagePickerAsset) => {
+    mutationFn: async (file: PickedUploadFile) => {
       const fd = new FormData();
-      const isVideo = asset.type === "video";
       fd.append("file", {
-        uri: asset.uri,
-        name: asset.fileName || (isVideo ? "video.mp4" : "photo.jpg"),
-        type: asset.mimeType || (isVideo ? "video/mp4" : "image/jpeg"),
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
       } as any);
       fd.append("caption", msgText.trim());
       return api.postForm(`/social/messages/${activeFriendId}/media`, fd);
@@ -215,12 +215,9 @@ export default function MessagesHubScreen() {
   });
 
   const pickMedia = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images", "videos"],
-      quality: 0.78,
-    });
-    if (!res.canceled && res.assets[0]) {
-      sendMediaMut.mutate(res.assets[0]);
+    const file = await pickMediaFromLibrary();
+    if (file) {
+      sendMediaMut.mutate(file);
     }
   };
 
@@ -603,7 +600,8 @@ export default function MessagesHubScreen() {
   const expertRooms: any[] = expertRoomsQ.data || [];
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+    <AppBackground>
+    <SafeAreaView style={[styles.safe, { backgroundColor: "transparent" }]} edges={["top"]}>
       <View style={styles.topHeader}>
         <Text style={[styles.pageTitle, { color: colors.ink }]}>Nhắn tin</Text>
         <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
@@ -660,7 +658,7 @@ export default function MessagesHubScreen() {
             {(
               [
                 { k: "chats", label: "Đoạn chat" },
-                { k: "discover", label: "Tìm & Gợi ý bạn" },
+                { k: "discover", label: "Tìm bạn" },
                 { k: "requests", label: `Lời mời (${incoming.length})` },
               ] as const
             ).map((st) => {
@@ -683,6 +681,8 @@ export default function MessagesHubScreen() {
                       fontWeight: "800",
                       color: active ? colors.primary : colors.inkMuted,
                     }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                   >
                     {st.label}
                   </Text>
@@ -1004,6 +1004,7 @@ export default function MessagesHubScreen() {
         </ScrollView>
       )}
     </SafeAreaView>
+    </AppBackground>
   );
 }
 

@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -28,6 +30,7 @@ export default function AiAnalysisScreen() {
   const [session, setSession] = useState<any>(null);
   const [customReply, setCustomReply] = useState("");
   const [finalResult, setFinalResult] = useState<any>(null);
+  const scrollRef = useRef<any>(null);
 
   const historyQ = useQuery({
     queryKey: ["deep-questions-history"],
@@ -119,7 +122,18 @@ export default function AiAnalysisScreen() {
         subtitle="Hỏi sâu thích ứng • Tự lên Lộ trình Chăm sóc"
       />
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+      >
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        showsVerticalScrollIndicator={false}
+      >
         {finalResult ? (
           <FadeSlideView delay={0}>
             <View
@@ -298,6 +312,7 @@ export default function AiAnalysisScreen() {
               <TextInput
                 value={customReply}
                 onChangeText={setCustomReply}
+                onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180)}
                 placeholder="Hoặc chia sẻ trực tiếp bằng lời của bạn..."
                 placeholderTextColor={colors.inkMuted}
                 multiline
@@ -385,6 +400,7 @@ export default function AiAnalysisScreen() {
                 <TextInput
                   value={statement}
                   onChangeText={setStatement}
+                  onFocus={() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 180)}
                   placeholder="Kể cho Mind Trace nghe điều đang diễn ra với bạn..."
                   placeholderTextColor={colors.inkMuted}
                   multiline
@@ -455,13 +471,14 @@ export default function AiAnalysisScreen() {
           </>
         )}
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, gap: 14, paddingBottom: 40 },
+  scroll: { padding: 16, gap: 14, paddingBottom: 140 },
   card: { padding: 18, borderRadius: 22, borderWidth: 1 },
   title: { fontSize: 16.5, fontWeight: "800", flex: 1 },
   body: { fontSize: 14, lineHeight: 21 },

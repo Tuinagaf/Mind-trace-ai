@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -40,6 +42,7 @@ import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
+import { AppBackground } from "@/components/AppBackground";
 
 const MOOD_CHOICES = [
   { score: 1, label: "Mệt", fullLabel: "Kiệt sức", emoji: "🌧️" },
@@ -77,6 +80,63 @@ export default function UserHomeScreen() {
   const [selectedStress, setSelectedStress] = useState<number>(2);
   const [checkinNote, setCheckinNote] = useState("");
   const [submittingCheckin, setSubmittingCheckin] = useState(false);
+
+  // Weekly screening expiry reminder modal state
+  const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
+  const [skipOptionsOpen, setSkipOptionsOpen] = useState(false);
+
+  const screeningsQuery = useQuery({
+    queryKey: ["mobile", "dashboard", "screenings"],
+    queryFn: async () => {
+      const res = await api.get<any>("/questionnaires/user/results");
+      return Array.isArray(res) ? res : res?.items || [];
+    },
+  });
+
+  const screeningList: any[] = screeningsQuery.data || [];
+  const hasNeverScreened = screeningsQuery.isSuccess && screeningList.length === 0;
+  const latestScreening = screeningList[0] || null;
+  const isScreeningExpired = useMemo(() => {
+    if (!latestScreening?.created_at) return false;
+    const ageDays = (Date.now() - new Date(latestScreening.created_at).getTime()) / 86_400_000;
+    return ageDays >= 7;
+  }, [latestScreening?.created_at]);
+
+  useEffect(() => {
+    if (!user?.id || !isScreeningExpired) return;
+    const key = `mindtrace_screening_prompt_${user.id}`;
+    void AsyncStorage.getItem(key).then((raw) => {
+      try {
+        const pref = raw ? JSON.parse(raw) : null;
+        if (pref?.neverShow) return;
+        if (pref?.snoozeUntil && Date.now() < Number(pref.snoozeUntil)) return;
+      } catch {
+        // ignore
+      }
+      setWeeklyModalOpen(true);
+    });
+  }, [user?.id, isScreeningExpired]);
+
+  const handleDismissWeekly = async (modeChoice: "snooze" | "never") => {
+    if (user?.id) {
+      const key = `mindtrace_screening_prompt_${user.id}`;
+      const payload =
+        modeChoice === "never"
+          ? { neverShow: true }
+          : { snoozeUntil: Date.now() + 7 * 86_400_000 };
+      await AsyncStorage.setItem(key, JSON.stringify(payload));
+    }
+    setSkipOptionsOpen(false);
+    setWeeklyModalOpen(false);
+    showToast({
+      title:
+        modeChoice === "never"
+          ? "Đã tắt nhắc nhở đánh giá hàng tuần"
+          : "Sẽ nhắc lại bạn sau 7 ngày tới",
+      body: "Bạn luôn có thể tự làm bài sàng lọc trong mục Khám phá.",
+      variant: "info",
+    });
+  };
 
   const overviewQuery = useQuery({
     queryKey: ["mobile", "dashboard", "overview"],
@@ -255,7 +315,8 @@ export default function UserHomeScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+    <AppBackground>
+    <SafeAreaView style={[styles.safe, { backgroundColor: "transparent" }]} edges={["top"]}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -340,6 +401,36 @@ export default function UserHomeScreen() {
             </View>
           </View>
         </FadeSlideView>
+
+        {/* First-Time Psychological Screening Prompt Card (when user has never screened yet) */}
+        {hasNeverScreened && (
+          <FadeSlideView delay={45}>
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: colors.coolSoft, borderColor: colors.cool },
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <ClipboardList size={18} color={colors.cool} />
+                <Text style={{ fontSize: 15, fontWeight: "900", color: colors.ink, flex: 1 }}>
+                  Đánh giá tâm lý ban đầu (1 phút)
+                </Text>
+              </View>
+              <Text style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 19 }}>
+                Làm nhanh bài sàng lọc PHQ-4 hoặc DASS-21 giúp hệ thống hiểu tổng quan mức căng thẳng của bạn và tự động cá nhân hóa lộ trình bài tập chính xác nhất.
+              </Text>
+              <BouncyPressable
+                onPress={() => router.push("/features/screening")}
+                style={[styles.checkinBtn, { backgroundColor: colors.cool }]}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }}>
+                  Bắt đầu đánh giá ngay →
+                </Text>
+              </BouncyPressable>
+            </View>
+          </FadeSlideView>
+        )}
 
         {/* Hero Today's Wellness Session with Minimalist Time-of-Day & Daily Dynamic Background */}
         <FadeSlideView delay={60}>
@@ -542,9 +633,16 @@ export default function UserHomeScreen() {
         {moodSeries.length > 0 && (
           <FadeSlideView delay={125}>
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.ink }]}>
-                Nhịp cảm xúc 7 ngày gần nhất
-              </Text>
+              <View style={styles.cardHeaderRow}>
+                <Text style={[styles.cardTitle, { color: colors.ink, flex: 1 }]}>
+                  Nhịp cảm xúc 7 ngày gần nhất
+                </Text>
+                <Pressable onPress={() => router.push("/features/my-analytics" as any)} hitSlop={8}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                    Phân tích chi tiết →
+                  </Text>
+                </Pressable>
+              </View>
               <View style={styles.chartRow}>
                 {moodSeries.map((pt, i) => (
                   <View key={i} style={styles.chartCol}>
@@ -697,7 +795,12 @@ export default function UserHomeScreen() {
                   <View style={[styles.miniToolIcon, { backgroundColor: t.bg }]}>
                     <Icon size={18} color={t.tint} />
                   </View>
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                  <Text
+                    style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink, textAlign: "center" }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
                     {t.label}
                   </Text>
                 </BouncyPressable>
@@ -706,7 +809,81 @@ export default function UserHomeScreen() {
           </ScrollView>
         </FadeSlideView>
       </ScrollView>
+
+      {/* Weekly Expired Screening Reminder Popup Modal */}
+      <Modal
+        visible={weeklyModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setWeeklyModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.modalBadge, { backgroundColor: colors.coolSoft }]}>
+              <ClipboardList size={22} color={colors.cool} />
+            </View>
+            <Text style={{ fontSize: 18, fontWeight: "900", color: colors.ink, textAlign: "center" }}>
+              Đã đến kỳ đánh giá tâm lý tuần này
+            </Text>
+            <Text style={{ fontSize: 13.5, color: colors.inkMuted, textAlign: "center", lineHeight: 20 }}>
+              Đã hơn 7 ngày kể từ lần sàng lọc gần nhất. Dành 1 phút cập nhật để Mind Trace điều chỉnh lộ trình chăm sóc sát với bạn nhất nhé!
+            </Text>
+
+            {!skipOptionsOpen ? (
+              <View style={{ gap: 9, width: "100%", marginTop: 6 }}>
+                <BouncyPressable
+                  onPress={() => {
+                    setWeeklyModalOpen(false);
+                    router.push("/features/screening");
+                  }}
+                  style={[styles.checkinBtn, { backgroundColor: colors.primary }]}
+                >
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
+                    Đánh giá ngay (1 phút) →
+                  </Text>
+                </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => setSkipOptionsOpen(true)}
+                  style={[styles.checkinBtn, { backgroundColor: colors.surfaceAlt }]}
+                >
+                  <Text style={{ color: colors.inkMuted, fontWeight: "800", fontSize: 13.5 }}>
+                    Bỏ qua
+                  </Text>
+                </BouncyPressable>
+              </View>
+            ) : (
+              <View style={{ gap: 9, width: "100%", marginTop: 6 }}>
+                <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, textAlign: "center" }}>
+                  Bạn muốn bỏ qua trong bao lâu?
+                </Text>
+                <BouncyPressable
+                  onPress={() => void handleDismissWeekly("snooze")}
+                  style={[styles.checkinBtn, { backgroundColor: colors.primarySoft }]}
+                >
+                  <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 13 }}>
+                    Nhắc lại vào kỳ hạn tuần sau (7 ngày)
+                  </Text>
+                </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => void handleDismissWeekly("never")}
+                  style={[styles.checkinBtn, { backgroundColor: colors.dangerSoft }]}
+                >
+                  <Text style={{ color: colors.danger, fontWeight: "800", fontSize: 13 }}>
+                    Không hiển thị nhắc nhở này nữa
+                  </Text>
+                </BouncyPressable>
+                <Pressable onPress={() => setSkipOptionsOpen(false)} style={{ paddingVertical: 6 }}>
+                  <Text style={{ color: colors.inkMuted, textAlign: "center", fontWeight: "700", fontSize: 12.5 }}>
+                    ← Quay lại
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
+    </AppBackground>
   );
 }
 
@@ -882,12 +1059,13 @@ const styles = StyleSheet.create({
   hubTitle: { fontSize: 14, fontWeight: "800" },
   hubDesc: { fontSize: 12, lineHeight: 17 },
   miniToolCard: {
-    width: 82,
+    width: 88,
     borderRadius: 18,
     borderWidth: 1,
     paddingVertical: 12,
     paddingHorizontal: 8,
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
   },
   miniToolIcon: {
@@ -896,5 +1074,26 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
+    justifyContent: "center",
+    paddingHorizontal: 22,
+  },
+  modalCard: {
+    borderRadius: 26,
+    borderWidth: 1,
+    padding: 22,
+    alignItems: "center",
+    gap: 10,
+  },
+  modalBadge: {
+    width: 54,
+    height: 54,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
   },
 });

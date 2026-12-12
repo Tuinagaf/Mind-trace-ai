@@ -15,7 +15,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import YoutubePlayer from "react-native-youtube-iframe";
-import * as ImagePicker from "expo-image-picker";
 import {
   Bookmark,
   BookOpen,
@@ -44,6 +43,8 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { AuthImage } from "@/components/AuthImage";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
+import { AppBackground } from "@/components/AppBackground";
+import { PickedUploadFile, pickImagesFromLibrary } from "@/utils/mediaPicker";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -85,7 +86,7 @@ export default function ExploreScreen() {
   const [postContent, setPostContent] = useState("");
   const [postTag, setPostTag] = useState("share");
   const [postAnon, setPostAnon] = useState(false);
-  const [pickedImages, setPickedImages] = useState<string[]>([]);
+  const [pickedImages, setPickedImages] = useState<PickedUploadFile[]>([]);
   const [posting, setPosting] = useState(false);
   const [sharePostTarget, setSharePostTarget] = useState<any | null>(null);
   const [sharingToFriend, setSharingToFriend] = useState<string | null>(null);
@@ -277,14 +278,12 @@ export default function ExploreScreen() {
   };
 
   const pickPostImages = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
+    const picked = await pickImagesFromLibrary({
+      multiple: true,
       selectionLimit: 4,
-      quality: 0.78,
     });
-    if (!res.canceled) {
-      setPickedImages(res.assets.map((a) => a.uri));
+    if (picked.length > 0) {
+      setPickedImages((prev) => [...prev, ...picked].slice(0, 4));
     }
   };
 
@@ -299,22 +298,34 @@ export default function ExploreScreen() {
         is_anonymous: postAnon,
       });
       const pid = created?.id;
+      let failedImages = 0;
       if (pid && pickedImages.length > 0) {
-        for (const uri of pickedImages) {
+        for (const img of pickedImages) {
           const fd = new FormData();
           fd.append("file", {
-            uri,
-            name: `post_${Date.now()}.jpg`,
-            type: "image/jpeg",
+            uri: img.uri,
+            name: img.name,
+            type: img.type,
           } as any);
-          await api.postForm(`/community/posts/${pid}/image`, fd).catch(() => {});
+          try {
+            await api.postForm(`/community/posts/${pid}/image`, fd);
+          } catch {
+            failedImages += 1;
+          }
         }
       }
       setPostTitle("");
       setPostContent("");
       setPickedImages([]);
       setComposerOpen(false);
-      showToast({ title: "Đã đăng bài viết!", body: "Bài viết đã xuất hiện trên Cộng đồng.", variant: "success" });
+      showToast({
+        title: failedImages > 0 ? "Đã đăng bài (một số ảnh lỗi tải)" : "Đã đăng bài viết!",
+        body:
+          failedImages > 0
+            ? "Bài viết đã lên nhưng có ảnh vượt dung lượng hoặc sai định dạng."
+            : "Bài viết đã xuất hiện trên Cộng đồng.",
+        variant: failedImages > 0 ? "warning" : "success",
+      });
       void communityQuery.refetch();
     } catch (err: any) {
       showToast({ title: "Không đăng được bài", body: err?.message || "Thử lại sau.", variant: "warning" });
@@ -399,7 +410,8 @@ export default function ExploreScreen() {
   ];
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+    <AppBackground>
+    <SafeAreaView style={[styles.safe, { backgroundColor: "transparent" }]} edges={["top"]}>
       <View style={styles.topHeader}>
         <Text style={[styles.pageTitle, { color: colors.ink }]}>Khám phá</Text>
       </View>
@@ -461,7 +473,39 @@ export default function ExploreScreen() {
           <View style={{ gap: 12 }}>
             {/* Dynamic Minimalist Banner changing by Time of Day & Day of Week */}
             <DynamicWellnessBanner>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              {/* Live Preview Thumbnails for Attached Post Photos */}
+            {pickedImages.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {pickedImages.map((img, i) => (
+                  <View key={`picked-${i}`} style={{ position: "relative" }}>
+                    <Image
+                      source={{ uri: img.uri }}
+                      style={{ width: 84, height: 84, borderRadius: 14 }}
+                    />
+                    <Pressable
+                      onPress={() =>
+                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
+                      }
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        right: 4,
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: "rgba(15,23,21,0.75)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <X size={13} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }}>
                     {atmosphere.dayTag.toUpperCase()} • {atmosphere.periodLabel.toUpperCase()}
@@ -997,6 +1041,38 @@ export default function ExploreScreen() {
         {/* 3. VERIFIED EXPERTS PREVIEW & DIRECTORY ENTRY */}
         {segment === "experts" && (
           <View style={{ gap: 12 }}>
+            {/* Live Preview Thumbnails for Attached Post Photos */}
+            {pickedImages.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {pickedImages.map((img, i) => (
+                  <View key={`picked-${i}`} style={{ position: "relative" }}>
+                    <Image
+                      source={{ uri: img.uri }}
+                      style={{ width: 84, height: 84, borderRadius: 14 }}
+                    />
+                    <Pressable
+                      onPress={() =>
+                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
+                      }
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        right: 4,
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: "rgba(15,23,21,0.75)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <X size={13} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={[styles.secHeading, { color: colors.ink }]}>
                 Chuyên gia Tâm lý Đã xác minh
@@ -1233,6 +1309,38 @@ export default function ExploreScreen() {
               ))}
             </ScrollView>
 
+            {/* Live Preview Thumbnails for Attached Post Photos */}
+            {pickedImages.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {pickedImages.map((img, i) => (
+                  <View key={`picked-${i}`} style={{ position: "relative" }}>
+                    <Image
+                      source={{ uri: img.uri }}
+                      style={{ width: 84, height: 84, borderRadius: 14 }}
+                    />
+                    <Pressable
+                      onPress={() =>
+                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
+                      }
+                      style={{
+                        position: "absolute",
+                        top: 4,
+                        right: 4,
+                        width: 22,
+                        height: 22,
+                        borderRadius: 11,
+                        backgroundColor: "rgba(15,23,21,0.75)",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <X size={13} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <BouncyPressable
                 onPress={() => void pickPostImages()}
@@ -1328,6 +1436,7 @@ export default function ExploreScreen() {
         </View>
       </Modal>
     </SafeAreaView>
+    </AppBackground>
   );
 }
 
