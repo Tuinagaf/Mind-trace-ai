@@ -14,8 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import YoutubePlayer from "react-native-youtube-iframe";
+import * as Haptics from "expo-haptics";
 import {
+  BatteryLow,
   Bookmark,
   BookOpen,
   Brain,
@@ -26,8 +27,10 @@ import {
   HeartHandshake,
   Image as ImageIcon,
   MessageCircle,
+  PauseCircle,
   PhoneCall,
   Play,
+  PlayCircle,
   Plus,
   Search,
   Share2,
@@ -36,6 +39,7 @@ import {
   Star,
   Sun,
   X,
+  Zap,
 } from "lucide-react-native";
 import { api, resolveMediaUrl } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
@@ -45,6 +49,17 @@ import { AuthImage } from "@/components/AuthImage";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 import { AppBackground } from "@/components/AppBackground";
 import { PickedUploadFile, pickImagesFromLibrary } from "@/utils/mediaPicker";
+import {
+  extractYoutubeId,
+  WELLNESS_CATEGORY_LABELS_VI,
+  WellnessPracticeModal,
+} from "@/components/WellnessPracticeModal";
+import {
+  CelebrationData,
+  DailyAdaptiveCheckinModal,
+  WellnessCelebrationModal,
+  WellnessGoalsPanel,
+} from "@/components/WellnessAdaptiveModals";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -65,14 +80,8 @@ const TOPIC_LABEL_MAP: Record<string, string> = HASHTAGS.reduce((acc, item) => {
   return acc;
 }, {} as Record<string, string>);
 
-function extractYoutubeId(url?: string | null): string | null {
-  if (!url) return null;
-  const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
-
 export default function ExploreScreen() {
-  const params = useLocalSearchParams<{ segment?: string; exerciseId?: string }>();
+  const params = useLocalSearchParams<{ segment?: string; exerciseId?: string; sub?: string }>();
   const { colors } = useTheme();
   const { showToast } = useToast();
   const router = useRouter();
@@ -80,11 +89,15 @@ export default function ExploreScreen() {
 
   const atmosphere = getDailyAtmosphere();
   const [segment, setSegment] = useState<Segment>("wellness");
-  const [wellnessTab, setWellnessTab] = useState<"my_plan" | "all">("my_plan");
+  const [wellnessTab, setWellnessTab] = useState<"my_plan" | "all" | "goals">("my_plan");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedExercise, setSelectedExercise] = useState<any | null>(null);
   const [completing, setCompleting] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [checkinModalOpen, setCheckinModalOpen] = useState(false);
+  const [adaptiveBusy, setAdaptiveBusy] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationData | null>(null);
   const handledDeepLinkRef = React.useRef<string | null>(null);
 
   const [selectedTag, setSelectedTag] = useState("all");
@@ -108,7 +121,10 @@ export default function ExploreScreen() {
     ) {
       setSegment(params.segment);
     }
-  }, [params.segment]);
+    if (params.sub === "my_plan" || params.sub === "all" || params.sub === "goals") {
+      setWellnessTab(params.sub);
+    }
+  }, [params.segment, params.sub]);
 
   const planQuery = useQuery({
     queryKey: ["mobile", "wellness", "plan"],
@@ -150,8 +166,21 @@ export default function ExploreScreen() {
 
   const myPlanActivities: any[] =
     planQuery.data?.daily_plan?.activities || planQuery.data?.today?.activities || [];
+  const pendingAdjustments: any[] = Array.isArray(planQuery.data?.pending_adjustments)
+    ? planQuery.data.pending_adjustments
+    : [];
+  const signalDecision = planQuery.data?.signal_decision || null;
+  const isPlanPaused = planQuery.data?.plan?.status === "paused";
+  const isLowEnergyDay = planQuery.data?.daily_plan?.status === "low_energy_rest";
+  const doneTodayCount = myPlanActivities.filter(
+    (a) => a.completed || a.status === "completed"
+  ).length;
+  const todayProgressPct =
+    myPlanActivities.length > 0
+      ? Math.round((doneTodayCount / myPlanActivities.length) * 100)
+      : 0;
   const planAdjustmentReason: string | null =
-    planQuery.data?.signal_decision?.reason_vi ||
+    signalDecision?.reason_vi ||
     planQuery.data?.plan?.needs_profile?.personal_note ||
     planQuery.data?.adjustment?.reason_vi ||
     planQuery.data?.latest_adjustment?.reason_vi ||
@@ -189,7 +218,10 @@ export default function ExploreScreen() {
         body: res?.message_vi || ex.title,
         variant: "success",
       });
-      await queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] }),
+        queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] }),
+      ]);
       await planQuery.refetch();
     } catch (err: any) {
       showToast({
@@ -210,37 +242,174 @@ export default function ExploreScreen() {
     ? expertsQuery.data
     : expertsQuery.data?.items || [];
 
-  const handleCompleteExercise = async () => {
+  const syncWellnessAndHome = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] }),
+      queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] }),
+    ]);
+    await planQuery.refetch();
+  };
+
+  const handleExerciseFeedback = async (outcome: "completed" | "swapped" | "skipped") => {
     if (!selectedExercise) return;
     setCompleting(true);
     try {
       const actId = selectedExercise.id || selectedExercise.code;
+      let res: any = null;
       try {
-        await api.post(`/wellness/daily/activities/${actId}/feedback`, {
-          outcome: "completed",
+        res = await api.post<any>(`/wellness/daily/activities/${actId}/feedback`, {
+          outcome,
+          fit_rating: outcome === "completed" ? "helpful" : "neutral",
         });
       } catch {
-        // If not yet in today's plan, add it first then mark completed!
-        await api.post("/wellness/daily/activities/add", { activity_id: actId }).catch(() => {});
-        await api.post(`/wellness/daily/activities/${actId}/feedback`, {
-          outcome: "completed",
+        if (outcome === "completed") {
+          await api.post("/wellness/daily/activities/add", { activity_id: actId }).catch(() => {});
+          res = await api.post<any>(`/wellness/daily/activities/${actId}/feedback`, {
+            outcome: "completed",
+            fit_rating: "helpful",
+          });
+        } else {
+          throw new Error("Chỉ có thể đổi hoặc bỏ qua bài tập nằm trong lộ trình hôm nay.");
+        }
+      }
+      setSelectedExercise(null);
+      await syncWellnessAndHome();
+
+      if (outcome === "swapped") {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        showToast({
+          title: "Đã đổi bài tập phù hợp hơn!",
+          body: res?.swapped_to?.title
+            ? `Bài thay thế: ${res.swapped_to.title}`
+            : "Lộ trình hôm nay đã được làm mới theo năng lượng của bạn.",
+          variant: "success",
+        });
+      } else {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        setCelebration({
+          outcome,
+          encouragement_vi:
+            res?.encouragement_vi ||
+            (outcome === "completed"
+              ? "Tuyệt vời quá! Bạn vừa dành trọn khoảnh khắc này để chăm sóc tâm trí mình."
+              : "Không sao cả — hãy chọn một bước nhẹ hơn phù hợp với nhịp hôm nay nhé."),
+          completed_today_count: res?.completed_today_count ?? doneTodayCount + 1,
+          next_recommendations: Array.isArray(res?.next_recommendations)
+            ? res.next_recommendations
+            : [],
         });
       }
-      showToast({
-        title: "Tuyệt vời quá! Bạn đã hoàn thành bài tập",
-        body: "Nhịp thở và tinh thần của bạn đang tích cực hơn mỗi ngày.",
-        variant: "success",
-      });
-      setSelectedExercise(null);
-      void queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] });
     } catch (err: any) {
       showToast({
-        title: "Không thể lưu tiến độ",
+        title: "Không thể cập nhật tiến độ",
         body: err?.message || "Vui lòng thử lại.",
         variant: "warning",
       });
     } finally {
       setCompleting(false);
+    }
+  };
+
+  const handleDailyAdaptiveCheckin = async (payload: {
+    mood_score: number;
+    mood_label: string;
+    energy_level: number;
+    available_minutes: number;
+    note?: string;
+    wants_adjustment: boolean;
+  }) => {
+    setAdaptiveBusy(true);
+    try {
+      const res = await api.post<any>("/wellness/daily/checkin", payload);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setCheckinModalOpen(false);
+      await syncWellnessAndHome();
+      showToast({
+        title: "Đã cập nhật check-in thích ứng!",
+        body: res?.message_vi || "Xem đề xuất điều chỉnh lộ trình ngay bên dưới nhé.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      showToast({ title: "Lỗi check-in", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleResolveAdjustment = async (adjId: string, action: "apply" | "keep_current") => {
+    setAdaptiveBusy(true);
+    try {
+      await api.post(`/wellness/adjustments/${adjId}/resolve`, { action });
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await syncWellnessAndHome();
+      showToast({
+        title: action === "apply" ? "Đã áp dụng điều chỉnh lộ trình!" : "Đã giữ nguyên lộ trình hiện tại",
+        variant: "success",
+      });
+    } catch (e: any) {
+      showToast({ title: "Không thể cập nhật", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleLowEnergyMode = async () => {
+    setAdaptiveBusy(true);
+    try {
+      const res = await api.post<any>("/wellness/daily/low-energy", {});
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await syncWellnessAndHome();
+      showToast({
+        title: "Chế độ Năng lượng thấp đã bật",
+        body: res?.message_vi || "Hôm nay chỉ ưu tiên các bước nghỉ ngơi thật dịu nhẹ cho bạn.",
+        variant: "info",
+      });
+    } catch (e: any) {
+      showToast({ title: "Không bật được chế độ", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleTogglePausePlan = async () => {
+    setAdaptiveBusy(true);
+    try {
+      const endpoint = isPlanPaused ? "/wellness/resume" : "/wellness/pause";
+      const res = await api.post<any>(endpoint, {});
+      void Haptics.selectionAsync();
+      await syncWellnessAndHome();
+      showToast({
+        title: isPlanPaused ? "Đã tiếp tục lộ trình!" : "Đã tạm nghỉ lộ trình",
+        body: res?.message_vi || "Bạn có thể quay lại bất cứ khi nào thấy sẵn sàng.",
+        variant: "info",
+      });
+    } catch (e: any) {
+      showToast({ title: "Không thể thay đổi", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleSaveBaseline = async (payload: {
+    focus_areas: string[];
+    daily_time_minutes: number;
+    preferred_pace: "ultra_gentle" | "gentle" | "moderate";
+    personal_note?: string;
+  }) => {
+    setAdaptiveBusy(true);
+    try {
+      await api.post("/wellness/baseline", payload);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await syncWellnessAndHome();
+      showToast({
+        title: "Đã lưu cấu hình lộ trình nền!",
+        body: "Các gợi ý và mục tiêu tuần/tháng đã được cá nhân hóa cho bạn.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      showToast({ title: "Không lưu được cấu hình", body: e?.message || "Thử lại sau.", variant: "warning" });
+    } finally {
+      setAdaptiveBusy(false);
     }
   };
 
@@ -495,201 +664,422 @@ export default function ExploreScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={
-              planQuery.isRefetching ||
-              exercisesQuery.isRefetching ||
-              communityQuery.isRefetching ||
-              expertsQuery.isRefetching
-            }
-            onRefresh={() => {
-              void planQuery.refetch();
-              void exercisesQuery.refetch();
-              void communityQuery.refetch();
-              void expertsQuery.refetch();
+            refreshing={manualRefreshing}
+            onRefresh={async () => {
+              setManualRefreshing(true);
+              try {
+                await Promise.all([
+                  planQuery.refetch(),
+                  exercisesQuery.refetch(),
+                  communityQuery.refetch(),
+                  expertsQuery.refetch(),
+                ]);
+              } finally {
+                setManualRefreshing(false);
+              }
             }}
             tintColor={colors.primary}
           />
         }
       >
-        {/* 1. WELLNESS: SPLIT INTO "LỘ TRÌNH CỦA BẠN" vs "TẤT CẢ BÀI TẬP" LIKE WEB */}
+        {/* 1. DEEP ADAPTIVE WELLNESS PLAN: HÔM NAY | KHO BÀI TẬP | MỤC TIÊU */}
         {segment === "wellness" && (
           <View style={{ gap: 12 }}>
-            {/* Dynamic Minimalist Banner changing by Time of Day & Day of Week */}
+            {/* Dynamic Minimalist Banner with Progress Bar & Adaptive Quick Controls */}
             <DynamicWellnessBanner>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }}>
                     {atmosphere.dayTag.toUpperCase()} • {atmosphere.periodLabel.toUpperCase()}
                   </Text>
                 </View>
-                <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "800" }}>
-                  {myPlanActivities.filter((a) => a.completed || a.status === "completed").length}/
-                  {myPlanActivities.length || 0} xong
+                <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "900" }}>
+                  {doneTodayCount}/{myPlanActivities.length || 0} xong ({todayProgressPct}%)
                 </Text>
               </View>
+
               <Text style={{ color: "#FFFFFF", fontSize: 18, fontWeight: "900", lineHeight: 24 }}>
-                Lộ trình Chăm sóc Hôm nay
+                {isPlanPaused
+                  ? "Lộ trình đang tạm nghỉ dịu nhẹ"
+                  : isLowEnergyDay
+                  ? "Chế độ Năng lượng thấp hôm nay"
+                  : todayProgressPct === 100 && myPlanActivities.length > 0
+                  ? "🎉 Hoàn thành 100% Lộ trình hôm nay!"
+                  : "Lộ trình Cảm xúc Thích ứng"}
               </Text>
-              <Text style={{ color: "rgba(255,255,255,0.88)", fontSize: 12.5, lineHeight: 18 }}>
+
+              {/* Progress Bar */}
+              <View style={{ height: 7, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.22)", overflow: "hidden" }}>
+                <View
+                  style={{
+                    height: "100%",
+                    width: `${todayProgressPct}%`,
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 999,
+                  }}
+                />
+              </View>
+
+              <Text style={{ color: "rgba(255,255,255,0.9)", fontSize: 12.5, lineHeight: 18 }}>
                 {planAdjustmentReason ||
                   "Tự động điều chỉnh nhẹ nhàng dựa trên nhịp cảm xúc, năng lượng và thói quen của bạn."}
               </Text>
+
+              {/* Quick Adaptive Controls */}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 7, marginTop: 2 }}>
+                <BouncyPressable
+                  disabled={adaptiveBusy}
+                  onPress={() => setCheckinModalOpen(true)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    backgroundColor: "#FFFFFF",
+                    paddingHorizontal: 11,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                  }}
+                >
+                  <Zap size={13} color={colors.primary} />
+                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: colors.primary }}>
+                    Check-in thích ứng
+                  </Text>
+                </BouncyPressable>
+
+                <BouncyPressable
+                  disabled={adaptiveBusy}
+                  onPress={() => void handleLowEnergyMode()}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    backgroundColor: "rgba(255,255,255,0.22)",
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                  }}
+                >
+                  <BatteryLow size={13} color="#FFFFFF" />
+                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>
+                    Hôm nay mệt
+                  </Text>
+                </BouncyPressable>
+
+                <BouncyPressable
+                  disabled={adaptiveBusy}
+                  onPress={() => void handleTogglePausePlan()}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    backgroundColor: "rgba(255,255,255,0.22)",
+                    paddingHorizontal: 10,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                  }}
+                >
+                  {isPlanPaused ? (
+                    <PlayCircle size={13} color="#FFFFFF" />
+                  ) : (
+                    <PauseCircle size={13} color="#FFFFFF" />
+                  )}
+                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>
+                    {isPlanPaused ? "Tiếp tục" : "Tạm nghỉ"}
+                  </Text>
+                </BouncyPressable>
+              </View>
             </DynamicWellnessBanner>
 
-            {/* Sub-tabs matching Web: Lộ trình của bạn | Tất cả bài tập */}
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <BouncyPressable
-                onPress={() => setWellnessTab("my_plan")}
-                style={[
-                  styles.tagChip,
-                  {
-                    flex: 1,
-                    alignItems: "center",
-                    backgroundColor: wellnessTab === "my_plan" ? colors.primary : colors.surfaceAlt,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: "800",
-                    color: wellnessTab === "my_plan" ? "#FFFFFF" : colors.inkMuted,
-                  }}
-                >
-                  Lộ trình của bạn ({myPlanActivities.length})
-                </Text>
-              </BouncyPressable>
-              <BouncyPressable
-                onPress={() => setWellnessTab("all")}
-                style={[
-                  styles.tagChip,
-                  {
-                    flex: 1,
-                    alignItems: "center",
-                    backgroundColor: wellnessTab === "all" ? colors.primary : colors.surfaceAlt,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: "800",
-                    color: wellnessTab === "all" ? "#FFFFFF" : colors.inkMuted,
-                  }}
-                >
-                  Tất cả bài tập ({exercises.length})
-                </Text>
-              </BouncyPressable>
-            </View>
-
-            {wellnessTab === "my_plan" ? (
-              planQuery.isLoading ? (
-                <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
-              ) : myPlanActivities.length === 0 ? (
-                <View
-                  style={{
-                    padding: 20,
-                    borderRadius: 20,
-                    backgroundColor: colors.card,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    alignItems: "center",
-                    gap: 8,
-                  }}
-                >
-                  <Sparkles size={26} color={colors.primary} />
-                  <Text style={{ fontWeight: "800", fontSize: 15, color: colors.ink }}>
-                    Lộ trình hôm nay chưa có bài tập
-                  </Text>
-                  <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
-                    Chọn bài tập từ mục “Tất cả bài tập” hoặc chạy Phân tích sâu AI để tự động xếp lịch phù hợp cho bạn.
-                  </Text>
+            {/* 3 Sub-tabs: Hôm nay | Kho bài tập | Mục tiêu */}
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {(
+                [
+                  { k: "my_plan", label: `Hôm nay (${myPlanActivities.length})` },
+                  { k: "all", label: `Kho bài tập (${exercises.length})` },
+                  { k: "goals", label: "Mục tiêu" },
+                ] as const
+              ).map((t) => {
+                const active = wellnessTab === t.k;
+                return (
                   <BouncyPressable
-                    onPress={() => setWellnessTab("all")}
-                    style={[styles.postBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
+                    key={t.k}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setWellnessTab(t.k);
+                    }}
+                    style={[
+                      styles.tagChip,
+                      {
+                        flex: 1,
+                        alignItems: "center",
+                        paddingHorizontal: 8,
+                        backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                      },
+                    ]}
                   >
-                    <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
-                      Xem tất cả {exercises.length} bài tập →
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "800",
+                        color: active ? "#FFFFFF" : colors.inkMuted,
+                      }}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.82}
+                    >
+                      {t.label}
                     </Text>
                   </BouncyPressable>
-                </View>
-              ) : (
-                myPlanActivities.map((act, idx) => {
-                  // Hydrate video_url & guide_steps from library if plan activity only has summary fields
-                  const libMatch = exercises.find((e) => e.id === act.id || e.id === act.activity_id);
-                  const merged = { ...(libMatch || {}), ...act };
-                  const ytId = extractYoutubeId(merged.youtube_url || merged.video_url);
-                  const thumbUrl = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
-                  const isDone = Boolean(merged.completed || merged.status === "completed");
-                  return (
-                    <FadeSlideView key={merged.id || idx} delay={Math.min(idx * 35, 160)}>
-                      <BouncyPressable
-                        onPress={() => setSelectedExercise(merged)}
-                        style={[
-                          styles.lessonCard,
-                          {
-                            backgroundColor: colors.card,
-                            borderColor: isDone ? colors.primary : colors.border,
-                          },
-                        ]}
+                );
+              })}
+            </View>
+
+            {wellnessTab === "goals" ? (
+              <WellnessGoalsPanel
+                planData={planQuery.data}
+                savingBaseline={adaptiveBusy}
+                onSaveBaseline={(payload) => void handleSaveBaseline(payload)}
+              />
+            ) : wellnessTab === "my_plan" ? (
+              <>
+                {/* Pending Adaptive Adjustment Proposals */}
+                {pendingAdjustments.length > 0 && (
+                  <View style={{ gap: 8 }}>
+                    {pendingAdjustments.map((adj: any) => (
+                      <View
+                        key={adj.id}
+                        style={{
+                          padding: 14,
+                          borderRadius: 20,
+                          backgroundColor: colors.card,
+                          borderWidth: 1.5,
+                          borderColor: colors.primary,
+                          gap: 8,
+                        }}
                       >
-                        <View style={[styles.thumbWrap, { backgroundColor: colors.primarySoft }]}>
-                          {thumbUrl ? (
-                            <Image source={{ uri: thumbUrl }} style={styles.thumbImg} />
-                          ) : (
-                            <View style={styles.thumbFallback}>
-                              <Sparkles size={28} color={colors.primary} />
-                            </View>
-                          )}
-                          <View style={styles.thumbPlayBadge}>
-                            {isDone ? (
-                              <CheckCircle2 size={20} color="#FFFFFF" />
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          <Sparkles size={15} color={colors.primary} />
+                          <Text style={{ fontSize: 13, fontWeight: "900", color: colors.primary }}>
+                            Đề xuất điều chỉnh lộ trình mới
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 13, color: colors.ink, lineHeight: 19 }}>
+                          {adj.reason_vi}
+                        </Text>
+                        {adj.reflection_prompt_vi ? (
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontStyle: "italic",
+                              color: colors.inkMuted,
+                              backgroundColor: colors.surfaceAlt,
+                              padding: 10,
+                              borderRadius: 12,
+                            }}
+                          >
+                            “{adj.reflection_prompt_vi}”
+                          </Text>
+                        ) : null}
+                        <View style={{ flexDirection: "row", gap: 8 }}>
+                          <BouncyPressable
+                            disabled={adaptiveBusy}
+                            onPress={() => void handleResolveAdjustment(adj.id, "apply")}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 10,
+                              borderRadius: 12,
+                              backgroundColor: colors.primary,
+                              alignItems: "center",
+                            }}
+                          >
+                            <Text style={{ color: "#FFFFFF", fontSize: 12.5, fontWeight: "800" }}>
+                              Áp dụng đề xuất
+                            </Text>
+                          </BouncyPressable>
+                          <BouncyPressable
+                            disabled={adaptiveBusy}
+                            onPress={() => void handleResolveAdjustment(adj.id, "keep_current")}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 10,
+                              borderRadius: 12,
+                              backgroundColor: colors.surfaceAlt,
+                              alignItems: "center",
+                            }}
+                          >
+                            <Text style={{ color: colors.inkMuted, fontSize: 12.5, fontWeight: "800" }}>
+                              Giữ nguyên
+                            </Text>
+                          </BouncyPressable>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+
+                {/* Multi-Signal Insight Strip */}
+                {signalDecision && Array.isArray(signalDecision.signals_used) && signalDecision.signals_used.length > 0 && (
+                  <View
+                    style={{
+                      padding: 13,
+                      borderRadius: 18,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "900", color: colors.primary }}>
+                        ✦ TÍN HIỆU THÍCH ỨNG ĐA NGUỒN
+                      </Text>
+                      {signalDecision.recommend_expert ? (
+                        <BouncyPressable
+                          onPress={() => router.push("/(user)/experts")}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 4,
+                            borderRadius: 999,
+                            backgroundColor: colors.warmSoft,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
+                            Gặp chuyên gia →
+                          </Text>
+                        </BouncyPressable>
+                      ) : null}
+                    </View>
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      {signalDecision.signals_used.slice(0, 4).map((sig: any, idx: number) => (
+                        <View
+                          key={sig.source || idx}
+                          style={{
+                            paddingHorizontal: 9,
+                            paddingVertical: 5,
+                            borderRadius: 10,
+                            backgroundColor: colors.surfaceAlt,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11.5, color: colors.ink }}>
+                            <Text style={{ fontWeight: "800" }}>{sig.label_vi}: </Text>
+                            {sig.summary_vi}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {planQuery.isLoading ? (
+                  <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
+                ) : myPlanActivities.length === 0 ? (
+                  <View
+                    style={{
+                      padding: 20,
+                      borderRadius: 20,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <Sparkles size={26} color={colors.primary} />
+                    <Text style={{ fontWeight: "800", fontSize: 15, color: colors.ink }}>
+                      Lộ trình hôm nay chưa có bài tập
+                    </Text>
+                    <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
+                      Chọn bài tập từ mục “Kho bài tập” hoặc chạy Phân tích sâu AI để tự động xếp lịch phù hợp cho bạn.
+                    </Text>
+                    <BouncyPressable
+                      onPress={() => setWellnessTab("all")}
+                      style={[styles.postBtn, { backgroundColor: colors.primary, marginTop: 4 }]}
+                    >
+                      <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+                        Xem tất cả {exercises.length} bài tập →
+                      </Text>
+                    </BouncyPressable>
+                  </View>
+                ) : (
+                  myPlanActivities.map((act, idx) => {
+                    // Hydrate video_url & guide_steps from library if plan activity only has summary fields
+                    const libMatch = exercises.find((e) => e.id === act.id || e.id === act.activity_id);
+                    const merged = { ...(libMatch || {}), ...act };
+                    const ytId = extractYoutubeId(merged.youtube_url || merged.video_url);
+                    const thumbUrl = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
+                    const isDone = Boolean(merged.completed || merged.status === "completed");
+                    const isSkipped = merged.status === "skipped";
+                    const catLabel =
+                      WELLNESS_CATEGORY_LABELS_VI[merged.category] || merged.category || "Hôm nay";
+                    return (
+                      <FadeSlideView key={merged.id || idx} delay={Math.min(idx * 35, 160)}>
+                        <BouncyPressable
+                          onPress={() => setSelectedExercise(merged)}
+                          style={[
+                            styles.lessonCard,
+                            {
+                              backgroundColor: colors.card,
+                              borderColor: isDone ? colors.primary : colors.border,
+                              opacity: isSkipped ? 0.72 : 1,
+                            },
+                          ]}
+                        >
+                          <View style={[styles.thumbWrap, { backgroundColor: colors.primarySoft }]}>
+                            {thumbUrl ? (
+                              <Image source={{ uri: thumbUrl }} style={styles.thumbImg} />
                             ) : (
-                              <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                              <View style={styles.thumbFallback}>
+                                <Sparkles size={28} color={colors.primary} />
+                              </View>
                             )}
+                            <View style={styles.thumbPlayBadge}>
+                              {isDone ? (
+                                <CheckCircle2 size={20} color="#FFFFFF" />
+                              ) : (
+                                <Play size={16} color="#FFFFFF" fill="#FFFFFF" />
+                              )}
+                            </View>
+                            <View style={styles.durationBadge}>
+                              <Text style={styles.durationText}>
+                                {merged.duration_minutes || 5} phút
+                              </Text>
+                            </View>
                           </View>
-                          <View style={styles.durationBadge}>
-                            <Text style={styles.durationText}>
-                              {merged.duration_minutes || 5} phút
+                          <View style={styles.lessonBody}>
+                            <View style={styles.lessonMetaRow}>
+                              <View
+                                style={[
+                                  styles.catPill,
+                                  { backgroundColor: isDone ? colors.primarySoft : colors.warmSoft },
+                                ]}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 11,
+                                    fontWeight: "800",
+                                    color: isDone ? colors.primary : colors.warm,
+                                  }}
+                                >
+                                  {isDone ? "✓ Đã hoàn thành" : isSkipped ? "Đã bỏ qua" : catLabel}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "800" }}>
+                                {ytId ? "▶ Video & Hẹn giờ" : "⏱ Tập dẫn nhịp"}
+                              </Text>
+                            </View>
+                            <Text style={[styles.lessonTitle, { color: colors.ink }]} numberOfLines={2}>
+                              {merged.title}
+                            </Text>
+                            <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
+                              {merged.short_description || merged.description_vi || merged.description}
                             </Text>
                           </View>
-                        </View>
-                        <View style={styles.lessonBody}>
-                          <View style={styles.lessonMetaRow}>
-                            <View
-                              style={[
-                                styles.catPill,
-                                { backgroundColor: isDone ? colors.primarySoft : colors.warmSoft },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: 11,
-                                  fontWeight: "800",
-                                  color: isDone ? colors.primary : colors.warm,
-                                }}
-                              >
-                                {isDone ? "✓ Đã hoàn thành" : merged.category || "Hôm nay"}
-                              </Text>
-                            </View>
-                            {ytId ? (
-                              <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
-                                ▶ Xem video
-                              </Text>
-                            ) : null}
-                          </View>
-                          <Text style={[styles.lessonTitle, { color: colors.ink }]} numberOfLines={2}>
-                            {merged.title}
-                          </Text>
-                          <Text style={[styles.lessonDesc, { color: colors.inkMuted }]} numberOfLines={2}>
-                            {merged.short_description || merged.description_vi || merged.description}
-                          </Text>
-                        </View>
-                      </BouncyPressable>
-                    </FadeSlideView>
-                  );
-                })
-              )
+                        </BouncyPressable>
+                      </FadeSlideView>
+                    );
+                  })
+                )}
+              </>
             ) : (
               <>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
@@ -1298,80 +1688,42 @@ export default function ExploreScreen() {
         )}
       </ScrollView>
 
-      {/* Exercise Detail & YouTube Modal */}
-      <Modal
-        visible={Boolean(selectedExercise)}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setSelectedExercise(null)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHead}>
-              <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]} numberOfLines={2}>
-                {selectedExercise?.title}
-              </Text>
-              <Pressable onPress={() => setSelectedExercise(null)} hitSlop={10}>
-                <X size={22} color={colors.inkMuted} />
-              </Pressable>
-            </View>
+      {/* Interactive Wellness Practice Modal (Timer + Video + Step Checklist + Swap/Skip) */}
+      <WellnessPracticeModal
+        exercise={selectedExercise}
+        inTodayPlan={Boolean(
+          selectedExercise &&
+            myPlanActivities.some(
+              (a) => a.id === selectedExercise.id || a.activity_id === selectedExercise.id
+            )
+        )}
+        busy={completing}
+        onClose={() => setSelectedExercise(null)}
+        onFeedback={(outcome) => void handleExerciseFeedback(outcome)}
+      />
 
-            <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ gap: 12 }}>
-              {extractYoutubeId(selectedExercise?.youtube_url || selectedExercise?.video_url) ? (
-                <View style={styles.videoBox}>
-                  <YoutubePlayer
-                    height={200}
-                    play={false}
-                    videoId={
-                      extractYoutubeId(
-                        selectedExercise?.youtube_url || selectedExercise?.video_url
-                      )!
-                    }
-                  />
-                </View>
-              ) : null}
+      {/* Daily Adaptive Check-in Modal */}
+      <DailyAdaptiveCheckinModal
+        visible={checkinModalOpen}
+        busy={adaptiveBusy}
+        onClose={() => setCheckinModalOpen(false)}
+        onSubmit={(payload) => void handleDailyAdaptiveCheckin(payload)}
+      />
 
-              <Text style={{ fontSize: 14, color: colors.textSecondary, lineHeight: 21 }}>
-                {selectedExercise?.short_description ||
-                  selectedExercise?.description_vi ||
-                  selectedExercise?.instructions ||
-                  selectedExercise?.description}
-              </Text>
-
-              {Array.isArray(selectedExercise?.guide_steps) &&
-                selectedExercise.guide_steps.length > 0 && (
-                  <View style={{ gap: 6, marginTop: 4 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}>
-                      Hướng dẫn từng bước:
-                    </Text>
-                    {selectedExercise.guide_steps.map((st: string, i: number) => (
-                      <Text key={`step-${i}`} style={{ fontSize: 13.5, color: colors.textSecondary, lineHeight: 20 }}>
-                        {i + 1}. {st}
-                      </Text>
-                    ))}
-                  </View>
-                )}
-            </ScrollView>
-
-            <BouncyPressable
-              disabled={completing}
-              onPress={() => void handleCompleteExercise()}
-              style={[styles.completeBtn, { backgroundColor: colors.primary }]}
-            >
-              {completing ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <>
-                  <CheckCircle2 size={18} color="#FFFFFF" />
-                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14.5 }}>
-                    Đánh dấu Hoàn thành bài tập
-                  </Text>
-                </>
-              )}
-            </BouncyPressable>
-          </View>
-        </View>
-      </Modal>
+      {/* Celebration & Next Exercise Recommendations Modal */}
+      <WellnessCelebrationModal
+        data={celebration}
+        addingId={addingId}
+        onClose={() => setCelebration(null)}
+        onPracticeNow={(ex) => {
+          setCelebration(null);
+          setSelectedExercise(ex);
+        }}
+        onAddToday={(ex) => {
+          void handleAddToMyPlan(ex);
+          setCelebration(null);
+        }}
+      />
 
       {/* Community Post Composer Modal */}
       <Modal

@@ -7,6 +7,8 @@ export interface ConsultationRoom {
   peer_role: "user" | "professional";
   peer_display_name: string;
   peer_is_verified: boolean;
+  peer_is_online?: boolean;
+  peer_last_active_at?: string | null;
   scheduled_time: string;
   appointment_status: string;
   format: string | null;

@@ -51,6 +51,7 @@ export default function ProAgendaScreen() {
   const { showToast, unreadCount } = useToast();
 
   const [filter, setFilter] = useState<"active" | "completed" | "all">("active");
+  const [manualRefreshing, setManualRefreshing] = useState(false);
   const [noteAppt, setNoteAppt] = useState<any>(null);
   const [summaryShareable, setSummaryShareable] = useState("");
   const [privateNotes, setPrivateNotes] = useState("");
@@ -157,10 +158,14 @@ export default function ProAgendaScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={apptsQ.isRefetching}
-            onRefresh={() => {
-              void apptsQ.refetch();
-              void statsQ.refetch();
+            refreshing={manualRefreshing}
+            onRefresh={async () => {
+              setManualRefreshing(true);
+              try {
+                await Promise.all([apptsQ.refetch(), statsQ.refetch()]);
+              } finally {
+                setManualRefreshing(false);
+              }
             }}
             tintColor={colors.primary}
           />

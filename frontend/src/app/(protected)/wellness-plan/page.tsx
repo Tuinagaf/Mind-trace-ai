@@ -14,6 +14,7 @@ import {
   PauseCircle,
   PlayCircle,
   Plus,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -197,7 +198,10 @@ export default function WellnessPlanPage() {
     }
   };
 
-  const handleActivityFeedback = async (activityId: string, outcome: "completed" | "skipped") => {
+  const handleActivityFeedback = async (
+    activityId: string,
+    outcome: "completed" | "skipped" | "swapped"
+  ) => {
     setBusy(true);
     setErrorMsg(null);
     setNoticeMsg(null);
@@ -213,16 +217,24 @@ export default function WellnessPlanPage() {
         await loadPlan();
       }
       setActiveExercise(null);
-      setCelebration({
-        outcome,
-        encouragement_vi:
-          res?.encouragement_vi ||
-          (outcome === "completed"
-            ? "Tuyệt vời! Bạn vừa hoàn thành xong một bước tự chăm sóc rất đáng khen."
-            : "Không sao cả — bạn có thể chọn một bài tập nhẹ hơn phù hợp với nhịp hôm nay nhé."),
-        completed_today_count: res?.completed_today_count ?? 1,
-        next_recommendations: Array.isArray(res?.next_recommendations) ? res.next_recommendations : [],
-      });
+      if (outcome === "swapped") {
+        setNoticeMsg(
+          res?.swapped_to?.title
+            ? `Đã đổi sang bài tập phù hợp hơn: "${res.swapped_to.title}".`
+            : "Đã đổi sang một bài tập khác phù hợp với năng lượng hôm nay của bạn."
+        );
+      } else {
+        setCelebration({
+          outcome,
+          encouragement_vi:
+            res?.encouragement_vi ||
+            (outcome === "completed"
+              ? "Tuyệt vời! Bạn vừa hoàn thành xong một bước tự chăm sóc rất đáng khen."
+              : "Không sao cả — bạn có thể chọn một bài tập nhẹ hơn phù hợp với nhịp hôm nay nhé."),
+          completed_today_count: res?.completed_today_count ?? 1,
+          next_recommendations: Array.isArray(res?.next_recommendations) ? res.next_recommendations : [],
+        });
+      }
     } catch {
       setErrorMsg(c.loadError);
     } finally {
@@ -687,6 +699,65 @@ export default function WellnessPlanPage() {
             </Card>
           )}
 
+          {/* Today's Progress Summary Bar */}
+          {(() => {
+            const totalActs = overview.daily_plan.activities.length;
+            const doneActs = overview.daily_plan.activities.filter(
+              (a) => a.status === "completed"
+            ).length;
+            const doneMinutes = overview.daily_plan.activities
+              .filter((a) => a.status === "completed")
+              .reduce((sum, a) => sum + (a.duration_minutes || 0), 0);
+            const pct = totalActs > 0 ? Math.round((doneActs / totalActs) * 100) : 0;
+            const allDone = totalActs > 0 && doneActs >= totalActs;
+            return (
+              <Card
+                className={`p-5 md:p-6 space-y-3.5 transition-all ${
+                  allDone ? "border-primary/50 bg-primary/5" : ""
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-ink">
+                        {allDone
+                          ? "🎉 Xuất sắc! Bạn đã hoàn thành toàn bộ lộ trình hôm nay"
+                          : "Tiến độ chăm sóc hôm nay"}
+                      </span>
+                      <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-primary/15 text-primary">
+                        {pct}%
+                      </span>
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      {doneActs}/{totalActs} bài tập đã hoàn thành
+                      {doneMinutes > 0 ? ` • ${doneMinutes} phút thực hành cho bản thân` : ""}
+                      {overview.daily_plan.status === "low_energy_rest"
+                        ? " • Đang ở chế độ Năng lượng thấp dịu nhẹ"
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant={allDone ? "primary" : "secondary"}
+                      onClick={() => setActiveTab("library")}
+                      className="min-h-[38px] px-3.5 text-xs flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{allDone ? "Chọn thêm bài tập tự chọn" : "Thêm bài từ thư viện"}</span>
+                    </Button>
+                  </div>
+                </div>
+                <div className="h-2.5 w-full rounded-full bg-surface-muted overflow-hidden border border-border/60">
+                  <div
+                    className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </Card>
+            );
+          })()}
+
           {/* Today's Activities */}
           <section className="space-y-4">
             <h2 className="text-base font-bold text-ink">{c.todayActivitiesTitle}</h2>
@@ -783,16 +854,28 @@ export default function WellnessPlanPage() {
                           <span>{isDone ? "Đã xong" : c.completeBtn}</span>
                         </Button>
                         {!isDone && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            disabled={busy}
-                            onClick={() => handleActivityFeedback(act.id, "skipped")}
-                            className="min-h-[42px] px-3.5 flex items-center gap-1.5 border border-border text-sm motion-reduce:transition-none"
-                          >
-                            <XCircle className="w-4 h-4" />
-                            <span>{c.skipBtn}</span>
-                          </Button>
+                          <>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => handleActivityFeedback(act.id, "swapped")}
+                              className="min-h-[42px] px-3.5 flex items-center gap-1.5 border border-border text-sm motion-reduce:transition-none"
+                            >
+                              <RefreshCw className="w-4 h-4 text-primary" />
+                              <span>Đổi bài khác</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              disabled={busy}
+                              onClick={() => handleActivityFeedback(act.id, "skipped")}
+                              className="min-h-[42px] px-3.5 flex items-center gap-1.5 border border-border text-sm motion-reduce:transition-none"
+                            >
+                              <XCircle className="w-4 h-4" />
+                              <span>{c.skipBtn}</span>
+                            </Button>
+                          </>
                         )}
                       </div>
                     </Card>
@@ -804,9 +887,37 @@ export default function WellnessPlanPage() {
 
           {/* Daily Check-in Form */}
           <Card className="p-6 md:p-7 space-y-5">
-            <div className="space-y-1">
-              <h2 className="text-base font-bold text-ink">{c.checkinTitle}</h2>
-              <p className="text-sm text-ink-muted leading-relaxed">{c.checkinSubtitle}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h2 className="text-base font-bold text-ink">{c.checkinTitle}</h2>
+                <p className="text-sm text-ink-muted leading-relaxed">{c.checkinSubtitle}</p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Hơi quá tải", mood: 2, energy: 2, mins: 5 },
+                  { label: "Mệt nhẹ", mood: 3, energy: 2, mins: 10 },
+                  { label: "Ổn định", mood: 4, energy: 3, mins: 15 },
+                  { label: "Tràn năng lượng", mood: 5, energy: 5, mins: 20 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setMoodScore(preset.mood);
+                      setMoodLabel(preset.label);
+                      setEnergyLevel(preset.energy);
+                      setAvailableMinutes(preset.mins);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                      moodLabel === preset.label && moodScore === preset.mood
+                        ? "bg-primary/15 text-primary border-primary/40"
+                        : "bg-surface-muted text-ink-muted border-border hover:border-primary/40 hover:text-ink"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
             <form onSubmit={handleDailyCheckin} className="space-y-5">
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
