@@ -1,7 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
-import { api, clearTokens, getAccessToken, getClientPlatform, saveTokens } from "@/api/client";
+import {
+  api,
+  clearTokens,
+  getAccessToken,
+  getClientPlatform,
+  getRefreshToken,
+  saveTokens,
+} from "@/api/client";
 
 export type MobileSpace = "user" | "expert";
 
@@ -204,9 +211,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      const rt = await getAccessToken();
+      const rt = await getRefreshToken();
       if (rt) {
-        await api.post("/auth/logout", {});
+        await api.post("/auth/logout", { refresh_token: rt });
       }
     } catch {
       // ignore

@@ -1,8 +1,10 @@
 import React, { useRef, useState } from "react";
 import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  BarChart3,
   Compass,
   HeartHandshake,
+  MessageCircle,
   MessageCircleHeart,
   ShieldCheck,
   Sparkles,
@@ -21,39 +23,46 @@ interface TourStep {
 
 const TOUR_STEPS: TourStep[] = [
   {
-    title: "Trang Hôm nay & Nhịp cảm xúc",
-    desc: "Mỗi ngày bạn có thể check-in nhanh 2 lần (sáng & tối) và xem bản tóm tắt nguồn căng thẳng tự động cập nhật từ dữ liệu thật của bạn.",
-    tip: "Tâm sự xong mà bạn hết căng thẳng chủ đề nào, hệ thống sẽ tự hạ mức độ chủ đề đó ngay!",
+    title: "Trang Hôm nay & Nhắc sàng lọc mỗi tuần",
+    desc: "Ghi nhận trạng thái cảm xúc 2 lần/ngày (Sáng & Tối), xem tóm tắt nguồn căng thẳng tự động cập nhật và làm bài sàng lọc PHQ-4 / DASS-21 để AI đồng bộ lộ trình chuẩn xác nhất.",
+    tip: "Nếu bài sàng lọc quá 7 ngày, app sẽ nhắc nhẹ — bạn luôn có thể chọn bỏ qua 1 tuần hoặc tắt nhắc.",
     icon: Sun,
     accent: "sun",
   },
   {
-    title: "Nút AI Tâm sự nổi ở giữa",
-    desc: "Chạm biểu tượng tròn ở chính giữa thanh điều hướng bất cứ lúc nào để trò chuyện riêng tư cùng Trợ lý AI đồng cảm, lưu bộ nhớ cá nhân và nhận bài tập giảm áp lực.",
-    tip: "Mọi tin nhắn đều được mã hóa bảo vệ trong cơ sở dữ liệu.",
+    title: "Nút AI đa thao tác ở giữa thanh dưới",
+    desc: "Chạm 1 lần để vào AI Tâm sự • Chạm nhanh 2 lần để mở AI Phân tích cảm xúc sâu • Nhấn giữ để hiện cùng lúc 2 lối tắt AI ngay phía trên nút.",
+    tip: "Sau khi Phân tích sâu AI xong, bấm 1 nút để AI tự xếp Lộ trình chăm sóc cho riêng bạn!",
     icon: MessageCircleHeart,
     accent: "primary",
   },
   {
-    title: "Tìm mọi chức năng phụ tại Khám phá",
-    desc: "Tab Khám phá gom gọn Lộ trình Wellness (26+ video YouTube), Cộng đồng chia sẻ và toàn bộ tiện ích phụ: Sàng lọc DASS-21/PHQ-4, Phân tích sâu AI, Nhật ký, Tin nhắn bạn bè, Tarot & Thần số học.",
-    tip: "Thanh tiện ích trượt ngang trên Trang chủ cũng giúp mở nhanh chỉ với 1 chạm.",
+    title: "Khám phá: Lộ trình • Cộng đồng • Kiến thức",
+    desc: "Lộ trình của bạn tách riêng khỏi kho 26+ bài tập video YouTube; Cộng đồng kiểu Reddit đủ 8 chủ đề và chạm tên tác giả để xem trang cá nhân; kèm Thư viện Kiến thức đã kiểm duyệt.",
+    tip: "Bạn có thể thêm bất kỳ bài tập nào vào Lộ trình hôm nay hoặc chia sẻ thẳng cho bạn bè và chuyên gia.",
     icon: Compass,
     accent: "warm",
   },
   {
-    title: "Đặt lịch Chuyên gia & Đánh giá xác thực",
-    desc: "Tìm chuyên gia theo sao đánh giá xác thực, chọn khung giờ 30 phút trực tiếp, đồng ý chia sẻ tóm tắt và đánh giá 1–5 sao sau khi hoàn tất buổi tham vấn.",
-    tip: "Hệ thống có 6 lớp chống spam & bom review để đảm bảo điểm sao minh bạch.",
-    icon: HeartHandshake,
+    title: "Nhắn tin Bạn bè & Tham vấn Chuyên gia 1-1",
+    desc: "Tab Nhắn tin gom gọn cả khung chat Bạn bè lẫn phòng Tham vấn Chuyên gia — hỗ trợ gửi ảnh/video từ điện thoại và chia sẻ trực tiếp bài viết, bài tập thư giãn.",
+    tip: "Kết bạn mới dễ dàng tại mục “Tìm & Gợi ý bạn” ngay trong tab Nhắn tin.",
+    icon: MessageCircle,
     accent: "cool",
   },
   {
-    title: "Quyền riêng tư do bạn làm chủ",
-    desc: "Trong mục Cá nhân, bạn có thể đổi giao diện Sáng/Tối, quản lý phiên thiết bị, bật/tắt chia sẻ AI hoặc xem lại hướng dẫn này bất cứ lúc nào.",
-    tip: "Chúc bạn có một hành trình dịu dàng cùng Mind Trace AI!",
-    icon: ShieldCheck,
+    title: "Đặt nhiều khung giờ Chuyên gia liền kề",
+    desc: "Chọn nhanh gói 30 phút (1 khung), 60 phút (2 khung liên tiếp), 90 phút (3 khung) hoặc tự chọn nhiều khung giờ liên tiếp, đồng ý chia sẻ tóm tắt và đánh giá 1–5 sao xác thực.",
+    tip: "Bạn cũng có thể nộp hồ sơ Đăng ký trở thành Chuyên gia ngay trong mục Cá nhân hoặc Tiện ích.",
+    icon: HeartHandshake,
     accent: "primary",
+  },
+  {
+    title: "Biểu đồ Phân tích, Nền ứng dụng & Quyền riêng tư",
+    desc: "Trong mục Cá nhân, mở “Chi tiết Phân tích của tôi” (Ngày / Tuần / Tháng), đổi 5 chủ đề nền Sáng/Tối dịu mắt, quản lý quyền xem trang cá nhân và phiên thiết bị.",
+    tip: "Bạn luôn có thể xem lại hướng dẫn này bất cứ lúc nào trong Cá nhân → Giao diện & Hướng dẫn!",
+    icon: BarChart3,
+    accent: "warm",
   },
 ];
 

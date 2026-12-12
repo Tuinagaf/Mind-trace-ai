@@ -427,6 +427,21 @@ export default function ProfileScreen() {
               </View>
               <ChevronRight size={17} color={colors.inkMuted} />
             </Pressable>
+
+            {!user?.isProfessional && (
+              <Pressable
+                onPress={() => router.push("/features/become-expert" as any)}
+                style={styles.row}
+              >
+                <View style={styles.rowLeft}>
+                  <Shield size={18} color={colors.primary} />
+                  <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
+                    Đăng ký trở thành Chuyên gia
+                  </Text>
+                </View>
+                <ChevronRight size={17} color={colors.inkMuted} />
+              </Pressable>
+            )}
           </View>
         </FadeSlideView>
 

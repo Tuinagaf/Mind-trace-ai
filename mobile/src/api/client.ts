@@ -167,13 +167,75 @@ export async function apiRequest<T>(
   return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
 }
 
+function sendFormDataXhr(
+  url: string,
+  formData: FormData,
+  token: string | null
+): Promise<{ status: number; text: string }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.timeout = 90000;
+    xhr.setRequestHeader("Accept", "application/json");
+    xhr.setRequestHeader("X-Client-Platform", getClientPlatform());
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
+    xhr.onload = () => {
+      resolve({ status: xhr.status, text: xhr.responseText || "" });
+    };
+    xhr.onerror = () => {
+      reject(new MobileApiError("Lỗi mạng khi tải tệp lên máy chủ. Kiểm tra kết nối Wi-Fi.", 0));
+    };
+    xhr.ontimeout = () => {
+      reject(new MobileApiError("Tải tệp lên quá thời gian chờ. Thử tệp nhẹ hơn nhé.", 408));
+    };
+    xhr.send(formData as any);
+  });
+}
+
+export async function uploadFormRequest<T>(path: string, formData: FormData): Promise<T> {
+  const fullPath = path.startsWith("/api/")
+    ? path
+    : `/api/v1${path.startsWith("/") ? path : `/${path}`}`;
+  const url = `${API_BASE_URL}${fullPath}`;
+
+  let token = await getAccessToken();
+  let res = await sendFormDataXhr(url, formData, token);
+  if (res.status === 401) {
+    const newAccess = await refreshAccessToken();
+    if (newAccess) {
+      token = newAccess;
+      res = await sendFormDataXhr(url, formData, token);
+    }
+  }
+
+  let json: any = null;
+  try {
+    json = res.text ? JSON.parse(res.text) : null;
+  } catch {
+    json = null;
+  }
+
+  if (res.status < 200 || res.status >= 300 || json?.success === false) {
+    const errObj = json?.error || {};
+    throw new MobileApiError(
+      errObj.message || json?.detail || `Không thể tải tệp lên (mã ${res.status}).`,
+      res.status,
+      errObj.code || "UPLOAD_ERROR",
+      Boolean(errObj.is_crisis_signal)
+    );
+  }
+
+  return (json && typeof json === "object" && "data" in json ? json.data : json) as T;
+}
+
 export const api = {
   get: <T,>(path: string, headers?: Record<string, string>) =>
     apiRequest<T>(path, { method: "GET", headers }),
   post: <T,>(path: string, body?: unknown, opts?: { idempotent?: boolean; skipAuth?: boolean }) =>
     apiRequest<T>(path, { method: "POST", body, ...opts }),
-  postForm: <T,>(path: string, formData: FormData) =>
-    apiRequest<T>(path, { method: "POST", body: formData }),
+  postForm: <T,>(path: string, formData: FormData) => uploadFormRequest<T>(path, formData),
   put: <T,>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PUT", body }),
   patch: <T,>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PATCH", body }),
   del: <T,>(path: string) => apiRequest<T>(path, { method: "DELETE" }),

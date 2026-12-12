@@ -66,12 +66,17 @@ def detect_chat_media_magic(data: bytes) -> Optional[Tuple[str, str, str]]:
         return "image", ".webp", "image/webp"
     if data.startswith(b"GIF87a") or data.startswith(b"GIF89a"):
         return "image", ".gif", "image/gif"
-    # MP4 / MOV ISO Base Media File Format: bytes 4..8 == b'ftyp'
+    # MP4 / MOV / HEIC ISO Base Media File Format: bytes 4..8 == b'ftyp'
     if len(data) >= 12 and data[4:8] == b"ftyp":
         brand = data[8:12].lower()
         if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
             return "image", ".heic", "image/heic"
+        if brand.startswith(b"qt"):
+            return "video", ".mov", "video/quicktime"
         return "video", ".mp4", "video/mp4"
+    # QuickTime MOV starting with wide/moov/mdat atom (some iOS exports)
+    if len(data) >= 8 and data[4:8] in (b"moov", b"wide", b"mdat", b"free"):
+        return "video", ".mov", "video/quicktime"
     # WebM / Matroska EBML header
     if data.startswith(b"\x1a\x45\xdf\xa3"):
         return "video", ".webm", "video/webm"
@@ -92,7 +97,7 @@ def save_chat_media(data: bytes) -> Tuple[str, str, str]:
         raise AppException(
             status_code=415,
             code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ ảnh (PNG, JPG, WEBP) hoặc video (MP4, WEBM).",
+            message="Chỉ hỗ trợ ảnh (PNG, JPG, WEBP, GIF, HEIC) hoặc video (MP4, MOV, WEBM).",
         )
     kind, ext, mime = detected
     max_size = MAX_CHAT_IMAGE_BYTES if kind == "image" else MAX_CHAT_VIDEO_BYTES
@@ -126,7 +131,9 @@ def read_chat_media(ref: str) -> Tuple[bytes, str]:
         ".png": "image/png",
         ".webp": "image/webp",
         ".gif": "image/gif",
+        ".heic": "image/heic",
         ".mp4": "video/mp4",
+        ".mov": "video/quicktime",
         ".webm": "video/webm",
     }
     return file_path.read_bytes(), mime_map.get(ext, "application/octet-stream")

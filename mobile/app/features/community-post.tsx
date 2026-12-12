@@ -53,7 +53,7 @@ export default function CommunityPostDetailScreen() {
   });
 
   const reactMut = useMutation({
-    mutationFn: async () => api.post(`/community/posts/${id}/reactions`, { reaction_type: "support" }),
+    mutationFn: async () => api.post(`/community/posts/${id}/reactions`, { kind: "empathy" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["community-post", id] }),
   });
 
@@ -82,7 +82,14 @@ export default function CommunityPostDetailScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
-      <ScreenHeader title="Bài viết Cộng đồng" subtitle={post?.author_display || "Chia sẻ"} />
+      <ScreenHeader
+        title="Bài viết Cộng đồng"
+        subtitle={
+          post?.is_anonymous
+            ? post?.anonymous_label || "Thành viên ẩn danh"
+            : post?.author_name || post?.author_display || "Chia sẻ"
+        }
+      />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -107,9 +114,12 @@ export default function CommunityPostDetailScreen() {
               >
                 <View style={styles.metaRow}>
                   <BouncyPressable
-                    disabled={post.is_anonymous || !(post.author_id || post.user_id)}
+                    disabled={
+                      post.is_anonymous ||
+                      !(post.author_profile_id || post.author_id || post.user_id)
+                    }
                     onPress={() => {
-                      const uid = post.author_id || post.user_id;
+                      const uid = post.author_profile_id || post.author_id || post.user_id;
                       if (uid && !post.is_anonymous) {
                         router.push(`/features/user-profile?userId=${uid}` as any);
                       }
@@ -118,17 +128,45 @@ export default function CommunityPostDetailScreen() {
                     <Text
                       style={{
                         fontWeight: "800",
-                        color: !post.is_anonymous ? colors.primary : colors.text,
+                        color:
+                          !post.is_anonymous &&
+                          Boolean(post.author_profile_id || post.author_id || post.user_id)
+                            ? colors.primary
+                            : colors.text,
                         fontSize: 15,
                       }}
                     >
-                      {post.is_anonymous ? "Ẩn danh" : post.author_display || "Thành viên"}
+                      {post.is_anonymous
+                        ? post.anonymous_label || "Thành viên ẩn danh"
+                        : post.author_name || post.author_display || "Thành viên"}
                     </Text>
+                    {!post.is_anonymous &&
+                    Boolean(post.author_profile_id || post.author_id || post.user_id) ? (
+                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>
+                        Chạm để xem trang cá nhân →
+                      </Text>
+                    ) : null}
                   </BouncyPressable>
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {post.created_at ? new Date(post.created_at).toLocaleDateString("vi-VN") : ""}
                   </Text>
                 </View>
+
+                {post.author_attribution ? (
+                  <View
+                    style={{
+                      backgroundColor: colors.primarySoft,
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 10,
+                      alignSelf: "flex-start",
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.primary }}>
+                      ✓ {post.author_attribution}
+                    </Text>
+                  </View>
+                ) : null}
 
                 {post.title ? (
                   <Text style={[styles.postTitle, { color: colors.text }]}>{post.title}</Text>
@@ -153,7 +191,7 @@ export default function CommunityPostDetailScreen() {
                   >
                     <Heart size={18} color={colors.primary} />
                     <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13 }}>
-                      Đồng cảm ({post.reaction_count ?? 0})
+                      Đồng cảm ({post.likes_count ?? post.reaction_count ?? 0})
                     </Text>
                   </BouncyPressable>
                   <View style={styles.actionBtn}>

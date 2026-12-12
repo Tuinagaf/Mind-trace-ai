@@ -121,8 +121,8 @@ def test_community_image_upload_magic_bytes_size_auth_and_get(tmp_path, monkeypa
     )
     assert r_fake.status_code == 415
 
-    # Too large (> 2 MB) -> 413
-    oversized = VALID_PNG_BYTES + (b"\x00" * (2 * 1024 * 1024 + 10))
+    # Too large (> 10 MB) -> 413
+    oversized = VALID_PNG_BYTES + (b"\x00" * (10 * 1024 * 1024 + 10))
     r_big = client.post(
         f"/api/v1/community/posts/{pid}/image",
         headers=h1,

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -59,6 +59,7 @@ export default function ExpertDetailScreen() {
   const { showToast } = useToast();
 
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [slotCountPreset, setSlotCountPreset] = useState<1 | 2 | 3 | 0>(2);
   const [format, setFormat] = useState<"online" | "offline">("online");
   const [reason, setReason] = useState("");
 
@@ -94,8 +95,16 @@ export default function ExpertDetailScreen() {
 
   const bookMut = useMutation({
     mutationFn: async () => {
+      // Sort slot_ids chronologically so backend consecutive 30-min validation always passes cleanly
+      const sortedIds = [...selectedSlotIds].sort((a, b) => {
+        const sa = openSlots.find((s) => s.id === a);
+        const sb = openSlots.find((s) => s.id === b);
+        return (
+          new Date(sa?.starts_at || 0).getTime() - new Date(sb?.starts_at || 0).getTime()
+        );
+      });
       return api.post("/appointments", {
-        slot_ids: selectedSlotIds,
+        slot_ids: sortedIds,
         format,
         reason_topic: reason.trim() || undefined,
       });
@@ -121,28 +130,133 @@ export default function ExpertDetailScreen() {
   const isSelfExpert = Boolean(
     user?.isProfessional && myProQ.data?.id && expert?.id && myProQ.data.id === expert.id
   );
-  const openSlots: SlotItem[] = (expert?.open_slots || expert?.slots || []).filter(
-    (s: SlotItem) => s.status === "open"
+  const openSlots: SlotItem[] = useMemo(
+    () =>
+      (expert?.open_slots || expert?.slots || [])
+        .filter((s: SlotItem) => s.status === "open")
+        .sort(
+          (a: SlotItem, b: SlotItem) =>
+            new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
+        ),
+    [expert]
   );
-  const ratingAvg = expert?.rating_avg ?? reviewsQ.data?.rating_avg ?? 0;
-  const reviewCount = expert?.review_count ?? reviewsQ.data?.review_count ?? 0;
+
+  const groupedSlots = useMemo(() => {
+    const map: { dayKey: string; label: string; items: SlotItem[] }[] = [];
+    const byKey: Record<string, { dayKey: string; label: string; items: SlotItem[] }> = {};
+    const days = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+    for (const sl of openSlots.slice(0, 64)) {
+      const d = new Date(sl.starts_at);
+      const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+      if (!byKey[dayKey]) {
+        const label = `${days[d.getDay()]}, ${String(d.getDate()).padStart(2, "0")}/${String(
+          d.getMonth() + 1
+        ).padStart(2, "0")}`;
+        byKey[dayKey] = { dayKey, label, items: [] };
+        map.push(byKey[dayKey]);
+      }
+      byKey[dayKey].items.push(sl);
+    }
+    return map;
+  }, [openSlots]);
+
+  const ratingAvg = expert?.rating ?? expert?.rating_avg ?? reviewsQ.data?.average_rating ?? 0;
+  const reviewCount = expert?.reviews_count ?? expert?.review_count ?? reviewsQ.data?.reviews_count ?? 0;
   const breakdown: Record<string, number> =
     reviewsQ.data?.rating_breakdown || expert?.rating_breakdown || {};
   const reviews: ReviewItem[] = reviewsQ.data?.items || [];
 
-  const toggleSlot = (slotId: string) => {
-    setSelectedSlotIds((prev) =>
-      prev.includes(slotId) ? prev.filter((x) => x !== slotId) : [...prev, slotId]
-    );
+  const isConsecutiveChain = (ids: string[]): boolean => {
+    if (ids.length <= 1) return true;
+    const list = ids
+      .map((sid) => openSlots.find((s) => s.id === sid))
+      .filter((s): s is SlotItem => Boolean(s))
+      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+    for (let i = 0; i < list.length - 1; i += 1) {
+      const diffMs =
+        new Date(list[i + 1].starts_at).getTime() - new Date(list[i].starts_at).getTime();
+      if (diffMs !== 30 * 60 * 1000) return false;
+    }
+    return true;
   };
 
-  const fmtSlotTime = (iso: string) => {
-    const d = new Date(iso);
-    return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(
-      2,
-      "0"
-    )} • ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const toggleSlot = (slot: SlotItem) => {
+    // Quick preset mode (1, 2, or 3 consecutive 30-min slots in 1 tap!)
+    if (slotCountPreset > 0) {
+      const chain: SlotItem[] = [slot];
+      let cursorMs = new Date(slot.starts_at).getTime();
+      for (let i = 1; i < slotCountPreset; i += 1) {
+        const nextMs = cursorMs + 30 * 60 * 1000;
+        const nextSlot = openSlots.find((s) => new Date(s.starts_at).getTime() === nextMs);
+        if (!nextSlot) break;
+        chain.push(nextSlot);
+        cursorMs = nextMs;
+      }
+      if (chain.length < slotCountPreset) {
+        showToast({
+          title: `Không đủ ${slotCountPreset} khung liên tiếp từ giờ này`,
+          body: `Khung giờ liền sau đã bận. Đã tự chọn ${chain.length} khung khả dụng (${chain.length * 30} phút).`,
+          tone: "warning",
+        });
+      }
+      setSelectedSlotIds(chain.map((s) => s.id));
+      return;
+    }
+
+    // Free multi-select mode (validates consecutive chain smoothly)
+    setSelectedSlotIds((prev) => {
+      if (prev.includes(slot.id)) {
+        const remaining = prev.filter((x) => x !== slot.id);
+        return isConsecutiveChain(remaining) ? remaining : [];
+      }
+      const candidate = [...prev, slot.id];
+      if (candidate.length > 8) {
+        showToast({ title: "Tối đa 8 khung giờ (4 giờ) mỗi lần đặt", tone: "warning" });
+        return prev;
+      }
+      if (isConsecutiveChain(candidate)) {
+        return candidate;
+      }
+      // If user tapped a non-adjacent slot, cleanly start a fresh selection at that slot
+      showToast({
+        title: "Chuyển sang khung giờ mới",
+        body: "Các khung đặt cùng lúc phải liên tiếp nhau mỗi 30 phút.",
+        tone: "info",
+      });
+      return [slot.id];
+    });
   };
+
+  const fmtHourMin = (iso: string) => {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+
+  const selectedRangeText = useMemo(() => {
+    if (selectedSlotIds.length === 0) return "";
+    const picked = selectedSlotIds
+      .map((sid) => openSlots.find((s) => s.id === sid))
+      .filter((s): s is SlotItem => Boolean(s))
+      .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
+    if (picked.length === 0) return "";
+    const startD = new Date(picked[0].starts_at);
+    const endD = new Date(new Date(picked[picked.length - 1].starts_at).getTime() + 30 * 60 * 1000);
+    const dayStr = `${String(startD.getDate()).padStart(2, "0")}/${String(
+      startD.getMonth() + 1
+    ).padStart(2, "0")}`;
+    const startStr = `${String(startD.getHours()).padStart(2, "0")}:${String(
+      startD.getMinutes()
+    ).padStart(2, "0")}`;
+    const endStr = `${String(endD.getHours()).padStart(2, "0")}:${String(
+      endD.getMinutes()
+    ).padStart(2, "0")}`;
+    const hourlyVnd = Number(expert?.hourly_rate_vnd || 0);
+    const feeText =
+      hourlyVnd > 0
+        ? ` • ${Math.floor((picked.length * hourlyVnd) / 2).toLocaleString("vi-VN")}đ`
+        : "";
+    return `${dayStr} • ${startStr} – ${endStr} (${picked.length * 30} phút)${feeText}`;
+  }, [selectedSlotIds, openSlots, expert]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
@@ -337,8 +451,49 @@ export default function ExpertDetailScreen() {
                 </View>
               </View>
               <Text style={[styles.hint, { color: colors.textMuted }]}>
-                Chọn 1 hoặc nhiều khung giờ liên tiếp còn trống trong 14 ngày tới.
+                Chọn thời lượng mong muốn (tự gom 2–3 khung liên tiếp) hoặc chuyển “Tùy chọn” để chọn nhiều khung liên tiếp tới 4 giờ.
               </Text>
+
+              {/* Quick Duration Presets (1 slot = 30p, 2 slots = 60p, 3 slots = 90p, Free) */}
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                {(
+                  [
+                    { n: 1, label: "30 phút (1 khung)" },
+                    { n: 2, label: "60 phút (2 khung)" },
+                    { n: 3, label: "90 phút (3 khung)" },
+                    { n: 0, label: "Tự chọn nhiều khung" },
+                  ] as const
+                ).map((p) => {
+                  const active = slotCountPreset === p.n;
+                  return (
+                    <BouncyPressable
+                      key={`dur-${p.n}`}
+                      onPress={() => {
+                        setSlotCountPreset(p.n);
+                        setSelectedSlotIds([]);
+                      }}
+                      style={{
+                        paddingHorizontal: 11,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        backgroundColor: active ? colors.primarySoft : colors.surfaceAlt,
+                        borderColor: active ? colors.primary : colors.border,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: "800",
+                          color: active ? colors.primary : colors.textSecondary,
+                        }}
+                      >
+                        {p.label}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
+              </View>
 
               {/* Online / Offline toggle */}
               <View style={styles.formatRow}>
@@ -370,40 +525,65 @@ export default function ExpertDetailScreen() {
                 })}
               </View>
 
-              {openSlots.length === 0 ? (
+              {groupedSlots.length === 0 ? (
                 <Text style={{ color: colors.textMuted, marginTop: 10 }}>
                   Hiện chưa có khung giờ trống trong 14 ngày tới.
                 </Text>
               ) : (
-                <View style={styles.slotsGrid}>
-                  {openSlots.slice(0, 24).map((slot) => {
-                    const picked = selectedSlotIds.includes(slot.id);
-                    return (
-                      <BouncyPressable
-                        key={slot.id}
-                        onPress={() => toggleSlot(slot.id)}
-                        style={[
-                          styles.slotChip,
-                          {
-                            backgroundColor: picked ? colors.primary : colors.surfaceAlt,
-                            borderColor: picked ? colors.primary : colors.border,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: "700",
-                            color: picked ? "#FFFFFF" : colors.text,
-                          }}
-                        >
-                          {fmtSlotTime(slot.starts_at)}
-                        </Text>
-                      </BouncyPressable>
-                    );
-                  })}
+                <View style={{ gap: 12 }}>
+                  {groupedSlots.slice(0, 6).map((grp) => (
+                    <View key={grp.dayKey} style={{ gap: 6 }}>
+                      <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.textSecondary }}>
+                        {grp.label}
+                      </Text>
+                      <View style={styles.slotsGrid}>
+                        {grp.items.map((slot) => {
+                          const picked = selectedSlotIds.includes(slot.id);
+                          return (
+                            <BouncyPressable
+                              key={slot.id}
+                              onPress={() => toggleSlot(slot)}
+                              style={[
+                                styles.slotChip,
+                                {
+                                  backgroundColor: picked ? colors.primary : colors.surfaceAlt,
+                                  borderColor: picked ? colors.primary : colors.border,
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={{
+                                  fontSize: 12.5,
+                                  fontWeight: "800",
+                                  color: picked ? "#FFFFFF" : colors.text,
+                                }}
+                              >
+                                {fmtHourMin(slot.starts_at)}
+                              </Text>
+                            </BouncyPressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  ))}
                 </View>
               )}
+
+              {selectedRangeText ? (
+                <View
+                  style={{
+                    marginTop: 12,
+                    paddingHorizontal: 12,
+                    paddingVertical: 9,
+                    borderRadius: 12,
+                    backgroundColor: colors.primarySoft,
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                    ✓ Đã chọn: {selectedRangeText}
+                  </Text>
+                </View>
+              ) : null}
 
               <TextInput
                 value={reason}

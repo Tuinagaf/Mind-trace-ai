@@ -24,7 +24,7 @@ from app.services.crisis_service import CrisisService
 from app.services.image_storage import get_image_storage
 from app.services.notification_service import create_notification_from_template
 
-MAX_IMAGE_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB (hỗ trợ ảnh gốc iPhone/Android độ phân giải cao)
 MAX_COMMENT_DEPTH = 2
 MAX_SEARCH_LEN = 100
 
@@ -48,6 +48,12 @@ def _detect_image_magic(data: bytes) -> Optional[Tuple[str, str]]:
         return ".png", "image/png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp", "image/webp"
+    if data.startswith(b"GIF87a") or data.startswith(b"GIF89a"):
+        return ".gif", "image/gif"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12].lower()
+        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
+            return ".heic", "image/heic"
     return None
 
 
@@ -59,6 +65,10 @@ def _media_type_for_ext(filename: str) -> str:
         return "image/png"
     if ext == ".webp":
         return "image/webp"
+    if ext == ".gif":
+        return "image/gif"
+    if ext == ".heic":
+        return "image/heic"
     return "application/octet-stream"
 
 
@@ -502,14 +512,14 @@ class CommunityService:
             raise AppException(
                 status_code=413,
                 code=ErrorCode.VALIDATION_ERROR,
-                message="Ảnh vượt quá dung lượng tối đa 2 MB.",
+                message="Ảnh vượt quá dung lượng tối đa 10 MB.",
             )
         detected = _detect_image_magic(data)
         if detected is None:
             raise AppException(
                 status_code=415,
                 code=ErrorCode.VALIDATION_ERROR,
-                message="Định dạng ảnh không hợp lệ (chỉ chấp nhận jpg, png, webp).",
+                message="Định dạng ảnh không hợp lệ (hỗ trợ jpg, png, webp, gif, heic).",
             )
         ext, _media_type = detected
         existing_refs = _get_post_image_refs(post)
