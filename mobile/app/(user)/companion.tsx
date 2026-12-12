@@ -485,10 +485,16 @@ export default function CompanionScreen() {
                       {Array.isArray(item.suggested_exercises) &&
                         item.suggested_exercises.length > 0 && (
                           <View style={{ marginTop: 10, gap: 6 }}>
-                            {item.suggested_exercises.map((ex) => (
+                            {item.suggested_exercises.map((ex, exIdx) => (
                               <Pressable
-                                key={ex.id}
-                                onPress={() => router.push("/(user)/explore")}
+                                key={ex.id || `ex-${exIdx}`}
+                                onPress={() =>
+                                  router.push(
+                                    `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(
+                                      ex.id || ex.title
+                                    )}` as any
+                                  )
+                                }
                                 style={[
                                   styles.exChip,
                                   {
@@ -504,7 +510,7 @@ export default function CompanionScreen() {
                                     color: colors.primary,
                                   }}
                                 >
-                                  ▶ Bài tập gợi ý: {ex.title}
+                                  ▶ Mở chi tiết bài tập: {ex.title}
                                 </Text>
                               </Pressable>
                             ))}

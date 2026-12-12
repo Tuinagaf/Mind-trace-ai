@@ -13,12 +13,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Award,
   Briefcase,
+  Calendar,
   Clock,
   Eye,
   FileText,
   GraduationCap,
+  Languages,
+  MapPin,
   Save,
   ShieldCheck,
+  Star,
 } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
@@ -29,6 +33,7 @@ import {
   FadeSlideView,
   FormattedArticleText,
 } from "@/components/MotionPrimitives";
+import { AuthImage } from "@/components/AuthImage";
 
 export default function ProProfileScreen() {
   const { colors } = useTheme();
@@ -162,39 +167,171 @@ export default function ProProfileScreen() {
         {profileQ.isLoading ? (
           <ActivityIndicator color={colors.primary} style={{ marginTop: 28 }} />
         ) : viewMode === "preview" ? (
+          /* EXACT USER-FACING LINKEDIN EXPERT PROFILE PREVIEW */
           <FadeSlideView>
-            <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                <View style={[styles.prevAvatar, { backgroundColor: colors.primary }]}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 22, fontWeight: "900" }}>
-                    {(user?.fullName || "C").charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 18, fontWeight: "900", color: colors.ink }}>
+            <View style={{ gap: 13 }}>
+              <View
+                style={{
+                  borderRadius: 24,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.card,
+                  overflow: "hidden",
+                }}
+              >
+                <View style={{ height: 68, backgroundColor: colors.primarySoft }} />
+                <View style={{ paddingHorizontal: 18, paddingBottom: 18, marginTop: -36 }}>
+                  <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
+                    {user?.avatarUrl ? (
+                      <AuthImage
+                        uri={user.avatarUrl}
+                        style={{
+                          width: 74,
+                          height: 74,
+                          borderRadius: 26,
+                          borderWidth: 4,
+                          borderColor: colors.card,
+                        }}
+                      />
+                    ) : (
+                      <View
+                        style={{
+                          width: 74,
+                          height: 74,
+                          borderRadius: 26,
+                          borderWidth: 4,
+                          borderColor: colors.card,
+                          backgroundColor: colors.primary,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Text style={{ color: "#FFFFFF", fontSize: 28, fontWeight: "900" }}>
+                          {(user?.fullName || "C").charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        backgroundColor: colors.primarySoft,
+                      }}
+                    >
+                      <ShieldCheck size={14} color={colors.primary} />
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+                        Đã xác minh
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text style={{ fontSize: 21, fontWeight: "900", color: colors.ink, marginTop: 10 }}>
                     {user?.fullName || "Chuyên gia"}
                   </Text>
-                  <Text style={{ fontSize: 13.5, color: colors.primary, fontWeight: "700" }}>
+                  <Text style={{ fontSize: 14, color: colors.textSecondary, marginTop: 3 }}>
                     {title || "Chưa nhập chức danh"}
                   </Text>
-                  <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }}>
-                    {experienceYears} năm kinh nghiệm • {hourlyRate || "Liên hệ"}
-                  </Text>
+
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surfaceAlt }}>
+                      <Star size={14} color={colors.sun} fill={colors.sun} />
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                        {profileQ.data?.review_count > 0
+                          ? `${Number(profileQ.data?.rating_avg || 0).toFixed(1)} (${profileQ.data.review_count})`
+                          : "Mới"}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.surfaceAlt }}>
+                      <Clock size={14} color={colors.primary} />
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                        {experienceYears || 0} năm KN
+                      </Text>
+                    </View>
+                    {hourlyRate ? (
+                      <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: colors.warmSoft }}>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.warm }}>
+                          {hourlyRate}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {Array.isArray(profileQ.data?.specializations) && profileQ.data.specializations.length > 0 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
+                      {profileQ.data.specializations.map((sp: string) => (
+                        <View
+                          key={sp}
+                          style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.primarySoft }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: "600", color: colors.primary }}>
+                            {sp}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               </View>
 
-              <View style={[styles.divider, { backgroundColor: colors.border }]} />
-              {education ? <Text style={styles.prevMeta(colors.textSecondary)}>🎓 {education}</Text> : null}
-              {workplace ? <Text style={styles.prevMeta(colors.textSecondary)}>📍 {workplace}</Text> : null}
-              {approach ? <Text style={styles.prevMeta(colors.textSecondary)}>🧠 Phương pháp: {approach}</Text> : null}
-              {languages ? <Text style={styles.prevMeta(colors.textSecondary)}>🌐 Ngôn ngữ: {languages}</Text> : null}
-              {targetClients ? <Text style={styles.prevMeta(colors.textSecondary)}>👥 Đối tượng: {targetClients}</Text> : null}
+              {/* Credentials & Formatted Introduction Card (exact user view) */}
+              <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={{ fontSize: 16, fontWeight: "800", color: colors.ink }}>
+                  Thông tin chuyên môn
+                </Text>
+                {education ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <GraduationCap size={16} color={colors.primary} />
+                    <Text style={styles.prevMeta(colors.textSecondary)}>{education}</Text>
+                  </View>
+                ) : null}
+                {workplace ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <MapPin size={16} color={colors.primary} />
+                    <Text style={styles.prevMeta(colors.textSecondary)}>{workplace}</Text>
+                  </View>
+                ) : null}
+                {approach ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Briefcase size={16} color={colors.primary} />
+                    <Text style={styles.prevMeta(colors.textSecondary)}>Phương pháp: {approach}</Text>
+                  </View>
+                ) : null}
+                {languages ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Languages size={16} color={colors.primary} />
+                    <Text style={styles.prevMeta(colors.textSecondary)}>Ngôn ngữ: {languages}</Text>
+                  </View>
+                ) : null}
+                {targetClients ? (
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Award size={16} color={colors.primary} />
+                    <Text style={styles.prevMeta(colors.textSecondary)}>Đối tượng: {targetClients}</Text>
+                  </View>
+                ) : null}
 
-              {(introduction || bio) ? (
-                <View style={{ marginTop: 8 }}>
-                  <FormattedArticleText content={introduction || bio} />
+                {(introduction || bio) ? (
+                  <View style={{ marginTop: 6 }}>
+                    <FormattedArticleText content={introduction || bio} />
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Booking Card Preview (as clients see it) */}
+              <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Calendar size={17} color={colors.primary} />
+                  <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.ink }}>
+                    Khu vực Đặt lịch (Hiển thị với Khách hàng)
+                  </Text>
                 </View>
-              ) : null}
+                <Text style={{ fontSize: 13, color: colors.inkMuted, lineHeight: 19 }}>
+                  Khách hàng sẽ nhìn thấy các khung giờ 30 phút còn trống trong 14 ngày tới từ tab “Lịch rảnh” của bạn cùng mục đánh giá sao xác thực ngay bên dưới.
+                </Text>
+              </View>
             </View>
           </FadeSlideView>
         ) : (

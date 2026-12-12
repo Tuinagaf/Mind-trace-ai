@@ -25,6 +25,7 @@ import {
   Star,
 } from "lucide-react-native";
 import { api, resolveMediaUrl } from "../../src/api/client";
+import { useAuth } from "../../src/auth/AuthContext";
 import { useTheme } from "../../src/theme/ThemeContext";
 import { useToast } from "../../src/components/ToastContext";
 import { ScreenHeader } from "../../src/components/ScreenHeader";
@@ -51,6 +52,7 @@ type ReviewItem = {
 
 export default function ExpertDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -59,6 +61,18 @@ export default function ExpertDetailScreen() {
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
   const [format, setFormat] = useState<"online" | "offline">("online");
   const [reason, setReason] = useState("");
+
+  const myProQ = useQuery({
+    queryKey: ["pro-my-profile-self-check"],
+    enabled: Boolean(user?.isProfessional),
+    queryFn: async () => {
+      try {
+        return await api.get<any>("/professionals/me/profile");
+      } catch {
+        return null;
+      }
+    },
+  });
 
   const detailQ = useQuery({
     queryKey: ["expert-detail", id],
@@ -104,6 +118,9 @@ export default function ExpertDetailScreen() {
   });
 
   const expert = detailQ.data;
+  const isSelfExpert = Boolean(
+    user?.isProfessional && myProQ.data?.id && expert?.id && myProQ.data.id === expert.id
+  );
   const openSlots: SlotItem[] = (expert?.open_slots || expert?.slots || []).filter(
     (s: SlotItem) => s.status === "open"
   );
@@ -404,29 +421,44 @@ export default function ExpertDetailScreen() {
                 ]}
               />
 
-              <BouncyPressable
-                disabled={selectedSlotIds.length === 0 || bookMut.isPending}
-                onPress={() => bookMut.mutate()}
-                style={[
-                  styles.bookBtn,
-                  {
-                    backgroundColor:
-                      selectedSlotIds.length > 0 ? colors.primary : colors.border,
-                  },
-                ]}
-              >
-                {bookMut.isPending ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.bookBtnText}>
-                    {selectedSlotIds.length > 0
-                      ? `Đặt lịch (${selectedSlotIds.length} khung giờ • ${
-                          selectedSlotIds.length * 30
-                        } phút)`
-                      : "Chọn khung giờ để đặt lịch"}
+              {isSelfExpert ? (
+                <View
+                  style={{
+                    marginTop: 12,
+                    padding: 13,
+                    borderRadius: 14,
+                    backgroundColor: colors.surfaceAlt,
+                  }}
+                >
+                  <Text style={{ color: colors.textMuted, fontSize: 13, fontWeight: "700", textAlign: "center" }}>
+                    Đây là hồ sơ Chuyên gia của chính bạn — bạn không thể tự đặt lịch tham vấn với mình.
                   </Text>
-                )}
-              </BouncyPressable>
+                </View>
+              ) : (
+                <BouncyPressable
+                  disabled={selectedSlotIds.length === 0 || bookMut.isPending}
+                  onPress={() => bookMut.mutate()}
+                  style={[
+                    styles.bookBtn,
+                    {
+                      backgroundColor:
+                        selectedSlotIds.length > 0 ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  {bookMut.isPending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.bookBtnText}>
+                      {selectedSlotIds.length > 0
+                        ? `Đặt lịch (${selectedSlotIds.length} khung giờ • ${
+                            selectedSlotIds.length * 30
+                          } phút)`
+                        : "Chọn khung giờ để đặt lịch"}
+                    </Text>
+                  )}
+                </BouncyPressable>
+              )}
             </View>
           </FadeSlideView>
 
