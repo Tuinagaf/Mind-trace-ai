@@ -50,12 +50,20 @@ type Segment = "wellness" | "community" | "experts" | "tools";
 
 const HASHTAGS = [
   { key: "all", label: "Tất cả" },
+  { key: "talk", label: "#Tâm sự" },
   { key: "knowledge", label: "#Kiến thức" },
-  { key: "share", label: "#Chia sẻ" },
-  { key: "stress", label: "#Căng thẳng" },
-  { key: "sleep", label: "#Giấc ngủ" },
+  { key: "study_work", label: "#Học tập & Công việc" },
+  { key: "love_family", label: "#Tình cảm & Gia đình" },
   { key: "healing", label: "#Chữa lành" },
+  { key: "sleep_rest", label: "#Giấc ngủ & Nghỉ ngơi" },
+  { key: "mindfulness", label: "#Chánh niệm" },
+  { key: "relationships", label: "#Quan hệ & Giao tiếp" },
 ];
+
+const TOPIC_LABEL_MAP: Record<string, string> = HASHTAGS.reduce((acc, item) => {
+  acc[item.key] = item.label;
+  return acc;
+}, {} as Record<string, string>);
 
 function extractYoutubeId(url?: string | null): string | null {
   if (!url) return null;
@@ -84,7 +92,7 @@ export default function ExploreScreen() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [postTitle, setPostTitle] = useState("");
   const [postContent, setPostContent] = useState("");
-  const [postTag, setPostTag] = useState("share");
+  const [postTag, setPostTag] = useState("talk");
   const [postAnon, setPostAnon] = useState(false);
   const [pickedImages, setPickedImages] = useState<PickedUploadFile[]>([]);
   const [posting, setPosting] = useState(false);
@@ -125,8 +133,8 @@ export default function ExploreScreen() {
     queryKey: ["mobile", "community", "posts", selectedTag, searchQ],
     queryFn: () => {
       const qs = new URLSearchParams();
-      if (selectedTag !== "all") qs.set("hashtag", selectedTag);
-      if (searchQ.trim()) qs.set("q", searchQ.trim());
+      if (selectedTag !== "all") qs.set("topic", selectedTag);
+      if (searchQ.trim()) qs.set("search", searchQ.trim());
       return api.get<any>(`/community/posts?${qs.toString()}`);
     },
   });
@@ -140,8 +148,11 @@ export default function ExploreScreen() {
     ? exercisesQuery.data
     : exercisesQuery.data?.items || [];
 
-  const myPlanActivities: any[] = planQuery.data?.today?.activities || [];
+  const myPlanActivities: any[] =
+    planQuery.data?.daily_plan?.activities || planQuery.data?.today?.activities || [];
   const planAdjustmentReason: string | null =
+    planQuery.data?.signal_decision?.reason_vi ||
+    planQuery.data?.plan?.needs_profile?.personal_note ||
     planQuery.data?.adjustment?.reason_vi ||
     planQuery.data?.latest_adjustment?.reason_vi ||
     planQuery.data?.today?.note ||
@@ -172,13 +183,14 @@ export default function ExploreScreen() {
     const actId = ex.id || ex.code;
     setAddingId(actId);
     try {
-      await api.post("/wellness/daily/activities/add", { activity_id: actId });
+      const res: any = await api.post("/wellness/daily/activities/add", { activity_id: actId });
       showToast({
         title: "Đã thêm vào Lộ trình hôm nay!",
-        body: ex.title,
+        body: res?.message_vi || ex.title,
         variant: "success",
       });
       await queryClient.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+      await planQuery.refetch();
     } catch (err: any) {
       showToast({
         title: "Không thể thêm bài tập",
@@ -261,7 +273,7 @@ export default function ExploreScreen() {
 
   const handleReact = async (postId: string) => {
     try {
-      await api.post(`/community/posts/${postId}/reactions`, { reaction_type: "empathy" });
+      await api.post(`/community/posts/${postId}/reactions`, { kind: "empathy" });
       void communityQuery.refetch();
     } catch {
       // ignore
@@ -294,11 +306,12 @@ export default function ExploreScreen() {
       const created = await api.post<any>("/community/posts", {
         title: postTitle.trim() || undefined,
         content: postContent.trim(),
-        hashtag: postTag,
+        topic_code: postTag || "talk",
         is_anonymous: postAnon,
       });
       const pid = created?.id;
       let failedImages = 0;
+      let lastImgError = "";
       if (pid && pickedImages.length > 0) {
         for (const img of pickedImages) {
           const fd = new FormData();
@@ -309,8 +322,9 @@ export default function ExploreScreen() {
           } as any);
           try {
             await api.postForm(`/community/posts/${pid}/image`, fd);
-          } catch {
+          } catch (imgErr: any) {
             failedImages += 1;
+            lastImgError = imgErr?.message || "Lỗi tải ảnh";
           }
         }
       }
@@ -319,10 +333,17 @@ export default function ExploreScreen() {
       setPickedImages([]);
       setComposerOpen(false);
       showToast({
-        title: failedImages > 0 ? "Đã đăng bài (một số ảnh lỗi tải)" : "Đã đăng bài viết!",
+        title:
+          failedImages > 0
+            ? "Đã đăng bài (một số ảnh tải lỗi)"
+            : postTag === "knowledge"
+            ? "Đã gửi bài Kiến thức chờ duyệt!"
+            : "Đã đăng bài viết!",
         body:
           failedImages > 0
-            ? "Bài viết đã lên nhưng có ảnh vượt dung lượng hoặc sai định dạng."
+            ? lastImgError || "Có ảnh vượt dung lượng hoặc sai định dạng."
+            : postTag === "knowledge"
+            ? "Bài viết #Kiến thức sẽ hiển thị ngay khi Quản trị viên phê duyệt."
             : "Bài viết đã xuất hiện trên Cộng đồng.",
         variant: failedImages > 0 ? "warning" : "success",
       });
@@ -400,6 +421,22 @@ export default function ExploreScreen() {
       route: "/features/support",
     },
     {
+      title: "Thư viện Kiến thức",
+      desc: "Bài viết tâm lý học chính thống đã kiểm duyệt",
+      icon: BookOpen,
+      bg: colors.primarySoft,
+      tint: colors.primary,
+      route: "/features/knowledge",
+    },
+    {
+      title: "Trở thành Chuyên gia",
+      desc: "Nộp hồ sơ xác minh & mở lịch tham vấn",
+      icon: ShieldCheck,
+      bg: colors.coolSoft,
+      tint: colors.cool,
+      route: "/features/become-expert",
+    },
+    {
       title: "Mind Trace VIP",
       desc: "Trải nghiệm quyền lợi hội viên (Demo)",
       icon: Crown,
@@ -457,9 +494,13 @@ export default function ExploreScreen() {
         refreshControl={
           <RefreshControl
             refreshing={
-              exercisesQuery.isRefetching || communityQuery.isRefetching || expertsQuery.isRefetching
+              planQuery.isRefetching ||
+              exercisesQuery.isRefetching ||
+              communityQuery.isRefetching ||
+              expertsQuery.isRefetching
             }
             onRefresh={() => {
+              void planQuery.refetch();
               void exercisesQuery.refetch();
               void communityQuery.refetch();
               void expertsQuery.refetch();
@@ -473,38 +514,6 @@ export default function ExploreScreen() {
           <View style={{ gap: 12 }}>
             {/* Dynamic Minimalist Banner changing by Time of Day & Day of Week */}
             <DynamicWellnessBanner>
-              {/* Live Preview Thumbnails for Attached Post Photos */}
-            {pickedImages.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {pickedImages.map((img, i) => (
-                  <View key={`picked-${i}`} style={{ position: "relative" }}>
-                    <Image
-                      source={{ uri: img.uri }}
-                      style={{ width: 84, height: 84, borderRadius: 14 }}
-                    />
-                    <Pressable
-                      onPress={() =>
-                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
-                      }
-                      style={{
-                        position: "absolute",
-                        top: 4,
-                        right: 4,
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        backgroundColor: "rgba(15,23,21,0.75)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <X size={13} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
                   <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }}>
@@ -876,11 +885,14 @@ export default function ExploreScreen() {
                   : p.image_url
                   ? [p.image_url]
                   : [];
-                const canOpenProfile = !p.is_anonymous && Boolean(p.author_id || p.user_id);
-                const authorUid = p.author_id || p.user_id;
+                const authorUid = p.author_profile_id || p.author_id || p.user_id;
+                const canOpenProfile = !p.is_anonymous && Boolean(authorUid);
                 const authorName = p.is_anonymous
-                  ? "Thành viên ẩn danh"
-                  : p.author_display || p.author_name || "Thành viên";
+                  ? p.anonymous_label || "Thành viên ẩn danh"
+                  : p.author_name || p.author_display || "Thành viên";
+                const roleUpper = String(p.author_role || "").toUpperCase();
+                const topicCode = p.topic_code || p.hashtag;
+                const topicLabel = topicCode ? TOPIC_LABEL_MAP[topicCode] || `#${topicCode}` : null;
                 const isLong = (p.content || "").length > 210;
 
                 return (
@@ -901,22 +913,26 @@ export default function ExploreScreen() {
                           }
                           style={styles.authorTapRow}
                         >
-                          <View
-                            style={[
-                              styles.authorAvatar,
-                              { backgroundColor: p.is_anonymous ? colors.surfaceAlt : colors.primarySoft },
-                            ]}
-                          >
-                            <Text
-                              style={{
-                                fontWeight: "800",
-                                fontSize: 13,
-                                color: p.is_anonymous ? colors.inkMuted : colors.primary,
-                              }}
+                          {!p.is_anonymous && p.author_avatar_url ? (
+                            <AuthImage uri={p.author_avatar_url} style={styles.authorAvatar} />
+                          ) : (
+                            <View
+                              style={[
+                                styles.authorAvatar,
+                                { backgroundColor: p.is_anonymous ? colors.surfaceAlt : colors.primarySoft },
+                              ]}
                             >
-                              {authorName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
+                              <Text
+                                style={{
+                                  fontWeight: "800",
+                                  fontSize: 13,
+                                  color: p.is_anonymous ? colors.inkMuted : colors.primary,
+                                }}
+                              >
+                                {authorName.charAt(0).toUpperCase()}
+                              </Text>
+                            </View>
+                          )}
                           <View style={{ flex: 1 }}>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                               <Text
@@ -929,7 +945,7 @@ export default function ExploreScreen() {
                               >
                                 {authorName}
                               </Text>
-                              {(p.author_role === "professional" || p.author_role === "admin") && (
+                              {(roleUpper === "PROFESSIONAL" || roleUpper === "ADMIN") && (
                                 <ShieldCheck size={13} color={colors.primary} />
                               )}
                             </View>
@@ -937,19 +953,35 @@ export default function ExploreScreen() {
                               {p.created_at
                                 ? new Date(p.created_at).toLocaleDateString("vi-VN")
                                 : "Vừa xong"}
-                              {canOpenProfile ? " • Chạm xem hồ sơ" : ""}
+                              {canOpenProfile ? " • Chạm xem trang cá nhân" : ""}
                             </Text>
                           </View>
                         </Pressable>
 
-                        {p.hashtag ? (
+                        {topicLabel ? (
                           <View style={[styles.flairChip, { backgroundColor: colors.warmSoft }]}>
                             <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
-                              #{p.hashtag}
+                              {topicLabel}
                             </Text>
                           </View>
                         ) : null}
                       </View>
+
+                      {p.author_attribution ? (
+                        <View
+                          style={{
+                            backgroundColor: colors.primarySoft,
+                            paddingHorizontal: 10,
+                            paddingVertical: 4,
+                            borderRadius: 10,
+                            alignSelf: "flex-start",
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>
+                            ✓ {p.author_attribution}
+                          </Text>
+                        </View>
+                      ) : null}
 
                       {/* Post Content — tap opens full detail + comments */}
                       <Pressable
@@ -999,7 +1031,7 @@ export default function ExploreScreen() {
                         >
                           <Heart size={15} color={colors.warm} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.reaction_count ?? 0}
+                            {p.likes_count ?? p.reaction_count ?? 0}
                           </Text>
                         </BouncyPressable>
 
@@ -1009,7 +1041,7 @@ export default function ExploreScreen() {
                         >
                           <MessageCircle size={15} color={colors.primary} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.comment_count ?? 0}
+                            {p.comments_count ?? p.comment_count ?? 0}
                           </Text>
                         </BouncyPressable>
 
@@ -1041,38 +1073,6 @@ export default function ExploreScreen() {
         {/* 3. VERIFIED EXPERTS PREVIEW & DIRECTORY ENTRY */}
         {segment === "experts" && (
           <View style={{ gap: 12 }}>
-            {/* Live Preview Thumbnails for Attached Post Photos */}
-            {pickedImages.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {pickedImages.map((img, i) => (
-                  <View key={`picked-${i}`} style={{ position: "relative" }}>
-                    <Image
-                      source={{ uri: img.uri }}
-                      style={{ width: 84, height: 84, borderRadius: 14 }}
-                    />
-                    <Pressable
-                      onPress={() =>
-                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
-                      }
-                      style={{
-                        position: "absolute",
-                        top: 4,
-                        right: 4,
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        backgroundColor: "rgba(15,23,21,0.75)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <X size={13} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
-
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
               <Text style={[styles.secHeading, { color: colors.ink }]}>
                 Chuyên gia Tâm lý Đã xác minh

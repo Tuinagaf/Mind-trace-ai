@@ -134,6 +134,14 @@ function RootNavigator() {
           name="features/user-profile"
           options={{ animation: "slide_from_right" }}
         />
+        <Stack.Screen
+          name="features/become-expert"
+          options={{ animation: "slide_from_right" }}
+        />
+        <Stack.Screen
+          name="features/knowledge"
+          options={{ animation: "slide_from_right" }}
+        />
       </Stack>
 
       <NewUserTourModal

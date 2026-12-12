@@ -22,7 +22,7 @@ from app.services.consent_service import ConsentService
 from app.services.image_storage import get_image_storage
 
 ALLOWED_GENDERS = frozenset({"male", "female", "non_binary", "other", "prefer_not_say"})
-MAX_AVATAR_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_AVATAR_BYTES = 8 * 1024 * 1024  # 8 MB (hỗ trợ ảnh gốc iPhone/Android)
 
 
 def _detect_avatar_magic(data: bytes) -> Optional[tuple[str, str]]:
@@ -32,6 +32,10 @@ def _detect_avatar_magic(data: bytes) -> Optional[tuple[str, str]]:
         return ".png", "image/png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return ".webp", "image/webp"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12].lower()
+        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
+            return ".heic", "image/heic"
     return None
 
 
@@ -41,6 +45,8 @@ def _avatar_media_type(filename: str) -> str:
         return "image/png"
     if low.endswith(".webp"):
         return "image/webp"
+    if low.endswith(".heic"):
+        return "image/heic"
     return "image/jpeg"
 
 
@@ -317,14 +323,14 @@ async def upload_my_avatar(
         raise AppException(
             status_code=413,
             code=ErrorCode.VALIDATION_ERROR,
-            message="Ảnh đại diện không được vượt quá 2MB.",
+            message="Ảnh đại diện không được vượt quá 8MB.",
         )
     detected = _detect_avatar_magic(raw)
     if detected is None:
         raise AppException(
             status_code=422,
             code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ định dạng ảnh JPG, PNG hoặc WEBP hợp lệ.",
+            message="Chỉ hỗ trợ định dạng ảnh JPG, PNG, WEBP hoặc HEIC hợp lệ.",
         )
     ext, _media = detected
     storage = get_image_storage()

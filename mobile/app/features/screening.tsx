@@ -25,44 +25,44 @@ import { ScreenHeader } from "../../src/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimitives";
 
 const PHQ4_QUESTIONS = [
-  { id: "phq2_1", text: "Ít hứng thú hoặc ít niềm vui khi làm việc gì đó?" },
-  { id: "phq2_2", text: "Cảm thấy buồn bã, chán nản hoặc tuyệt vọng?" },
-  { id: "gad2_1", text: "Cảm thấy lo lắng, bồn chồn hoặc căng thẳng quá mức?" },
-  { id: "gad2_2", text: "Không thể ngừng lo lắng hoặc kiểm soát sự lo lắng?" },
+  { id: "PHQ2_1", text: "Ít hứng thú hoặc ít cảm thấy vui vẻ khi làm các công việc hằng ngày." },
+  { id: "PHQ2_2", text: "Cảm thấy buồn bã, chán nản hoặc tuyệt vọng." },
+  { id: "GAD2_1", text: "Cảm thấy lo lắng, bồn chồn hoặc căng thẳng quá mức." },
+  { id: "GAD2_2", text: "Không thể dừng lại hoặc không kiểm soát được sự lo lắng." },
 ];
 
 const DASS21_STRESS_ITEMS = [
-  "Tôi thấy khó mà thoải mái được",
-  "Tôi có xu hướng phản ứng thái quá với mọi tình huống",
-  "Tôi thấy mình đang suy nghĩ quá nhiều",
-  "Tôi thấy bản thân dễ bị kích động",
-  "Tôi thấy khó thư giãn được",
-  "Tôi không chấp nhận được việc có cái gì đó xen vào cản trở việc tôi đang làm",
-  "Tôi thấy mình khá dễ phật ý, tự ái",
+  { id: "DASS_01", text: "Tôi thấy khó mà thoải mái được (khó thư giãn/thả lỏng)." },
+  { id: "DASS_06", text: "Tôi có xu hướng phản ứng thái quá với các tình huống." },
+  { id: "DASS_08", text: "Tôi cảm thấy mình tiêu tốn nhiều năng lượng vì căng thẳng thần kinh." },
+  { id: "DASS_11", text: "Tôi thấy bản thân dễ bị kích động, bồn chồn." },
+  { id: "DASS_12", text: "Tôi thấy khó thư giãn, thả lỏng tinh thần." },
+  { id: "DASS_14", text: "Tôi không thể chịu đựng được bất cứ điều gì cản trở việc mình đang làm." },
+  { id: "DASS_18", text: "Tôi cảm thấy mình khá nhạy cảm, dễ phật ý." },
 ];
 
 const DASS21_FULL_ITEMS = [
-  "Tôi thấy khó mà thoải mái được",
-  "Tôi bị khô miệng",
-  "Tôi không thấy có chút cảm xúc tích cực nào",
-  "Tôi bị rối loạn nhịp thở (thở gấp, khó thở dù không gắng sức)",
-  "Tôi thấy khó bắt tay vào công việc",
-  "Tôi có xu hướng phản ứng thái quá với mọi tình huống",
-  "Tôi bị ra mồ hôi (như tay đổ mồ hôi...)",
-  "Tôi thấy mình đang suy nghĩ quá nhiều",
-  "Tôi lo lắng về những tình huống có thể khiến tôi hoảng sợ hoặc biến tôi thành trò cười",
-  "Tôi thấy mình chẳng có gì để mong đợi cả",
-  "Tôi thấy bản thân dễ bị kích động",
-  "Tôi thấy khó thư giãn được",
-  "Tôi cảm thấy chán nản, thất vọng",
-  "Tôi không chấp nhận được việc có cái gì đó cản trở việc tôi đang làm",
-  "Tôi thấy mình gần như hoảng loạn",
-  "Tôi không thấy hăng hái với bất kỳ việc gì nữa",
-  "Tôi cảm thấy mình chẳng đáng làm người",
-  "Tôi thấy mình khá dễ phật ý, tự ái",
-  "Tôi nghe thấy rõ tiếng nhịp tim dù chẳng làm việc gì cả",
-  "Tôi hay sợ vô cớ",
-  "Tôi thấy cuộc sống vô nghĩa",
+  { id: "DASS_01", text: "Tôi thấy khó mà thoải mái được (khó thư giãn/thả lỏng)." },
+  { id: "DASS_02", text: "Tôi bị khô miệng." },
+  { id: "DASS_03", text: "Tôi dường như chẳng có chút cảm xúc tích cực nào cả." },
+  { id: "DASS_04", text: "Tôi bị rối loạn nhịp thở (thở gấp, khó thở dù không gắng sức)." },
+  { id: "DASS_05", text: "Tôi thấy khó bắt tay vào công việc." },
+  { id: "DASS_06", text: "Tôi có xu hướng phản ứng thái quá với các tình huống." },
+  { id: "DASS_07", text: "Tôi bị run rẩy (ví dụ: ở tay)." },
+  { id: "DASS_08", text: "Tôi cảm thấy mình tiêu tốn nhiều năng lượng vì căng thẳng thần kinh." },
+  { id: "DASS_09", text: "Tôi lo lắng về những tình huống khiến tôi hoảng sợ hoặc tự làm bẽ mặt mình." },
+  { id: "DASS_10", text: "Tôi thấy mình chẳng có gì để mong đợi cả." },
+  { id: "DASS_11", text: "Tôi thấy bản thân dễ bị kích động, bồn chồn." },
+  { id: "DASS_12", text: "Tôi thấy khó thư giãn, thả lỏng tinh thần." },
+  { id: "DASS_13", text: "Tôi cảm thấy chán nản, thất vọng." },
+  { id: "DASS_14", text: "Tôi không thể chịu đựng được bất cứ điều gì cản trở việc mình đang làm." },
+  { id: "DASS_15", text: "Tôi thấy mình gần như hoảng loạn." },
+  { id: "DASS_16", text: "Tôi không thấy hăng hái với bất cứ việc gì nữa." },
+  { id: "DASS_17", text: "Tôi cảm thấy mình chẳng đáng làm người / thiếu giá trị." },
+  { id: "DASS_18", text: "Tôi cảm thấy mình khá nhạy cảm, dễ phật ý." },
+  { id: "DASS_19", text: "Tôi cảm nhận rõ nhịp tim của mình dù không hoạt động thể lực (tim đập nhanh, bỏ nhịp)." },
+  { id: "DASS_20", text: "Tôi thấy sợ hãi vô cớ." },
+  { id: "DASS_21", text: "Tôi thấy cuộc sống vô nghĩa." },
 ];
 
 const LIKERT_0_3 = [
@@ -158,6 +158,9 @@ export default function ScreeningScreen() {
       setActive(null);
       qc.invalidateQueries({ queryKey: ["screening-history"] });
       qc.invalidateQueries({ queryKey: ["stress-summary"] });
+      qc.invalidateQueries({ queryKey: ["mobile", "screening", "latest"] });
+      qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "stress-summary"] });
+      qc.invalidateQueries({ queryKey: ["mobile", "wellness"] });
       showToast({
         title: "Đã lưu kết quả sàng lọc",
         body: "Lộ trình chăm sóc của bạn sẽ tự động đồng bộ.",
@@ -173,9 +176,9 @@ export default function ScreeningScreen() {
       active.kind === "phq4"
         ? PHQ4_QUESTIONS.map((q) => ({ key: q.id, text: q.text }))
         : active.kind === "dass-stress"
-        ? DASS21_STRESS_ITEMS.map((t, i) => ({ key: `s${i + 1}`, text: t }))
+        ? DASS21_STRESS_ITEMS.map((q) => ({ key: q.id, text: q.text }))
         : active.kind === "dass21"
-        ? DASS21_FULL_ITEMS.map((t, i) => ({ key: `q${i + 1}`, text: t }))
+        ? DASS21_FULL_ITEMS.map((q) => ({ key: q.id, text: q.text }))
         : active.questions.map((q: any, i: number) => ({
             key: String(q.id || q.code || `q${i + 1}`),
             text: q.text || q.prompt || `Câu hỏi ${i + 1}`,
@@ -327,11 +330,42 @@ export default function ScreeningScreen() {
               </View>
               <Text style={[styles.resultScore, { color: colors.text }]}>
                 Mức độ: {result.severity_label_vi || result.severity_band || result.severity || "Đã ghi nhận"}
-                {typeof result.total_score === "number" ? ` • ${result.total_score} điểm` : ""}
+                {typeof (result.score ?? result.total_score) === "number"
+                  ? ` • ${result.score ?? result.total_score}/${result.max_score ?? 42} điểm`
+                  : ""}
               </Text>
-              {result.recommendation_vi || result.summary_vi ? (
+              {result.subscales ? (
+                <View style={{ gap: 6, marginVertical: 6 }}>
+                  {Object.entries(result.subscales).map(([k, sub]: [string, any]) => (
+                    <View
+                      key={k}
+                      style={{
+                        flexDirection: "row",
+                        justifyContent: "space-between",
+                        backgroundColor: colors.surface,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text style={{ fontWeight: "800", color: colors.text, fontSize: 13 }}>
+                        {sub.label_vi || k}
+                      </Text>
+                      <Text style={{ fontWeight: "800", color: colors.primary, fontSize: 13 }}>
+                        {sub.score}/{sub.max_score || 42} • {sub.severity_label_vi}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {result.interpretation_vi || result.recommendation_vi || result.summary_vi ? (
                 <Text style={{ color: colors.textSecondary, fontSize: 13.5, lineHeight: 20 }}>
-                  {result.recommendation_vi || result.summary_vi}
+                  {result.interpretation_vi || result.recommendation_vi || result.summary_vi}
+                </Text>
+              ) : null}
+              {Array.isArray(result.recommendations_vi) && result.recommendations_vi.length > 0 ? (
+                <Text style={{ color: colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 4 }}>
+                  💡 {result.recommendations_vi[0]}
                 </Text>
               ) : null}
               <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>

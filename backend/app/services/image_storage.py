@@ -108,7 +108,8 @@ class CloudinaryImageStorage(ImageStorage):
             body = resp.json()
 
         public_id = str(body.get("public_id") or f"{self._folder}/{public_id_leaf}")
-        return f"cld:{public_id}{ext}"
+        out_ext = ".jpg" if ext.lower() == ".heic" else ext
+        return f"cld:{public_id}{out_ext}"
 
     def read(self, ref: str) -> bytes:
         if not ref.startswith("cld:"):

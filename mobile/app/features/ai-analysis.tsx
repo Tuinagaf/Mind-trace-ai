@@ -78,27 +78,41 @@ export default function AiAnalysisScreen() {
 
   const scheduleMut = useMutation({
     mutationFn: async () => {
-      const recIds: string[] = Array.isArray(finalResult?.recommended_activities)
-        ? finalResult.recommended_activities.map((a: any) => a.id || a).filter(Boolean)
+      const sched = finalResult?.recommended_schedule || {};
+      const schedActs: any[] = Array.isArray(sched?.activities)
+        ? sched.activities
+        : Array.isArray(finalResult?.recommended_activities)
+        ? finalResult.recommended_activities
         : [];
+      const recIds: string[] = schedActs
+        .map((a: any) => (typeof a === "string" ? a : a?.id || a?.activity_id))
+        .filter(Boolean);
+      const focusAreas: string[] =
+        Array.isArray(sched?.focus_areas) && sched.focus_areas.length > 0
+          ? sched.focus_areas
+          : ["calm_mind", "daily_rhythm"];
       return api.post("/wellness/schedule-from-analysis", {
-        focus_areas: ["calm_mind", "daily_rhythm"],
+        focus_areas: focusAreas,
         activity_ids: recIds,
-        preferred_pace: "gentle",
-        daily_time_minutes: 15,
+        preferred_pace: sched?.preferred_pace || "gentle",
+        daily_time_minutes: Number(sched?.daily_time_minutes) || 15,
         analysis_summary: (
-          finalResult?.summary_vi ||
           finalResult?.summary ||
-          finalResult?.empathic_summary ||
+          finalResult?.summary_vi ||
+          sched?.schedule_note_vi ||
+          finalResult?.supportive_response ||
           "Lộ trình điều chỉnh từ Phân tích cảm xúc sâu AI"
         ).slice(0, 480),
       });
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+    onSuccess: async (data: any) => {
+      await qc.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+      await qc.refetchQueries({ queryKey: ["mobile", "wellness", "plan"] });
       showToast({
-        title: "Đã lên Lộ trình Chăm sóc!",
-        body: "Các bài tập phù hợp đã được thêm vào Hôm nay.",
+        title: "Đã tạo Lộ trình Chăm sóc từ AI!",
+        body:
+          data?.message_vi ||
+          `Đã xếp ${data?.scheduled_count || "các"} bài tập phù hợp vào Lộ trình hôm nay.`,
         variant: "success",
       });
       router.push("/(user)/explore?segment=wellness" as any);
@@ -195,6 +209,51 @@ export default function AiAnalysisScreen() {
                   })}
                 </View>
               )}
+
+              {/* AI Recommended Wellness Schedule Preview */}
+              {Array.isArray(finalResult?.recommended_schedule?.activities) &&
+                finalResult.recommended_schedule.activities.length > 0 && (
+                  <View
+                    style={{
+                      marginTop: 14,
+                      padding: 13,
+                      borderRadius: 16,
+                      backgroundColor: colors.primarySoft,
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Sparkles size={15} color={colors.primary} />
+                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.primary }}>
+                        Lộ trình AI thiết kế riêng ({finalResult.recommended_schedule.activities.length} bài tập)
+                      </Text>
+                    </View>
+                    {finalResult.recommended_schedule.activities.map((act: any, i: number) => (
+                      <View
+                        key={`rec-act-${act.id || i}`}
+                        style={{
+                          flexDirection: "row",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          backgroundColor: colors.card,
+                          paddingHorizontal: 11,
+                          paddingVertical: 9,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <Text
+                          style={{ flex: 1, fontSize: 13, fontWeight: "700", color: colors.ink }}
+                          numberOfLines={2}
+                        >
+                          {i + 1}. {act.title}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary, marginLeft: 8 }}>
+                          {act.duration_minutes || 5}p
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
 
               <View style={{ gap: 10, marginTop: 16 }}>
                 <BouncyPressable
