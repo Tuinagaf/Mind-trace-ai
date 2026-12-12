@@ -290,9 +290,9 @@ def test_dashboard_stress_summary_and_companion_relief_reduction(test_env):
 
 
 def test_professional_cannot_book_own_slots(test_env):
-    client, db, make_user, make_expert, auth_header = test_env
-    pro_user = make_user("self_book_pro", role="professional", full_name="TS. Self Pro")
-    pro = make_expert(pro_user, title="TS. Tâm lý Self Pro")
+    client = test_env["client"]
+    db = test_env["db"]
+    _pro_u, pro, pro_h = test_env["make_pro"]("self_book_pro", title="TS. Tâm lý Self Pro")
 
     start_dt = datetime.now(timezone.utc) + timedelta(hours=24)
     slot = ExpertSlot(
@@ -307,7 +307,7 @@ def test_professional_cannot_book_own_slots(test_env):
     resp = client.post(
         "/api/v1/appointments",
         json={"slot_ids": [slot.id], "format": "online", "reason_topic": "Tự đặt thử"},
-        headers=auth_header(pro_user),
+        headers=pro_h,
     )
     assert resp.status_code == 400, resp.text
     assert "chính" in resp.json()["error"]["message"].lower()
