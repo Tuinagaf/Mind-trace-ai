@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
-from app.services.wellness_library import list_library_dicts
+from app.services.wellness_library import (
+    annotate_library_with_time_of_day,
+    get_time_of_day_context,
+    list_library_dicts,
+    recommend_for_time_of_day,
+)
 from app.services.wellness_service import AdaptiveWellnessService
 
 router = APIRouter(prefix="/wellness", tags=["Adaptive Wellness Plan"])
@@ -63,18 +68,38 @@ class ScheduleFromAnalysisIn(BaseModel):
 
 @router.get("/plan")
 def get_wellness_plan(
+    local_hour: Optional[int] = Query(default=None, ge=0, le=23),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return AdaptiveWellnessService.get_full_overview(db, current_user.id)
+    return AdaptiveWellnessService.get_full_overview(db, current_user.id, local_hour=local_hour)
 
 
 @router.get("/library")
 def get_activity_library(
+    local_hour: Optional[int] = Query(default=None, ge=0, le=23),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return {"items": list_library_dicts(db)}
+    time_ctx = get_time_of_day_context(local_hour)
+    items = annotate_library_with_time_of_day(
+        list_library_dicts(db),
+        local_hour=time_ctx["local_hour"],
+    )
+    recommended = recommend_for_time_of_day(db, local_hour=time_ctx["local_hour"], limit=4)
+    return {
+        "items": items,
+        "time_context": {
+            "period": time_ctx["period"],
+            "local_hour": time_ctx["local_hour"],
+            "label_vi": time_ctx["label_vi"],
+            "window_vi": time_ctx["window_vi"],
+            "headline_vi": time_ctx["headline_vi"],
+            "rationale_vi": time_ctx["rationale_vi"],
+            "preferred_categories": time_ctx["preferred_categories"],
+            "recommended_activities": recommended,
+        },
+    }
 
 
 @router.post("/baseline")

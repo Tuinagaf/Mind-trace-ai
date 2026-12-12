@@ -25,6 +25,20 @@ export interface WellnessActivity {
   is_active?: boolean;
   sort_order?: number;
   status?: string;
+  time_slots?: string[];
+  recommended_for_now?: boolean;
+  time_match_priority?: number;
+}
+
+export interface WellnessTimeContext {
+  period: "morning" | "midday" | "afternoon" | "evening" | "night" | string;
+  local_hour: number;
+  label_vi: string;
+  window_vi: string;
+  headline_vi: string;
+  rationale_vi: string;
+  preferred_categories: string[];
+  recommended_activities: WellnessActivity[];
 }
 
 export interface WellnessFeedbackResponse {
@@ -150,6 +164,7 @@ export interface WellnessOverview {
   monthly_review: WellnessReviewSummary;
   safety: WellnessSafety;
   signal_decision?: WellnessSignalDecision;
+  time_context?: WellnessTimeContext;
   activity_library: WellnessActivity[];
   disclaimer_vi: string;
 }
@@ -192,11 +207,20 @@ export interface ActivityFeedbackPayload {
 }
 
 export async function getWellnessPlan(): Promise<WellnessOverview> {
-  return apiClient.get<WellnessOverview>("/wellness/plan");
+  const hour = typeof window !== "undefined" ? new Date().getHours() : undefined;
+  const qs = typeof hour === "number" ? `?local_hour=${hour}` : "";
+  return apiClient.get<WellnessOverview>(`/wellness/plan${qs}`);
 }
 
-export async function getWellnessLibrary(): Promise<{ items: WellnessActivity[] }> {
-  return apiClient.get<{ items: WellnessActivity[] }>("/wellness/library");
+export async function getWellnessLibrary(): Promise<{
+  items: WellnessActivity[];
+  time_context?: WellnessTimeContext;
+}> {
+  const hour = typeof window !== "undefined" ? new Date().getHours() : undefined;
+  const qs = typeof hour === "number" ? `?local_hour=${hour}` : "";
+  return apiClient.get<{ items: WellnessActivity[]; time_context?: WellnessTimeContext }>(
+    `/wellness/library${qs}`
+  );
 }
 
 export async function upsertWellnessBaseline(payload: BaselinePayload): Promise<WellnessOverview> {

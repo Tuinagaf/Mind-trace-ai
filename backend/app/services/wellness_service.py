@@ -38,8 +38,11 @@ from app.models.wellness import (
 )
 from app.services.wellness_library import (
     ACTIVITY_BY_ID,
+    annotate_library_with_time_of_day,
     get_activity_dict,
+    get_time_of_day_context,
     list_library_dicts,
+    recommend_for_time_of_day,
     select_activities_for_state,
 )
 from app.services.wellness_safety import (
@@ -345,11 +348,13 @@ class AdaptiveWellnessService:
         Falls back cleanly to deterministic Vietnamese text if consent is OFF or Gemini fails.
         """
         act_titles = ", ".join(a["title"] for a in activities)
+        time_ctx = get_time_of_day_context()
         default_reason = (
-            f"Dựa trên trạng thái '{mood_label}', mức năng lượng {energy_level}/5 và quỹ thời gian {available_minutes} phút, "
-            f"hệ thống gợi ý {len(activities)} hoạt động nhẹ nhàng từ thư viện đã kiểm duyệt ({act_titles}) để bạn lựa chọn."
+            f"Vào {time_ctx['label_vi'].lower()} ({time_ctx['window_vi']}), dựa trên trạng thái '{mood_label}', "
+            f"mức năng lượng {energy_level}/5 và quỹ thời gian {available_minutes} phút, "
+            f"hệ thống gợi ý {len(activities)} hoạt động nhẹ nhàng phù hợp khung giờ này ({act_titles})."
         )
-        default_reflection = "Điều nhỏ nào có thể giúp bạn thấy dễ thở hơn một chút trong hôm nay?"
+        default_reflection = "Điều nhỏ nào có thể giúp bạn thấy dễ thở hơn một chút trong khung giờ này?"
 
         if not ai_sharing_allowed or not (settings.GEMINI_API_KEY or "").strip():
             return default_reason, default_reflection, False
@@ -363,10 +368,11 @@ class AdaptiveWellnessService:
                 "Bạn là Trợ lý Tự chăm sóc của Mind Trace AI. "
                 "TUYỆT ĐỐI KHÔNG chẩn đoán bệnh, KHÔNG đưa phác đồ điều trị, KHÔNG sáng tạo bài tập mới, "
                 "KHÔNG dùng lời lẽ trách móc hay ép buộc.\n"
+                f"Thời điểm hiện tại: {time_ctx['label_vi']} ({time_ctx['window_vi']}).\n"
                 f"Trạng thái tự báo cáo: cảm xúc '{safe_mood}', năng lượng {energy_level}/5, thời gian {available_minutes} phút.\n"
                 f"Danh sách hoạt động đã được kiểm duyệt: {act_titles}.\n"
                 "Hãy trả về JSON hợp lệ với đúng 2 trường:\n"
-                '{"reason_vi": "1-2 câu giải thích nhẹ nhàng vì sao gợi ý này phù hợp", '
+                '{"reason_vi": "1-2 câu giải thích nhẹ nhàng vì sao gợi ý này phù hợp với cảm xúc và thời điểm trong ngày", '
                 '"reflection_prompt_vi": "1 câu hỏi phản tư ngắn gọn, dịu dàng"}'
             )
             client = genai.Client(
@@ -1201,7 +1207,12 @@ class AdaptiveWellnessService:
         }
 
     @staticmethod
-    def get_full_overview(db: Session, user_id: str) -> Dict[str, Any]:
+    def get_full_overview(
+        db: Session,
+        user_id: str,
+        *,
+        local_hour: Optional[int] = None,
+    ) -> Dict[str, Any]:
         plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
         daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
         latest_dass = AdaptiveWellnessService._get_latest_dass(db, user_id)
@@ -1227,6 +1238,16 @@ class AdaptiveWellnessService:
         )
 
         signal_decision = decide_plan_adjustment(aggregate_wellness_signals(db, user_id))
+        time_ctx = get_time_of_day_context(local_hour)
+        annotated_library = annotate_library_with_time_of_day(
+            list_library_dicts(db),
+            local_hour=time_ctx["local_hour"],
+        )
+        time_recommended = recommend_for_time_of_day(
+            db,
+            local_hour=time_ctx["local_hour"],
+            limit=4,
+        )
 
         return {
             "plan": {
@@ -1245,6 +1266,16 @@ class AdaptiveWellnessService:
             "monthly_review": AdaptiveWellnessService.get_monthly_review(db, user_id),
             "safety": safety.to_dict(),
             "signal_decision": signal_decision,
-            "activity_library": list_library_dicts(db),
+            "time_context": {
+                "period": time_ctx["period"],
+                "local_hour": time_ctx["local_hour"],
+                "label_vi": time_ctx["label_vi"],
+                "window_vi": time_ctx["window_vi"],
+                "headline_vi": time_ctx["headline_vi"],
+                "rationale_vi": time_ctx["rationale_vi"],
+                "preferred_categories": time_ctx["preferred_categories"],
+                "recommended_activities": time_recommended,
+            },
+            "activity_library": annotated_library,
             "disclaimer_vi": NON_DIAGNOSTIC_DISCLAIMER_VI,
         }
