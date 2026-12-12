@@ -160,7 +160,16 @@ export default function OnboardingScreen() {
           { idempotent: true }
         )
         .catch(() => {});
-      await api.put("/me/consents/ai_sharing", { granted: true }).catch(() => {});
+      await Promise.allSettled([
+        api.put("/me/consents", {
+          ai_sharing: { accepted: true },
+          analytics: { accepted: true },
+        }),
+        api.put("/me/consents/personal_mood_view", { granted: true }),
+        api.put("/me/consents/ai_deep_questions", { granted: true }),
+        api.put("/me/consents/anonymous_analytics", { granted: true }),
+        api.put("/me/consents/community_profile_public", { granted: true }),
+      ]);
       showToast({
         title: "Đã tạo lộ trình cá nhân hóa!",
         body: "Chào mừng bạn đến với không gian Mind Trace AI.",

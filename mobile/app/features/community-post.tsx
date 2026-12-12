@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Heart, MessageCircle, Send } from "lucide-react-native";
 import { api, resolveMediaUrl } from "../../src/api/client";
@@ -27,6 +27,7 @@ import {
 
 export default function CommunityPostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { colors } = useTheme();
   const qc = useQueryClient();
   const { showToast } = useToast();
@@ -104,9 +105,25 @@ export default function CommunityPostDetailScreen() {
                 ]}
               >
                 <View style={styles.metaRow}>
-                  <Text style={{ fontWeight: "800", color: colors.text, fontSize: 15 }}>
-                    {post.is_anonymous ? "Ẩn danh" : post.author_display || "Thành viên"}
-                  </Text>
+                  <BouncyPressable
+                    disabled={post.is_anonymous || !(post.author_id || post.user_id)}
+                    onPress={() => {
+                      const uid = post.author_id || post.user_id;
+                      if (uid && !post.is_anonymous) {
+                        router.push(`/features/user-profile?userId=${uid}` as any);
+                      }
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontWeight: "800",
+                        color: !post.is_anonymous ? colors.primary : colors.text,
+                        fontSize: 15,
+                      }}
+                    >
+                      {post.is_anonymous ? "Ẩn danh" : post.author_display || "Thành viên"}
+                    </Text>
+                  </BouncyPressable>
                   <Text style={{ color: colors.textMuted, fontSize: 12 }}>
                     {post.created_at ? new Date(post.created_at).toLocaleDateString("vi-VN") : ""}
                   </Text>

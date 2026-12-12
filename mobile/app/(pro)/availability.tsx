@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -11,11 +13,20 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarOff, Clock, Lock, Plus, Trash2, Unlock } from "lucide-react-native";
-import { api } from "../../src/api/client";
-import { useTheme } from "../../src/theme/ThemeContext";
-import { useToast } from "../../src/components/ToastContext";
-import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimitives";
+import {
+  CalendarOff,
+  CalendarPlus,
+  Clock,
+  Lock,
+  Plus,
+  Trash2,
+  Unlock,
+  X,
+} from "lucide-react-native";
+import { api } from "@/api/client";
+import { useTheme } from "@/theme/ThemeContext";
+import { useToast } from "@/components/ToastContext";
+import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 
 const WEEKDAYS = [
   { id: 0, label: "T2" },
@@ -27,10 +38,40 @@ const WEEKDAYS = [
   { id: 6, label: "CN" },
 ];
 
+const DAY_NAMES_VI = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export default function ProAvailabilityScreen() {
   const { colors } = useTheme();
   const qc = useQueryClient();
   const { showToast } = useToast();
+
+  // 14-day horizontal calendar strip
+  const calendarDays = useMemo(() => {
+    const out: Array<{ key: string; date: Date; dow: string; dayNum: number; month: number }> = [];
+    const today = new Date();
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+      out.push({
+        key: toLocalDateKey(d),
+        date: d,
+        dow: DAY_NAMES_VI[d.getDay()],
+        dayNum: d.getDate(),
+        month: d.getMonth() + 1,
+      });
+    }
+    return out;
+  }, []);
+
+  const [selectedDayKey, setSelectedDayKey] = useState(calendarDays[0].key);
+  const [recurringOpen, setRecurringOpen] = useState(false);
+  const [daysOffOpen, setDaysOffOpen] = useState(false);
 
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [startHour, setStartHour] = useState("9");
@@ -52,9 +93,7 @@ export default function ProAvailabilityScreen() {
     queryKey: ["pro-days-off"],
     queryFn: async () => {
       const res = await api.get<any>("/professionals/me/days-off");
-      if (Array.isArray(res?.days_off)) {
-        setDaysOffText(res.days_off.join(", "));
-      }
+      if (Array.isArray(res?.days_off)) setDaysOffText(res.days_off.join(", "));
       if (res?.reason) setDaysOffReason(res.reason);
       return res;
     },
@@ -71,11 +110,12 @@ export default function ProAvailabilityScreen() {
         tz_offset_hours: 7,
       }),
     onSuccess: () => {
+      setRecurringOpen(false);
       qc.invalidateQueries({ queryKey: ["pro-slots"] });
       showToast({
         title: "Đã tạo lịch định kỳ 30 phút!",
-        body: slotMode === "open" ? "Khách hàng có thể đặt lịch ngay." : "Đã đánh dấu khung giờ bận.",
-        tone: "success",
+        body: slotMode === "open" ? "Khách hàng có thể đặt lịch ngay." : "Đã khóa khung giờ bận.",
+        variant: "success",
       });
     },
     onError: (e: any) => Alert.alert("Lỗi", e?.message || "Kiểm tra lại giờ bắt đầu/kết thúc."),
@@ -89,7 +129,10 @@ export default function ProAvailabilityScreen() {
 
   const delSlotMut = useMutation({
     mutationFn: async (id: string) => api.delete(`/professionals/me/slots/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["pro-slots"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pro-slots"] });
+      showToast({ title: "Đã xóa khung giờ", variant: "info" });
+    },
   });
 
   const saveDaysOffMut = useMutation({
@@ -104,8 +147,9 @@ export default function ProAvailabilityScreen() {
       });
     },
     onSuccess: () => {
+      setDaysOffOpen(false);
       qc.invalidateQueries({ queryKey: ["pro-days-off"] });
-      showToast({ title: "Đã lưu lịch ngày nghỉ!", tone: "success" });
+      showToast({ title: "Đã lưu lịch ngày nghỉ!", variant: "success" });
     },
     onError: (e: any) => Alert.alert("Lỗi", e?.message || "Nhập ngày dạng YYYY-MM-DD."),
   });
@@ -114,10 +158,26 @@ export default function ProAvailabilityScreen() {
     setWeekdays((prev) => (prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]));
   };
 
-  const slots: any[] = slotsQ.data || [];
+  const allSlots: any[] = slotsQ.data || [];
+  const slotsByDay = useMemo(() => {
+    const map: Record<string, any[]> = {};
+    allSlots.forEach((s) => {
+      const k = toLocalDateKey(new Date(s.starts_at));
+      if (!map[k]) map[k] = [];
+      map[k].push(s);
+    });
+    Object.values(map).forEach((arr) =>
+      arr.sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+    );
+    return map;
+  }, [allSlots]);
+
+  const daySlots = slotsByDay[selectedDayKey] || [];
+  const openCount = allSlots.filter((s) => s.status === "open").length;
+  const bookedCount = allSlots.filter((s) => s.status === "booked").length;
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -125,33 +185,249 @@ export default function ProAvailabilityScreen() {
           <RefreshControl
             refreshing={slotsQ.isRefetching}
             onRefresh={() => {
-              slotsQ.refetch();
-              daysOffQ.refetch();
+              void slotsQ.refetch();
+              void daysOffQ.refetch();
             }}
             tintColor={colors.primary}
           />
         }
       >
-        <Text style={[styles.heading, { color: colors.text }]}>Lịch rảnh & Lịch cố định</Text>
-        <Text style={[styles.sub, { color: colors.textMuted }]}>
-          Tạo nhanh khung giờ 30 phút theo tuần hoặc đánh dấu bận / ngày nghỉ
-        </Text>
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.heading, { color: colors.ink }]}>Lịch làm việc</Text>
+            <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }}>
+              {openCount} khung giờ đang mở • {bookedCount} đã đặt
+            </Text>
+          </View>
+        </View>
 
-        {/* Recurring Generator */}
-        <FadeSlideView delay={0}>
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
+        {/* Quick Action Buttons */}
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <BouncyPressable
+            onPress={() => setRecurringOpen(true)}
+            style={[styles.topActionBtn, { flex: 1, backgroundColor: colors.primary }]}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Clock size={18} color={colors.primary} />
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
-                Tạo lịch lặp lại tự động
+            <CalendarPlus size={16} color="#FFFFFF" />
+            <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+              Tạo lịch lặp lại
+            </Text>
+          </BouncyPressable>
+          <BouncyPressable
+            onPress={() => setDaysOffOpen(true)}
+            style={[styles.topActionBtn, { flex: 1, backgroundColor: colors.warmSoft }]}
+          >
+            <CalendarOff size={16} color={colors.warm} />
+            <Text style={{ color: colors.warm, fontWeight: "800", fontSize: 13 }}>
+              Ngày nghỉ cố định
+            </Text>
+          </BouncyPressable>
+        </View>
+
+        {/* Google Calendar-style 14-day Date Strip */}
+        <FadeSlideView>
+          <View style={[styles.calendarBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.calTitle, { color: colors.ink }]}>Chọn ngày (14 ngày tới)</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {calendarDays.map((day) => {
+                const active = selectedDayKey === day.key;
+                const dList = slotsByDay[day.key] || [];
+                const hasOpen = dList.some((x) => x.status === "open");
+                const hasBooked = dList.some((x) => x.status === "booked");
+                return (
+                  <BouncyPressable
+                    key={day.key}
+                    onPress={() => setSelectedDayKey(day.key)}
+                    style={[
+                      styles.dayCard,
+                      {
+                        backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontWeight: "700",
+                        color: active ? "rgba(255,255,255,0.85)" : colors.inkMuted,
+                      }}
+                    >
+                      {day.dow}
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 17,
+                        fontWeight: "900",
+                        color: active ? "#FFFFFF" : colors.ink,
+                        marginVertical: 2,
+                      }}
+                    >
+                      {day.dayNum}
+                    </Text>
+                    <View style={{ flexDirection: "row", gap: 3, height: 6 }}>
+                      {hasOpen && (
+                        <View
+                          style={[
+                            styles.dot,
+                            { backgroundColor: active ? "#FFFFFF" : colors.primary },
+                          ]}
+                        />
+                      )}
+                      {hasBooked && (
+                        <View style={[styles.dot, { backgroundColor: colors.sun }]} />
+                      )}
+                    </View>
+                  </BouncyPressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </FadeSlideView>
+
+        {/* Legend */}
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
+            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Rảnh (Mở)</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.sun }]} />
+            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Đã có khách</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.border }]} />
+            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Khóa (Bận)</Text>
+          </View>
+        </View>
+
+        {/* Selected Day Slots Grid */}
+        <FadeSlideView delay={50}>
+          <View style={[styles.slotsBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.calTitle, { color: colors.ink, marginBottom: 0 }]}>
+                Khung giờ ngày {selectedDayKey.split("-").reverse().join("/")}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+                {daySlots.length} slot
               </Text>
             </View>
 
+            {slotsQ.isLoading ? (
+              <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
+            ) : daySlots.length === 0 ? (
+              <View style={{ alignItems: "center", paddingVertical: 24, gap: 8 }}>
+                <Clock size={26} color={colors.inkMuted} />
+                <Text style={{ color: colors.inkMuted, fontSize: 13, textAlign: "center" }}>
+                  Ngày này chưa có khung giờ làm việc. Nhấn “Tạo lịch lặp lại” để thêm nhanh!
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.slotGrid}>
+                {daySlots.map((s: any) => {
+                  const isOpen = s.status === "open";
+                  const isBooked = s.status === "booked";
+                  const tStr = new Date(s.starts_at).toLocaleTimeString("vi-VN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <BouncyPressable
+                      key={s.id}
+                      disabled={isBooked}
+                      onPress={() =>
+                        !isBooked &&
+                        toggleSlotMut.mutate({
+                          id: s.id,
+                          nextStatus: isOpen ? "blocked" : "open",
+                        })
+                      }
+                      onLongPress={() =>
+                        !isBooked &&
+                        Alert.alert("Xóa khung giờ?", `Xóa slot ${tStr}?`, [
+                          { text: "Hủy", style: "cancel" },
+                          {
+                            text: "Xóa",
+                            style: "destructive",
+                            onPress: () => delSlotMut.mutate(s.id),
+                          },
+                        ])
+                      }
+                      style={[
+                        styles.slotPill,
+                        {
+                          backgroundColor: isBooked
+                            ? colors.sunSoft
+                            : isOpen
+                            ? colors.primarySoft
+                            : colors.surfaceAlt,
+                          borderColor: isBooked
+                            ? colors.sun
+                            : isOpen
+                            ? colors.primary
+                            : colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: "900",
+                          color: isBooked
+                            ? colors.sun
+                            : isOpen
+                            ? colors.primary
+                            : colors.inkMuted,
+                        }}
+                      >
+                        {tStr}
+                      </Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                        {isBooked ? (
+                          <Text style={{ fontSize: 10, fontWeight: "800", color: colors.sun }}>
+                            Đã đặt
+                          </Text>
+                        ) : isOpen ? (
+                          <>
+                            <Unlock size={10} color={colors.primary} />
+                            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary }}>
+                              Rảnh
+                            </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={10} color={colors.inkMuted} />
+                            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.inkMuted }}>
+                              Bận
+                            </Text>
+                          </>
+                        )}
+                      </View>
+                    </BouncyPressable>
+                  );
+                })}
+              </View>
+            )}
+
+            {daySlots.length > 0 && (
+              <Text style={{ fontSize: 11.5, color: colors.inkMuted, textAlign: "center" }}>
+                Mẹo: Chạm 1 lần để đổi Rảnh ↔ Bận • Nhấn giữ để xóa slot
+              </Text>
+            )}
+          </View>
+        </FadeSlideView>
+      </ScrollView>
+
+      {/* Recurring Schedule Modal */}
+      <Modal visible={recurringOpen} transparent animationType="slide" onRequestClose={() => setRecurringOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Tạo lịch lặp lại 30 phút</Text>
+              <Pressable onPress={() => setRecurringOpen(false)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Chọn các ngày trong tuần</Text>
             <View style={styles.daysRow}>
               {WEEKDAYS.map((w) => {
                 const picked = weekdays.includes(w.id);
@@ -160,10 +436,9 @@ export default function ProAvailabilityScreen() {
                     key={w.id}
                     onPress={() => toggleDay(w.id)}
                     style={[
-                      styles.dayChip,
+                      styles.weekdayBtn,
                       {
                         backgroundColor: picked ? colors.primary : colors.surfaceAlt,
-                        borderColor: picked ? colors.primary : colors.border,
                       },
                     ]}
                   >
@@ -171,7 +446,7 @@ export default function ProAvailabilityScreen() {
                       style={{
                         fontWeight: "800",
                         fontSize: 12.5,
-                        color: picked ? "#FFFFFF" : colors.textSecondary,
+                        color: picked ? "#FFFFFF" : colors.inkMuted,
                       }}
                     >
                       {w.label}
@@ -181,41 +456,32 @@ export default function ProAvailabilityScreen() {
               })}
             </View>
 
-            <View style={styles.hourRow}>
+            <View style={{ flexDirection: "row", gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.lbl, { color: colors.textMuted }]}>Từ giờ</Text>
+                <Text style={[styles.lbl, { color: colors.inkMuted }]}>Từ giờ</Text>
                 <TextInput
                   value={startHour}
                   onChangeText={setStartHour}
                   keyboardType="number-pad"
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                  ]}
+                  style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.lbl, { color: colors.textMuted }]}>Đến giờ</Text>
+                <Text style={[styles.lbl, { color: colors.inkMuted }]}>Đến giờ</Text>
                 <TextInput
                   value={endHour}
                   onChangeText={setEndHour}
                   keyboardType="number-pad"
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                  ]}
+                  style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.lbl, { color: colors.textMuted }]}>Số tuần</Text>
+                <Text style={[styles.lbl, { color: colors.inkMuted }]}>Số tuần</Text>
                 <TextInput
                   value={weeks}
                   onChangeText={setWeeks}
                   keyboardType="number-pad"
-                  style={[
-                    styles.input,
-                    { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-                  ]}
+                  style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                 />
               </View>
             </View>
@@ -233,16 +499,17 @@ export default function ProAvailabilityScreen() {
                   style={[
                     styles.modePill,
                     {
+                      flex: 1,
                       backgroundColor: slotMode === m.k ? colors.primarySoft : colors.surfaceAlt,
-                      borderColor: slotMode === m.k ? colors.primary : colors.border,
+                      borderColor: slotMode === m.k ? colors.primary : "transparent",
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      fontWeight: "700",
+                      fontWeight: "800",
                       fontSize: 12.5,
-                      color: slotMode === m.k ? colors.primary : colors.textSecondary,
+                      color: slotMode === m.k ? colors.primary : colors.inkMuted,
                     }}
                   >
                     {m.label}
@@ -254,197 +521,136 @@ export default function ProAvailabilityScreen() {
             <BouncyPressable
               disabled={weekdays.length === 0 || genRecurringMut.isPending}
               onPress={() => genRecurringMut.mutate()}
-              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
             >
               {genRecurringMut.isPending ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <>
                   <Plus size={17} color="#FFFFFF" />
-                  <Text style={styles.primaryBtnText}>Áp dụng lịch định kỳ</Text>
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>
+                    Áp dụng lịch định kỳ
+                  </Text>
                 </>
               )}
             </BouncyPressable>
           </View>
-        </FadeSlideView>
+        </View>
+      </Modal>
 
-        {/* Days Off */}
-        <FadeSlideView delay={60}>
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-            ]}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <CalendarOff size={18} color={colors.accent} />
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Ngày nghỉ cố định</Text>
+      {/* Days Off Modal */}
+      <Modal visible={daysOffOpen} transparent animationType="slide" onRequestClose={() => setDaysOffOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Ngày nghỉ cố định</Text>
+              <Pressable onPress={() => setDaysOffOpen(false)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
             </View>
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Danh sách ngày (YYYY-MM-DD, cách nhau dấu phẩy)</Text>
             <TextInput
               value={daysOffText}
               onChangeText={setDaysOffText}
               placeholder="VD: 2026-12-25, 2026-12-26"
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-              ]}
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
             />
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Lý do nghỉ (không bắt buộc)</Text>
             <TextInput
               value={daysOffReason}
               onChangeText={setDaysOffReason}
-              placeholder="Lý do nghỉ (không bắt buộc)"
-              placeholderTextColor={colors.textMuted}
-              style={[
-                styles.input,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text },
-              ]}
+              placeholder="VD: Nghỉ lễ, công tác..."
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
             />
             <BouncyPressable
+              disabled={saveDaysOffMut.isPending}
               onPress={() => saveDaysOffMut.mutate()}
-              style={[styles.secondaryBtn, { backgroundColor: colors.accentSoft }]}
+              style={[styles.saveBtn, { backgroundColor: colors.warm }]}
             >
-              <Text style={{ color: colors.accent, fontWeight: "800" }}>Lưu ngày nghỉ</Text>
+              <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>
+                Lưu ngày nghỉ cố định
+              </Text>
             </BouncyPressable>
           </View>
-        </FadeSlideView>
-
-        {/* Existing Slots */}
-        <Text style={[styles.secHead, { color: colors.text }]}>
-          Các khung giờ hiện có ({slots.length})
-        </Text>
-        {slotsQ.isLoading ? (
-          <ActivityIndicator color={colors.primary} />
-        ) : slots.length === 0 ? (
-          <Text style={{ color: colors.textMuted }}>
-            Chưa có khung giờ nào. Tạo lịch định kỳ ở trên nhé!
-          </Text>
-        ) : (
-          slots.slice(0, 30).map((s: any) => {
-            const isOpen = s.status === "open";
-            const isBooked = s.status === "booked";
-            return (
-              <View
-                key={s.id}
-                style={[
-                  styles.slotRow,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: "700", color: colors.text, fontSize: 13.5 }}>
-                    {new Date(s.starts_at).toLocaleString("vi-VN", {
-                      weekday: "short",
-                      day: "2-digit",
-                      month: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 12,
-                      fontWeight: "700",
-                      color: isBooked
-                        ? colors.accent
-                        : isOpen
-                        ? colors.primary
-                        : colors.textMuted,
-                    }}
-                  >
-                    {isBooked ? "Đã có khách đặt" : isOpen ? "Đang mở (Rảnh)" : "Đã khóa (Bận)"}
-                  </Text>
-                </View>
-
-                {!isBooked ? (
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    <BouncyPressable
-                      onPress={() =>
-                        toggleSlotMut.mutate({
-                          id: s.id,
-                          nextStatus: isOpen ? "blocked" : "open",
-                        })
-                      }
-                      style={[styles.miniBtn, { backgroundColor: colors.surfaceAlt }]}
-                    >
-                      {isOpen ? (
-                        <Lock size={15} color={colors.textSecondary} />
-                      ) : (
-                        <Unlock size={15} color={colors.primary} />
-                      )}
-                    </BouncyPressable>
-                    <BouncyPressable
-                      onPress={() => delSlotMut.mutate(s.id)}
-                      style={[styles.miniBtn, { backgroundColor: colors.dangerSoft }]}
-                    >
-                      <Trash2 size={15} color={colors.danger} />
-                    </BouncyPressable>
-                  </View>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </ScrollView>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 120, gap: 12 },
-  heading: { fontSize: 22, fontWeight: "800" },
-  sub: { fontSize: 13, marginTop: -6 },
-  card: { padding: 16, borderRadius: 20, borderWidth: 1, gap: 10 },
-  cardTitle: { fontSize: 15.5, fontWeight: "800" },
-  daysRow: { flexDirection: "row", justifyContent: "space-between", gap: 6 },
-  dayChip: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  hourRow: { flexDirection: "row", gap: 8 },
-  lbl: { fontSize: 11.5, fontWeight: "700", marginBottom: 4 },
-  input: {
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-  },
-  modePill: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  primaryBtn: {
+  scroll: { padding: 16, paddingBottom: 118, gap: 13 },
+  headerRow: { flexDirection: "row", alignItems: "center" },
+  heading: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4 },
+  topActionBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 15,
-  },
-  primaryBtnText: { color: "#FFFFFF", fontWeight: "800", fontSize: 14.5 },
-  secondaryBtn: { paddingVertical: 12, borderRadius: 14, alignItems: "center" },
-  secHead: { fontSize: 15.5, fontWeight: "800", marginTop: 4 },
-  slotRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 13,
+    gap: 7,
+    height: 46,
     borderRadius: 16,
-    borderWidth: 1,
-    gap: 10,
   },
-  miniBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+  calendarBox: { borderRadius: 22, borderWidth: 1, padding: 14, gap: 10 },
+  calTitle: { fontSize: 15, fontWeight: "800", marginBottom: 2 },
+  dayCard: {
+    width: 54,
+    paddingVertical: 10,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+  },
+  dot: { width: 5, height: 5, borderRadius: 2.5 },
+  legendRow: { flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 8 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  slotsBox: { borderRadius: 22, borderWidth: 1, padding: 16, gap: 12 },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  slotGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  slotPill: {
+    width: "31.2%",
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1.2,
+    alignItems: "center",
+    gap: 2,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
+    justifyContent: "flex-end",
+  },
+  modalCard: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 12 },
+  modalTitle: { fontSize: 17.5, fontWeight: "900" },
+  lbl: { fontSize: 12, fontWeight: "700", marginBottom: 4 },
+  daysRow: { flexDirection: "row", gap: 6 },
+  weekdayBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  input: { borderRadius: 13, paddingHorizontal: 13, paddingVertical: 11, fontSize: 14.5 },
+  modePill: {
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: "center",
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    height: 50,
+    borderRadius: 16,
+    marginTop: 4,
   },
 });

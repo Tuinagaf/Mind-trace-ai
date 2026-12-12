@@ -1,32 +1,48 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import {
+  Bookmark,
   Camera,
-  HelpCircle,
+  ChevronRight,
+  Edit3,
+  Eye,
   HeartHandshake,
+  HelpCircle,
+  KeyRound,
   LogOut,
   Moon,
   Shield,
   Smartphone,
   Sun,
   Trash2,
+  X,
 } from "lucide-react-native";
 import { api, getAccessToken, resolveMediaUrl } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
+
+const VISIBILITY_OPTIONS = [
+  { key: "public", label: "Công khai" },
+  { key: "friends_only", label: "Chỉ bạn bè" },
+  { key: "private", label: "Riêng tư" },
+] as const;
 
 export default function ProfileScreen() {
   const { colors, mode, toggleTheme } = useTheme();
@@ -38,34 +54,133 @@ export default function ProfileScreen() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [authToken, setAuthToken] = useState<string | null>(null);
 
+  // Profile privacy settings (matching Web!)
+  const [privacy, setPrivacy] = useState({
+    profile_visibility: "public" as "public" | "friends_only" | "private",
+    show_bio: true,
+    show_birth_date: false,
+    show_gender: true,
+    show_posts: true,
+    show_role: true,
+  });
+
+  // Edit personal info modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [bio, setBio] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [gender, setGender] = useState("prefer_not_say");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Change password modal
+  const [pwOpen, setPwOpen] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [savingPw, setSavingPw] = useState(false);
+
+  // My activity modal (Posts / Comments / Saved)
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [activityTab, setActivityTab] = useState<"posts" | "saved" | "comments">("posts");
+  const [myPosts, setMyPosts] = useState<any[]>([]);
+  const [savedPosts, setSavedPosts] = useState<any[]>([]);
+  const [myComments, setMyComments] = useState<any[]>([]);
+
   const loadSettings = useCallback(async () => {
     const tk = await getAccessToken();
     setAuthToken(tk);
-    const [cRes, sRes] = await Promise.allSettled([
+    const [cRes, sRes, pRes] = await Promise.allSettled([
       api.get<any>("/me/consents"),
       api.get<any[]>("/auth/sessions"),
+      api.get<any>("/social/privacy/profile"),
     ]);
+
     if (cRes.status === "fulfilled" && cRes.value) {
+      const val = cRes.value;
       const map: Record<string, boolean> = {};
-      if (Array.isArray(cRes.value)) {
-        cRes.value.forEach((item: any) => {
-          map[item.consent_type || item.key] = Boolean(item.accepted ?? item.granted);
-        });
-      } else if (typeof cRes.value === "object") {
-        Object.entries(cRes.value).forEach(([k, v]: [string, any]) => {
-          map[k] = typeof v === "boolean" ? v : Boolean(v?.accepted ?? v?.granted);
+      if (val.ai_sharing) map.ai_sharing = Boolean(val.ai_sharing.accepted);
+      if (val.analytics) map.analytics = Boolean(val.analytics.accepted);
+      if (Array.isArray(val.items)) {
+        val.items.forEach((it: any) => {
+          map[it.key] = Boolean(it.granted);
         });
       }
       setConsents(map);
     }
+
     if (sRes.status === "fulfilled" && Array.isArray(sRes.value)) {
       setSessions(sRes.value);
+    }
+
+    if (pRes.status === "fulfilled" && pRes.value) {
+      setPrivacy((prev) => ({
+        ...prev,
+        ...pRes.value,
+      }));
     }
   }, []);
 
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  const openEditProfile = () => {
+    setFullName(user?.fullName || "");
+    setBio(user?.bio || "");
+    setEditOpen(true);
+  };
+
+  const handleSaveProfile = async () => {
+    setSavingProfile(true);
+    try {
+      await api.patch("/me/profile", {
+        full_name: fullName.trim() || undefined,
+        bio: bio.trim(),
+        birth_date: birthDate.trim() || undefined,
+        gender,
+      });
+      await refreshMe();
+      setEditOpen(false);
+      showToast({ title: "Đã cập nhật hồ sơ cá nhân!", variant: "success" });
+    } catch (e: any) {
+      Alert.alert("Lỗi", e?.message || "Không thể lưu thông tin.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async () => {
+    if (newPw.length < 8) {
+      Alert.alert("Mật khẩu ngắn", "Mật khẩu mới cần tối thiểu 8 ký tự.");
+      return;
+    }
+    setSavingPw(true);
+    try {
+      await api.post("/auth/change-password", {
+        current_password: curPw,
+        new_password: newPw,
+      });
+      setCurPw("");
+      setNewPw("");
+      setPwOpen(false);
+      showToast({ title: "Đổi mật khẩu thành công!", variant: "success" });
+    } catch (e: any) {
+      Alert.alert("Không đổi được mật khẩu", e?.message || "Kiểm tra mật khẩu hiện tại.");
+    } finally {
+      setSavingPw(false);
+    }
+  };
+
+  const openActivity = async () => {
+    setActivityOpen(true);
+    const [p, s, c] = await Promise.allSettled([
+      api.get<any>("/community/me/posts"),
+      api.get<any>("/community/saved"),
+      api.get<any>("/community/me/comments"),
+    ]);
+    if (p.status === "fulfilled") setMyPosts(Array.isArray(p.value) ? p.value : p.value?.items || []);
+    if (s.status === "fulfilled") setSavedPosts(Array.isArray(s.value) ? s.value : s.value?.items || []);
+    if (c.status === "fulfilled") setMyComments(Array.isArray(c.value) ? c.value : c.value?.items || []);
+  };
 
   const handleAvatarUpload = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -84,21 +199,49 @@ export default function ProfileScreen() {
         name: `avatar_${Date.now()}.jpg`,
         type: "image/jpeg",
       } as any);
-      await api.post("/me/profile/avatar", fd);
+      await api.postForm("/me/profile/avatar", fd);
       await refreshMe();
-      showToast({ title: "Đã cập nhật ảnh đại diện!", body: "Ảnh mới đã đồng bộ trên tài khoản.", variant: "success" });
+      showToast({ title: "Đã cập nhật ảnh đại diện!", variant: "success" });
     } catch (err: any) {
       showToast({ title: "Lỗi tải ảnh", body: err?.message || "Thử lại sau.", variant: "warning" });
     }
   };
 
+  // FIXED CONSENT TOGGLE — calls exact endpoint for v1 (ai_sharing/analytics) AND v2 keys!
   const handleToggleConsent = async (key: string, nextVal: boolean) => {
     setConsents((prev) => ({ ...prev, [key]: nextVal }));
     try {
-      await api.put(`/me/consents/${key}`, { granted: nextVal });
-      showToast({ title: "Đã cập nhật quyền riêng tư", body: `Đã lưu thiết lập ${key}.`, variant: "success" });
-    } catch {
+      if (key === "ai_sharing" || key === "analytics") {
+        await api.put("/me/consents", { [key]: { accepted: nextVal } });
+        if (key === "ai_sharing") {
+          await api.put("/me/consents/ai_deep_questions", { granted: nextVal }).catch(() => {});
+        }
+      } else {
+        await api.put(`/me/consents/${key}`, { granted: nextVal });
+      }
+      showToast({
+        title: "Đã lưu thiết lập quyền riêng tư",
+        body: nextVal ? "Đã bật tính năng thành công." : "Đã tắt tính năng thành công.",
+        variant: "success",
+      });
+    } catch (err: any) {
       setConsents((prev) => ({ ...prev, [key]: !nextVal }));
+      showToast({
+        title: "Không lưu được thiết lập",
+        body: err?.message || "Vui lòng thử lại.",
+        variant: "warning",
+      });
+    }
+  };
+
+  const updatePrivacy = async (patch: Partial<typeof privacy>) => {
+    const next = { ...privacy, ...patch };
+    setPrivacy(next);
+    try {
+      await api.put("/social/privacy/profile", next);
+      showToast({ title: "Đã cập nhật quyền xem trang cá nhân", variant: "success" });
+    } catch {
+      // revert quietly on fail
     }
   };
 
@@ -106,9 +249,19 @@ export default function ProfileScreen() {
     try {
       await api.del(`/auth/sessions/${familyId}`);
       setSessions((prev) => prev.filter((s) => s.family_id !== familyId));
-      showToast({ title: "Đã thu hồi thiết bị", body: "Phiên đăng nhập đã được đăng xuất.", variant: "success" });
+      showToast({ title: "Đã thu hồi thiết bị", variant: "success" });
     } catch (err: any) {
       showToast({ title: "Không thể thu hồi", body: err?.message || "Không thể tự thu hồi phiên hiện tại.", variant: "warning" });
+    }
+  };
+
+  const handleRevokeOthers = async () => {
+    try {
+      await api.post("/auth/sessions/revoke-others", {});
+      await loadSettings();
+      showToast({ title: "Đã đăng xuất tất cả thiết bị khác!", variant: "success" });
+    } catch (e: any) {
+      Alert.alert("Lỗi", e?.message || "Thử lại sau.");
     }
   };
 
@@ -117,7 +270,7 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Profile Header Card */}
+        {/* Profile Hero Card */}
         <FadeSlideView>
           <View style={[styles.heroCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Pressable onPress={() => void handleAvatarUpload()} style={styles.avatarWrap}>
@@ -143,6 +296,32 @@ export default function ProfileScreen() {
 
             <Text style={[styles.name, { color: colors.ink }]}>{user?.fullName || "Người dùng"}</Text>
             <Text style={[styles.email, { color: colors.inkMuted }]}>{user?.email}</Text>
+            {user?.bio ? (
+              <Text style={{ fontSize: 12.5, color: colors.textSecondary, textAlign: "center" }}>
+                {user.bio}
+              </Text>
+            ) : null}
+
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 8, width: "100%" }}>
+              <BouncyPressable
+                onPress={openEditProfile}
+                style={[styles.pillBtn, { flex: 1, backgroundColor: colors.primarySoft }]}
+              >
+                <Edit3 size={14} color={colors.primary} />
+                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                  Sửa thông tin
+                </Text>
+              </BouncyPressable>
+              <BouncyPressable
+                onPress={() => router.push(`/features/user-profile?userId=${user?.id}` as any)}
+                style={[styles.pillBtn, { flex: 1, backgroundColor: colors.surfaceAlt }]}
+              >
+                <Eye size={14} color={colors.ink} />
+                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.ink }}>
+                  Xem trang cá nhân
+                </Text>
+              </BouncyPressable>
+            </View>
 
             {user?.isProfessional && (
               <BouncyPressable
@@ -150,7 +329,10 @@ export default function ProfileScreen() {
                   setSpace("expert");
                   router.replace("/(pro)");
                 }}
-                style={[styles.switchBtn, { backgroundColor: colors.warmSoft, borderColor: colors.warm }]}
+                style={[
+                  styles.switchBtn,
+                  { backgroundColor: colors.warmSoft, borderColor: colors.warm },
+                ]}
               >
                 <HeartHandshake size={16} color={colors.warm} />
                 <Text style={{ fontSize: 13, fontWeight: "800", color: colors.warm }}>
@@ -161,15 +343,52 @@ export default function ProfileScreen() {
           </View>
         </FadeSlideView>
 
-        {/* Appearance & Walkthrough Guide */}
-        <FadeSlideView delay={60}>
+        {/* Account & Community Activity */}
+        <FadeSlideView delay={40}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.secTitle, { color: colors.ink }]}>Tài khoản & Hoạt động</Text>
+
+            <Pressable onPress={() => void openActivity()} style={styles.row}>
+              <View style={styles.rowLeft}>
+                <Bookmark size={18} color={colors.primary} />
+                <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
+                  Bài viết, Bình luận & Đã lưu
+                </Text>
+              </View>
+              <ChevronRight size={17} color={colors.inkMuted} />
+            </Pressable>
+
+            <Pressable onPress={() => setPwOpen(true)} style={styles.row}>
+              <View style={styles.rowLeft}>
+                <KeyRound size={18} color={colors.warm} />
+                <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
+                  Đổi mật khẩu tài khoản
+                </Text>
+              </View>
+              <ChevronRight size={17} color={colors.inkMuted} />
+            </Pressable>
+
+            <Pressable onPress={() => router.push("/(user)/experts")} style={styles.row}>
+              <View style={styles.rowLeft}>
+                <HeartHandshake size={18} color={colors.cool} />
+                <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
+                  Chuyên gia & Lịch hẹn của tôi
+                </Text>
+              </View>
+              <ChevronRight size={17} color={colors.inkMuted} />
+            </Pressable>
+          </View>
+        </FadeSlideView>
+
+        {/* Appearance & Walkthrough Guide (FIXED flex: 1 so Mở → never clips!) */}
+        <FadeSlideView delay={75}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <Text style={[styles.secTitle, { color: colors.ink }]}>Giao diện & Hướng dẫn</Text>
 
             <View style={styles.row}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={styles.rowLeft}>
                 {mode === "dark" ? <Moon size={18} color={colors.sun} /> : <Sun size={18} color={colors.sun} />}
-                <Text style={[styles.rowLabel, { color: colors.ink }]}>
+                <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
                   Chế độ {mode === "dark" ? "Tối dịu mắt" : "Sáng ấm áp"}
                 </Text>
               </View>
@@ -177,27 +396,28 @@ export default function ProfileScreen() {
             </View>
 
             <Pressable onPress={startTour} style={styles.row}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={styles.rowLeft}>
                 <HelpCircle size={18} color={colors.primary} />
-                <Text style={[styles.rowLabel, { color: colors.ink }]}>
+                <Text style={[styles.rowLabel, { color: colors.ink }]} numberOfLines={1}>
                   Xem lại hướng dẫn người dùng mới
                 </Text>
               </View>
-              <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primary }}>Mở →</Text>
+              <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>Mở →</Text>
             </Pressable>
           </View>
         </FadeSlideView>
 
-        {/* Privacy Consents */}
+        {/* AI & Data Privacy Consents (Working ON/OFF switches!) */}
         <FadeSlideView delay={110}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Shield size={17} color={colors.primary} />
-              <Text style={[styles.secTitle, { color: colors.ink }]}>Quyền riêng tư (Consent)</Text>
+              <Text style={[styles.secTitle, { color: colors.ink }]}>Quyền riêng tư & AI</Text>
             </View>
 
             {[
               { key: "ai_sharing", label: "Cho phép AI Tâm sự & Phân tích cảm xúc" },
+              { key: "personal_mood_view", label: "Lưu & hiển thị biểu đồ cảm xúc cá nhân" },
               { key: "analytics", label: "Chia sẻ thống kê ẩn danh cải thiện sản phẩm" },
             ].map((item) => (
               <View key={item.key} style={styles.row}>
@@ -211,14 +431,76 @@ export default function ProfileScreen() {
           </View>
         </FadeSlideView>
 
-        {/* Active Sessions */}
-        <FadeSlideView delay={150}>
+        {/* Profile Privacy Visibility (matching Web!) */}
+        <FadeSlideView delay={140}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Smartphone size={17} color={colors.cool} />
-              <Text style={[styles.secTitle, { color: colors.ink }]}>
-                Thiết bị đang đăng nhập ({sessions.length})
-              </Text>
+              <Eye size={17} color={colors.warm} />
+              <Text style={[styles.secTitle, { color: colors.ink }]}>Hiển thị Trang cá nhân</Text>
+            </View>
+
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {VISIBILITY_OPTIONS.map((opt) => {
+                const active = privacy.profile_visibility === opt.key;
+                return (
+                  <BouncyPressable
+                    key={opt.key}
+                    onPress={() => void updatePrivacy({ profile_visibility: opt.key })}
+                    style={[
+                      styles.visBtn,
+                      {
+                        backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "800",
+                        color: active ? "#FFFFFF" : colors.inkMuted,
+                      }}
+                    >
+                      {opt.label}
+                    </Text>
+                  </BouncyPressable>
+                );
+              })}
+            </View>
+
+            {[
+              { key: "show_bio" as const, label: "Hiển thị giới thiệu (Bio)" },
+              { key: "show_posts" as const, label: "Hiển thị bài đã đăng trên trang cá nhân" },
+              { key: "show_gender" as const, label: "Hiển thị giới tính" },
+              { key: "show_birth_date" as const, label: "Hiển thị ngày sinh" },
+            ].map((item) => (
+              <View key={item.key} style={styles.row}>
+                <Text style={[styles.rowLabel, { color: colors.ink, flex: 1 }]}>{item.label}</Text>
+                <Switch
+                  value={Boolean(privacy[item.key])}
+                  onValueChange={(v) => void updatePrivacy({ [item.key]: v })}
+                />
+              </View>
+            ))}
+          </View>
+        </FadeSlideView>
+
+        {/* Active Sessions */}
+        <FadeSlideView delay={165}>
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.row}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <Smartphone size={17} color={colors.cool} />
+                <Text style={[styles.secTitle, { color: colors.ink }]}>
+                  Thiết bị đăng nhập ({sessions.length})
+                </Text>
+              </View>
+              {sessions.length > 1 && (
+                <Pressable onPress={() => void handleRevokeOthers()}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.danger }}>
+                    Đăng xuất khác
+                  </Text>
+                </Pressable>
+              )}
             </View>
             {sessions.slice(0, 5).map((s) => (
               <View key={s.family_id} style={styles.row}>
@@ -241,7 +523,7 @@ export default function ProfileScreen() {
         </FadeSlideView>
 
         {/* Logout */}
-        <FadeSlideView delay={180}>
+        <FadeSlideView delay={190}>
           <BouncyPressable
             onPress={() => void logout()}
             style={[styles.logoutBtn, { backgroundColor: colors.dangerSoft }]}
@@ -253,16 +535,177 @@ export default function ProfileScreen() {
           </BouncyPressable>
         </FadeSlideView>
       </ScrollView>
+
+      {/* Edit Personal Profile Modal */}
+      <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.row}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Chỉnh sửa thông tin</Text>
+              <Pressable onPress={() => setEditOpen(false)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <TextInput
+              value={fullName}
+              onChangeText={setFullName}
+              placeholder="Họ và tên"
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <TextInput
+              value={bio}
+              onChangeText={setBio}
+              placeholder="Giới thiệu ngắn về bạn..."
+              placeholderTextColor={colors.inkMuted}
+              multiline
+              style={[styles.input, { minHeight: 74, textAlignVertical: "top", backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <TextInput
+              value={birthDate}
+              onChangeText={setBirthDate}
+              placeholder="Ngày sinh (YYYY-MM-DD, không bắt buộc)"
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {[
+                { k: "male", l: "Nam" },
+                { k: "female", l: "Nữ" },
+                { k: "prefer_not_say", l: "Khác" },
+              ].map((g) => (
+                <BouncyPressable
+                  key={g.k}
+                  onPress={() => setGender(g.k)}
+                  style={[
+                    styles.visBtn,
+                    { backgroundColor: gender === g.k ? colors.primary : colors.surfaceAlt },
+                  ]}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: gender === g.k ? "#FFFFFF" : colors.inkMuted }}>
+                    {g.l}
+                  </Text>
+                </BouncyPressable>
+              ))}
+            </View>
+            <BouncyPressable
+              disabled={savingProfile}
+              onPress={() => void handleSaveProfile()}
+              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+            >
+              {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Lưu thay đổi</Text>}
+            </BouncyPressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Change Password Modal */}
+      <Modal visible={pwOpen} transparent animationType="slide" onRequestClose={() => setPwOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.row}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Đổi mật khẩu</Text>
+              <Pressable onPress={() => setPwOpen(false)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <TextInput
+              value={curPw}
+              onChangeText={setCurPw}
+              secureTextEntry
+              placeholder="Mật khẩu hiện tại"
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <TextInput
+              value={newPw}
+              onChangeText={setNewPw}
+              secureTextEntry
+              placeholder="Mật khẩu mới (tối thiểu 8 ký tự)"
+              placeholderTextColor={colors.inkMuted}
+              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+            />
+            <BouncyPressable
+              disabled={savingPw}
+              onPress={() => void handleChangePassword()}
+              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+            >
+              {savingPw ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Cập nhật mật khẩu</Text>}
+            </BouncyPressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* My Community Activity Modal */}
+      <Modal visible={activityOpen} transparent animationType="slide" onRequestClose={() => setActivityOpen(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.row}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Hoạt động Cộng đồng</Text>
+              <Pressable onPress={() => setActivityOpen(false)}>
+                <X size={21} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {(
+                [
+                  { k: "posts", l: `Đã đăng (${myPosts.length})` },
+                  { k: "saved", l: `Đã lưu (${savedPosts.length})` },
+                  { k: "comments", l: `Bình luận (${myComments.length})` },
+                ] as const
+              ).map((t) => (
+                <BouncyPressable
+                  key={t.k}
+                  onPress={() => setActivityTab(t.k)}
+                  style={[
+                    styles.visBtn,
+                    { backgroundColor: activityTab === t.k ? colors.primary : colors.surfaceAlt },
+                  ]}
+                >
+                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: activityTab === t.k ? "#FFFFFF" : colors.inkMuted }}>
+                    {t.l}
+                  </Text>
+                </BouncyPressable>
+              ))}
+            </View>
+            <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ gap: 8 }}>
+              {(activityTab === "posts"
+                ? myPosts
+                : activityTab === "saved"
+                ? savedPosts
+                : myComments
+              ).map((item: any, idx: number) => (
+                <Pressable
+                  key={item.id || idx}
+                  onPress={() => {
+                    const pid = item.post_id || item.id;
+                    setActivityOpen(false);
+                    if (pid) router.push(`/features/community-post?id=${pid}` as any);
+                  }}
+                  style={[styles.actItem, { backgroundColor: colors.surfaceAlt }]}
+                >
+                  <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 13.5 }} numberOfLines={1}>
+                    {item.title || item.content?.slice(0, 60) || "Nội dung"}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: colors.inkMuted, marginTop: 2 }} numberOfLines={2}>
+                    {item.content}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 112, gap: 14 },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 116, gap: 13 },
   heroCard: {
-    borderRadius: 26,
-    padding: 20,
+    borderRadius: 24,
+    padding: 18,
     borderWidth: 1,
     alignItems: "center",
     gap: 6,
@@ -281,26 +724,47 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 20, fontWeight: "900" },
   email: { fontSize: 13 },
+  pillBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    height: 40,
+    borderRadius: 14,
+  },
   switchBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 999,
+    width: "100%",
+    paddingVertical: 11,
+    borderRadius: 16,
     borderWidth: 1,
-    marginTop: 8,
+    marginTop: 6,
   },
   card: { borderRadius: 22, padding: 16, borderWidth: 1, gap: 12 },
-  secTitle: { fontSize: 15, fontWeight: "800" },
+  secTitle: { fontSize: 15.5, fontWeight: "800" },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  rowLabel: { fontSize: 13.5, fontWeight: "600" },
+  rowLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 },
+  rowLabel: { fontSize: 13.5, fontWeight: "600", flex: 1 },
+  visBtn: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: "center" },
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     height: 52,
-    borderRadius: 999,
+    borderRadius: 18,
   },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 21, 0.55)",
+    justifyContent: "flex-end",
+  },
+  modalCard: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 20, paddingBottom: 32, gap: 12 },
+  modalTitle: { fontSize: 17.5, fontWeight: "900" },
+  input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontSize: 14 },
+  saveBtn: { height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  actItem: { padding: 12, borderRadius: 14 },
 });

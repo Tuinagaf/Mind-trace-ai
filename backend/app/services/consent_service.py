@@ -32,7 +32,7 @@ _EXPERT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 def validate_consent_key(key: str) -> str:
     clean = (key or "").strip()
-    if clean in STATIC_CONSENT_KEYS:
+    if clean in STATIC_CONSENT_KEYS or clean in ("ai_sharing", "analytics"):
         return clean
     if clean.startswith(SHARE_WITH_EXPERT_PREFIX):
         pro_id = clean[len(SHARE_WITH_EXPERT_PREFIX) :]
@@ -247,12 +247,20 @@ class ConsentService:
                 for ec in active_ecs:
                     ec.revoked_at = now
 
-        # Đồng bộ với legacy user_consents.analytics khi thay đổi anonymous_analytics
-        if clean_key == "anonymous_analytics":
+        # Đồng bộ với legacy user_consents khi thay đổi anonymous_analytics / analytics / ai_sharing / ai_deep_questions
+        if clean_key in ("anonymous_analytics", "analytics"):
             ConsentRepository.upsert_consent(
                 db=db,
                 user_id=user_id,
                 consent_type="analytics",
+                accepted=bool(granted),
+                policy_version=ver,
+            )
+        if clean_key in ("ai_sharing", "ai_deep_questions"):
+            ConsentRepository.upsert_consent(
+                db=db,
+                user_id=user_id,
+                consent_type="ai_sharing",
                 accepted=bool(granted),
                 policy_version=ver,
             )

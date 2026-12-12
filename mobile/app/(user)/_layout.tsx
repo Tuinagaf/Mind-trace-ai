@@ -1,19 +1,30 @@
 import React from "react";
-import { Tabs } from "expo-router";
+import { Tabs, useRouter } from "expo-router";
 import {
   Compass,
-  HeartHandshake,
   Home,
+  MessageCircle,
   Sparkles,
   User,
 } from "lucide-react-native";
 import { FloatingTabBar } from "@/components/FloatingTabBar";
 
 export default function UserTabsLayout() {
+  const router = useRouter();
+
   return (
     <Tabs
       screenOptions={{ headerShown: false }}
-      tabBar={(props) => <FloatingTabBar {...props} elevatedRouteName="companion" />}
+      tabBar={(props) => (
+        <FloatingTabBar
+          {...props}
+          elevatedRouteName="companion"
+          hiddenRouteNames={["experts"]}
+          onElevatedDoubleTap={() => router.push("/features/ai-analysis")}
+          onSelectAiCounsel={() => router.push("/(user)/companion")}
+          onSelectAiAnalysis={() => router.push("/features/ai-analysis")}
+        />
+      )}
     >
       <Tabs.Screen
         name="index"
@@ -32,15 +43,15 @@ export default function UserTabsLayout() {
       <Tabs.Screen
         name="companion"
         options={{
-          title: "AI Tâm sự",
+          title: "AI",
           tabBarIcon: ({ color, size }) => <Sparkles size={size} color={color} />,
         }}
       />
       <Tabs.Screen
-        name="experts"
+        name="messages"
         options={{
-          title: "Chuyên gia",
-          tabBarIcon: ({ color, size }) => <HeartHandshake size={size} color={color} />,
+          title: "Nhắn tin",
+          tabBarIcon: ({ color, size }) => <MessageCircle size={size} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -48,6 +59,14 @@ export default function UserTabsLayout() {
         options={{
           title: "Cá nhân",
           tabBarIcon: ({ color, size }) => <User size={size} color={color} />,
+        }}
+      />
+      {/* Hidden tab route so router.push('/(user)/experts') keeps full compatibility */}
+      <Tabs.Screen
+        name="experts"
+        options={{
+          href: null,
+          title: "Chuyên gia",
         }}
       />
     </Tabs>
