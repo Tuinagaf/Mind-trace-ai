@@ -24,6 +24,7 @@ import {
 } from "lucide-react-native";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable } from "@/components/MotionPrimitives";
+import { useResponsive } from "@/utils/responsive";
 
 export const WELLNESS_CATEGORY_LABELS_VI: Record<string, string> = {
   breathing: "Hít thở thư giãn",
@@ -59,6 +60,7 @@ export function WellnessPracticeModal({
   onFeedback,
 }: WellnessPracticeModalProps) {
   const { colors } = useTheme();
+  const r = useResponsive();
   const totalSeconds = Math.max(1, Number(exercise?.duration_minutes || 5)) * 60;
   const [remainingSec, setRemainingSec] = useState(totalSeconds);
   const [running, setRunning] = useState(false);
@@ -120,30 +122,40 @@ export function WellnessPracticeModal({
   return (
     <Modal visible={Boolean(exercise)} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: colors.card,
+              padding: r.isCompact ? 16 : 20,
+              gap: r.isShort ? 10 : 14,
+              maxHeight: r.isShort ? "93%" : "90%",
+            },
+          ]}
+        >
           {/* Header */}
           <View style={styles.headerRow}>
-            <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <View style={[styles.pill, { backgroundColor: colors.primarySoft }]}>
-                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                  <Text style={{ fontSize: r.fs(11), fontWeight: "800", color: colors.primary }}>
                     {catLabel}
                   </Text>
                 </View>
                 <View style={[styles.pill, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                  <Text style={{ fontSize: r.fs(11), fontWeight: "700", color: colors.inkMuted }}>
                     {exercise.duration_minutes || 5} phút
                   </Text>
                 </View>
                 {isDone ? (
                   <View style={[styles.pill, { backgroundColor: "#DCFCE7" }]}>
-                    <Text style={{ fontSize: 11, fontWeight: "800", color: "#15803D" }}>
+                    <Text style={{ fontSize: r.fs(11), fontWeight: "800", color: "#15803D" }}>
                       ✓ Đã hoàn thành
                     </Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={[styles.title, { color: colors.ink }]} numberOfLines={2}>
+              <Text style={[styles.title, { color: colors.ink, fontSize: r.fs(17.5) }]} numberOfLines={2}>
                 {exercise.title}
               </Text>
             </View>
@@ -157,67 +169,47 @@ export function WellnessPracticeModal({
           </View>
 
           <ScrollView
-            style={{ maxHeight: 460 }}
-            contentContainerStyle={{ gap: 14, paddingBottom: 8 }}
+            style={{ maxHeight: r.modalScrollMaxH }}
+            contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
             showsVerticalScrollIndicator={false}
           >
             {/* Video Player if YouTube URL exists */}
             {ytId ? (
               <View style={styles.videoBox}>
-                <YoutubePlayer height={196} play={false} videoId={ytId} />
+                <YoutubePlayer height={r.videoHeight} play={false} videoId={ytId} />
               </View>
             ) : null}
 
-            {/* Interactive Guided Countdown Timer */}
+            {/* Responsive 2-Row Guided Countdown Timer — never clips on 375pt iPhone 8 */}
             <View
               style={[
                 styles.timerCard,
                 { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
               ]}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
                   <View style={[styles.timerIcon, { backgroundColor: colors.primarySoft }]}>
                     <Timer size={16} color={colors.primary} />
                   </View>
-                  <View>
-                    <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.inkMuted }}>
-                      Đồng hồ thực hành dẫn nhịp
-                    </Text>
-                    <Text style={{ fontSize: 22, fontWeight: "900", color: colors.ink, fontVariant: ["tabular-nums"] }}>
-                      {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <BouncyPressable
-                    onPress={() => {
-                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      setRunning((r) => !r);
-                    }}
-                    style={[styles.timerActionBtn, { backgroundColor: colors.primary }]}
+                  <Text
+                    style={{ fontSize: r.fs(12.5), fontWeight: "800", color: colors.ink, flexShrink: 1 }}
+                    numberOfLines={1}
                   >
-                    {running ? (
-                      <Pause size={15} color="#FFFFFF" />
-                    ) : (
-                      <Play size={15} color="#FFFFFF" fill="#FFFFFF" />
-                    )}
-                    <Text style={{ color: "#FFFFFF", fontSize: 12.5, fontWeight: "800" }}>
-                      {running ? "Tạm dừng" : remainingSec === 0 ? "Tập lại" : "Bắt đầu"}
-                    </Text>
-                  </BouncyPressable>
-                  <BouncyPressable
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setRunning(false);
-                      setRemainingSec(totalSeconds);
-                    }}
-                    style={[styles.resetBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  >
-                    <RotateCcw size={15} color={colors.inkMuted} />
-                  </BouncyPressable>
+                    Đồng hồ thực hành dẫn nhịp
+                  </Text>
                 </View>
+                <Text
+                  style={{
+                    fontSize: r.fs(22),
+                    fontWeight: "900",
+                    color: colors.primary,
+                    fontVariant: ["tabular-nums"],
+                    flexShrink: 0,
+                  }}
+                >
+                  {String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}
+                </Text>
               </View>
 
               <View style={[styles.timerTrack, { backgroundColor: colors.border }]}>
@@ -228,6 +220,44 @@ export function WellnessPracticeModal({
                   ]}
                 />
               </View>
+
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <BouncyPressable
+                  onPress={() => {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    if (remainingSec === 0) {
+                      setRemainingSec(totalSeconds);
+                      setRunning(true);
+                    } else {
+                      setRunning((prev) => !prev);
+                    }
+                  }}
+                  style={[styles.timerActionBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                >
+                  {running ? (
+                    <Pause size={15} color="#FFFFFF" />
+                  ) : (
+                    <Play size={15} color="#FFFFFF" fill="#FFFFFF" />
+                  )}
+                  <Text style={{ color: "#FFFFFF", fontSize: r.fs(13), fontWeight: "800" }} numberOfLines={1}>
+                    {running ? "Tạm dừng" : remainingSec === 0 ? "Tập lại" : "Bắt đầu hẹn giờ"}
+                  </Text>
+                </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setRunning(false);
+                    setRemainingSec(totalSeconds);
+                  }}
+                  style={[styles.resetBtn, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <RotateCcw size={15} color={colors.inkMuted} />
+                  <Text style={{ fontSize: r.fs(12), fontWeight: "700", color: colors.inkMuted }}>
+                    Đặt lại
+                  </Text>
+                </BouncyPressable>
+              </View>
+
               {remainingSec === 0 && (
                 <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
                   ✨ Hết giờ rồi! Bạn hãy bấm “Hoàn thành bài tập” bên dưới nhé.
@@ -429,18 +459,21 @@ const styles = StyleSheet.create({
   timerActionBtn: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
     gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
+    paddingVertical: 10,
+    borderRadius: 12,
   },
   resetBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
   },
   timerTrack: {
     height: 6,

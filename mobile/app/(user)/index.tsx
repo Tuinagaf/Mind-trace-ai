@@ -44,6 +44,7 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 import { AppBackground } from "@/components/AppBackground";
+import { useResponsive } from "@/utils/responsive";
 
 const MOOD_CHOICES = [
   { score: 1, label: "Mệt", fullLabel: "Kiệt sức", emoji: "🌧️" },
@@ -86,6 +87,7 @@ const SCREENING_POPUP_THEMES = [
 
 export default function UserHomeScreen() {
   const { colors } = useTheme();
+  const r = useResponsive();
   const { user, setSpace } = useAuth();
   const { showToast, unreadCount, refreshUnread } = useToast();
   const router = useRouter();
@@ -188,7 +190,7 @@ export default function UserHomeScreen() {
 
   const wellnessQuery = useQuery({
     queryKey: ["mobile", "wellness", "plan"],
-    queryFn: () => api.get<any>("/wellness/plan"),
+    queryFn: () => api.get<any>(`/wellness/plan?local_hour=${new Date().getHours()}`),
   });
 
   // Silently sync fresh screening, wellness plan & stress summary every time Home regains focus!
@@ -525,7 +527,12 @@ export default function UserHomeScreen() {
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ color: colors.primary, fontWeight: "900", fontSize: 12.5 }}>
+                  <Text
+                    style={{ color: colors.primary, fontWeight: "900", fontSize: r.fs(12.5) }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
                     + Chọn thêm bài tập
                   </Text>
                 </BouncyPressable>
@@ -535,12 +542,17 @@ export default function UserHomeScreen() {
                     flex: 1,
                     backgroundColor: "rgba(255,255,255,0.22)",
                     paddingVertical: 10,
-                    paddingHorizontal: 12,
+                    paddingHorizontal: 10,
                     borderRadius: 14,
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 }}>
+                  <Text
+                    style={{ color: "#FFFFFF", fontWeight: "800", fontSize: r.fs(12.5) }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
                     Xem Phân tích →
                   </Text>
                 </BouncyPressable>
@@ -1011,18 +1023,33 @@ export default function UserHomeScreen() {
         animationType="fade"
         onRequestClose={() => setWeeklyModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={[styles.modalOverlay, { padding: r.isCompact ? 14 : 22 }]}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                padding: r.isCompact ? 16 : 22,
+                maxHeight: Math.round(r.height * 0.84),
+              },
+            ]}
+          >
+            <ScrollView
+              style={{ width: "100%" }}
+              contentContainerStyle={{ alignItems: "center", gap: r.isShort ? 8 : 10 }}
+              showsVerticalScrollIndicator={false}
+            >
             <View style={[styles.modalBadge, { backgroundColor: colors.primarySoft }]}>
               <ClipboardList size={22} color={colors.primary} />
             </View>
-            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary, letterSpacing: 0.6 }}>
+            <Text style={{ fontSize: r.fs(11), fontWeight: "800", color: colors.primary, letterSpacing: 0.6 }}>
               {hasNeverScreened ? "KHỞI ĐẦU CÁ NHÂN HÓA" : popupTheme.badge}
             </Text>
-            <Text style={{ fontSize: 18, fontWeight: "900", color: colors.ink, textAlign: "center" }}>
+            <Text style={{ fontSize: r.fs(17.5), fontWeight: "900", color: colors.ink, textAlign: "center" }}>
               {hasNeverScreened ? "Đánh giá nhanh để hiểu tâm trí bạn" : popupTheme.title}
             </Text>
-            <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
+            <Text style={{ fontSize: r.fs(13), color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
               {popupTheme.desc}
             </Text>
 
@@ -1116,6 +1143,7 @@ export default function UserHomeScreen() {
                 </Pressable>
               </View>
             )}
+            </ScrollView>
           </View>
         </View>
       </Modal>

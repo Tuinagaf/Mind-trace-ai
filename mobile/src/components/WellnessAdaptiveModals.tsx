@@ -23,6 +23,7 @@ import {
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable } from "@/components/MotionPrimitives";
 import { WELLNESS_CATEGORY_LABELS_VI } from "@/components/WellnessPracticeModal";
+import { useResponsive } from "@/utils/responsive";
 
 export interface CelebrationData {
   outcome: "completed" | "skipped";
@@ -71,6 +72,7 @@ export function DailyAdaptiveCheckinModal({
   }) => void;
 }) {
   const { colors } = useTheme();
+  const r = useResponsive();
   const [moodScore, setMoodScore] = useState(3);
   const [moodLabel, setMoodLabel] = useState("Ổn định");
   const [energyLevel, setEnergyLevel] = useState(3);
@@ -80,13 +82,13 @@ export function DailyAdaptiveCheckinModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: colors.card }]}>
+        <View style={[styles.sheet, { backgroundColor: colors.card, padding: r.isCompact ? 16 : 20 }]}>
           <View style={styles.headRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: colors.ink }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.title, { color: colors.ink, fontSize: r.fs(18) }]}>
                 Check-in thích ứng hôm nay
               </Text>
-              <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }}>
+              <Text style={{ fontSize: r.fs(12.5), color: colors.inkMuted, marginTop: 2 }}>
                 Hệ thống sẽ đề xuất điều chỉnh lộ trình khớp với năng lượng hiện tại của bạn.
               </Text>
             </View>
@@ -95,7 +97,7 @@ export function DailyAdaptiveCheckinModal({
             </Pressable>
           </View>
 
-          <ScrollView style={{ maxHeight: 440 }} contentContainerStyle={{ gap: 14 }}>
+          <ScrollView style={{ maxHeight: r.modalScrollMaxH }} contentContainerStyle={{ gap: 14 }} showsVerticalScrollIndicator={false}>
             {/* 1-tap Presets */}
             <View style={{ gap: 6 }}>
               <Text style={[styles.fieldLabel, { color: colors.inkMuted }]}>CHỌN NHANH TRẠNG THÁI</Text>
@@ -281,12 +283,23 @@ export function WellnessCelebrationModal({
   onAddToday: (exercise: any) => void;
 }) {
   const { colors } = useTheme();
+  const r = useResponsive();
   if (!data) return null;
 
   return (
     <Modal visible={Boolean(data)} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={styles.centerBackdrop}>
-        <View style={[styles.celebrationCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={[styles.centerBackdrop, { padding: r.isCompact ? 14 : 20 }]}>
+        <View
+          style={[
+            styles.celebrationCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              padding: r.isCompact ? 16 : 20,
+              maxHeight: r.isShort ? "88%" : "82%",
+            },
+          ]}
+        >
           <View style={[styles.celebIcon, { backgroundColor: colors.primarySoft }]}>
             {data.outcome === "completed" ? (
               <CheckCircle2 size={32} color={colors.primary} />
@@ -309,24 +322,29 @@ export function WellnessCelebrationModal({
               <Text style={{ fontSize: 12, fontWeight: "800", color: colors.inkMuted }}>
                 GỢI Ý BƯỚC TIẾP THEO PHÙ HỢP VỚI BẠN
               </Text>
-              <ScrollView style={{ maxHeight: 220 }} contentContainerStyle={{ gap: 8 }}>
+              <ScrollView style={{ maxHeight: r.isShort ? 180 : 220 }} contentContainerStyle={{ gap: 8 }}>
                 {data.next_recommendations.slice(0, 3).map((rec: any) => (
                   <View
                     key={rec.id}
                     style={[
                       styles.recCard,
-                      { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                      {
+                        backgroundColor: colors.surfaceAlt,
+                        borderColor: colors.border,
+                        flexDirection: r.isCompact ? "column" : "row",
+                        alignItems: r.isCompact ? "stretch" : "center",
+                      },
                     ]}
                   >
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
                         {WELLNESS_CATEGORY_LABELS_VI[rec.category] || rec.category} • {rec.duration_minutes || 5}p
                       </Text>
-                      <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }} numberOfLines={2}>
+                      <Text style={{ fontSize: r.fs(13.5), fontWeight: "800", color: colors.ink }} numberOfLines={2}>
                         {rec.title}
                       </Text>
                     </View>
-                    <View style={{ flexDirection: "row", gap: 6 }}>
+                    <View style={{ flexDirection: "row", gap: 6, justifyContent: r.isCompact ? "flex-end" : "center" }}>
                       <BouncyPressable
                         onPress={() => onPracticeNow(rec)}
                         style={[styles.miniBtn, { backgroundColor: colors.card, borderColor: colors.border }]}

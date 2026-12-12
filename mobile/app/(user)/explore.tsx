@@ -49,6 +49,7 @@ import { AuthImage } from "@/components/AuthImage";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 import { AppBackground } from "@/components/AppBackground";
 import { PickedUploadFile, pickImagesFromLibrary } from "@/utils/mediaPicker";
+import { useResponsive } from "@/utils/responsive";
 import {
   extractYoutubeId,
   WELLNESS_CATEGORY_LABELS_VI,
@@ -83,14 +84,16 @@ const TOPIC_LABEL_MAP: Record<string, string> = HASHTAGS.reduce((acc, item) => {
 export default function ExploreScreen() {
   const params = useLocalSearchParams<{ segment?: string; exerciseId?: string; sub?: string }>();
   const { colors } = useTheme();
+  const r = useResponsive();
   const { showToast } = useToast();
   const router = useRouter();
   const queryClient = useQueryClient();
 
   const atmosphere = getDailyAtmosphere();
+  const localHour = new Date().getHours();
   const [segment, setSegment] = useState<Segment>("wellness");
   const [wellnessTab, setWellnessTab] = useState<"my_plan" | "all" | "goals">("my_plan");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [selectedCategory, setSelectedCategory] = useState<string>("now");
   const [selectedExercise, setSelectedExercise] = useState<any | null>(null);
   const [completing, setCompleting] = useState(false);
   const [addingId, setAddingId] = useState<string | null>(null);
@@ -127,13 +130,13 @@ export default function ExploreScreen() {
   }, [params.segment, params.sub]);
 
   const planQuery = useQuery({
-    queryKey: ["mobile", "wellness", "plan"],
-    queryFn: () => api.get<any>("/wellness/plan"),
+    queryKey: ["mobile", "wellness", "plan", localHour],
+    queryFn: () => api.get<any>(`/wellness/plan?local_hour=${localHour}`),
   });
 
   const exercisesQuery = useQuery({
-    queryKey: ["mobile", "wellness", "library"],
-    queryFn: () => api.get<any>("/wellness/library"),
+    queryKey: ["mobile", "wellness", "library", localHour],
+    queryFn: () => api.get<any>(`/wellness/library?local_hour=${localHour}`),
   });
 
   const friendsForShareQ = useQuery({
@@ -162,7 +165,11 @@ export default function ExploreScreen() {
 
   const exercises: any[] = Array.isArray(exercisesQuery.data)
     ? exercisesQuery.data
-    : exercisesQuery.data?.items || [];
+    : exercisesQuery.data?.items || planQuery.data?.activity_library || [];
+  const timeContext = planQuery.data?.time_context || exercisesQuery.data?.time_context || null;
+  const timeRecommended: any[] = Array.isArray(timeContext?.recommended_activities)
+    ? timeContext.recommended_activities
+    : exercises.filter((e) => e.recommended_for_now).slice(0, 4);
 
   const myPlanActivities: any[] =
     planQuery.data?.daily_plan?.activities || planQuery.data?.today?.activities || [];
@@ -917,33 +924,49 @@ export default function ExploreScreen() {
                   </View>
                 )}
 
-                {/* Multi-Signal Insight Strip */}
+                {/* Multi-Signal Insight Strip — Responsive for 375pt iPhone 8 & larger */}
                 {signalDecision && Array.isArray(signalDecision.signals_used) && signalDecision.signals_used.length > 0 && (
                   <View
                     style={{
-                      padding: 13,
+                      padding: r.isCompact ? 12 : 14,
                       borderRadius: 18,
                       backgroundColor: colors.card,
                       borderWidth: 1,
                       borderColor: colors.border,
-                      gap: 8,
+                      gap: 10,
                     }}
                   >
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                      <Text style={{ fontSize: 12, fontWeight: "900", color: colors.primary }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: r.fs(11.5),
+                          fontWeight: "900",
+                          color: colors.primary,
+                          flexShrink: 1,
+                        }}
+                      >
                         ✦ TÍN HIỆU THÍCH ỨNG ĐA NGUỒN
                       </Text>
-                      {signalDecision.recommend_expert ? (
+                      {!r.isCompact && signalDecision.recommend_expert ? (
                         <BouncyPressable
                           onPress={() => router.push("/(user)/experts")}
                           style={{
-                            paddingHorizontal: 9,
-                            paddingVertical: 4,
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
                             borderRadius: 999,
                             backgroundColor: colors.warmSoft,
+                            flexShrink: 0,
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
+                          <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.warm }}>
                             Gặp chuyên gia →
                           </Text>
                         </BouncyPressable>
@@ -955,18 +978,39 @@ export default function ExploreScreen() {
                           key={sig.source || idx}
                           style={{
                             paddingHorizontal: 9,
-                            paddingVertical: 5,
+                            paddingVertical: 6,
                             borderRadius: 10,
                             backgroundColor: colors.surfaceAlt,
+                            maxWidth: "100%",
                           }}
                         >
-                          <Text style={{ fontSize: 11.5, color: colors.ink }}>
+                          <Text style={{ fontSize: r.fs(11.5), color: colors.ink, lineHeight: 16 }}>
                             <Text style={{ fontWeight: "800" }}>{sig.label_vi}: </Text>
                             {sig.summary_vi}
                           </Text>
                         </View>
                       ))}
                     </View>
+                    {r.isCompact && signalDecision.recommend_expert ? (
+                      <BouncyPressable
+                        onPress={() => router.push("/(user)/experts")}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                          paddingVertical: 10,
+                          paddingHorizontal: 12,
+                          borderRadius: 12,
+                          backgroundColor: colors.warmSoft,
+                        }}
+                      >
+                        <HeartHandshake size={15} color={colors.warm} />
+                        <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.warm }}>
+                          Kết nối chuyên gia tư vấn →
+                        </Text>
+                      </BouncyPressable>
+                    ) : null}
                   </View>
                 )}
 
@@ -1046,7 +1090,7 @@ export default function ExploreScreen() {
                             </View>
                           </View>
                           <View style={styles.lessonBody}>
-                            <View style={styles.lessonMetaRow}>
+                            <View style={[styles.lessonMetaRow, { flexWrap: "wrap", gap: 6 }]}>
                               <View
                                 style={[
                                   styles.catPill,
@@ -1055,10 +1099,11 @@ export default function ExploreScreen() {
                               >
                                 <Text
                                   style={{
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: "800",
                                     color: isDone ? colors.primary : colors.warm,
                                   }}
+                                  numberOfLines={1}
                                 >
                                   {isDone ? "✓ Đã hoàn thành" : isSkipped ? "Đã bỏ qua" : catLabel}
                                 </Text>
@@ -1079,11 +1124,127 @@ export default function ExploreScreen() {
                     );
                   })
                 )}
+
+                {/* Time-of-Day Smart Adaptive Strip inside Hôm nay */}
+                {timeContext && timeRecommended.length > 0 && (
+                  <View
+                    style={{
+                      padding: r.isCompact ? 13 : 15,
+                      borderRadius: 20,
+                      backgroundColor: colors.card,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      gap: 10,
+                    }}
+                  >
+                    <View style={{ gap: 3 }}>
+                      <Text style={{ fontSize: r.fs(11), fontWeight: "900", color: colors.primary }}>
+                        ✦ THÍCH ỨNG THEO KHUNG GIỜ • {String(timeContext.label_vi || "").toUpperCase()} ({timeContext.window_vi})
+                      </Text>
+                      <Text style={{ fontSize: r.fs(14.5), fontWeight: "900", color: colors.ink }}>
+                        {timeContext.headline_vi}
+                      </Text>
+                      <Text style={{ fontSize: r.fs(12.5), color: colors.inkMuted, lineHeight: 18 }}>
+                        {timeContext.rationale_vi}
+                      </Text>
+                    </View>
+
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                      {timeRecommended.map((rec: any) => {
+                        const inPlan = myPlanActivities.some(
+                          (a) => a.id === rec.id || a.activity_id === rec.id
+                        );
+                        return (
+                          <View
+                            key={`tod-${rec.id}`}
+                            style={{
+                              width: r.isCompact ? 215 : 235,
+                              padding: 12,
+                              borderRadius: 16,
+                              backgroundColor: colors.surfaceAlt,
+                              borderWidth: 1,
+                              borderColor: colors.border,
+                              justifyContent: "space-between",
+                              gap: 8,
+                            }}
+                          >
+                            <View style={{ gap: 4 }}>
+                              <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                                {WELLNESS_CATEGORY_LABELS_VI[rec.category] || rec.category} • {rec.duration_minutes || 5}p
+                              </Text>
+                              <Text style={{ fontSize: r.fs(13.5), fontWeight: "800", color: colors.ink }} numberOfLines={2}>
+                                {rec.title}
+                              </Text>
+                            </View>
+                            <View style={{ flexDirection: "row", gap: 6 }}>
+                              <BouncyPressable
+                                onPress={() => setSelectedExercise(rec)}
+                                style={{
+                                  flex: 1,
+                                  paddingVertical: 7,
+                                  borderRadius: 10,
+                                  backgroundColor: colors.card,
+                                  borderWidth: 1,
+                                  borderColor: colors.border,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.ink }}>
+                                  Tập ngay
+                                </Text>
+                              </BouncyPressable>
+                              <BouncyPressable
+                                disabled={inPlan || addingId === rec.id}
+                                onPress={() => void handleAddToMyPlan(rec)}
+                                style={{
+                                  flex: 1,
+                                  paddingVertical: 7,
+                                  borderRadius: 10,
+                                  backgroundColor: inPlan ? colors.card : colors.primary,
+                                  alignItems: "center",
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: "800",
+                                    color: inPlan ? colors.inkMuted : "#FFFFFF",
+                                  }}
+                                >
+                                  {inPlan ? "✓ Đã thêm" : addingId === rec.id ? "..." : "+ Thêm"}
+                                </Text>
+                              </BouncyPressable>
+                            </View>
+                          </View>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
               </>
             ) : (
               <>
+                {timeContext ? (
+                  <View
+                    style={{
+                      padding: 12,
+                      borderRadius: 16,
+                      backgroundColor: colors.primarySoft,
+                      gap: 3,
+                    }}
+                  >
+                    <Text style={{ fontSize: r.fs(12), fontWeight: "900", color: colors.primary }}>
+                      ✦ Kho bài tập tự ưu tiên cho {timeContext.label_vi} ({timeContext.window_vi})
+                    </Text>
+                    <Text style={{ fontSize: r.fs(12), color: colors.textSecondary, lineHeight: 17 }}>
+                      {timeContext.rationale_vi}
+                    </Text>
+                  </View>
+                ) : null}
+
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
                   {[
+                    { k: "now", l: `✦ ${timeContext?.label_vi || "Lúc này"}` },
                     { k: "all", l: "Tất cả" },
                     { k: "breathing", l: "Hít thở" },
                     { k: "grounding", l: "Định tâm" },
@@ -1119,8 +1280,16 @@ export default function ExploreScreen() {
                 {exercisesQuery.isLoading ? (
                   <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
                 ) : (
-                  exercises
-                    .filter((e) => selectedCategory === "all" || e.category === selectedCategory)
+                  [...exercises]
+                    .filter((e) =>
+                      selectedCategory === "now"
+                        ? Boolean(e.recommended_for_now)
+                        : selectedCategory === "all" || e.category === selectedCategory
+                    )
+                    .sort(
+                      (a, b) =>
+                        Number(b.time_match_priority || 0) - Number(a.time_match_priority || 0)
+                    )
                     .map((ex, idx) => {
                       const ytId = extractYoutubeId(ex.youtube_url || ex.video_url);
                       const thumbUrl = ytId
@@ -1158,11 +1327,20 @@ export default function ExploreScreen() {
                             </Pressable>
 
                             <View style={styles.lessonBody}>
-                              <View style={styles.lessonMetaRow}>
-                                <View style={[styles.catPill, { backgroundColor: colors.primarySoft }]}>
-                                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
-                                    {ex.category || "Chăm sóc tâm trí"}
-                                  </Text>
+                              <View style={[styles.lessonMetaRow, { flexWrap: "wrap", gap: 6 }]}>
+                                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, flex: 1, minWidth: 0 }}>
+                                  <View style={[styles.catPill, { backgroundColor: colors.primarySoft }]}>
+                                    <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }} numberOfLines={1}>
+                                      {WELLNESS_CATEGORY_LABELS_VI[ex.category] || ex.category || "Chăm sóc tâm trí"}
+                                    </Text>
+                                  </View>
+                                  {ex.recommended_for_now ? (
+                                    <View style={[styles.catPill, { backgroundColor: colors.warmSoft }]}>
+                                      <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.warm }} numberOfLines={1}>
+                                        ✦ Hợp lúc này
+                                      </Text>
+                                    </View>
+                                  ) : null}
                                 </View>
                                 <BouncyPressable
                                   disabled={inMyPlan || addingId === ex.id}
@@ -1171,21 +1349,22 @@ export default function ExploreScreen() {
                                     paddingHorizontal: 10,
                                     paddingVertical: 5,
                                     borderRadius: 999,
-                                    backgroundColor: inMyPlan ? colors.surfaceAlt : colors.warmSoft,
+                                    backgroundColor: inMyPlan ? colors.surfaceAlt : colors.primary,
+                                    flexShrink: 0,
                                   }}
                                 >
                                   <Text
                                     style={{
                                       fontSize: 11,
                                       fontWeight: "800",
-                                      color: inMyPlan ? colors.inkMuted : colors.warm,
+                                      color: inMyPlan ? colors.inkMuted : "#FFFFFF",
                                     }}
                                   >
                                     {inMyPlan
                                       ? "✓ Trong lộ trình"
                                       : addingId === ex.id
                                       ? "Đang thêm..."
-                                      : "+ Thêm hôm nay"}
+                                      : "+ Thêm"}
                                   </Text>
                                 </BouncyPressable>
                               </View>

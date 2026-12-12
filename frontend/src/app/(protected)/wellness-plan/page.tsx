@@ -885,6 +885,80 @@ export default function WellnessPlanPage() {
             )}
           </section>
 
+          {/* Time-of-Day Adaptive Recommendations Strip */}
+          {overview.time_context &&
+            overview.time_context.recommended_activities?.length > 0 && (
+              <Card className="p-5 md:p-6 space-y-4 border-primary/25 bg-surface-raised">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      {overview.time_context.label_vi} ({overview.time_context.window_vi})
+                    </span>
+                    <h2 className="text-base font-bold text-ink">
+                      {overview.time_context.headline_vi}
+                    </h2>
+                    <p className="text-xs text-ink-muted leading-relaxed">
+                      {overview.time_context.rationale_vi}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setLibraryCategory("now");
+                      setActiveTab("library");
+                    }}
+                    className="min-h-[36px] px-3.5 text-xs shrink-0"
+                  >
+                    Xem kho bài phù hợp lúc này →
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {overview.time_context.recommended_activities.slice(0, 3).map((rec) => (
+                    <div
+                      key={`tod-${rec.id}`}
+                      className="rounded-2xl border border-border bg-surface p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
+                          <span className="font-semibold text-primary">
+                            {WELLNESS_CATEGORY_LABELS[rec.category] || rec.category}
+                          </span>
+                          <span>{rec.duration_minutes} phút</span>
+                        </div>
+                        <h3 className="text-sm font-bold text-ink leading-snug">{rec.title}</h3>
+                        <p className="text-xs text-ink-muted line-clamp-2">
+                          {rec.description_vi || rec.short_description}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() => setActiveExercise(rec)}
+                          className="min-h-[36px] px-3 text-xs flex-1"
+                        >
+                          Xem & Tập
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={busy}
+                          onClick={() => void handleAddActivityToToday(rec.id, false)}
+                          className="min-h-[36px] px-3 text-xs flex-1"
+                        >
+                          + Thêm hôm nay
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            )}
+
           {/* Daily Check-in Form */}
           <Card className="p-6 md:p-7 space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1039,6 +1113,11 @@ export default function WellnessPlanPage() {
               className="min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-sm text-ink"
             >
               <option value="all">Tất cả nhóm bài tập</option>
+              {overview.time_context && (
+                <option value="now">
+                  ✦ Phù hợp với {overview.time_context.label_vi} lúc này
+                </option>
+              )}
               {Object.entries(WELLNESS_CATEGORY_LABELS).map(([k, lbl]) => (
                 <option key={k} value={k}>
                   {lbl}
@@ -1047,10 +1126,40 @@ export default function WellnessPlanPage() {
             </select>
           </div>
 
+          {overview.time_context && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3">
+              <div className="space-y-0.5">
+                <p className="text-xs font-bold text-primary">
+                  ✦ Kho bài tập tự ưu tiên cho {overview.time_context.label_vi} ({overview.time_context.window_vi})
+                </p>
+                <p className="text-xs text-ink-muted">{overview.time_context.rationale_vi}</p>
+              </div>
+              <Button
+                type="button"
+                variant={libraryCategory === "now" ? "primary" : "secondary"}
+                onClick={() =>
+                  setLibraryCategory((prev) => (prev === "now" ? "all" : "now"))
+                }
+                className="min-h-[36px] px-3.5 text-xs shrink-0"
+              >
+                {libraryCategory === "now"
+                  ? "Đang lọc: Phù hợp lúc này ✓"
+                  : `Lọc bài cho ${overview.time_context.label_vi}`}
+              </Button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(overview.activity_library || [])
+            {[...(overview.activity_library || [])]
               .filter((item) => {
-                if (libraryCategory !== "all" && item.category !== libraryCategory) return false;
+                if (libraryCategory === "now" && !item.recommended_for_now) return false;
+                if (
+                  libraryCategory !== "all" &&
+                  libraryCategory !== "now" &&
+                  item.category !== libraryCategory
+                ) {
+                  return false;
+                }
                 const q = librarySearch.trim().toLowerCase();
                 if (!q) return true;
                 return (
@@ -1059,13 +1168,24 @@ export default function WellnessPlanPage() {
                   (item.target_audiences || []).some((a) => a.toLowerCase().includes(q))
                 );
               })
+              .sort(
+                (a, b) =>
+                  Number(b.time_match_priority || 0) - Number(a.time_match_priority || 0)
+              )
               .map((item) => (
                 <Card key={item.id} className="p-5 flex flex-col justify-between gap-4">
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-primary border border-border">
-                        {WELLNESS_CATEGORY_LABELS[item.category] || item.category}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-primary border border-border">
+                          {WELLNESS_CATEGORY_LABELS[item.category] || item.category}
+                        </span>
+                        {item.recommended_for_now && overview.time_context && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/12 text-primary border border-primary/25">
+                            ✦ Hợp {overview.time_context.label_vi.toLowerCase()}
+                          </span>
+                        )}
+                      </div>
                       <div className="flex items-center gap-2 text-xs text-ink-muted">
                         <span className="inline-flex items-center gap-1">
                           <Clock className="w-3.5 h-3.5" /> {item.duration_minutes} phút

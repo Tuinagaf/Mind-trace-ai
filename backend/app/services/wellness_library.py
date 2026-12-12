@@ -8,14 +8,215 @@ including embedded YouTube instructional video links).
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
 import re
 from typing import Any, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.models.base import utc_now
 from app.models.wellness import WellnessExercise
+
+try:
+    _VN_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+except Exception:
+    _VN_TZ = timezone(timedelta(hours=7))
+
+
+TIME_PERIOD_CONFIG: Dict[str, Dict[str, Any]] = {
+    "morning": {
+        "label_vi": "Buổi sáng",
+        "window_vi": "05:00 – 11:59",
+        "headline_vi": "Khởi động tâm trí & năng lượng buổi sáng",
+        "rationale_vi": "Buổi sáng phù hợp nhất với ánh sáng tự nhiên, hít thở tỉnh táo, giãn cơ nhẹ và chọn 1 mục tiêu tập trung rõ ràng.",
+        "preferred_categories": ["gentle_movement", "focus_study", "breathing", "grounding"],
+        "preferred_ids": [
+            "sunlight_morning_reset",
+            "warm_water_pause",
+            "gentle_yoga_desk_8",
+            "mindful_walk_10",
+            "box_breathing_4444",
+            "pomodoro_calm_15",
+            "exam_nerve_reset",
+        ],
+        "avoid_ids": ["screen_off_winddown", "pmr_sleep_release", "breath_478_sleep"],
+    },
+    "midday": {
+        "label_vi": "Buổi trưa",
+        "window_vi": "12:00 – 14:59",
+        "headline_vi": "Tái nạp nhanh & xả áp lực giữa ngày",
+        "rationale_vi": "Giữa ngày cơ thể dễ mỏi mắt, căng cổ vai và hụt tập trung — các bài tập ngắn 2–5 phút giúp phục hồi nhanh mà không gây buồn ngủ.",
+        "preferred_categories": ["gentle_movement", "breathing", "grounding", "rest_social"],
+        "preferred_ids": [
+            "desk_eye_neck_release",
+            "neck_shoulder_stretch",
+            "physiological_sigh_2m",
+            "breath_446",
+            "warm_water_pause",
+            "grounding_54321",
+        ],
+        "avoid_ids": ["screen_off_winddown", "pmr_sleep_release", "sunlight_morning_reset"],
+    },
+    "afternoon": {
+        "label_vi": "Buổi chiều",
+        "window_vi": "15:00 – 17:59",
+        "headline_vi": "Giữ nhịp tập trung & giải toả mệt mỏi cuối giờ",
+        "rationale_vi": "Buổi chiều thường tích tụ áp lực công việc/học tập — ưu tiên bài tập giữ tĩnh tâm, chống quá tải và khép lại ngày làm việc gọn gàng.",
+        "preferred_categories": ["focus_study", "breathing", "gentle_movement", "grounding"],
+        "preferred_ids": [
+            "work_shutdown_ritual",
+            "pomodoro_calm_15",
+            "box_breathing_4444",
+            "neck_shoulder_stretch",
+            "desk_eye_neck_release",
+            "exam_nerve_reset",
+            "grounding_54321",
+        ],
+        "avoid_ids": ["sunlight_morning_reset", "screen_off_winddown"],
+    },
+    "evening": {
+        "label_vi": "Buổi tối",
+        "window_vi": "18:00 – 21:59",
+        "headline_vi": "Khép lại ngày nhẹ nhàng & lắng nghe cảm xúc",
+        "rationale_vi": "Buổi tối là lúc hạ nhịp hệ thần kinh, viết vài dòng giải toả suy nghĩ, tự trắc ẩn và kết nối êm dịu cùng người thân.",
+        "preferred_categories": ["reflection", "rest_social", "sleep_hygiene", "gentle_movement", "breathing"],
+        "preferred_ids": [
+            "work_shutdown_ritual",
+            "brain_dump_paper",
+            "one_line_checkin",
+            "self_compassion_break",
+            "kind_message_friend",
+            "body_scan_micro",
+            "gentle_yoga_desk_8",
+        ],
+        "avoid_ids": ["sunlight_morning_reset", "pomodoro_calm_15", "exam_nerve_reset"],
+    },
+    "night": {
+        "label_vi": "Đêm muộn",
+        "window_vi": "22:00 – 04:59",
+        "headline_vi": "Thư giãn sâu & chuẩn bị giấc ngủ êm",
+        "rationale_vi": "Đêm muộn nên tránh hoàn toàn bài tập kích thích; ưu tiên hít thở 4-7-8, thả lỏng cơ và ngắt màn hình để dễ vào giấc ngủ sâu.",
+        "preferred_categories": ["sleep_hygiene", "breathing", "rest_social"],
+        "preferred_ids": [
+            "breath_478_sleep",
+            "pmr_sleep_release",
+            "screen_off_winddown",
+            "body_scan_micro",
+            "self_compassion_break",
+            "breath_446",
+        ],
+        "avoid_ids": ["sunlight_morning_reset", "pomodoro_calm_15", "exam_nerve_reset", "mindful_walk_10"],
+    },
+}
+
+
+def get_time_of_day_context(local_hour: Optional[int] = None) -> Dict[str, Any]:
+    """Return adaptive wellness time-of-day context (Asia/Ho_Chi_Minh by default)."""
+    if local_hour is None:
+        hour = datetime.now(timezone.utc).astimezone(_VN_TZ).hour
+    else:
+        hour = max(0, min(23, int(local_hour)))
+
+    if 5 <= hour < 12:
+        period = "morning"
+    elif 12 <= hour < 15:
+        period = "midday"
+    elif 15 <= hour < 18:
+        period = "afternoon"
+    elif 18 <= hour < 22:
+        period = "evening"
+    else:
+        period = "night"
+
+    cfg = TIME_PERIOD_CONFIG[period]
+    return {
+        "period": period,
+        "local_hour": hour,
+        "label_vi": cfg["label_vi"],
+        "window_vi": cfg["window_vi"],
+        "headline_vi": cfg["headline_vi"],
+        "rationale_vi": cfg["rationale_vi"],
+        "preferred_categories": list(cfg["preferred_categories"]),
+        "preferred_ids": list(cfg["preferred_ids"]),
+        "avoid_ids": list(cfg["avoid_ids"]),
+    }
+
+
+def annotate_library_with_time_of_day(
+    items: List[Dict[str, Any]],
+    local_hour: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Tag each activity with matching `time_slots` and `recommended_for_now` for UI sorting/badges."""
+    ctx = get_time_of_day_context(local_hour)
+    current_period = ctx["period"]
+    current_pref_ids = set(ctx["preferred_ids"])
+    current_pref_cats = set(ctx["preferred_categories"])
+    current_avoid_ids = set(ctx["avoid_ids"])
+
+    annotated: List[Dict[str, Any]] = []
+    for item in items:
+        copy_item = dict(item)
+        act_id = copy_item.get("id", "")
+        cat = copy_item.get("category", "")
+        slots: List[str] = []
+        for p_key, p_cfg in TIME_PERIOD_CONFIG.items():
+            if act_id in p_cfg["avoid_ids"]:
+                continue
+            if act_id in p_cfg["preferred_ids"] or cat in p_cfg["preferred_categories"]:
+                slots.append(p_key)
+        copy_item["time_slots"] = slots or [current_period]
+        copy_item["recommended_for_now"] = (
+            act_id not in current_avoid_ids
+            and (act_id in current_pref_ids or cat in current_pref_cats)
+        )
+        copy_item["time_match_priority"] = (
+            2 if act_id in current_pref_ids else (1 if copy_item["recommended_for_now"] else 0)
+        )
+        annotated.append(copy_item)
+    return annotated
+
+
+def recommend_for_time_of_day(
+    db: Optional[Session],
+    *,
+    local_hour: Optional[int] = None,
+    exclude_ids: Sequence[str] = (),
+    limit: int = 4,
+) -> List[Dict[str, Any]]:
+    """Return top vetted activities specifically matched to the current time of day."""
+    ctx = get_time_of_day_context(local_hour)
+    pool = annotate_library_with_time_of_day(list_library_dicts(db, include_inactive=False), local_hour=ctx["local_hour"])
+    excluded = set(exclude_ids)
+    avoid = set(ctx["avoid_ids"])
+    by_id = {a["id"]: a for a in pool}
+
+    out: List[Dict[str, Any]] = []
+    seen: set[str] = set(excluded)
+    for pid in ctx["preferred_ids"]:
+        if pid in by_id and pid not in seen:
+            out.append(dict(by_id[pid]))
+            seen.add(pid)
+            if len(out) >= limit:
+                return out
+
+    for act in pool:
+        if act["id"] in seen or act["id"] in avoid:
+            continue
+        if act.get("category") in ctx["preferred_categories"]:
+            out.append(dict(act))
+            seen.add(act["id"])
+            if len(out) >= limit:
+                return out
+
+    for act in pool:
+        if act["id"] not in seen:
+            out.append(dict(act))
+            seen.add(act["id"])
+            if len(out) >= limit:
+                break
+    return out
 
 VALID_CATEGORIES = frozenset(
     {
@@ -719,9 +920,18 @@ def select_activities_for_state(
     exclude_ids: Sequence[str] = (),
     max_items: int = 3,
     db: Optional[Session] = None,
+    local_hour: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
-    """Deterministically select 1-N vetted activities matching user's energy, time & needs."""
-    pool = list_library_dicts(db, include_inactive=False)
+    """Deterministically select 1-N vetted activities matching user's energy, time, needs & time-of-day."""
+    time_ctx = get_time_of_day_context(local_hour)
+    pref_ids = set(time_ctx["preferred_ids"])
+    pref_cats = set(time_ctx["preferred_categories"])
+    avoid_ids = set(time_ctx["avoid_ids"])
+
+    pool = annotate_library_with_time_of_day(
+        list_library_dicts(db, include_inactive=False),
+        local_hour=time_ctx["local_hour"],
+    )
     excluded = set(exclude_ids)
     allowed_energies = {"low"}
     if energy_level >= 3:
@@ -747,9 +957,18 @@ def select_activities_for_state(
     def _score(act: Dict[str, Any]) -> tuple[int, int, int]:
         tag_overlap = len(needs_set.intersection(act.get("needs_tags") or []))
         gentle_bonus = 2 if (energy_level <= 2 and act.get("intensity") == "ultra_gentle") else 0
+        act_id = act.get("id", "")
+        if act_id in avoid_ids:
+            time_bonus = -3
+        elif act_id in pref_ids:
+            time_bonus = 3
+        elif act.get("category") in pref_cats:
+            time_bonus = 1
+        else:
+            time_bonus = 0
         dur = int(act.get("duration_minutes") or 5)
         duration_fit = -abs(dur - min(available_minutes, 10))
-        return (tag_overlap + gentle_bonus, duration_fit, -dur)
+        return (tag_overlap + gentle_bonus + time_bonus, duration_fit, -dur)
 
     ranked = sorted(candidates, key=_score, reverse=True)
 
