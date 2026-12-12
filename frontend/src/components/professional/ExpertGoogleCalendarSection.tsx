@@ -289,7 +289,10 @@ export function ExpertGoogleCalendarSection({
           <span className="w-3 h-3 rounded-md bg-primary inline-block" /> Đã đặt lịch hẹn
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-md bg-primary/15 border border-primary/40 inline-block" /> Khung giờ rảnh (chạm để khóa bận)
+          <span className="w-3 h-3 rounded-md bg-primary/15 border border-primary/50 inline-block" /> Rảnh — Miễn phí (0đ)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="w-3 h-3 rounded-md bg-surface-raised border border-strong inline-block" /> Rảnh — Có phí
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="w-3 h-3 rounded-md bg-surface-muted border border-border inline-block" /> Lịch bận (chạm để mở lại)
@@ -324,7 +327,9 @@ export function ExpertGoogleCalendarSection({
                     </span>
                   </div>
                   <p className="text-xs text-ink-muted">
-                    {apt.scheduled_time || apt.scheduled_at} • {apt.format}
+                    {apt.scheduled_time || apt.scheduled_at} •{" "}
+                    {apt.session_type === "CHAT_FREE" ? "Miễn phí (0đ • Nhắn tin)" : "Có phí • Tham vấn"} •{" "}
+                    {apt.format}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
@@ -422,7 +427,10 @@ export function ExpertGoogleCalendarSection({
                                 className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
                               >
                                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                                  <span>{formatTimeHHMM(apt.scheduled_at)}</span>
+                                  <span>
+                                    {formatTimeHHMM(apt.scheduled_at)}{" "}
+                                    {apt.session_type === "CHAT_FREE" ? "(0đ)" : "(Có phí)"}
+                                  </span>
                                   {hasNote && <FileText className="w-3 h-3 shrink-0" />}
                                 </div>
                                 <p className="text-[11px] font-semibold truncate">
@@ -434,20 +442,25 @@ export function ExpertGoogleCalendarSection({
 
                           {cellSlots.map((slot) => {
                             const isBlocked = slot.status === "blocked";
+                            const isFree = slot.session_type === "CHAT_FREE";
                             return (
                               <button
                                 key={slot.id}
                                 type="button"
                                 disabled={busySlotId === slot.id}
                                 onClick={() => handleToggleSlot(slot)}
-                                className={`w-full text-left px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center justify-between transition-all duration-150 motion-reduce:transition-none ${
+                                className={`w-full text-left px-2 py-1 rounded-lg border text-[10px] font-semibold flex items-center justify-between gap-1 transition-all duration-150 motion-reduce:transition-none ${
                                   isBlocked
                                     ? "bg-surface-muted text-ink-muted border-border line-through hover:border-primary"
-                                    : "bg-primary/10 text-primary border-primary/30 hover:bg-primary/20 hover:-translate-y-0.5"
+                                    : isFree
+                                    ? "bg-primary/15 text-primary border-primary/40 hover:bg-primary/25 hover:-translate-y-0.5"
+                                    : "bg-surface-raised text-ink border-strong hover:border-primary hover:-translate-y-0.5"
                                 }`}
                               >
                                 <span>{formatTimeHHMM(slot.starts_at)}</span>
-                                <span>{isBlocked ? "Bận" : "Rảnh"}</span>
+                                <span className="truncate">
+                                  {isBlocked ? "Bận" : isFree ? "Miễn phí 0đ" : "Có phí"}
+                                </span>
                               </button>
                             );
                           })}

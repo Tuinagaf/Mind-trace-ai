@@ -379,7 +379,7 @@ export default function ProAgendaScreen() {
                         </View>
                       </View>
 
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                           <Clock size={12.5} color={colors.inkMuted} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.textSecondary }}>
@@ -398,6 +398,59 @@ export default function ProAgendaScreen() {
                             {a.format === "offline" ? "Trực tiếp" : "Trực tuyến"}
                           </Text>
                         </View>
+                      </View>
+
+                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                            backgroundColor:
+                              a.session_type === "CHAT_FREE"
+                                ? colors.primarySoft
+                                : colors.warmSoft,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10.5,
+                              fontWeight: "800",
+                              color:
+                                a.session_type === "CHAT_FREE"
+                                  ? colors.primary
+                                  : colors.warm,
+                            }}
+                          >
+                            {a.session_type === "CHAT_FREE"
+                              ? "Miễn phí • Chat 0đ"
+                              : a.price_total && Number(a.price_total) > 0
+                                ? `Có phí • ${Number(a.price_total).toLocaleString("vi-VN")}đ`
+                                : "Có phí • Tham vấn 1-1"}
+                          </Text>
+                        </View>
+                        {a.payment_status && a.payment_status !== "NOT_REQUIRED" && (
+                          <View
+                            style={{
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              backgroundColor: colors.surfaceAlt,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.inkMuted }}>
+                              {a.payment_status === "HELD_IN_ESCROW"
+                                ? "Đang giữ Escrow"
+                                : a.payment_status === "RELEASED_TO_EXPERT"
+                                  ? "Đã giải ngân"
+                                  : a.payment_status === "PENDING_PAYMENT"
+                                    ? "Chờ thanh toán"
+                                    : a.payment_status === "REFUNDED"
+                                      ? "Đã hoàn tiền"
+                                      : a.payment_status}
+                            </Text>
+                          </View>
+                        )}
                       </View>
                     </View>
                   </View>

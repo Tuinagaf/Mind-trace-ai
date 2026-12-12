@@ -130,6 +130,16 @@ export async function updateExpertSlotStatus(
   );
 }
 
+export async function updateExpertSlotType(
+  slotId: string,
+  session_type: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID"
+): Promise<ExpertSlotItem> {
+  return apiClient.patch<ExpertSlotItem>(
+    `/api/v1/professionals/me/slots/${encodeURIComponent(slotId)}`,
+    { session_type }
+  );
+}
+
 export async function deleteExpertSlot(slotId: string): Promise<{ deleted: boolean }> {
   return apiClient.delete<{ deleted: boolean }>(
     `/api/v1/professionals/me/slots/${encodeURIComponent(slotId)}`

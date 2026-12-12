@@ -34,6 +34,7 @@ import {
   FadeSlideView,
   FormattedArticleText,
 } from "../../src/components/MotionPrimitives";
+import { useResponsive } from "../../src/utils/responsive";
 
 type SlotItem = {
   id: string;
@@ -56,11 +57,13 @@ export default function ExpertDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { fs, isCompact } = useResponsive();
   const router = useRouter();
   const qc = useQueryClient();
   const { showToast } = useToast();
 
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
+  const [slotFilter, setSlotFilter] = useState<"all" | "free" | "paid">("all");
   const [slotCountPreset, setSlotCountPreset] = useState<1 | 2 | 3 | 0>(2);
   const [format, setFormat] = useState<"online" | "offline">("online");
   const [reason, setReason] = useState("");
@@ -180,11 +183,31 @@ export default function ExpertDetailScreen() {
     [expert]
   );
 
+  const freeSlotsCount = useMemo(
+    () => openSlots.filter((s) => s.session_type === "CHAT_FREE").length,
+    [openSlots]
+  );
+
+  const paidSlotsCount = useMemo(
+    () => openSlots.filter((s) => s.session_type !== "CHAT_FREE").length,
+    [openSlots]
+  );
+
+  const filteredOpenSlots = useMemo(() => {
+    if (slotFilter === "free") {
+      return openSlots.filter((s) => s.session_type === "CHAT_FREE");
+    }
+    if (slotFilter === "paid") {
+      return openSlots.filter((s) => s.session_type !== "CHAT_FREE");
+    }
+    return openSlots;
+  }, [openSlots, slotFilter]);
+
   const groupedSlots = useMemo(() => {
     const map: { dayKey: string; label: string; items: SlotItem[] }[] = [];
     const byKey: Record<string, { dayKey: string; label: string; items: SlotItem[] }> = {};
     const days = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    for (const sl of openSlots.slice(0, 64)) {
+    for (const sl of filteredOpenSlots.slice(0, 64)) {
       const d = new Date(sl.starts_at);
       const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
       if (!byKey[dayKey]) {
@@ -197,7 +220,7 @@ export default function ExpertDetailScreen() {
       byKey[dayKey].items.push(sl);
     }
     return map;
-  }, [openSlots]);
+  }, [filteredOpenSlots]);
 
   const ratingAvg = expert?.rating ?? expert?.rating_avg ?? reviewsQ.data?.average_rating ?? 0;
   const reviewCount = expert?.reviews_count ?? expert?.review_count ?? reviewsQ.data?.reviews_count ?? 0;
@@ -220,21 +243,29 @@ export default function ExpertDetailScreen() {
   };
 
   const toggleSlot = (slot: SlotItem) => {
-    // Quick preset mode (1, 2, or 3 consecutive 30-min slots in 1 tap!)
+    const slotIsFree = slot.session_type === "CHAT_FREE";
+
+    // Quick preset mode (1, 2, or 3 consecutive 30-min slots of the SAME type in 1 tap!)
     if (slotCountPreset > 0) {
       const chain: SlotItem[] = [slot];
       let cursorMs = new Date(slot.starts_at).getTime();
       for (let i = 1; i < slotCountPreset; i += 1) {
         const nextMs = cursorMs + 30 * 60 * 1000;
-        const nextSlot = openSlots.find((s) => new Date(s.starts_at).getTime() === nextMs);
+        const nextSlot = openSlots.find(
+          (s) =>
+            new Date(s.starts_at).getTime() === nextMs &&
+            (s.session_type === "CHAT_FREE") === slotIsFree
+        );
         if (!nextSlot) break;
         chain.push(nextSlot);
         cursorMs = nextMs;
       }
       if (chain.length < slotCountPreset) {
         showToast({
-          title: `Không đủ ${slotCountPreset} khung liên tiếp từ giờ này`,
-          body: `Khung giờ liền sau đã bận. Đã tự chọn ${chain.length} khung khả dụng (${chain.length * 30} phút).`,
+          title: `Không đủ ${slotCountPreset} khung cùng loại liên tiếp`,
+          body: `Đã tự chọn ${chain.length} khung ${
+            slotIsFree ? "miễn phí (0đ)" : "có phí"
+          } khả dụng (${chain.length * 30} phút).`,
           tone: "warning",
         });
       }
@@ -242,11 +273,22 @@ export default function ExpertDetailScreen() {
       return;
     }
 
-    // Free multi-select mode (validates consecutive chain smoothly)
+    // Free multi-select mode (validates consecutive chain & same Free/Paid type)
     setSelectedSlotIds((prev) => {
       if (prev.includes(slot.id)) {
         const remaining = prev.filter((x) => x !== slot.id);
         return isConsecutiveChain(remaining) ? remaining : [];
+      }
+      if (prev.length > 0) {
+        const firstSlot = openSlots.find((s) => s.id === prev[0]);
+        if (firstSlot && (firstSlot.session_type === "CHAT_FREE") !== slotIsFree) {
+          showToast({
+            title: "Không thể chọn chung Miễn phí & Có phí",
+            body: "Vui lòng đặt riêng khung giờ Miễn phí (0đ) và khung giờ Có phí.",
+            tone: "warning",
+          });
+          return prev;
+        }
       }
       const candidate = [...prev, slot.id];
       if (candidate.length > 8) {
@@ -271,13 +313,14 @@ export default function ExpertDetailScreen() {
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   };
 
-  const selectedRangeText = useMemo(() => {
-    if (selectedSlotIds.length === 0) return "";
+  const selectedMeta = useMemo(() => {
+    if (selectedSlotIds.length === 0) return null;
     const picked = selectedSlotIds
       .map((sid) => openSlots.find((s) => s.id === sid))
       .filter((s): s is SlotItem => Boolean(s))
       .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
-    if (picked.length === 0) return "";
+    if (picked.length === 0) return null;
+    const isFree = picked.every((s) => s.session_type === "CHAT_FREE");
     const startD = new Date(picked[0].starts_at);
     const endD = new Date(new Date(picked[picked.length - 1].starts_at).getTime() + 30 * 60 * 1000);
     const dayStr = `${String(startD.getDate()).padStart(2, "0")}/${String(
@@ -290,11 +333,22 @@ export default function ExpertDetailScreen() {
       endD.getMinutes()
     ).padStart(2, "0")}`;
     const hourlyVnd = Number(expert?.hourly_rate_vnd || 0);
-    const feeText =
-      hourlyVnd > 0
-        ? ` • ${Math.floor((picked.length * hourlyVnd) / 2).toLocaleString("vi-VN")}đ`
-        : "";
-    return `${dayStr} • ${startStr} – ${endStr} (${picked.length * 30} phút)${feeText}`;
+    const totalVnd = isFree
+      ? 0
+      : picked.reduce(
+          (sum, s) => sum + (s.price_vnd && s.price_vnd > 0 ? s.price_vnd : Math.floor(hourlyVnd / 2)),
+          0
+        );
+    const feeText = isFree
+      ? " • Miễn phí (0đ)"
+      : totalVnd > 0
+        ? ` • ${totalVnd.toLocaleString("vi-VN")}đ`
+        : " • Có phí";
+    return {
+      isFree,
+      totalVnd,
+      rangeText: `${dayStr} • ${startStr} – ${endStr} (${picked.length * 30} phút)${feeText}`,
+    };
   }, [selectedSlotIds, openSlots, expert]);
 
   return (
@@ -564,20 +618,129 @@ export default function ExpertDetailScreen() {
                 })}
               </View>
 
+              {/* Free vs Paid Notice Box */}
+              <View
+                style={{
+                  padding: isCompact ? 11 : 13,
+                  borderRadius: 15,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceAlt,
+                  gap: 6,
+                  marginBottom: 12,
+                }}
+              >
+                <Text style={{ fontSize: fs(12.5), fontWeight: "900", color: colors.text }}>
+                  Thông báo khung giờ Miễn phí & Có phí
+                </Text>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}>
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.primary,
+                      marginTop: 5,
+                    }}
+                  />
+                  <Text style={{ flex: 1, fontSize: fs(11.5), color: colors.textSecondary, lineHeight: 17 }}>
+                    <Text style={{ fontWeight: "800", color: colors.primary }}>
+                      Miễn phí 0đ ({freeSlotsCount} khung):
+                    </Text>{" "}
+                    Hỗ trợ nhắn tin — xác nhận ngay lập tức, không thu phí.
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}>
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.warm,
+                      marginTop: 5,
+                    }}
+                  />
+                  <Text style={{ flex: 1, fontSize: fs(11.5), color: colors.textSecondary, lineHeight: 17 }}>
+                    <Text style={{ fontWeight: "800", color: colors.warm }}>
+                      Có phí ({paidSlotsCount} khung):
+                    </Text>{" "}
+                    Tham vấn 1-1 chuyên sâu — thanh toán tạm giữ an toàn qua Escrow.
+                  </Text>
+                </View>
+              </View>
+
+              {/* Filter Pills: All / Free / Paid */}
+              {openSlots.length > 0 && (
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                  {(
+                    [
+                      { k: "all", label: `Tất cả (${openSlots.length})` },
+                      { k: "free", label: `Miễn phí 0đ (${freeSlotsCount})` },
+                      { k: "paid", label: `Có phí (${paidSlotsCount})` },
+                    ] as const
+                  ).map((tab) => {
+                    const active = slotFilter === tab.k;
+                    return (
+                      <BouncyPressable
+                        key={tab.k}
+                        onPress={() => setSlotFilter(tab.k)}
+                        style={{
+                          paddingHorizontal: isCompact ? 10 : 12,
+                          paddingVertical: 6.5,
+                          borderRadius: 999,
+                          borderWidth: 1,
+                          backgroundColor: active
+                            ? tab.k === "paid"
+                              ? colors.warmSoft
+                              : colors.primarySoft
+                            : colors.surfaceAlt,
+                          borderColor: active
+                            ? tab.k === "paid"
+                              ? colors.warm
+                              : colors.primary
+                            : colors.border,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: fs(11.5),
+                            fontWeight: "800",
+                            color: active
+                              ? tab.k === "paid"
+                                ? colors.warm
+                                : colors.primary
+                              : colors.textSecondary,
+                          }}
+                        >
+                          {tab.label}
+                        </Text>
+                      </BouncyPressable>
+                    );
+                  })}
+                </View>
+              )}
+
               {groupedSlots.length === 0 ? (
-                <Text style={{ color: colors.textMuted, marginTop: 10 }}>
-                  Hiện chưa có khung giờ trống trong 14 ngày tới.
+                <Text style={{ color: colors.textMuted, marginTop: 10, fontSize: fs(13) }}>
+                  {openSlots.length === 0
+                    ? "Hiện chưa có khung giờ trống trong 14 ngày tới."
+                    : "Không có khung giờ nào thuộc bộ lọc này."}
                 </Text>
               ) : (
                 <View style={{ gap: 12 }}>
                   {groupedSlots.slice(0, 6).map((grp) => (
                     <View key={grp.dayKey} style={{ gap: 6 }}>
-                      <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.textSecondary }}>
+                      <Text style={{ fontSize: fs(12.5), fontWeight: "800", color: colors.textSecondary }}>
                         {grp.label}
                       </Text>
                       <View style={styles.slotsGrid}>
                         {grp.items.map((slot) => {
                           const picked = selectedSlotIds.includes(slot.id);
+                          const isFree = slot.session_type === "CHAT_FREE";
+                          const halfHourPrice =
+                            slot.price_vnd && slot.price_vnd > 0
+                              ? slot.price_vnd
+                              : Math.floor(Number(expert?.hourly_rate_vnd || 0) / 2);
                           return (
                             <BouncyPressable
                               key={slot.id}
@@ -585,19 +748,52 @@ export default function ExpertDetailScreen() {
                               style={[
                                 styles.slotChip,
                                 {
-                                  backgroundColor: picked ? colors.primary : colors.surfaceAlt,
-                                  borderColor: picked ? colors.primary : colors.border,
+                                  backgroundColor: picked
+                                    ? isFree
+                                      ? colors.primary
+                                      : colors.warm
+                                    : isFree
+                                      ? colors.primarySoft
+                                      : colors.warmSoft,
+                                  borderColor: picked
+                                    ? isFree
+                                      ? colors.primary
+                                      : colors.warm
+                                    : isFree
+                                      ? colors.primary
+                                      : colors.warm,
                                 },
                               ]}
                             >
                               <Text
                                 style={{
-                                  fontSize: 12,
-                                  fontWeight: "800",
-                                  color: picked ? "#FFFFFF" : colors.text,
+                                  fontSize: fs(12.5),
+                                  fontWeight: "900",
+                                  color: picked
+                                    ? "#FFFFFF"
+                                    : isFree
+                                      ? colors.primary
+                                      : colors.warm,
                                 }}
                               >
-                                {fmtHourMin(slot.starts_at)} {slot.session_type === "CHAT_FREE" ? "• 0đ" : ""}
+                                {fmtHourMin(slot.starts_at)}
+                              </Text>
+                              <Text
+                                style={{
+                                  fontSize: fs(10),
+                                  fontWeight: "800",
+                                  color: picked
+                                    ? "rgba(255,255,255,0.92)"
+                                    : isFree
+                                      ? colors.primary
+                                      : colors.warm,
+                                }}
+                              >
+                                {isFree
+                                  ? "Miễn phí 0đ"
+                                  : halfHourPrice > 0
+                                    ? `Có phí • ${Math.round(halfHourPrice / 1000)}k`
+                                    : "Có phí"}
                               </Text>
                             </BouncyPressable>
                           );
@@ -608,18 +804,39 @@ export default function ExpertDetailScreen() {
                 </View>
               )}
 
-              {selectedRangeText ? (
+              {selectedMeta ? (
                 <View
                   style={{
                     marginTop: 12,
                     paddingHorizontal: 12,
-                    paddingVertical: 9,
-                    borderRadius: 12,
-                    backgroundColor: colors.primarySoft,
+                    paddingVertical: 10,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: selectedMeta.isFree ? colors.primary : colors.warm,
+                    backgroundColor: selectedMeta.isFree ? colors.primarySoft : colors.warmSoft,
+                    gap: 4,
                   }}
                 >
-                  <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
-                    ✓ Đã chọn: {selectedRangeText}
+                  <Text
+                    style={{
+                      fontSize: fs(12.5),
+                      fontWeight: "900",
+                      color: selectedMeta.isFree ? colors.primary : colors.warm,
+                    }}
+                  >
+                    ✓ Đã chọn: {selectedMeta.rangeText}
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: fs(11.5),
+                      fontWeight: "600",
+                      color: colors.textSecondary,
+                      lineHeight: 16.5,
+                    }}
+                  >
+                    {selectedMeta.isFree
+                      ? "Khung giờ MIỄN PHÍ (0đ • Hỗ trợ nhắn tin): xác nhận ngay lập tức, không thu phí."
+                      : "Khung giờ CÓ PHÍ: tiền được tạm giữ an toàn (Escrow) và chỉ giải ngân khi cả hai bấm 'Tôi đã tham gia'."}
                   </Text>
                 </View>
               ) : null}
@@ -861,9 +1078,12 @@ const styles = StyleSheet.create({
   slotsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   slotChip: {
     paddingHorizontal: 11,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: 12,
     borderWidth: 1,
+    alignItems: "center",
+    minWidth: 94,
+    gap: 1,
   },
   input: {
     borderRadius: 14,
