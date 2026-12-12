@@ -227,7 +227,9 @@ export default function ProClientsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={clientsQ.isRefetching}
-            onRefresh={() => clientsQ.refetch()}
+            onRefresh={() => {
+              void clientsQ.refetch();
+            }}
             tintColor={colors.primary}
           />
         }
