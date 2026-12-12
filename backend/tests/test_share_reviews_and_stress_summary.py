@@ -298,7 +298,6 @@ def test_professional_cannot_book_own_slots(test_env):
     slot = ExpertSlot(
         professional_id=pro.id,
         starts_at=start_dt,
-        ends_at=start_dt + timedelta(minutes=30),
         status="open",
     )
     db.add(slot)
