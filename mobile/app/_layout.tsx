@@ -9,6 +9,7 @@ import { ThemeProvider, useTheme } from "@/theme/ThemeContext";
 import { ToastProvider } from "@/components/ToastContext";
 import { AnimatedBrandLogo } from "@/components/AnimatedBrandLogo";
 import { NewUserTourModal } from "@/components/NewUserTourModal";
+import { AppBackground } from "@/components/AppBackground";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -102,7 +103,7 @@ function RootNavigator() {
           options={{ animation: "slide_from_right" }}
         />
         <Stack.Screen
-          name="features/messages"
+          name="features/my-analytics"
           options={{ animation: "slide_from_right" }}
         />
         <Stack.Screen
@@ -150,7 +151,9 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <ToastProvider>
-              <RootNavigator />
+              <AppBackground>
+                <RootNavigator />
+              </AppBackground>
             </ToastProvider>
           </AuthProvider>
         </ThemeProvider>

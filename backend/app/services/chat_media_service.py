@@ -68,6 +68,9 @@ def detect_chat_media_magic(data: bytes) -> Optional[Tuple[str, str, str]]:
         return "image", ".gif", "image/gif"
     # MP4 / MOV ISO Base Media File Format: bytes 4..8 == b'ftyp'
     if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12].lower()
+        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
+            return "image", ".heic", "image/heic"
         return "video", ".mp4", "video/mp4"
     # WebM / Matroska EBML header
     if data.startswith(b"\x1a\x45\xdf\xa3"):

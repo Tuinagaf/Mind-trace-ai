@@ -14,10 +14,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import * as ImagePicker from "expo-image-picker";
 import {
+  BarChart3,
   Bookmark,
   Camera,
+  Check,
   ChevronRight,
   Edit3,
   Eye,
@@ -26,6 +27,7 @@ import {
   KeyRound,
   LogOut,
   Moon,
+  Palette,
   Shield,
   Smartphone,
   Sun,
@@ -34,18 +36,20 @@ import {
 } from "lucide-react-native";
 import { api, getAccessToken, resolveMediaUrl } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
-import { useTheme } from "@/theme/ThemeContext";
+import { BG_THEMES, useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
+import { AppBackground } from "@/components/AppBackground";
+import { pickImagesFromLibrary } from "@/utils/mediaPicker";
 
 const VISIBILITY_OPTIONS = [
   { key: "public", label: "Công khai" },
-  { key: "friends_only", label: "Chỉ bạn bè" },
+  { key: "friends_only", label: "Bạn bè" },
   { key: "private", label: "Riêng tư" },
 ] as const;
 
 export default function ProfileScreen() {
-  const { colors, mode, toggleTheme } = useTheme();
+  const { colors, mode, toggleTheme, bgThemeId, setBgThemeId } = useTheme();
   const { user, logout, refreshMe, setSpace, startTour } = useAuth();
   const { showToast } = useToast();
   const router = useRouter();
@@ -183,21 +187,19 @@ export default function ProfileScreen() {
   };
 
   const handleAvatarUpload = async () => {
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return;
-    const picked = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
+    const picked = await pickImagesFromLibrary({
+      multiple: false,
       allowsEditing: true,
       aspect: [1, 1],
-      quality: 0.8,
     });
-    if (picked.canceled || !picked.assets[0]) return;
+    if (!picked.length) return;
+    const file = picked[0];
     try {
       const fd = new FormData();
       fd.append("file", {
-        uri: picked.assets[0].uri,
-        name: `avatar_${Date.now()}.jpg`,
-        type: "image/jpeg",
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
       } as any);
       await api.postForm("/me/profile/avatar", fd);
       await refreshMe();
@@ -268,7 +270,8 @@ export default function ProfileScreen() {
   const avatarUri = resolveMediaUrl(user?.avatarUrl);
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
+    <AppBackground>
+    <SafeAreaView style={[styles.safe, { backgroundColor: "transparent" }]} edges={["top"]}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Profile Hero Card */}
         <FadeSlideView>
@@ -308,7 +311,11 @@ export default function ProfileScreen() {
                 style={[styles.pillBtn, { flex: 1, backgroundColor: colors.primarySoft }]}
               >
                 <Edit3 size={14} color={colors.primary} />
-                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                <Text
+                  style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   Sửa thông tin
                 </Text>
               </BouncyPressable>
@@ -317,8 +324,12 @@ export default function ProfileScreen() {
                 style={[styles.pillBtn, { flex: 1, backgroundColor: colors.surfaceAlt }]}
               >
                 <Eye size={14} color={colors.ink} />
-                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.ink }}>
-                  Xem trang cá nhân
+                <Text
+                  style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  Trang cá nhân
                 </Text>
               </BouncyPressable>
             </View>
@@ -341,6 +352,45 @@ export default function ProfileScreen() {
               </BouncyPressable>
             )}
           </View>
+        </FadeSlideView>
+
+        {/* Personal Detailed Analytics Entry Card */}
+        <FadeSlideView delay={30}>
+          <BouncyPressable
+            onPress={() => router.push("/features/my-analytics" as any)}
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: colors.primary,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 12,
+              },
+            ]}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 16,
+                backgroundColor: colors.primary,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <BarChart3 size={21} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "900", color: colors.ink }}>
+                Chi tiết Phân tích của tôi
+              </Text>
+              <Text style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 2 }}>
+                Biểu đồ Ngày / Tuần / Tháng, bản tóm tắt & gợi ý cải thiện
+              </Text>
+            </View>
+            <ChevronRight size={18} color={colors.primary} />
+          </BouncyPressable>
         </FadeSlideView>
 
         {/* Account & Community Activity */}
@@ -393,6 +443,66 @@ export default function ProfileScreen() {
                 </Text>
               </View>
               <Switch value={mode === "dark"} onValueChange={toggleTheme} />
+            </View>
+
+            {/* Minimalist App Background Theme Selector (Light & Dark calibrated!) */}
+            <View style={{ gap: 8, marginTop: 2 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Palette size={17} color={colors.warm} />
+                <Text style={[styles.rowLabel, { color: colors.ink }]}>
+                  Nền ứng dụng ({mode === "dark" ? "Tối" : "Sáng"})
+                </Text>
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {BG_THEMES.map((t) => {
+                  const active = bgThemeId === t.id;
+                  const swatch = mode === "dark" ? t.darkSwatch : t.lightSwatch;
+                  return (
+                    <BouncyPressable
+                      key={t.id}
+                      onPress={() => {
+                        setBgThemeId(t.id);
+                        showToast({
+                          title: `Đã đổi nền sang “${t.label}”`,
+                          body: "Tự động tối ưu theo chế độ Sáng/Tối hiện tại.",
+                          variant: "success",
+                        });
+                      }}
+                      style={{
+                        width: 78,
+                        paddingVertical: 10,
+                        paddingHorizontal: 6,
+                        borderRadius: 16,
+                        borderWidth: active ? 2 : 1,
+                        borderColor: active ? colors.primary : colors.border,
+                        backgroundColor: swatch,
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 24,
+                          height: 24,
+                          borderRadius: 12,
+                          backgroundColor: active ? colors.primary : "rgba(128,128,128,0.18)",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {active && <Check size={14} color="#FFFFFF" />}
+                      </View>
+                      <Text
+                        style={{ fontSize: 11, fontWeight: "800", color: colors.ink, textAlign: "center" }}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                      >
+                        {t.label}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
+              </ScrollView>
             </View>
 
             <Pressable onPress={startTour} style={styles.row}>
@@ -459,6 +569,8 @@ export default function ProfileScreen() {
                         fontWeight: "800",
                         color: active ? "#FFFFFF" : colors.inkMuted,
                       }}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
                     >
                       {opt.label}
                     </Text>
@@ -697,6 +809,7 @@ export default function ProfileScreen() {
         </View>
       </Modal>
     </SafeAreaView>
+    </AppBackground>
   );
 }
 
@@ -728,8 +841,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    height: 40,
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 42,
     borderRadius: 14,
   },
   switchBtn: {
@@ -738,6 +852,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
     width: "100%",
+    paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 16,
     borderWidth: 1,
@@ -748,12 +863,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   rowLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 },
   rowLabel: { fontSize: 13.5, fontWeight: "600", flex: 1 },
-  visBtn: { flex: 1, paddingVertical: 9, borderRadius: 12, alignItems: "center" },
+  visBtn: { flex: 1, paddingHorizontal: 6, paddingVertical: 10, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 16,
     height: 52,
     borderRadius: 18,
   },

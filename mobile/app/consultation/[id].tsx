@@ -13,7 +13,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as ImagePicker from "expo-image-picker";
 import { FileText, Image as ImageIcon, Lock, Send } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
@@ -22,6 +21,7 @@ import { useToast } from "@/components/ToastContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable } from "@/components/MotionPrimitives";
 import { AuthImage } from "@/components/AuthImage";
+import { PickedUploadFile, pickImagesFromLibrary } from "@/utils/mediaPicker";
 
 type ChatMsg = {
   id: string;
@@ -110,12 +110,12 @@ export default function ConsultationChatScreen() {
   });
 
   const mediaMut = useMutation({
-    mutationFn: async (asset: ImagePicker.ImagePickerAsset) => {
+    mutationFn: async (file: PickedUploadFile) => {
       const fd = new FormData();
       fd.append("file", {
-        uri: asset.uri,
-        name: asset.fileName || "photo.jpg",
-        type: asset.mimeType || "image/jpeg",
+        uri: file.uri,
+        name: file.name,
+        type: file.type,
       } as any);
       fd.append("caption", text.trim());
       return api.postForm(`/appointments/${id}/messages/media`, fd);
@@ -129,12 +129,9 @@ export default function ConsultationChatScreen() {
   });
 
   const pickImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      quality: 0.78,
-    });
-    if (!res.canceled && res.assets[0]) {
-      mediaMut.mutate(res.assets[0]);
+    const picked = await pickImagesFromLibrary({ multiple: false });
+    if (picked.length > 0) {
+      mediaMut.mutate(picked[0]);
     }
   };
 
