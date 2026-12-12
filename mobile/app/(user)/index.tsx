@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
@@ -65,6 +66,24 @@ function getTimeGreeting(): { text: string; period: "morning" | "afternoon" | "e
   return { text: "Chào buổi tối", period: "evening" };
 }
 
+const SCREENING_POPUP_THEMES = [
+  {
+    badge: "CHECK-IN TÂM LÝ TUẦN NÀY",
+    title: "Cùng lắng nghe nhịp tâm trí của bạn",
+    desc: "Chỉ mất 1–5 phút để hệ thống hiểu chính xác mức căng thẳng & tự động điều chỉnh bài tập vừa sức nhất cho bạn.",
+  },
+  {
+    badge: "ĐỒNG BỘ LỘ TRÌNH THÍCH ỨNG",
+    title: "Cập nhật bức tranh cảm xúc của bạn",
+    desc: "Bài sàng lọc chuẩn hóa giúp AI và Lộ trình chăm sóc gợi ý hoạt động phục hồi sát với trạng thái hiện tại nhất.",
+  },
+  {
+    badge: "NHỊP CHĂM SÓC ĐỊNH KỲ",
+    title: "Một phút dừng lại kiểm tra năng lượng",
+    desc: "Ghi nhận chỉ số định kỳ giúp bạn thấy rõ mình đang tiến bộ thế nào qua từng tuần trên biểu đồ Phân tích.",
+  },
+];
+
 export default function UserHomeScreen() {
   const { colors } = useTheme();
   const { user, setSpace } = useAuth();
@@ -81,9 +100,14 @@ export default function UserHomeScreen() {
   const [checkinNote, setCheckinNote] = useState("");
   const [submittingCheckin, setSubmittingCheckin] = useState(false);
 
-  // Weekly screening expiry reminder modal state
+  // Weekly / First-time screening reminder modal state
   const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
   const [skipOptionsOpen, setSkipOptionsOpen] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const popupTheme = useMemo(
+    () => SCREENING_POPUP_THEMES[new Date().getDate() % SCREENING_POPUP_THEMES.length],
+    []
+  );
 
   const screeningsQuery = useQuery({
     queryKey: ["mobile", "dashboard", "screenings"],
@@ -102,8 +126,17 @@ export default function UserHomeScreen() {
     return ageDays >= 7;
   }, [latestScreening?.created_at]);
 
+  // Auto-hide popup IMMEDIATELY once user completes a fresh screening!
   useEffect(() => {
-    if (!user?.id || !isScreeningExpired) return;
+    if (screeningsQuery.isSuccess && !hasNeverScreened && !isScreeningExpired) {
+      setWeeklyModalOpen(false);
+      setSkipOptionsOpen(false);
+    }
+  }, [screeningsQuery.isSuccess, hasNeverScreened, isScreeningExpired]);
+
+  useEffect(() => {
+    if (!user?.id || !screeningsQuery.isSuccess) return;
+    if (!hasNeverScreened && !isScreeningExpired) return;
     const key = `mindtrace_screening_prompt_${user.id}`;
     void AsyncStorage.getItem(key).then((raw) => {
       try {
@@ -115,7 +148,7 @@ export default function UserHomeScreen() {
       }
       setWeeklyModalOpen(true);
     });
-  }, [user?.id, isScreeningExpired]);
+  }, [user?.id, screeningsQuery.isSuccess, hasNeverScreened, isScreeningExpired]);
 
   const handleDismissWeekly = async (modeChoice: "snooze" | "never") => {
     if (user?.id) {
@@ -158,20 +191,31 @@ export default function UserHomeScreen() {
     queryFn: () => api.get<any>("/wellness/plan"),
   });
 
-  const refreshing =
-    overviewQuery.isRefetching ||
-    todayCheckinQuery.isRefetching ||
-    stressSummaryQuery.isRefetching ||
-    wellnessQuery.isRefetching;
+  // Silently sync fresh screening, wellness plan & stress summary every time Home regains focus!
+  useFocusEffect(
+    useCallback(() => {
+      void screeningsQuery.refetch();
+      void wellnessQuery.refetch();
+      void stressSummaryQuery.refetch();
+      void overviewQuery.refetch();
+      void refreshUnread();
+    }, [])
+  );
 
   const onRefresh = async () => {
-    await Promise.all([
-      overviewQuery.refetch(),
-      todayCheckinQuery.refetch(),
-      stressSummaryQuery.refetch(),
-      wellnessQuery.refetch(),
-      refreshUnread(),
-    ]);
+    setManualRefreshing(true);
+    try {
+      await Promise.all([
+        screeningsQuery.refetch(),
+        overviewQuery.refetch(),
+        todayCheckinQuery.refetch(),
+        stressSummaryQuery.refetch(),
+        wellnessQuery.refetch(),
+        refreshUnread(),
+      ]);
+    } finally {
+      setManualRefreshing(false);
+    }
   };
 
   const todayCheckin = todayCheckinQuery.data;
@@ -204,6 +248,7 @@ export default function UserHomeScreen() {
         { idempotent: true }
       );
       setCheckinNote("");
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       showToast({
         title: "Đã lưu điểm danh cảm xúc!",
         body: `Trạng thái "${moodObj.fullLabel}" đã được cập nhật (tối đa 2 lần/ngày, cách nhau ≥8 giờ).`,
@@ -231,7 +276,11 @@ export default function UserHomeScreen() {
   const relievedStressors: any[] = stressData?.relieved_stressors || [];
   const todayActivities: any[] =
     wellnessQuery.data?.daily_plan?.activities || wellnessQuery.data?.today?.activities || [];
-  const featuredActivity = todayActivities[0];
+  const remainingActivities = todayActivities.filter(
+    (a) => !a.completed && a.status !== "completed"
+  );
+  const allDoneToday = todayActivities.length > 0 && remainingActivities.length === 0;
+  const featuredActivity = remainingActivities[0] || todayActivities[0];
   const featuredYtId = extractYoutubeId(
     featuredActivity?.youtube_url || featuredActivity?.video_url
   );
@@ -323,7 +372,7 @@ export default function UserHomeScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
+            refreshing={manualRefreshing}
             onRefresh={() => void onRefresh()}
             tintColor={colors.primary}
           />
@@ -441,58 +490,158 @@ export default function UserHomeScreen() {
           </FadeSlideView>
         )}
 
-        {/* Hero Today's Wellness Session with Minimalist Time-of-Day & Daily Dynamic Background */}
+        {/* Hero Today's Wellness Session — dynamically advances to next exercise or celebrates 100%! */}
         <FadeSlideView delay={60}>
-          <BouncyPressable
-            onPress={() =>
-              router.push(
-                (featuredActivity?.id
-                  ? `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(featuredActivity.id)}`
-                  : "/(user)/explore?segment=wellness") as any
-              )
-            }
-          >
+          {allDoneToday ? (
             <DynamicWellnessBanner>
               <View style={styles.heroTopRow}>
                 <View style={styles.heroPill}>
-                  <Sparkles size={12} color="#FFFFFF" />
+                  <CheckCircle2 size={13} color="#FFFFFF" />
                   <Text style={styles.heroPillText}>
-                    LỘ TRÌNH HÔM NAY • {atmosphere.dayTag.toUpperCase()}
+                    HOÀN THÀNH {completedToday}/{todayActivities.length} BÀI HÔM NAY
                   </Text>
                 </View>
                 <View style={styles.playCircle}>
-                  <Play size={16} color={colors.primary} fill={colors.primary} />
+                  <Sparkles size={16} color={colors.primary} />
                 </View>
               </View>
 
-              <View style={styles.heroMainRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.heroPeriodSub}>{atmosphere.periodLabel}</Text>
-                  <Text style={styles.heroTitle} numberOfLines={2}>
-                    {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
-                  </Text>
-                  <Text style={styles.heroDesc} numberOfLines={2}>
-                    {featuredActivity?.short_description ||
-                      featuredActivity?.description ||
-                      "Dành 3 phút nhẹ nhàng giúp hệ thần kinh thả lỏng và cân bằng năng lượng."}
-                  </Text>
-                </View>
-                {featuredYtId ? (
-                  <Image
-                    source={{ uri: `https://img.youtube.com/vi/${featuredYtId}/hqdefault.jpg` }}
-                    style={styles.heroThumb}
-                  />
-                ) : null}
-              </View>
+              <Text style={styles.heroTitle}>
+                Tuyệt vời {firstName}! Bạn đã hoàn thành trọn vẹn lộ trình hôm nay
+              </Text>
+              <Text style={styles.heroDesc}>
+                Mỗi phút chăm sóc bản thân đều giúp hệ thần kinh phục hồi sâu hơn. Bạn có thể chọn thêm bài tập mới hoặc xem biểu đồ tiến độ của mình.
+              </Text>
 
-              <View style={styles.heroFooter}>
-                <Text style={styles.heroMeta} numberOfLines={1}>
-                  {featuredActivity?.duration_minutes || 5} phút • Có video hướng dẫn YouTube
-                </Text>
-                <ArrowRight size={16} color="#FFFFFF" />
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 4 }}>
+                <BouncyPressable
+                  onPress={() => router.push("/(user)/explore?segment=wellness&sub=all" as any)}
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#FFFFFF",
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    borderRadius: 14,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ color: colors.primary, fontWeight: "900", fontSize: 12.5 }}>
+                    + Chọn thêm bài tập
+                  </Text>
+                </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => router.push("/features/my-analytics" as any)}
+                  style={{
+                    flex: 1,
+                    backgroundColor: "rgba(255,255,255,0.22)",
+                    paddingVertical: 10,
+                    paddingHorizontal: 12,
+                    borderRadius: 14,
+                    alignItems: "center",
+                  }}
+                >
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 12.5 }}>
+                    Xem Phân tích →
+                  </Text>
+                </BouncyPressable>
               </View>
             </DynamicWellnessBanner>
-          </BouncyPressable>
+          ) : (
+            <View style={{ gap: 8 }}>
+              <BouncyPressable
+                onPress={() =>
+                  router.push(
+                    (featuredActivity?.id
+                      ? `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(featuredActivity.id)}`
+                      : "/(user)/explore?segment=wellness") as any
+                  )
+                }
+              >
+                <DynamicWellnessBanner>
+                  <View style={styles.heroTopRow}>
+                    <View style={styles.heroPill}>
+                      <Sparkles size={12} color="#FFFFFF" />
+                      <Text style={styles.heroPillText}>
+                        {completedToday > 0
+                          ? `ĐÃ XONG ${completedToday}/${todayActivities.length} • TIẾP THEO`
+                          : `LỘ TRÌNH HÔM NAY • ${atmosphere.dayTag.toUpperCase()}`}
+                      </Text>
+                    </View>
+                    <View style={styles.playCircle}>
+                      <Play size={16} color={colors.primary} fill={colors.primary} />
+                    </View>
+                  </View>
+
+                  <View style={styles.heroMainRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.heroPeriodSub}>{atmosphere.periodLabel}</Text>
+                      <Text style={styles.heroTitle} numberOfLines={2}>
+                        {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
+                      </Text>
+                      <Text style={styles.heroDesc} numberOfLines={2}>
+                        {featuredActivity?.short_description ||
+                          featuredActivity?.description ||
+                          "Dành 3 phút nhẹ nhàng giúp hệ thần kinh thả lỏng và cân bằng năng lượng."}
+                      </Text>
+                    </View>
+                    {featuredYtId ? (
+                      <Image
+                        source={{ uri: `https://img.youtube.com/vi/${featuredYtId}/hqdefault.jpg` }}
+                        style={styles.heroThumb}
+                      />
+                    ) : null}
+                  </View>
+
+                  <View style={styles.heroFooter}>
+                    <Text style={styles.heroMeta} numberOfLines={1}>
+                      {featuredActivity?.duration_minutes || 5} phút • Còn {remainingActivities.length} bài tập hôm nay
+                    </Text>
+                    <ArrowRight size={16} color="#FFFFFF" />
+                  </View>
+                </DynamicWellnessBanner>
+              </BouncyPressable>
+
+              {/* Remaining Today's Activities Quick Chips */}
+              {remainingActivities.length > 1 && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: 8 }}
+                >
+                  {remainingActivities.slice(1).map((rem: any, idx: number) => (
+                    <BouncyPressable
+                      key={rem.id || idx}
+                      onPress={() =>
+                        router.push(
+                          `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(rem.id)}` as any
+                        )
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        borderRadius: 14,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                        maxWidth: 230,
+                      }}
+                    >
+                      <Play size={12} color={colors.primary} />
+                      <Text
+                        style={{ fontSize: 12, fontWeight: "700", color: colors.ink, flexShrink: 1 }}
+                        numberOfLines={1}
+                      >
+                        Tiếp: {rem.title} ({rem.duration_minutes || 5}p)
+                      </Text>
+                    </BouncyPressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          )}
         </FadeSlideView>
 
         {/* Quick Mood & Stress Check-in Card (100% overflow-free!) */}
@@ -855,7 +1004,7 @@ export default function UserHomeScreen() {
         </FadeSlideView>
       </ScrollView>
 
-      {/* Weekly Expired Screening Reminder Popup Modal */}
+      {/* Rich & Diverse Weekly / First-Time Screening Popup Modal */}
       <Modal
         visible={weeklyModalOpen}
         transparent
@@ -864,37 +1013,80 @@ export default function UserHomeScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.modalBadge, { backgroundColor: colors.coolSoft }]}>
-              <ClipboardList size={22} color={colors.cool} />
+            <View style={[styles.modalBadge, { backgroundColor: colors.primarySoft }]}>
+              <ClipboardList size={22} color={colors.primary} />
             </View>
-            <Text style={{ fontSize: 18, fontWeight: "900", color: colors.ink, textAlign: "center" }}>
-              Đã đến kỳ đánh giá tâm lý tuần này
+            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary, letterSpacing: 0.6 }}>
+              {hasNeverScreened ? "KHỞI ĐẦU CÁ NHÂN HÓA" : popupTheme.badge}
             </Text>
-            <Text style={{ fontSize: 13.5, color: colors.inkMuted, textAlign: "center", lineHeight: 20 }}>
-              Đã hơn 7 ngày kể từ lần sàng lọc gần nhất. Dành 1 phút cập nhật để Mind Trace điều chỉnh lộ trình chăm sóc sát với bạn nhất nhé!
+            <Text style={{ fontSize: 18, fontWeight: "900", color: colors.ink, textAlign: "center" }}>
+              {hasNeverScreened ? "Đánh giá nhanh để hiểu tâm trí bạn" : popupTheme.title}
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.inkMuted, textAlign: "center", lineHeight: 19 }}>
+              {popupTheme.desc}
             </Text>
 
             {!skipOptionsOpen ? (
-              <View style={{ gap: 9, width: "100%", marginTop: 6 }}>
-                <BouncyPressable
-                  onPress={() => {
-                    setWeeklyModalOpen(false);
-                    router.push("/features/screening");
-                  }}
-                  style={[styles.checkinBtn, { backgroundColor: colors.primary }]}
-                >
-                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14 }}>
-                    Đánh giá ngay (1 phút) →
-                  </Text>
-                </BouncyPressable>
-                <BouncyPressable
+              <View style={{ gap: 8, width: "100%", marginTop: 4 }}>
+                {(
+                  [
+                    {
+                      kind: "phq4",
+                      tag: "NHANH NHẤT • 1 PHÚT",
+                      title: "Sàng lọc nhanh PHQ-4 (4 câu)",
+                      bg: colors.primary,
+                      text: "#FFFFFF",
+                      sub: "rgba(255,255,255,0.85)",
+                    },
+                    {
+                      kind: "dass-stress",
+                      tag: "CĂNG THẲNG • 2 PHÚT",
+                      title: "Thang đo Stress DASS-21 (7 câu)",
+                      bg: colors.primarySoft,
+                      text: colors.primary,
+                      sub: colors.inkMuted,
+                    },
+                    {
+                      kind: "dass21",
+                      tag: "TOÀN DIỆN • 5 PHÚT",
+                      title: "DASS-21 Đầy đủ (21 câu • 3 chỉ số)",
+                      bg: colors.surfaceAlt,
+                      text: colors.ink,
+                      sub: colors.inkMuted,
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <BouncyPressable
+                    key={opt.kind}
+                    onPress={() => {
+                      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                      setWeeklyModalOpen(false);
+                      router.push(`/features/screening?autoStart=${opt.kind}` as any);
+                    }}
+                    style={{
+                      backgroundColor: opt.bg,
+                      paddingHorizontal: 14,
+                      paddingVertical: 11,
+                      borderRadius: 15,
+                    }}
+                  >
+                    <Text style={{ fontSize: 10, fontWeight: "800", color: opt.sub }}>
+                      {opt.tag}
+                    </Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: "800", color: opt.text, marginTop: 1 }}>
+                      {opt.title} →
+                    </Text>
+                  </BouncyPressable>
+                ))}
+
+                <Pressable
                   onPress={() => setSkipOptionsOpen(true)}
-                  style={[styles.checkinBtn, { backgroundColor: colors.surfaceAlt }]}
+                  style={{ paddingVertical: 8, alignItems: "center" }}
                 >
-                  <Text style={{ color: colors.inkMuted, fontWeight: "800", fontSize: 13.5 }}>
-                    Bỏ qua
+                  <Text style={{ color: colors.inkMuted, fontWeight: "700", fontSize: 13 }}>
+                    Để lúc khác / Bỏ qua
                   </Text>
-                </BouncyPressable>
+                </Pressable>
               </View>
             ) : (
               <View style={{ gap: 9, width: "100%", marginTop: 6 }}>

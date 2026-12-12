@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -18,6 +19,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
@@ -70,8 +73,30 @@ function formatActiveStatus(isOnline?: boolean, lastActiveAt?: string | null): s
   return "Ngoại tuyến";
 }
 
+function formatDayDivider(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (sameDay(d, now)) return "Hôm nay";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return "Hôm qua";
+  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+const FRIEND_ICEBREAKERS = [
+  "Chào bạn, hôm nay của bạn thế nào? 🌿",
+  "Rất vui được kết nối và đồng hành cùng bạn!",
+  "Hôm nay bạn có điều gì muốn chia sẻ không?",
+];
+
 export default function MessagesHubScreen() {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const { user } = useAuth();
   const router = useRouter();
   const qc = useQueryClient();
@@ -83,6 +108,15 @@ export default function MessagesHubScreen() {
   const [searchQ, setSearchQ] = useState("");
   const [msgText, setMsgText] = useState("");
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  const [isAppActive, setIsAppActive] = useState(true);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      setIsAppActive(state === "active");
+    });
+    return () => sub.remove();
+  }, []);
 
   // Share modal with dedicated Posts vs Exercises tabs
   const [shareOpen, setShareOpen] = useState(false);
@@ -109,7 +143,9 @@ export default function MessagesHubScreen() {
 
   const friendsQ = useQuery({
     queryKey: ["social-friends"],
-    refetchInterval: 5000,
+    staleTime: 4000,
+    placeholderData: (prev) => prev,
+    refetchInterval: isAppActive && !activeFriend ? 7000 : false,
     queryFn: async () => {
       const res = await api.get<any>("/social/friends");
       return Array.isArray(res) ? res : res?.items || [];
@@ -136,7 +172,9 @@ export default function MessagesHubScreen() {
   const expertRoomsQ = useQuery({
     queryKey: ["consultation-chat-rooms"],
     enabled: channelMode === "experts",
-    refetchInterval: 6000,
+    staleTime: 5000,
+    placeholderData: (prev) => prev,
+    refetchInterval: isAppActive && channelMode === "experts" && !activeFriend ? 8000 : false,
     queryFn: async () => {
       const res = await api.get<any>("/consultation-chat/rooms?limit=50");
       return Array.isArray(res) ? res : res?.items || [];
@@ -154,7 +192,9 @@ export default function MessagesHubScreen() {
   const threadQ = useQuery({
     queryKey: ["social-thread", activeFriendId],
     enabled: Boolean(activeFriendId),
-    refetchInterval: 3000,
+    staleTime: 2500,
+    placeholderData: (prev) => prev,
+    refetchInterval: isAppActive && Boolean(activeFriendId) ? 3500 : false,
     queryFn: async () => {
       const res = await api.get<any>(`/social/messages/${activeFriendId}`);
       return Array.isArray(res) ? res : res?.items || [];
@@ -193,12 +233,38 @@ export default function MessagesHubScreen() {
         message_type: payload.message_type || "text",
         attachment: payload.attachment,
       }),
-    onSuccess: () => {
+    onMutate: async (payload) => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       setMsgText("");
       setShareOpen(false);
-      qc.invalidateQueries({ queryKey: ["social-thread", activeFriendId] });
-      qc.invalidateQueries({ queryKey: ["social-friends"] });
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+      await qc.cancelQueries({ queryKey: ["social-thread", activeFriendId] });
+      const prev = qc.getQueryData<any[]>(["social-thread", activeFriendId]) || [];
+      const optimistic = {
+        id: `opt-${Date.now()}`,
+        sender_id: user?.id,
+        content: payload.content,
+        message_type: payload.message_type || "text",
+        attachment: payload.attachment || null,
+        is_mine: true,
+        created_at: new Date().toISOString(),
+        _optimistic: true,
+      };
+      qc.setQueryData(["social-thread", activeFriendId], [...prev, optimistic]);
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 40);
+      return { prev };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.prev) {
+        qc.setQueryData(["social-thread", activeFriendId], ctx.prev);
+      }
+      showToast({ title: "Không gửi được tin nhắn", variant: "warning" });
+    },
+    onSuccess: (created: any) => {
+      qc.setQueryData(["social-thread", activeFriendId], (cur: any[] = []) => {
+        const cleaned = cur.filter((m) => !m._optimistic && m.id !== created?.id);
+        return created ? [...cleaned, created] : cleaned;
+      });
+      void qc.invalidateQueries({ queryKey: ["social-friends"] });
     },
   });
 
@@ -323,7 +389,10 @@ export default function MessagesHubScreen() {
         </View>
 
         <KeyboardAvoidingView
-          style={{ flex: 1 }}
+          style={{
+            flex: 1,
+            backgroundColor: mode === "dark" ? "#0F1815" : "#EEF4F1",
+          }}
           behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <FlatList
@@ -331,17 +400,49 @@ export default function MessagesHubScreen() {
             data={threadQ.data || []}
             keyExtractor={(m: any, idx: number) => m.id || `dm-${idx}`}
             keyboardDismissMode="interactive"
-            contentContainerStyle={{ padding: 14, gap: 10, paddingBottom: 16 }}
+            contentContainerStyle={{ padding: 14, gap: 9, paddingBottom: 18 }}
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             ListEmptyComponent={
               <View style={styles.emptyWrap}>
-                <MessageCircle size={28} color={colors.inkMuted} />
-                <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center" }}>
-                  Hãy gửi lời chào hoặc chia sẻ bài viết, bài tập thư giãn cùng {friendName}!
+                <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                  <Sparkles size={24} color={colors.primary} />
+                </View>
+                <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 15, marginTop: 10 }}>
+                  Gửi lời chào tới {friendName}
                 </Text>
+                <Text style={{ color: colors.inkMuted, marginTop: 4, textAlign: "center", fontSize: 13 }}>
+                  Chọn nhanh một câu mở lời hoặc gửi bài viết, bài tập thư giãn:
+                </Text>
+                <View style={{ gap: 7, marginTop: 12, width: "100%" }}>
+                  {FRIEND_ICEBREAKERS.map((line) => (
+                    <BouncyPressable
+                      key={line}
+                      onPress={() => sendMut.mutate({ content: line, message_type: "text" })}
+                      style={{
+                        backgroundColor: colors.card,
+                        borderColor: colors.border,
+                        borderWidth: 1,
+                        borderRadius: 16,
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        alignItems: "center",
+                      }}
+                    >
+                      <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 13 }}>
+                        {line}
+                      </Text>
+                    </BouncyPressable>
+                  ))}
+                </View>
               </View>
             }
-            renderItem={({ item }: any) => {
+            renderItem={({ item, index }: any) => {
+              const allItems: any[] = threadQ.data || [];
+              const prevItem = index > 0 ? allItems[index - 1] : null;
+              const curDay = formatDayDivider(item.created_at);
+              const prevDay = formatDayDivider(prevItem?.created_at);
+              const showDayPill = Boolean(curDay && curDay !== prevDay);
+
               const mine =
                 typeof item.is_mine === "boolean"
                   ? item.is_mine
@@ -349,97 +450,151 @@ export default function MessagesHubScreen() {
               const isShare =
                 item.message_type === "share_post" || item.message_type === "share_exercise";
 
-              return (
-                <View style={{ flexDirection: "row", justifyContent: mine ? "flex-end" : "flex-start" }}>
-                  <View
-                    style={[
-                      styles.bubble,
-                      mine
-                        ? {
-                            backgroundColor: colors.primary,
-                            borderColor: colors.primary,
-                            borderBottomRightRadius: 6,
-                          }
-                        : {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border,
-                            borderBottomLeftRadius: 6,
-                          },
-                    ]}
-                  >
-                    {item.media_url ? (
-                      <AuthImage uri={item.media_url} style={styles.msgImg} />
-                    ) : null}
+              const bubbleInner = (
+                <>
+                  {item.media_url ? (
+                    <AuthImage uri={item.media_url} style={styles.msgImg} />
+                  ) : null}
 
-                    {isShare && item.attachment ? (
-                      <Pressable
-                        onPress={() => {
-                          const targetPostId = item.attachment?.post_id || item.attachment?.id;
-                          if (item.message_type === "share_post" && targetPostId) {
-                            router.push(`/features/community-post?id=${targetPostId}` as any);
-                          } else {
-                            router.push("/(user)/explore?segment=wellness" as any);
-                          }
+                  {isShare && item.attachment ? (
+                    <Pressable
+                      onPress={() => {
+                        const targetPostId = item.attachment?.post_id || item.attachment?.id;
+                        if (item.message_type === "share_post" && targetPostId) {
+                          router.push(`/features/community-post?id=${targetPostId}` as any);
+                        } else {
+                          const exId =
+                            item.attachment?.exercise_id ||
+                            item.attachment?.id ||
+                            item.attachment?.title ||
+                            "";
+                          router.push(
+                            `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(exId)}` as any
+                          );
+                        }
+                      }}
+                      style={[
+                        styles.shareCard,
+                        {
+                          backgroundColor: mine ? "rgba(255,255,255,0.18)" : colors.primarySoft,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: "800",
+                          color: mine ? "rgba(255,255,255,0.9)" : colors.primary,
                         }}
+                      >
+                        {item.message_type === "share_post"
+                          ? "BÀI VIẾT CỘNG ĐỒNG"
+                          : "BÀI TẬP CHĂM SÓC"}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: "800",
+                          color: mine ? "#FFFFFF" : colors.ink,
+                          marginTop: 2,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {item.attachment.title || "Xem nội dung được chia sẻ →"}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
+                  {item.content ? (
+                    <Text
+                      style={{
+                        color: mine ? "#FFFFFF" : colors.ink,
+                        fontSize: 14.5,
+                        lineHeight: 20.5,
+                      }}
+                    >
+                      {item.content}
+                    </Text>
+                  ) : null}
+
+                  {item.created_at ? (
+                    <Text
+                      style={{
+                        fontSize: 10,
+                        marginTop: 4,
+                        textAlign: "right",
+                        color: mine ? "rgba(255,255,255,0.78)" : colors.inkMuted,
+                      }}
+                    >
+                      {new Date(item.created_at).toLocaleTimeString("vi-VN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      {mine ? (item._optimistic ? " • Đang gửi" : " ✓✓") : ""}
+                    </Text>
+                  ) : null}
+                </>
+              );
+
+              return (
+                <View style={{ gap: 8 }}>
+                  {showDayPill && (
+                    <View style={{ alignItems: "center", marginVertical: 4 }}>
+                      <View
+                        style={{
+                          paddingHorizontal: 11,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(30,45,40,0.08)",
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                          {curDay}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={{ flexDirection: "row", justifyContent: mine ? "flex-end" : "flex-start" }}>
+                    {mine ? (
+                      <LinearGradient
+                        colors={mode === "dark" ? ["#378772", "#266354"] : ["#2D6E5E", "#3D8A76"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
                         style={[
-                          styles.shareCard,
+                          styles.bubble,
                           {
-                            backgroundColor: mine ? "rgba(255,255,255,0.18)" : colors.primarySoft,
+                            borderColor: "transparent",
+                            borderBottomRightRadius: 6,
+                            shadowColor: "#1B4D3E",
+                            shadowOpacity: 0.16,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 3 },
+                            elevation: 2,
                           },
                         ]}
                       >
-                        <Text
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: "800",
-                            color: mine ? "rgba(255,255,255,0.88)" : colors.primary,
-                          }}
-                        >
-                          {item.message_type === "share_post"
-                            ? "BÀI VIẾT CỘNG ĐỒNG"
-                            : "BÀI TẬP WELLNESS"}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: "800",
-                            color: mine ? "#FFFFFF" : colors.ink,
-                            marginTop: 2,
-                          }}
-                          numberOfLines={2}
-                        >
-                          {item.attachment.title || "Xem nội dung được chia sẻ →"}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-
-                    {item.content ? (
-                      <Text
-                        style={{
-                          color: mine ? "#FFFFFF" : colors.ink,
-                          fontSize: 14.5,
-                          lineHeight: 20,
-                        }}
+                        {bubbleInner}
+                      </LinearGradient>
+                    ) : (
+                      <View
+                        style={[
+                          styles.bubble,
+                          {
+                            backgroundColor: colors.card,
+                            borderColor: colors.border,
+                            borderBottomLeftRadius: 6,
+                            shadowColor: "#000",
+                            shadowOpacity: 0.05,
+                            shadowRadius: 6,
+                            shadowOffset: { width: 0, height: 2 },
+                            elevation: 1,
+                          },
+                        ]}
                       >
-                        {item.content}
-                      </Text>
-                    ) : null}
-
-                    {item.created_at ? (
-                      <Text
-                        style={{
-                          fontSize: 10,
-                          marginTop: 4,
-                          textAlign: "right",
-                          color: mine ? "rgba(255,255,255,0.75)" : colors.inkMuted,
-                        }}
-                      >
-                        {new Date(item.created_at).toLocaleTimeString("vi-VN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </Text>
-                    ) : null}
+                        {bubbleInner}
+                      </View>
+                    )}
                   </View>
                 </View>
               );
@@ -750,10 +905,14 @@ export default function MessagesHubScreen() {
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
-                refreshing={friendsQ.isRefetching}
-                onRefresh={() => {
-                  void friendsQ.refetch();
-                  void requestsQ.refetch();
+                refreshing={manualRefreshing}
+                onRefresh={async () => {
+                  setManualRefreshing(true);
+                  try {
+                    await Promise.all([friendsQ.refetch(), requestsQ.refetch()]);
+                  } finally {
+                    setManualRefreshing(false);
+                  }
                 }}
                 tintColor={colors.primary}
               />
@@ -1050,8 +1209,15 @@ export default function MessagesHubScreen() {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={expertRoomsQ.isRefetching}
-              onRefresh={() => void expertRoomsQ.refetch()}
+              refreshing={manualRefreshing}
+              onRefresh={async () => {
+                setManualRefreshing(true);
+                try {
+                  await expertRoomsQ.refetch();
+                } finally {
+                  setManualRefreshing(false);
+                }
+              }}
               tintColor={colors.primary}
             />
           }

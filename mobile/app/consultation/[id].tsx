@@ -1,7 +1,8 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -15,6 +16,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
+import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
@@ -47,6 +50,22 @@ type ChatMsg = {
   created_at?: string;
 };
 
+function formatConsultDay(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const same = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate();
+  if (same(d, now)) return "Hôm nay";
+  const y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (same(d, y)) return "Hôm qua";
+  return d.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
 export default function ConsultationChatScreen() {
   const { id, peerName: paramPeerName, peerRole: paramPeerRole } = useLocalSearchParams<{
     id: string;
@@ -54,7 +73,7 @@ export default function ConsultationChatScreen() {
     peerRole?: string;
   }>();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const { user, activeSpace } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
@@ -64,6 +83,12 @@ export default function ConsultationChatScreen() {
   const [showSummary, setShowSummary] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareTab, setShareTab] = useState<"posts" | "exercises">("exercises");
+  const [isAppActive, setIsAppActive] = useState(true);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => setIsAppActive(s === "active"));
+    return () => sub.remove();
+  }, []);
 
   // Fetch room metadata so header ALWAYS shows real Expert/Client name & exact viewer role!
   const roomsQ = useQuery({
@@ -102,7 +127,9 @@ export default function ConsultationChatScreen() {
   const msgsQ = useQuery({
     queryKey: ["consultation-messages", id],
     enabled: Boolean(id),
-    refetchInterval: 3500,
+    staleTime: 2500,
+    placeholderData: (prev) => prev,
+    refetchInterval: isAppActive && Boolean(id) ? 3500 : false,
     queryFn: async () => api.get<any>(`/appointments/${id}/messages`),
   });
 
@@ -129,14 +156,36 @@ export default function ConsultationChatScreen() {
         message_type: payload.message_type || "text",
         attachment: payload.attachment,
       }),
-    onSuccess: () => {
+    onMutate: async (payload) => {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       setText("");
       setShareOpen(false);
-      qc.invalidateQueries({ queryKey: ["consultation-messages", id] });
-      qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] });
-      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+      await qc.cancelQueries({ queryKey: ["consultation-messages", id] });
+      const prev = qc.getQueryData<any>(["consultation-messages", id]);
+      const optMsg: any = {
+        id: `opt-${Date.now()}`,
+        sender_role: viewerRole,
+        sender_user_id: user?.id,
+        content: payload.content,
+        message_type: payload.message_type || "text",
+        attachment: payload.attachment || null,
+        created_at: new Date().toISOString(),
+        _optimistic: true,
+      };
+      if (Array.isArray(prev)) {
+        qc.setQueryData(["consultation-messages", id], [...prev, optMsg]);
+      } else if (prev && Array.isArray(prev.items)) {
+        qc.setQueryData(["consultation-messages", id], { ...prev, items: [...prev.items, optMsg] });
+      }
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 40);
+      return { prev };
     },
-    onError: (e: any) => {
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["consultation-messages", id] });
+      void qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] });
+    },
+    onError: (e: any, _v, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(["consultation-messages", id], ctx.prev);
       Alert.alert("Không gửi được", e?.message || "Phòng chat có thể đã đóng.");
     },
   });
@@ -227,10 +276,10 @@ export default function ConsultationChatScreen() {
       ) : null}
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={{ flex: 1, backgroundColor: mode === "dark" ? "#0F1815" : "#EEF4F1" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        {msgsQ.isLoading ? (
+        {msgsQ.isLoading && messages.length === 0 ? (
           <View style={styles.center}>
             <ActivityIndicator color={colors.primary} />
           </View>
@@ -244,143 +293,198 @@ export default function ConsultationChatScreen() {
             onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
             ListEmptyComponent={
               <View style={styles.emptyWrap}>
-                <Lock size={24} color={colors.inkMuted} />
-                <Text style={{ color: colors.inkMuted, marginTop: 8, textAlign: "center", lineHeight: 20 }}>
-                  Phòng tham vấn 1-1 cùng {peerDisplayName} được mã hóa bảo mật. Bạn có thể nhắn tin, gửi ảnh/video hoặc chia sẻ bài viết, bài tập thư giãn.
+                <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: "center", justifyContent: "center" }}>
+                  <Lock size={24} color={colors.primary} />
+                </View>
+                <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 15, marginTop: 10 }}>
+                  Phòng tham vấn riêng tư 1-1
+                </Text>
+                <Text style={{ color: colors.inkMuted, marginTop: 6, textAlign: "center", lineHeight: 20, fontSize: 13 }}>
+                  Cuộc trò chuyện cùng {peerDisplayName} được mã hóa bảo mật. Bạn có thể gửi tin nhắn, ảnh/video hoặc chia sẻ bài viết, bài tập thư giãn.
                 </Text>
               </View>
             }
-            renderItem={({ item }) => {
+            renderItem={({ item, index }) => {
+              const prev = index > 0 ? messages[index - 1] : null;
+              const curDay = formatConsultDay(item.created_at);
+              const prevDay = formatConsultDay(prev?.created_at);
+              const showDay = Boolean(curDay && curDay !== prevDay);
               const mine = item.sender_role
                 ? item.sender_role === viewerRole
                 : item.sender_user_id === user?.id;
               const isShare =
                 item.message_type === "share_post" || item.message_type === "share_exercise";
 
-              return (
-                <View style={[styles.msgCol, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }]}>
-                  {!mine && item.sender_display_name ? (
-                    <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted, marginBottom: 3, marginLeft: 4 }}>
-                      {item.sender_display_name}
+              const bubbleBody = (
+                <>
+                  {item.media_url ? (
+                    <AuthImage uri={item.media_url} style={styles.msgImage} />
+                  ) : null}
+
+                  {isShare && item.attachment ? (
+                    <BouncyPressable
+                      onPress={() => {
+                        if (item.message_type === "share_post" && item.attachment?.post_id) {
+                          router.push(
+                            `/features/community-post?id=${item.attachment.post_id}` as any
+                          );
+                        } else if (item.message_type === "share_exercise") {
+                          const exId =
+                            item.attachment?.exercise_id ||
+                            item.attachment?.id ||
+                            item.attachment?.title ||
+                            "";
+                          router.push(
+                            `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(
+                              exId
+                            )}` as any
+                          );
+                        }
+                      }}
+                      style={[
+                        styles.shareCard,
+                        {
+                          backgroundColor: mine
+                            ? "rgba(255,255,255,0.18)"
+                            : colors.primarySoft,
+                        },
+                      ]}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                        {item.message_type === "share_post" ? (
+                          <BookOpen size={13} color={mine ? "#FFFFFF" : colors.primary} />
+                        ) : (
+                          <Sparkles size={13} color={mine ? "#FFFFFF" : colors.warm} />
+                        )}
+                        <Text
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: "800",
+                            color: mine ? "rgba(255,255,255,0.9)" : colors.primary,
+                          }}
+                        >
+                          {item.message_type === "share_post"
+                            ? "BÀI VIẾT ĐƯỢC CHIA SẺ"
+                            : "BÀI TẬP CHĂM SÓC"}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          fontWeight: "800",
+                          color: mine ? "#FFFFFF" : colors.ink,
+                          marginTop: 3,
+                        }}
+                        numberOfLines={2}
+                      >
+                        {item.attachment.title || "Nội dung được chia sẻ"}
+                      </Text>
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: "700",
+                          color: mine ? "rgba(255,255,255,0.85)" : colors.primary,
+                          marginTop: 4,
+                        }}
+                      >
+                        Chạm để mở ngay →
+                      </Text>
+                    </BouncyPressable>
+                  ) : null}
+
+                  {item.content ? (
+                    <Text
+                      style={{
+                        color: mine ? "#FFFFFF" : colors.ink,
+                        fontSize: 14.5,
+                        lineHeight: 20.5,
+                      }}
+                    >
+                      {item.content}
                     </Text>
                   ) : null}
-                  <View
-                    style={[
-                      styles.bubble,
-                      mine
-                        ? {
-                            backgroundColor: colors.primary,
-                            borderColor: colors.primary,
-                            borderBottomRightRadius: 6,
-                          }
-                        : {
-                            backgroundColor: colors.card,
-                            borderColor: colors.border,
-                            borderBottomLeftRadius: 6,
-                          },
-                    ]}
-                  >
-                    {item.media_url ? (
-                      <AuthImage uri={item.media_url} style={styles.msgImage} />
-                    ) : null}
+                  {item.created_at ? (
+                    <Text
+                      style={{
+                        color: mine ? "rgba(255,255,255,0.78)" : colors.inkMuted,
+                        fontSize: 10,
+                        marginTop: 4,
+                        textAlign: "right",
+                      }}
+                    >
+                      {new Date(item.created_at).toLocaleTimeString("vi-VN", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                      {mine ? ((item as any)._optimistic ? " • Đang gửi" : " ✓✓") : ""}
+                    </Text>
+                  ) : null}
+                </>
+              );
 
-                    {isShare && item.attachment ? (
-                      <BouncyPressable
-                        onPress={() => {
-                          if (item.message_type === "share_post" && item.attachment?.post_id) {
-                            router.push(
-                              `/features/community-post?id=${item.attachment.post_id}` as any
-                            );
-                          } else if (item.message_type === "share_exercise") {
-                            const exId =
-                              item.attachment?.exercise_id ||
-                              item.attachment?.id ||
-                              item.attachment?.title ||
-                              "";
-                            router.push(
-                              `/(user)/explore?segment=wellness&exerciseId=${encodeURIComponent(
-                                exId
-                              )}` as any
-                            );
-                          }
+              return (
+                <View style={{ gap: 8 }}>
+                  {showDay && (
+                    <View style={{ alignItems: "center", marginVertical: 4 }}>
+                      <View
+                        style={{
+                          paddingHorizontal: 11,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor: mode === "dark" ? "rgba(255,255,255,0.08)" : "rgba(30,45,40,0.08)",
                         }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                          {curDay}
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+                  <View style={[styles.msgCol, mine ? { alignItems: "flex-end" } : { alignItems: "flex-start" }]}>
+                    {!mine && item.sender_display_name ? (
+                      <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted, marginBottom: 3, marginLeft: 4 }}>
+                        {item.sender_display_name}
+                      </Text>
+                    ) : null}
+                    {mine ? (
+                      <LinearGradient
+                        colors={mode === "dark" ? ["#378772", "#266354"] : ["#2D6E5E", "#3D8A76"]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
                         style={[
-                          styles.shareCard,
+                          styles.bubble,
                           {
-                            backgroundColor: mine
-                              ? "rgba(255,255,255,0.16)"
-                              : colors.surfaceAlt,
+                            borderColor: "transparent",
+                            borderBottomRightRadius: 6,
+                            shadowColor: "#1B4D3E",
+                            shadowOpacity: 0.16,
+                            shadowRadius: 8,
+                            shadowOffset: { width: 0, height: 3 },
+                            elevation: 2,
                           },
                         ]}
                       >
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                          {item.message_type === "share_post" ? (
-                            <BookOpen size={13} color={mine ? "#FFFFFF" : colors.primary} />
-                          ) : (
-                            <Sparkles size={13} color={mine ? "#FFFFFF" : colors.warm} />
-                          )}
-                          <Text
-                            style={{
-                              fontSize: 11,
-                              fontWeight: "800",
-                              color: mine ? "rgba(255,255,255,0.88)" : colors.primary,
-                            }}
-                          >
-                            {item.message_type === "share_post"
-                              ? "BÀI VIẾT ĐƯỢC CHIA SẺ"
-                              : "BÀI TẬP CHĂM SÓC"}
-                          </Text>
-                        </View>
-                        <Text
-                          style={{
-                            fontSize: 13.5,
-                            fontWeight: "800",
-                            color: mine ? "#FFFFFF" : colors.ink,
-                            marginTop: 3,
-                          }}
-                          numberOfLines={2}
-                        >
-                          {item.attachment.title || "Nội dung được chia sẻ"}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 11.5,
-                            fontWeight: "700",
-                            color: mine ? "rgba(255,255,255,0.82)" : colors.primary,
-                            marginTop: 4,
-                          }}
-                        >
-                          Chạm để mở ngay →
-                        </Text>
-                      </BouncyPressable>
-                    ) : null}
-
-                    {item.content ? (
-                      <Text
-                        style={{
-                          color: mine ? "#FFFFFF" : colors.ink,
-                          fontSize: 14.5,
-                          lineHeight: 20,
-                        }}
+                        {bubbleBody}
+                      </LinearGradient>
+                    ) : (
+                      <View
+                        style={[
+                          styles.bubble,
+                          {
+                            backgroundColor: colors.card,
+                            borderColor: colors.border,
+                            borderBottomLeftRadius: 6,
+                            shadowColor: "#000",
+                            shadowOpacity: 0.05,
+                            shadowRadius: 6,
+                            shadowOffset: { width: 0, height: 2 },
+                            elevation: 1,
+                          },
+                        ]}
                       >
-                        {item.content}
-                      </Text>
-                    ) : null}
-                    {item.created_at ? (
-                      <Text
-                        style={{
-                          color: mine ? "rgba(255,255,255,0.75)" : colors.inkMuted,
-                          fontSize: 10,
-                          marginTop: 4,
-                          textAlign: "right",
-                        }}
-                      >
-                        {new Date(item.created_at).toLocaleTimeString("vi-VN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </Text>
-                    ) : null}
+                        {bubbleBody}
+                      </View>
+                    )}
                   </View>
                 </View>
               );

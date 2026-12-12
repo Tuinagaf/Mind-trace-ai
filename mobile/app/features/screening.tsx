@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -8,7 +8,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -80,6 +81,7 @@ type ActiveTest =
   | { kind: "questionnaire"; id: string; title: string; questions: any[] };
 
 export default function ScreeningScreen() {
+  const { autoStart } = useLocalSearchParams<{ autoStart?: string }>();
   const { colors } = useTheme();
   const router = useRouter();
   const qc = useQueryClient();
@@ -90,6 +92,15 @@ export default function ScreeningScreen() {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<any>(null);
+
+  useEffect(() => {
+    if (autoStart === "phq4" || autoStart === "dass-stress" || autoStart === "dass21") {
+      setActive({ kind: autoStart });
+      setStep(0);
+      setAnswers({});
+      setResult(null);
+    }
+  }, [autoStart]);
 
   const questionnairesQ = useQuery({
     queryKey: ["questionnaires-list"],
@@ -153,17 +164,22 @@ export default function ScreeningScreen() {
       });
       return res;
     },
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       setResult(data);
       setActive(null);
-      qc.invalidateQueries({ queryKey: ["screening-history"] });
-      qc.invalidateQueries({ queryKey: ["stress-summary"] });
-      qc.invalidateQueries({ queryKey: ["mobile", "screening", "latest"] });
-      qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "stress-summary"] });
-      qc.invalidateQueries({ queryKey: ["mobile", "wellness"] });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["screening-history"] }),
+        qc.invalidateQueries({ queryKey: ["stress-summary"] }),
+        qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "screenings"] }),
+        qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "stress-summary"] }),
+        qc.invalidateQueries({ queryKey: ["mobile", "dashboard", "overview"] }),
+        qc.invalidateQueries({ queryKey: ["mobile", "wellness"] }),
+      ]);
+      await qc.refetchQueries({ queryKey: ["mobile", "dashboard", "screenings"] });
       showToast({
-        title: "Đã lưu kết quả sàng lọc",
-        body: "Lộ trình chăm sóc của bạn sẽ tự động đồng bộ.",
+        title: "Đã lưu kết quả sàng lọc!",
+        body: "Trang chủ và Lộ trình chăm sóc đã được cập nhật tức thì.",
         tone: "success",
       });
     },

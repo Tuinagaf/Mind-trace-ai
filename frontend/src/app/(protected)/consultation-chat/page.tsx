@@ -187,18 +187,17 @@ export default function ConsultationChatPage() {
     try {
       const created = await sendConsultationMediaMessage(selectedRoomId, file, draft.trim());
       setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
-      setRooms((prev) =>
-        prev.map((r) =>
-          r.room_id === selectedRoomId
-            ? {
-                ...r,
-                last_message: created.content,
-                last_message_at: created.created_at,
-                message_count: r.message_count + 1,
-              }
-            : r
-        )
-      );
+      setRooms((prev) => {
+        const target = prev.find((r) => r.room_id === selectedRoomId);
+        if (!target) return prev;
+        const bumped: ConsultationRoom = {
+          ...target,
+          last_message: created.content,
+          last_message_at: created.created_at,
+          message_count: target.message_count + 1,
+        };
+        return [bumped, ...prev.filter((r) => r.room_id !== selectedRoomId)];
+      });
       setDraft("");
     } catch {
       setErrorMsg("Không thể gửi tệp (hỗ trợ ảnh ≤ 10MB, video MP4/MOV/WEBM ≤ 50MB).");
@@ -221,18 +220,17 @@ export default function ConsultationChatPage() {
       { message_type: messageType, attachment }
     );
     setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
-    setRooms((prev) =>
-      prev.map((r) =>
-        r.room_id === selectedRoomId
-          ? {
-              ...r,
-              last_message: created.content,
-              last_message_at: created.created_at,
-              message_count: r.message_count + 1,
-            }
-          : r
-      )
-    );
+    setRooms((prev) => {
+      const target = prev.find((r) => r.room_id === selectedRoomId);
+      if (!target) return prev;
+      const bumped: ConsultationRoom = {
+        ...target,
+        last_message: created.content,
+        last_message_at: created.created_at,
+        message_count: target.message_count + 1,
+      };
+      return [bumped, ...prev.filter((r) => r.room_id !== selectedRoomId)];
+    });
   };
 
   const handleSend = async (e: React.FormEvent) => {
@@ -247,18 +245,17 @@ export default function ConsultationChatPage() {
       setMessages((prev) =>
         prev.some((m) => m.id === created.id) ? prev : [...prev, created]
       );
-      setRooms((prev) =>
-        prev.map((r) =>
-          r.room_id === selectedRoomId
-            ? {
-                ...r,
-                last_message: created.content,
-                last_message_at: created.created_at,
-                message_count: r.message_count + 1,
-              }
-            : r
-        )
-      );
+      setRooms((prev) => {
+        const target = prev.find((r) => r.room_id === selectedRoomId);
+        if (!target) return prev;
+        const bumped: ConsultationRoom = {
+          ...target,
+          last_message: created.content,
+          last_message_at: created.created_at,
+          message_count: target.message_count + 1,
+        };
+        return [bumped, ...prev.filter((r) => r.room_id !== selectedRoomId)];
+      });
       setDraft("");
     } catch {
       setErrorMsg(c.sendError);
@@ -357,8 +354,17 @@ export default function ConsultationChatPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2.5">
-                      <span className="text-sm font-bold text-ink leading-snug line-clamp-1">
-                        {room.peer_display_name}
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span
+                          className={cn(
+                            "w-2.5 h-2.5 rounded-full shrink-0",
+                            room.peer_is_online ? "bg-emerald-500" : "bg-slate-400/50"
+                          )}
+                          title={room.peer_is_online ? "Đang hoạt động" : "Ngoại tuyến"}
+                        />
+                        <span className="text-sm font-bold text-ink leading-snug line-clamp-1">
+                          {room.peer_display_name}
+                        </span>
                       </span>
                       <span
                         className={cn(
@@ -440,37 +446,59 @@ export default function ConsultationChatPage() {
                       />
                     </div>
                   ) : (
-                    messages.map((msg) => {
+                    messages.map((msg, idx) => {
+                      const prev = idx > 0 ? messages[idx - 1] : null;
+                      const dayKey = msg.created_at ? new Date(msg.created_at).toDateString() : "";
+                      const prevDayKey = prev?.created_at ? new Date(prev.created_at).toDateString() : "";
+                      const showDay = Boolean(dayKey && dayKey !== prevDayKey);
+                      const dayLabel = msg.created_at
+                        ? dayKey === new Date().toDateString()
+                          ? "Hôm nay"
+                          : new Date(msg.created_at).toLocaleDateString("vi-VN", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            })
+                        : "";
                       const isPeer = msg.sender_role === activeRoom.peer_role;
                       return (
-                        <div
-                          key={msg.id}
-                          className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
-                        >
-                          <div
-                            className={`max-w-[82%] px-4 py-3 text-sm leading-relaxed border shadow-sm ${
-                              isPeer
-                                ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md"
-                                : "bg-primary text-white border-primary rounded-2xl rounded-br-md"
-                            }`}
-                          >
-                            <p className="text-xs font-semibold opacity-80 mb-1">
-                              {msg.sender_display_name}
-                            </p>
-                            <ChatRichMessageContent
-                              content={msg.content}
-                              messageType={msg.message_type}
-                              attachment={msg.attachment}
-                              mediaUrl={msg.media_url}
-                              isMine={!isPeer}
-                            />
-                          </div>
-                          {msg.created_at && (
-                            <span className="text-[11px] text-ink-muted mt-1 px-1">
-                              {formatDateVi(msg.created_at)}
-                            </span>
+                        <React.Fragment key={msg.id}>
+                          {showDay && (
+                            <div className="flex justify-center my-1.5">
+                              <span className="px-3 py-0.5 rounded-full bg-surface border border-border text-[11px] font-semibold text-ink-muted">
+                                {dayLabel}
+                              </span>
+                            </div>
                           )}
-                        </div>
+                          <div
+                            className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
+                          >
+                            <div
+                              className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed border ${
+                                isPeer
+                                  ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md shadow-xs"
+                                  : "bg-gradient-to-br from-primary to-primary/85 text-white border-primary/80 rounded-2xl rounded-br-md shadow-md shadow-primary/15"
+                              }`}
+                            >
+                              <p className="text-[11px] font-semibold opacity-80 mb-1">
+                                {msg.sender_display_name}
+                              </p>
+                              <ChatRichMessageContent
+                                content={msg.content}
+                                messageType={msg.message_type}
+                                attachment={msg.attachment}
+                                mediaUrl={msg.media_url}
+                                isMine={!isPeer}
+                              />
+                            </div>
+                            {msg.created_at && (
+                              <span className="text-[11px] text-ink-muted mt-1 px-1">
+                                {formatDateVi(msg.created_at)}
+                                {!isPeer ? " ✓✓" : ""}
+                              </span>
+                            )}
+                          </div>
+                        </React.Fragment>
                       );
                     })
                   )}

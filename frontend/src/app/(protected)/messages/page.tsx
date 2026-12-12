@@ -975,37 +975,61 @@ export default function SocialMessagesPage() {
                     </div>
                   </div>
                 ) : (
-                  messages.map((m) => (
-                    <div
-                      key={m.id}
-                      className={cn(
-                        "flex flex-col max-w-[82%] soft-fade-in",
-                        m.is_mine ? "ml-auto items-end" : "mr-auto items-start"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "px-4 py-2.5 text-sm leading-relaxed shadow-sm",
-                          m.is_mine
-                            ? "bg-primary text-[var(--primary-foreground)] rounded-2xl rounded-br-md"
-                            : "bg-[var(--card)] border border-border text-ink rounded-2xl rounded-bl-md"
+                  messages.map((m, idx) => {
+                    const prev = idx > 0 ? messages[idx - 1] : null;
+                    const dayKey = m.created_at ? new Date(m.created_at).toDateString() : "";
+                    const prevDayKey = prev?.created_at ? new Date(prev.created_at).toDateString() : "";
+                    const showDay = Boolean(dayKey && dayKey !== prevDayKey);
+                    const dayLabel = m.created_at
+                      ? dayKey === new Date().toDateString()
+                        ? "Hôm nay"
+                        : new Date(m.created_at).toLocaleDateString("vi-VN", {
+                            day: "2-digit",
+                            month: "2-digit",
+                            year: "numeric",
+                          })
+                      : "";
+                    return (
+                      <React.Fragment key={m.id}>
+                        {showDay && (
+                          <div className="flex justify-center my-2">
+                            <span className="px-3 py-0.5 rounded-full bg-[var(--surface-secondary)] border border-border/70 text-[11px] font-semibold text-ink-muted">
+                              {dayLabel}
+                            </span>
+                          </div>
                         )}
-                      >
-                        <ChatRichMessageContent
-                          content={m.content}
-                          messageType={m.message_type}
-                          attachment={m.attachment}
-                          mediaUrl={m.media_url}
-                          isMine={m.is_mine}
-                        />
-                      </div>
-                      {m.created_at && (
-                        <span className="text-[10px] text-ink-muted mt-1 px-1">
-                          {formatDateVi(m.created_at)}
-                        </span>
-                      )}
-                    </div>
-                  ))
+                        <div
+                          className={cn(
+                            "flex flex-col max-w-[80%] soft-fade-in",
+                            m.is_mine ? "ml-auto items-end" : "mr-auto items-start"
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              "px-4 py-2.5 text-sm leading-relaxed",
+                              m.is_mine
+                                ? "bg-gradient-to-br from-primary to-primary/85 text-[var(--primary-foreground)] rounded-2xl rounded-br-md shadow-md shadow-primary/15"
+                                : "bg-[var(--card)] border border-border/80 text-ink rounded-2xl rounded-bl-md shadow-xs"
+                            )}
+                          >
+                            <ChatRichMessageContent
+                              content={m.content}
+                              messageType={m.message_type}
+                              attachment={m.attachment}
+                              mediaUrl={m.media_url}
+                              isMine={m.is_mine}
+                            />
+                          </div>
+                          {m.created_at && (
+                            <span className="text-[10px] text-ink-muted mt-1 px-1">
+                              {formatDateVi(m.created_at)}
+                              {m.is_mine ? " ✓✓" : ""}
+                            </span>
+                          )}
+                        </div>
+                      </React.Fragment>
+                    );
+                  })
                 )}
                 <div ref={bottomRef} />
               </div>
