@@ -30,10 +30,14 @@ from app.models.support_contact import SupportContact
 from app.models.privacy import AnalyticsUserSnapshot, UserConsent
 from app.models.professional import (
     Appointment,
+    BookingDispute,
+    EscrowTransaction,
     ExpertAppointmentMessage,
     ExpertAppointmentNote,
     ExpertReview,
     ExpertSlot,
+    OvertimeInvoice,
+    PlatformBillingPolicy,
     Professional,
     ProfessionalProfileChangeRequest,
     ProfessionalVerification,

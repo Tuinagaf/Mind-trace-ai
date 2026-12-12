@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { FileText, MessageSquare } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, FileText, MessageSquare } from "lucide-react";
+import {
+  checkInAppointment,
+  PAYMENT_STATUS_LABELS_VI,
+  SESSION_TYPE_LABELS_VI,
+} from "@/lib/billingApi";
 import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -308,12 +314,65 @@ export function ExpertScheduleSection({
                     )}
                   </div>
 
-                  <span className="rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-ink">
-                    {getStatusLabel(apt.status)}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {apt.payment_status && (
+                      <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                        {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}
+                      </span>
+                    )}
+                    <span className="rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-ink">
+                      {getStatusLabel(apt.status)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap gap-2">
+                  {isAccepted && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busyId === apt.id || Boolean(apt.expert_checked_in_at)}
+                        onClick={async () => {
+                          setBusyId(apt.id);
+                          setActionError(null);
+                          setActionNotice(null);
+                          try {
+                            const updated = await checkInAppointment(apt.id);
+                            setActionNotice(
+                              updated.both_checked_in
+                                ? "Cả hai đã xác nhận tham gia! Khoản tiền Escrow đã được giải ngân vào ví của bạn."
+                                : "Đã ghi nhận bạn tham gia! Đang chờ khách hàng bấm 'Tôi đã tham gia'."
+                            );
+                            onAppointmentUpdated({
+                              ...apt,
+                              expert_checked_in_at: updated.expert_checked_in_at,
+                              user_checked_in_at: updated.user_checked_in_at,
+                              payment_status: updated.payment_status,
+                            });
+                          } catch (err) {
+                            setActionError(
+                              err instanceof ApiError
+                                ? err.message
+                                : "Chưa thể xác nhận tham gia lúc này."
+                            );
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                        className="motion-reduce:transition-none"
+                      >
+                        <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                        {apt.expert_checked_in_at ? "Đã xác nhận tham gia ✓" : "Tôi đã tham gia"}
+                      </Button>
+                      <Link
+                        href={`/appointments/${apt.id}/checkout`}
+                        className="inline-flex items-center rounded-xl border border-border bg-surface-muted px-3 py-2 text-xs font-semibold text-ink hover:border-primary"
+                      >
+                        Chi tiết Escrow →
+                      </Link>
+                    </>
+                  )}
                   {isRequested && (
                     <>
                       <Button

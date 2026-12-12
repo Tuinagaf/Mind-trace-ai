@@ -8,6 +8,9 @@ export interface ExpertSlotItem {
   professional_id: string;
   starts_at: string;
   duration_minutes: number;
+  session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID" | string;
+  price_override_vnd?: number | null;
+  price_vnd?: number;
   status: string;
 }
 
@@ -99,11 +102,21 @@ export interface UserAppointmentItem {
   professional_title: string;
   slot_id: string | null;
   scheduled_at: string | null;
+  scheduled_end_at?: string | null;
+  duration_minutes_total?: number;
   scheduled_time: string;
   format: string;
+  session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID" | string;
   status: AppointmentStatus | string;
   notes: string | null;
   price_total: string | null;
+  price_vnd?: number;
+  payment_status?: string;
+  payment_expires_at?: string | null;
+  user_checked_in_at?: string | null;
+  expert_checked_in_at?: string | null;
+  no_show_outcome?: string | null;
+  escrow_settled_at?: string | null;
   location_text: string | null;
   decline_reason: string | null;
   proposed_alt_time: string | null;
@@ -129,11 +142,21 @@ export interface ProAppointmentItem {
   user_id: string;
   slot_id: string | null;
   scheduled_at: string | null;
+  scheduled_end_at?: string | null;
+  duration_minutes_total?: number;
   scheduled_time: string;
   format: string;
+  session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID" | string;
   status: AppointmentStatus | string;
   notes: string | null;
   price_total: string | null;
+  price_vnd?: number;
+  payment_status?: string;
+  payment_expires_at?: string | null;
+  user_checked_in_at?: string | null;
+  expert_checked_in_at?: string | null;
+  no_show_outcome?: string | null;
+  escrow_settled_at?: string | null;
   location_text: string | null;
   decline_reason: string | null;
   proposed_alt_time: string | null;

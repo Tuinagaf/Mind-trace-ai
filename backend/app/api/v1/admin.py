@@ -2579,3 +2579,253 @@ def admin_review_expert_profile_change(
             "reviewed_at": req.reviewed_at.isoformat() if req.reviewed_at else None,
         }
     )
+
+
+# ---------------------------------------------------------------------------
+# PR 1: Ops Admin Finance, Escrow Reconciliation, Disputes, Overtime & Policy
+# ---------------------------------------------------------------------------
+@router.get("/billing/overview")
+def admin_billing_overview(
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Tổng quan dòng tiền Escrow, đối soát sổ cái, công nợ quá giờ và cảnh báo No-show (chỉ ops_admin)."""
+    from app.services.escrow_service import EscrowService
+
+    return ok(EscrowService.get_admin_billing_overview(db))
+
+
+@router.get("/billing/transactions")
+def admin_list_escrow_transactions(
+    tx_type: Optional[str] = Query(None),
+    appointment_id: Optional[str] = Query(None),
+    professional_id: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Tra cứu sổ cái Escrow bất biến."""
+    from app.models.professional import EscrowTransaction
+    from app.services.escrow_service import serialize_escrow_tx
+
+    q = db.query(EscrowTransaction)
+    if tx_type and tx_type != "all":
+        q = q.filter(EscrowTransaction.tx_type == tx_type)
+    if appointment_id:
+        q = q.filter(EscrowTransaction.appointment_id == appointment_id)
+    if professional_id:
+        q = q.filter(EscrowTransaction.professional_id == professional_id)
+    rows = q.order_by(EscrowTransaction.created_at.desc()).offset(offset).limit(limit).all()
+    return ok([serialize_escrow_tx(r) for r in rows])
+
+
+@router.get("/billing/wallets")
+def admin_list_professional_wallets(
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách số dư khả dụng và số dư tạm giữ Escrow của từng chuyên gia."""
+    pros = db.query(Professional).filter(Professional.is_verified.is_(True)).all()
+    return ok(
+        [
+            {
+                "professional_id": p.id,
+                "user_id": p.user_id,
+                "title": p.title,
+                "hourly_rate": p.hourly_rate,
+                "hourly_rate_vnd": int(getattr(p, "hourly_rate_vnd", 0) or 0),
+                "wallet_available_vnd": int(getattr(p, "wallet_available_vnd", 0) or 0),
+                "wallet_held_vnd": int(getattr(p, "wallet_held_vnd", 0) or 0),
+            }
+            for p in pros
+        ]
+    )
+
+
+class AdminPayoutRequest(BaseModel):
+    amount_vnd: int = Field(..., gt=0)
+    reason: str = Field(..., min_length=10, max_length=500)
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
+
+
+@router.post("/billing/wallets/{professional_id}/payout")
+def admin_record_expert_payout(
+    professional_id: str,
+    payload: AdminPayoutRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Ghi nhận lệnh chi trả rút tiền cho chuyên gia (idempotent + AuditLog)."""
+    from app.services.escrow_service import EscrowService
+
+    return ok(
+        EscrowService.admin_record_expert_payout(
+            db,
+            admin_user,
+            professional_id,
+            amount_vnd=payload.amount_vnd,
+            reason=payload.reason,
+            idempotency_key=payload.idempotency_key,
+        )
+    )
+
+
+@router.get("/disputes")
+def admin_list_booking_disputes(
+    status_filter: str = Query("all", alias="status"),
+    limit: int = Query(50, ge=1, le=200),
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách khiếu nại Check-in / No-show / Escrow / Quá giờ."""
+    from app.models.professional import BookingDispute
+    from app.services.escrow_service import serialize_dispute
+
+    q = db.query(BookingDispute)
+    if status_filter and status_filter != "all":
+        q = q.filter(BookingDispute.status == status_filter)
+    rows = q.order_by(BookingDispute.created_at.desc()).limit(limit).all()
+    out = []
+    for d in rows:
+        item = serialize_dispute(d)
+        apt = db.query(Appointment).filter(Appointment.id == d.appointment_id).first()
+        if apt:
+            item["appointment_status"] = apt.status
+            item["payment_status"] = apt.payment_status
+            item["price_vnd"] = int(apt.price_vnd or 0)
+            item["scheduled_at"] = apt.scheduled_at.isoformat() if apt.scheduled_at else None
+        out.append(item)
+    return ok(out)
+
+
+class AdminResolveDisputeRequest(BaseModel):
+    resolution_action: str = Field(..., max_length=40)
+    reason: str = Field(..., min_length=10, max_length=1000)
+    refund_amount_vnd: int = Field(default=0, ge=0)
+    release_amount_vnd: int = Field(default=0, ge=0)
+    adjusted_overtime_vnd: Optional[int] = Field(default=None, ge=0)
+
+
+@router.post("/disputes/{dispute_id}/resolve")
+def admin_resolve_booking_dispute(
+    dispute_id: str,
+    payload: AdminResolveDisputeRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Phán quyết tranh chấp Escrow/No-show/Overtime (idempotent + bắt buộc AuditLog)."""
+    from app.services.escrow_service import EscrowService
+
+    return ok(
+        EscrowService.resolve_dispute_by_admin(
+            db,
+            admin_user,
+            dispute_id,
+            resolution_action=payload.resolution_action,
+            reason=payload.reason,
+            refund_amount_vnd=payload.refund_amount_vnd,
+            release_amount_vnd=payload.release_amount_vnd,
+            adjusted_overtime_vnd=payload.adjusted_overtime_vnd,
+        )
+    )
+
+
+@router.get("/overtime-invoices")
+def admin_list_overtime_invoices(
+    status_filter: str = Query("all", alias="status"),
+    limit: int = Query(50, ge=1, le=200),
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Danh sách hóa đơn quá giờ (công nợ chặn đặt lịch)."""
+    from app.models.professional import OvertimeInvoice
+    from app.services.escrow_service import serialize_overtime_invoice
+
+    q = db.query(OvertimeInvoice)
+    if status_filter and status_filter != "all":
+        q = q.filter(OvertimeInvoice.status == status_filter)
+    rows = q.order_by(OvertimeInvoice.created_at.desc()).limit(limit).all()
+    return ok([serialize_overtime_invoice(r) for r in rows])
+
+
+class AdminOverrideOvertimeRequest(BaseModel):
+    action: str = Field(..., max_length=32)  # WAIVE | ADJUST | MARK_PAID | UNLOCK_BOOKING
+    reason: str = Field(..., min_length=10, max_length=1000)
+    final_amount_vnd: Optional[int] = Field(default=None, ge=0)
+
+
+@router.post("/overtime-invoices/{invoice_id}/override")
+def admin_override_overtime_invoice(
+    invoice_id: str,
+    payload: AdminOverrideOvertimeRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Miễn/giảm nợ quá giờ, đánh dấu đã thu hoặc mở khóa đặt lịch khẩn cấp cho người dùng."""
+    from app.services.escrow_service import EscrowService
+
+    return ok(
+        EscrowService.admin_override_overtime_invoice(
+            db,
+            admin_user,
+            invoice_id,
+            action=payload.action,
+            reason=payload.reason,
+            final_amount_vnd=payload.final_amount_vnd,
+        )
+    )
+
+
+@router.get("/billing/policies")
+def admin_get_billing_policies(
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Đọc cấu hình chính sách thanh toán, hủy lịch, check-in và overtime hiện hành."""
+    from app.services.escrow_service import EscrowService, serialize_policy
+
+    return ok(serialize_policy(EscrowService.get_or_create_policy(db)))
+
+
+class AdminUpdateBillingPolicyRequest(BaseModel):
+    checkin_open_before_minutes: Optional[int] = Field(default=None, ge=5, le=60)
+    checkin_grace_after_minutes: Optional[int] = Field(default=None, ge=5, le=60)
+    free_cancel_hours_before: Optional[int] = Field(default=None, ge=1, le=48)
+    payment_hold_minutes: Optional[int] = Field(default=None, ge=5, le=60)
+    user_no_show_expert_share_pct: Optional[int] = Field(default=None, ge=0, le=100)
+    platform_fee_pct: Optional[int] = Field(default=None, ge=0, le=30)
+    overtime_grace_minutes: Optional[int] = Field(default=None, ge=0, le=15)
+    overtime_block_minutes: Optional[int] = Field(default=None, ge=1, le=30)
+    chat_auto_pause_hours: Optional[int] = Field(default=None, ge=1, le=24)
+    max_overtime_alert_minutes: Optional[int] = Field(default=None, ge=15, le=240)
+    reason: str = Field(..., min_length=10, max_length=500)
+
+
+@router.put("/billing/policies")
+def admin_update_billing_policies(
+    payload: AdminUpdateBillingPolicyRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cập nhật chính sách vận hành động (bắt buộc nhập lý do + ghi AuditLog)."""
+    from app.services.escrow_service import EscrowService
+
+    updates = payload.model_dump(exclude={"reason"}, exclude_none=True)
+    return ok(EscrowService.update_policy(db, admin_user, updates=updates, reason=payload.reason))
+
+
+@router.post("/billing/settle-due")
+def admin_settle_due_escrow(
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chạy chốt tự động các lịch quá hạn thanh toán hoặc quá hạn check-in No-show."""
+    from app.services.escrow_service import EscrowService
+
+    return ok(EscrowService.settle_all_due_appointments(db))

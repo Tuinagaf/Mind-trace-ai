@@ -31,6 +31,9 @@ import {
   submitAppointmentReview,
   type UserAppointmentItem,
 } from "@/lib/appointmentsApi";
+import {
+  PAYMENT_STATUS_LABELS_VI,
+} from "@/lib/billingApi";
 import { cn } from "@/lib/utils";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
@@ -218,13 +221,21 @@ export default function AppointmentsPage() {
           </p>
         </div>
 
-        <Link
-          href="/experts"
-          className="gradient-btn-gold inline-flex items-center gap-2 self-start rounded-xl px-4 py-2.5 text-xs font-semibold sm:self-auto shrink-0"
-        >
-          <span>{COPY_VI.appointmentsFlow.bookNewBtn}</span>
-          <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <Link
+            href="/appointments/debt/checkout"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-muted px-3.5 py-2.5 text-xs font-semibold text-ink hover:border-primary hover:text-primary transition-colors"
+          >
+            <span>{COPY_VI.appointmentsFlow.walletDebtNavBtn}</span>
+          </Link>
+          <Link
+            href="/experts"
+            className="gradient-btn-gold inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold"
+          >
+            <span>{COPY_VI.appointmentsFlow.bookNewBtn}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </header>
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
@@ -318,16 +329,31 @@ export default function AppointmentsPage() {
                     </p>
                   </div>
 
-                  <span
-                    className={cn(
-                      "w-fit rounded-full border px-3 py-1 text-xs font-semibold shrink-0",
-                      isCompleted
-                        ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
-                        : "border-border bg-surface-muted text-ink"
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {apt.payment_status && (
+                      <span className="w-fit rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                        {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}
+                      </span>
                     )}
-                  >
-                    {getStatusLabel(apt.status)}
-                  </span>
+                    <Link
+                      href={`/appointments/${apt.id}/checkout`}
+                      className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-bold text-ink hover:border-primary hover:text-primary transition-colors"
+                    >
+                      {apt.payment_status === "PENDING_PAYMENT"
+                        ? COPY_VI.appointmentsFlow.payNowCta
+                        : COPY_VI.appointmentsFlow.escrowCheckinCta}
+                    </Link>
+                    <span
+                      className={cn(
+                        "w-fit rounded-full border px-3 py-1 text-xs font-semibold shrink-0",
+                        isCompleted
+                          ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
+                          : "border-border bg-surface-muted text-ink"
+                      )}
+                    >
+                      {getStatusLabel(apt.status)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">

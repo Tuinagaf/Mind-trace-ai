@@ -5,6 +5,9 @@ export interface ExpertSlotItem {
   professional_id: string;
   starts_at: string;
   duration_minutes: number;
+  session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID" | string;
+  price_override_vnd?: number | null;
+  price_vnd?: number;
   status: "open" | "booked" | "blocked" | string;
   created_at: string | null;
 }
@@ -16,6 +19,8 @@ export interface RecurringSlotsPayload {
   weeks: number;
   status: "open" | "blocked";
   tz_offset_hours?: number;
+  session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID";
+  duration_minutes?: number;
 }
 
 export interface ClientWellnessMetrics {
@@ -96,10 +101,13 @@ export async function listMyExpertSlots(
 }
 
 export async function createSingleExpertSlots(
-  startsAtIsoList: string[]
+  startsAtIsoList: string[],
+  options?: { session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID"; duration_minutes?: number }
 ): Promise<ExpertSlotItem[]> {
   return apiClient.post<ExpertSlotItem[]>("/api/v1/professionals/me/slots", {
     starts_at: startsAtIsoList,
+    session_type: options?.session_type || "OFFLINE_PAID",
+    duration_minutes: options?.duration_minutes || 30,
   });
 }
 

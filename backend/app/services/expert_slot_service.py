@@ -13,6 +13,7 @@ from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.models.professional import Appointment, ExpertAppointmentMessage, ExpertSlot, Professional
 from app.models.user import User
+from app.services.escrow_service import EscrowService, VALID_SESSION_TYPES
 from app.services.notification_service import create_notification_from_template
 
 MAX_CONSECUTIVE_SLOTS = 8  # 8 * 30 phút = 4 giờ
@@ -53,12 +54,26 @@ def parse_hourly_rate_vnd(raw_rate: Optional[str]) -> int:
     return 0
 
 
-def _serialize_slot(slot: ExpertSlot) -> dict:
+def _serialize_slot(slot: ExpertSlot, pro: Optional[Professional] = None) -> dict:
+    s_type = (getattr(slot, "session_type", None) or "OFFLINE_PAID").upper()
+    dur = int(slot.duration_minutes or SLOT_DURATION_MINUTES)
+    if s_type == "CHAT_FREE":
+        price_vnd = 0
+    elif getattr(slot, "price_override_vnd", None) is not None:
+        price_vnd = int(slot.price_override_vnd or 0)
+    elif pro is not None:
+        hourly = int(getattr(pro, "hourly_rate_vnd", 0) or 0) or parse_hourly_rate_vnd(pro.hourly_rate)
+        price_vnd = int(round(hourly * dur / 60))
+    else:
+        price_vnd = 0
     return {
         "id": slot.id,
         "professional_id": slot.professional_id,
         "starts_at": _to_utc(slot.starts_at).isoformat(),
-        "duration_minutes": slot.duration_minutes,
+        "duration_minutes": dur,
+        "session_type": s_type,
+        "price_override_vnd": getattr(slot, "price_override_vnd", None),
+        "price_vnd": price_vnd,
         "status": slot.status,
         "created_at": _to_utc(slot.created_at).isoformat() if slot.created_at else None,
     }
@@ -91,11 +106,21 @@ def _serialize_appointment_for_user(
         "professional_title": pro.title if pro else "Chuyên gia",
         "slot_id": apt.slot_id,
         "scheduled_at": _to_utc(apt.scheduled_at).isoformat() if apt.scheduled_at else None,
+        "scheduled_end_at": _to_utc(apt.scheduled_end_at).isoformat() if getattr(apt, "scheduled_end_at", None) else None,
+        "duration_minutes_total": int(getattr(apt, "duration_minutes_total", None) or 30),
         "scheduled_time": apt.scheduled_time,
         "format": apt.format,
+        "session_type": getattr(apt, "session_type", None) or "OFFLINE_PAID",
         "status": apt.status,
         "notes": apt.notes,
         "price_total": apt.price_total,
+        "price_vnd": int(getattr(apt, "price_vnd", None) or 0),
+        "payment_status": getattr(apt, "payment_status", None) or "NOT_REQUIRED",
+        "payment_expires_at": _to_utc(apt.payment_expires_at).isoformat() if getattr(apt, "payment_expires_at", None) else None,
+        "user_checked_in_at": _to_utc(apt.user_checked_in_at).isoformat() if getattr(apt, "user_checked_in_at", None) else None,
+        "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
+        "no_show_outcome": getattr(apt, "no_show_outcome", None),
+        "escrow_settled_at": _to_utc(apt.escrow_settled_at).isoformat() if getattr(apt, "escrow_settled_at", None) else None,
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
@@ -115,11 +140,21 @@ def _serialize_appointment_for_pro(apt: Appointment) -> dict:
         "user_id": apt.user_id,
         "slot_id": apt.slot_id,
         "scheduled_at": _to_utc(apt.scheduled_at).isoformat() if apt.scheduled_at else None,
+        "scheduled_end_at": _to_utc(apt.scheduled_end_at).isoformat() if getattr(apt, "scheduled_end_at", None) else None,
+        "duration_minutes_total": int(getattr(apt, "duration_minutes_total", None) or 30),
         "scheduled_time": apt.scheduled_time,
         "format": apt.format,
+        "session_type": getattr(apt, "session_type", None) or "OFFLINE_PAID",
         "status": apt.status,
         "notes": apt.notes,
         "price_total": apt.price_total,
+        "price_vnd": int(getattr(apt, "price_vnd", None) or 0),
+        "payment_status": getattr(apt, "payment_status", None) or "NOT_REQUIRED",
+        "payment_expires_at": _to_utc(apt.payment_expires_at).isoformat() if getattr(apt, "payment_expires_at", None) else None,
+        "user_checked_in_at": _to_utc(apt.user_checked_in_at).isoformat() if getattr(apt, "user_checked_in_at", None) else None,
+        "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
+        "no_show_outcome": getattr(apt, "no_show_outcome", None),
+        "escrow_settled_at": _to_utc(apt.escrow_settled_at).isoformat() if getattr(apt, "escrow_settled_at", None) else None,
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
@@ -134,7 +169,29 @@ class ExpertSlotService:
     # Professional slot management
     # ------------------------------------------------------------------
     @staticmethod
-    def create_slots(db: Session, pro: Professional, starts_at_list: List[datetime]) -> List[dict]:
+    def create_slots(
+        db: Session,
+        pro: Professional,
+        starts_at_list: List[datetime],
+        *,
+        session_type: str = "OFFLINE_PAID",
+        duration_minutes: int = SLOT_DURATION_MINUTES,
+        price_override_vnd: Optional[int] = None,
+    ) -> List[dict]:
+        s_type = (session_type or "OFFLINE_PAID").strip().upper()
+        if s_type not in VALID_SESSION_TYPES:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Loại lịch hẹn chỉ chấp nhận CHAT_FREE, CALL_PAID hoặc OFFLINE_PAID.",
+            )
+        dur = int(duration_minutes or SLOT_DURATION_MINUTES)
+        if dur not in (15, 30, 45, 60):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Thời lượng mỗi khung giờ phải là 15, 30, 45 hoặc 60 phút.",
+            )
         if not starts_at_list or len(starts_at_list) > 50:
             raise AppException(
                 status_code=422,
@@ -187,7 +244,9 @@ class ExpertSlotService:
             slot = ExpertSlot(
                 professional_id=pro.id,
                 starts_at=dt,
-                duration_minutes=SLOT_DURATION_MINUTES,
+                duration_minutes=dur,
+                session_type=s_type,
+                price_override_vnd=0 if s_type == "CHAT_FREE" else price_override_vnd,
                 status="open",
             )
             db.add(slot)
@@ -195,7 +254,7 @@ class ExpertSlotService:
         db.commit()
         for s in created:
             db.refresh(s)
-        return [_serialize_slot(s) for s in created]
+        return [_serialize_slot(s, pro) for s in created]
 
     @staticmethod
     def create_recurring_slots(
@@ -208,8 +267,25 @@ class ExpertSlotService:
         weeks: int = 2,
         slot_status: str = "open",
         tz_offset_hours: int = 7,
+        session_type: str = "OFFLINE_PAID",
+        duration_minutes: int = SLOT_DURATION_MINUTES,
+        price_override_vnd: Optional[int] = None,
     ) -> List[dict]:
-        """Tạo lịch cố định (rảnh hoặc bận) theo các thứ trong tuần trong 1-4 tuần tới (idempotent, bỏ qua mốc trùng)."""
+        """Tạo lịch cố định (rảnh hoặc bận, phân loại CHAT_FREE / CALL_PAID / OFFLINE_PAID) theo thứ trong tuần."""
+        s_type = (session_type or "OFFLINE_PAID").strip().upper()
+        if s_type not in VALID_SESSION_TYPES:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Loại lịch hẹn chỉ chấp nhận CHAT_FREE, CALL_PAID hoặc OFFLINE_PAID.",
+            )
+        dur = int(duration_minutes or SLOT_DURATION_MINUTES)
+        if dur not in (15, 30, 45, 60):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Thời lượng mỗi khung giờ phải là 15, 30, 45 hoặc 60 phút.",
+            )
         if slot_status not in ("open", "blocked"):
             raise AppException(
                 status_code=422,
@@ -258,7 +334,9 @@ class ExpertSlotService:
                     slot = ExpertSlot(
                         professional_id=pro.id,
                         starts_at=utc_dt,
-                        duration_minutes=SLOT_DURATION_MINUTES,
+                        duration_minutes=dur,
+                        session_type=s_type,
+                        price_override_vnd=0 if s_type == "CHAT_FREE" else price_override_vnd,
                         status=slot_status,
                     )
                     db.add(slot)
@@ -274,7 +352,7 @@ class ExpertSlotService:
         db.commit()
         for s in created:
             db.refresh(s)
-        return [_serialize_slot(s) for s in created]
+        return [_serialize_slot(s, pro) for s in created]
 
     @staticmethod
     def update_slot_status(
@@ -282,15 +360,27 @@ class ExpertSlotService:
         pro: Professional,
         slot_id: str,
         *,
-        slot_status: str,
+        slot_status: Optional[str] = None,
+        session_type: Optional[str] = None,
+        price_override_vnd: Optional[int] = None,
     ) -> dict:
-        """Chuyển trạng thái khung giờ chưa đặt giữa rảnh ('open') và bận ('blocked')."""
-        if slot_status not in ("open", "blocked"):
+        """Cập nhật trạng thái ('open'/'blocked') hoặc loại lịch ('CHAT_FREE'/'CALL_PAID'/'OFFLINE_PAID') cho slot chưa đặt."""
+        if slot_status is not None and slot_status not in ("open", "blocked"):
             raise AppException(
                 status_code=422,
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Trạng thái slot chỉ chấp nhận 'open' hoặc 'blocked'.",
             )
+        if session_type is not None:
+            s_type = session_type.strip().upper()
+            if s_type not in VALID_SESSION_TYPES:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Loại lịch hẹn chỉ chấp nhận CHAT_FREE, CALL_PAID hoặc OFFLINE_PAID.",
+                )
+        else:
+            s_type = None
         slot = (
             db.query(ExpertSlot)
             .filter(ExpertSlot.id == slot_id, ExpertSlot.professional_id == pro.id)
@@ -306,12 +396,19 @@ class ExpertSlotService:
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Không thể đổi trạng thái khung giờ đã có khách đặt.",
+                message="Không thể chỉnh sửa khung giờ đã có khách đặt.",
             )
-        slot.status = slot_status
+        if slot_status is not None:
+            slot.status = slot_status
+        if s_type is not None:
+            slot.session_type = s_type
+            if s_type == "CHAT_FREE":
+                slot.price_override_vnd = 0
+        if price_override_vnd is not None and (slot.session_type != "CHAT_FREE"):
+            slot.price_override_vnd = int(price_override_vnd)
         db.commit()
         db.refresh(slot)
-        return _serialize_slot(slot)
+        return _serialize_slot(slot, pro)
 
     @staticmethod
     def list_my_slots(
@@ -335,7 +432,7 @@ class ExpertSlotService:
                 continue
             if t_utc and s_utc > t_utc:
                 continue
-            out.append(_serialize_slot(s))
+            out.append(_serialize_slot(s, pro))
         return out
 
     @staticmethod
@@ -464,6 +561,7 @@ class ExpertSlotService:
         apt.decline_reason = reason_clean or None
         apt.proposed_alt_time = _to_utc(proposed_alt_time) if proposed_alt_time is not None else None
         _release_appointment_slots(db, apt)
+        EscrowService.handle_cancellation_refund(db, apt, cancelled_by="professional")
 
         create_notification_from_template(
             db,
@@ -522,6 +620,7 @@ class ExpertSlotService:
             )
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
+        EscrowService.handle_cancellation_refund(db, apt, cancelled_by="professional")
         create_notification_from_template(
             db, user_id=apt.user_id, template_key="appointment_cancelled"
         )
@@ -579,10 +678,11 @@ class ExpertSlotService:
                 .order_by(ExpertSlot.starts_at.asc())
                 .all()
             )
+            pros_map = {p.id: p for p in pros}
             for s in all_open:
                 s_utc = _to_utc(s.starts_at)
                 if now < s_utc <= window_end:
-                    slots_by_pro[s.professional_id].append(_serialize_slot(s))
+                    slots_by_pro[s.professional_id].append(_serialize_slot(s, pros_map.get(s.professional_id)))
 
         from app.models.professional import ExpertReview
         from app.services.expert_review_service import compute_bayesian_rating
@@ -779,7 +879,7 @@ class ExpertSlotService:
             "rating_breakdown": review_bundle["rating_breakdown"],
             "reviews": review_bundle["items"],
             "formats": ["online", "offline"],
-            "open_slots": [_serialize_slot(s) for s in open_slots],
+            "open_slots": [_serialize_slot(s, pro) for s in open_slots],
             "knowledge_posts": knowledge_posts,
         }
 
@@ -792,6 +892,9 @@ class ExpertSlotService:
         fmt: str,
         reason_topic: Optional[str] = None,
     ) -> dict:
+        # PR 1: Block booking immediately if user has any unresolved UNPAID_OVERTIME debt
+        EscrowService.assert_user_has_no_overdue_debt(db, user_id)
+
         if fmt not in VALID_FORMATS:
             raise AppException(
                 status_code=422,
@@ -857,31 +960,73 @@ class ExpertSlotService:
                     message="Không thể đặt khung giờ đã qua.",
                 )
 
-        # Kiểm tra liên tiếp 30 phút
+        # Kiểm tra cùng loại lịch (không trộn lẫn CHAT_FREE và lịch có phí trong cùng 1 booking)
+        slot_types = {(getattr(s, "session_type", None) or "OFFLINE_PAID").upper() for s in slots}
+        if len(slot_types) != 1:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Không thể gộp khung giờ miễn phí và có phí trong cùng một lịch hẹn.",
+            )
+        session_type = next(iter(slot_types))
+
+        # Kiểm tra liên tiếp theo duration slot
         for idx in range(len(slots) - 1):
+            expected_step = int(slots[idx].duration_minutes or SLOT_DURATION_MINUTES)
             diff = _to_utc(slots[idx + 1].starts_at) - _to_utc(slots[idx].starts_at)
-            if diff != timedelta(minutes=SLOT_DURATION_MINUTES):
+            if diff != timedelta(minutes=expected_step):
                 raise AppException(
                     status_code=422,
                     code=ErrorCode.VALIDATION_ERROR,
                     message="Các khung giờ đặt cùng một lịch phải liên tiếp nhau mỗi 30 phút.",
                 )
 
-        hourly_vnd = parse_hourly_rate_vnd(pro.hourly_rate)
-        total_vnd = (len(slots) * hourly_vnd) // 2
+        hourly_vnd = int(getattr(pro, "hourly_rate_vnd", 0) or 0) or parse_hourly_rate_vnd(pro.hourly_rate)
+        if not getattr(pro, "hourly_rate_vnd", 0) and hourly_vnd > 0:
+            pro.hourly_rate_vnd = hourly_vnd
+
+        total_duration_minutes = sum(int(s.duration_minutes or SLOT_DURATION_MINUTES) for s in slots)
+        if session_type == "CHAT_FREE":
+            total_vnd = 0
+        else:
+            if all(getattr(s, "price_override_vnd", None) is not None for s in slots):
+                total_vnd = sum(int(s.price_override_vnd) for s in slots)
+            else:
+                total_vnd = int(round(hourly_vnd * total_duration_minutes / 60))
+
         first_slot = slots[0]
         first_dt = _to_utc(first_slot.starts_at)
+        end_dt = first_dt + timedelta(minutes=total_duration_minutes)
+        policy = EscrowService.get_or_create_policy(db)
+
+        if session_type == "CHAT_FREE":
+            apt_status = "accepted"
+            payment_status = "NOT_REQUIRED"
+            payment_expires_at = None
+            confirmed_at = now
+        else:
+            apt_status = "requested"
+            payment_status = "PENDING_PAYMENT" if total_vnd > 0 else "NOT_REQUIRED"
+            payment_expires_at = (now + timedelta(minutes=int(policy.payment_hold_minutes))) if total_vnd > 0 else None
+            confirmed_at = None
 
         apt = Appointment(
             user_id=user_id,
             professional_id=pro.id,
             slot_id=first_slot.id,
             scheduled_at=first_dt,
+            scheduled_end_at=end_dt,
+            duration_minutes_total=total_duration_minutes,
             scheduled_time=first_dt.isoformat(),
-            format=fmt,
-            status="requested",
+            format="online" if session_type in ("CHAT_FREE", "CALL_PAID") else fmt,
+            session_type=session_type,
+            status=apt_status,
+            confirmed_at=confirmed_at,
             notes=(reason_topic or "").strip() or None,
             price_total=str(total_vnd),
+            price_vnd=total_vnd,
+            payment_status=payment_status,
+            payment_expires_at=payment_expires_at,
             agreed_share=False,
         )
         db.add(apt)
@@ -894,8 +1039,14 @@ class ExpertSlotService:
         create_notification_from_template(
             db,
             user_id=pro.user_id,
-            template_key="appointment_requested",
+            template_key="appointment_accepted" if session_type == "CHAT_FREE" else "appointment_requested",
         )
+        if session_type == "CHAT_FREE":
+            create_notification_from_template(
+                db,
+                user_id=user_id,
+                template_key="appointment_accepted",
+            )
         db.commit()
         db.refresh(apt)
 
@@ -1010,13 +1161,16 @@ class ExpertSlotService:
 
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
+        refund_info = EscrowService.handle_cancellation_refund(db, apt, cancelled_by="user", now=now)
         if apt.professional and apt.professional.user_id:
             create_notification_from_template(
                 db, user_id=apt.professional.user_id, template_key="appointment_cancelled"
             )
         db.commit()
         db.refresh(apt)
-        return _serialize_appointment_for_user(apt, apt.professional)
+        res = _serialize_appointment_for_user(apt, apt.professional)
+        res["refund_info"] = refund_info
+        return res
 
     @staticmethod
     def confirm_share(db: Session, user_id: str, appointment_id: str, agreed: bool) -> dict:

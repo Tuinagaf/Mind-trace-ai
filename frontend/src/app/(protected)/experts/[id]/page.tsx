@@ -39,6 +39,7 @@ import {
   type ExpertDetailProfile,
   type ExpertSlotItem,
 } from "@/lib/appointmentsApi";
+import { getMyBillingStatus, type UserBillingStatus } from "@/lib/billingApi";
 import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../../../shared/copy/vi";
 
@@ -90,14 +91,19 @@ export default function ExpertDetailPage() {
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [billingStatus, setBillingStatus] = useState<UserBillingStatus | null>(null);
 
   const fetchDetail = useCallback(async () => {
     if (!expertId) return;
     setIsLoading(true);
     setLoadError(null);
     try {
-      const data = await getExpertDetail(expertId);
+      const [data, bStatus] = await Promise.all([
+        getExpertDetail(expertId),
+        getMyBillingStatus().catch(() => null),
+      ]);
       setExpert(data);
+      setBillingStatus(bStatus);
       setBookingFormat(data.formats.includes("online") ? "online" : "offline");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
@@ -176,19 +182,28 @@ export default function ExpertDetailPage() {
 
     setSubmitting(true);
     try {
-      await bookAppointment({
+      const created = await bookAppointment({
         slot_ids: selectedSlots.map((s) => s.id),
         format: bookingFormat,
         reason_topic: reasonTopic.trim() || undefined,
       });
       setBookingSuccess(true);
-      router.push("/appointments");
+      if (created?.payment_status === "PENDING_PAYMENT") {
+        router.push(`/appointments/${created.id}/checkout`);
+      } else {
+        router.push("/appointments");
+      }
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.status === 409) {
+        if (err.status === 402) {
+          setBookingError(
+            err.message || "Tài khoản đang có khoản dư nợ quá giờ chưa thanh toán."
+          );
+          void getMyBillingStatus().then(setBillingStatus).catch(() => {});
+        } else if (err.status === 409) {
           setBookingError(COPY_VI.appointmentsFlow.errorSlotConflict);
         } else if (err.status === 422) {
-          setBookingError(COPY_VI.appointmentsFlow.errorBookingValidation);
+          setBookingError(err.message || COPY_VI.appointmentsFlow.errorBookingValidation);
         } else {
           setBookingError(err.message || COPY_VI.appointmentsFlow.errorBookingGeneric);
         }
@@ -710,6 +725,22 @@ export default function ExpertDetailPage() {
                       Xem chuyên gia khác
                     </Link>
                   </div>
+                ) : billingStatus?.has_overdue_overtime ? (
+                  <div className="space-y-3 rounded-2xl border border-primary/40 bg-primary/5 p-4">
+                    <Alert variant="warning">
+                      Tài khoản đang có công nợ quá giờ{" "}
+                      <strong>
+                        {billingStatus.total_overdue_vnd.toLocaleString("vi-VN")} VNĐ
+                      </strong>{" "}
+                      từ phiên trước. Vui lòng tất toán trước khi đặt lịch mới.
+                    </Alert>
+                    <Link
+                      href="/appointments/debt/checkout"
+                      className="w-full inline-flex items-center justify-center rounded-xl bg-primary text-white px-4 py-2.5 text-xs font-bold"
+                    >
+                      Đi tới trang thanh toán công nợ →
+                    </Link>
+                  </div>
                 ) : (
                   <form onSubmit={handleSubmitBooking} className="space-y-4">
                     {bookingError && <Alert variant="warning">{bookingError}</Alert>}
@@ -770,6 +801,9 @@ export default function ExpertDetailPage() {
                                   >
                                     <Clock className="w-3.5 h-3.5 shrink-0" />
                                     <span>{formatTimeOnlyVi(slot.starts_at)}</span>
+                                    <span className="text-[10px] font-bold opacity-80">
+                                      {slot.session_type === "CHAT_FREE" ? "• 0đ" : "• Có phí"}
+                                    </span>
                                   </button>
                                 );
                               })}
