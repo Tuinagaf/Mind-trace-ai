@@ -1,16 +1,43 @@
 import React from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BouncyPressable } from "@/components/MotionPrimitives";
 import { useTheme } from "@/theme/ThemeContext";
+
+export interface FloatingTabBarProps {
+  state: {
+    index: number;
+    routes: Array<{ key: string; name: string }>;
+  };
+  descriptors: Record<
+    string,
+    {
+      options: {
+        tabBarLabel?: unknown;
+        title?: string;
+        tabBarIcon?: (props: { focused: boolean; color: string; size: number }) => React.ReactNode;
+      };
+    }
+  >;
+  navigation?: {
+    emit: (event: any) => any;
+    navigate: (name: string) => void;
+  };
+  emitter?: {
+    emit: (event: any) => any;
+  };
+  navigateToTab?: (routeKey: string) => void;
+  elevatedRouteName?: string;
+}
 
 export function FloatingTabBar({
   state,
   descriptors,
   navigation,
+  emitter,
+  navigateToTab,
   elevatedRouteName,
-}: BottomTabBarProps & { elevatedRouteName?: string }) {
+}: FloatingTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
@@ -46,13 +73,17 @@ export function FloatingTabBar({
           const isElevated = elevatedRouteName === route.name;
 
           const onPress = () => {
-            const event = navigation.emit({
+            const event = (emitter ?? navigation)?.emit({
               type: "tabPress",
               target: route.key,
               canPreventDefault: true,
             });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
+            if (!isFocused && !event?.defaultPrevented) {
+              if (navigateToTab) {
+                navigateToTab(route.key);
+              } else {
+                navigation?.navigate(route.name);
+              }
             }
           };
 
