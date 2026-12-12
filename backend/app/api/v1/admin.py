@@ -1581,8 +1581,9 @@ def admin_list_consultation_conversations(
     _admin: User = Depends(require_role("ops_admin")),
     db: Session = Depends(get_db),
 ):
-    """B7 — Danh sách metadata hội thoại tư vấn 1-1 (không trả nội dung tin nhắn)."""
-    from app.models.professional import Appointment, ExpertAppointmentMessage
+    """B7 — Danh sách metadata hội thoại tư vấn 1-1 kèm tên hiển thị rõ ràng (không trả nội dung tin nhắn)."""
+    from app.core.encryption import decrypt_field
+    from app.models.professional import Appointment, ExpertAppointmentMessage, Professional
 
     apts = (
         db.query(Appointment)
@@ -1590,6 +1591,47 @@ def admin_list_consultation_conversations(
         .limit(limit)
         .all()
     )
+    pro_ids = {a.professional_id for a in apts if a.professional_id}
+    pros_by_id: dict[str, Professional] = {}
+    if pro_ids:
+        for p in (
+            db.query(Professional)
+            .options(joinedload(Professional.user).joinedload(User.identity_vault))
+            .filter(Professional.id.in_(list(pro_ids)))
+            .all()
+        ):
+            pros_by_id[p.id] = p
+
+    client_ids = {a.user_id for a in apts if a.user_id}
+    clients_by_id: dict[str, User] = {}
+    if client_ids:
+        for u in (
+            db.query(User)
+            .options(joinedload(User.identity_vault), joinedload(User.profile))
+            .filter(User.id.in_(list(client_ids)))
+            .all()
+        ):
+            clients_by_id[u.id] = u
+
+    def _client_name(uid: str) -> str:
+        u = clients_by_id.get(uid)
+        if u and u.identity_vault and u.identity_vault.full_name_encrypted:
+            val = (decrypt_field(u.identity_vault.full_name_encrypted) or "").strip()
+            if val:
+                return val
+        if u and u.profile and getattr(u.profile, "display_name", None):
+            return str(u.profile.display_name).strip()
+        return "Khách hàng"
+
+    def _pro_name(pid: str) -> tuple[str, str]:
+        p = pros_by_id.get(pid)
+        if not p:
+            return "Chuyên gia", "Chuyên gia"
+        real = ""
+        if p.user and p.user.identity_vault and p.user.identity_vault.full_name_encrypted:
+            real = (decrypt_field(p.user.identity_vault.full_name_encrypted) or "").strip()
+        return real or p.title or "Chuyên gia", p.title or "Chuyên gia"
+
     out = []
     for a in apts:
         cnt = (
@@ -1597,13 +1639,21 @@ def admin_list_consultation_conversations(
             .filter(ExpertAppointmentMessage.appointment_id == a.id)
             .count()
         )
+        c_name = _client_name(a.user_id)
+        p_name, p_title = _pro_name(a.professional_id)
         out.append(
             {
                 "id": a.id,
                 "status": a.status,
                 "format": a.format,
+                "session_type": getattr(a, "session_type", None) or "OFFLINE_PAID",
+                "client_name": c_name,
+                "professional_name": p_name,
+                "professional_title": p_title,
+                "conversation_label": f"{c_name} ↔ {p_name}",
                 "message_count": cnt,
                 "scheduled_time": a.scheduled_time,
+                "scheduled_at": a.scheduled_at.isoformat() if a.scheduled_at else None,
                 "created_at": a.created_at.isoformat() if a.created_at else None,
             }
         )
@@ -1620,7 +1670,7 @@ def admin_emergency_access_consultation(
 ):
     """B7 — Truy cập khẩn cấp có kiểm toán bắt buộc vào hội thoại tư vấn 1-1 (chỉ ops_admin, lý do ≥ 10 ký tự)."""
     from app.core.encryption import decrypt_field
-    from app.models.professional import Appointment, ExpertAppointmentMessage
+    from app.models.professional import Appointment, ExpertAppointmentMessage, Professional
 
     reason = (payload.reason or "").strip()
     if len(reason) < 10:
@@ -1632,6 +1682,28 @@ def admin_emergency_access_consultation(
     apt = db.query(Appointment).filter(Appointment.id == conversation_id).first()
     if not apt:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy hội thoại tư vấn.")
+
+    client_u = (
+        db.query(User)
+        .options(joinedload(User.identity_vault), joinedload(User.profile))
+        .filter(User.id == apt.user_id)
+        .first()
+    )
+    pro = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Professional.id == apt.professional_id)
+        .first()
+    )
+    client_name = "Khách hàng"
+    if client_u and client_u.identity_vault and client_u.identity_vault.full_name_encrypted:
+        client_name = (decrypt_field(client_u.identity_vault.full_name_encrypted) or "").strip() or "Khách hàng"
+    elif client_u and client_u.profile and getattr(client_u.profile, "display_name", None):
+        client_name = str(client_u.profile.display_name).strip()
+
+    pro_name = pro.title if pro and pro.title else "Chuyên gia"
+    if pro and pro.user and pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+        pro_name = (decrypt_field(pro.user.identity_vault.full_name_encrypted) or "").strip() or pro_name
 
     db.add(
         AdminAuditLog(
@@ -1654,11 +1726,15 @@ def admin_emergency_access_consultation(
     return ok(
         {
             "conversation_id": apt.id,
+            "client_name": client_name,
+            "professional_name": pro_name,
+            "conversation_label": f"{client_name} ↔ {pro_name}",
             "audited": True,
             "messages": [
                 {
                     "id": m.id,
                     "sender_role": m.sender_role,
+                    "sender_name": pro_name if m.sender_role == "professional" else client_name,
                     "content": decrypt_field(m.content) if m.content else "",
                     "created_at": m.created_at.isoformat() if m.created_at else None,
                 }
@@ -2055,14 +2131,39 @@ def admin_inspect_reported_chat_messages(
         .limit(100)
         .all()
     )
+    pair_users = {
+        u.id: u
+        for u in db.query(User)
+        .options(joinedload(User.identity_vault), joinedload(User.profile))
+        .filter(User.id.in_([report.reporter_id, report.reported_user_id]))
+        .all()
+    }
+
+    def _pair_name(uid: str) -> str:
+        u = pair_users.get(uid)
+        if u and u.identity_vault and u.identity_vault.full_name_encrypted:
+            val = (decrypt_field(u.identity_vault.full_name_encrypted) or "").strip()
+            if val:
+                return val
+        if u and u.profile and getattr(u.profile, "display_name", None):
+            return str(u.profile.display_name).strip()
+        return "Thành viên"
+
+    reporter_name = _pair_name(report.reporter_id)
+    reported_name = _pair_name(report.reported_user_id)
+
     return ok(
         {
             "report_id": report.id,
+            "reporter_name": reporter_name,
+            "reported_user_name": reported_name,
+            "conversation_label": f"{reporter_name} ↔ {reported_name}",
             "audited": True,
             "messages": [
                 {
                     "id": m.id,
                     "sender_id": m.sender_id,
+                    "sender_name": reported_name if m.sender_id == report.reported_user_id else reporter_name,
                     "is_reported_user": m.sender_id == report.reported_user_id,
                     "message_type": m.message_type or "text",
                     "content": decrypt_field(m.content_encrypted) or "",

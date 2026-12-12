@@ -64,7 +64,7 @@ export default function ExpertDetailScreen() {
   const { showToast } = useToast();
 
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
-  const [slotFilter, setSlotFilter] = useState<"all" | "free" | "paid">("all");
+  const [slotFilter, setSlotFilter] = useState<"all" | "online_free" | "online_paid" | "offline">("all");
   const [slotCountPreset, setSlotCountPreset] = useState<1 | 2 | 3 | 0>(2);
   const [format, setFormat] = useState<"online" | "offline">("online");
   const [reason, setReason] = useState("");
@@ -120,9 +120,16 @@ export default function ExpertDetailScreen() {
           new Date(sa?.starts_at || 0).getTime() - new Date(sb?.starts_at || 0).getTime()
         );
       });
+      const firstSlot = openSlots.find((s) => s.id === sortedIds[0]);
+      const resolvedFormat: "online" | "offline" =
+        firstSlot?.session_type === "OFFLINE_PAID"
+          ? "offline"
+          : firstSlot?.session_type === "CHAT_FREE" || firstSlot?.session_type === "CALL_PAID"
+            ? "online"
+            : format;
       return api.post("/appointments", {
         slot_ids: sortedIds,
-        format,
+        format: resolvedFormat,
         reason_topic: reason.trim() || undefined,
       });
     },
@@ -184,31 +191,26 @@ export default function ExpertDetailScreen() {
     [expert]
   );
 
-  const freeSlotsCount = useMemo(
-    () => openSlots.filter((s) => s.session_type === "CHAT_FREE").length,
+  const onlineFreeSlots = useMemo(
+    () => openSlots.filter((s) => s.session_type === "CHAT_FREE"),
     [openSlots]
   );
 
-  const paidSlotsCount = useMemo(
-    () => openSlots.filter((s) => s.session_type !== "CHAT_FREE").length,
+  const onlinePaidSlots = useMemo(
+    () => openSlots.filter((s) => s.session_type === "CALL_PAID"),
     [openSlots]
   );
 
-  const filteredOpenSlots = useMemo(() => {
-    if (slotFilter === "free") {
-      return openSlots.filter((s) => s.session_type === "CHAT_FREE");
-    }
-    if (slotFilter === "paid") {
-      return openSlots.filter((s) => s.session_type !== "CHAT_FREE");
-    }
-    return openSlots;
-  }, [openSlots, slotFilter]);
+  const offlineSlots = useMemo(
+    () => openSlots.filter((s) => s.session_type !== "CHAT_FREE" && s.session_type !== "CALL_PAID"),
+    [openSlots]
+  );
 
-  const groupedSlots = useMemo(() => {
+  const groupSlotList = (list: SlotItem[]) => {
     const map: { dayKey: string; label: string; items: SlotItem[] }[] = [];
     const byKey: Record<string, { dayKey: string; label: string; items: SlotItem[] }> = {};
     const days = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-    for (const sl of filteredOpenSlots.slice(0, 64)) {
+    for (const sl of list.slice(0, 64)) {
       const d = new Date(sl.starts_at);
       const dayKey = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
       if (!byKey[dayKey]) {
@@ -221,7 +223,22 @@ export default function ExpertDetailScreen() {
       byKey[dayKey].items.push(sl);
     }
     return map;
-  }, [filteredOpenSlots]);
+  };
+
+  const groupedOnlineSlots = useMemo(() => {
+    if (slotFilter === "online_free") return groupSlotList(onlineFreeSlots);
+    if (slotFilter === "online_paid") return groupSlotList(onlinePaidSlots);
+    if (slotFilter === "offline") return [];
+    const combined = [...onlineFreeSlots, ...onlinePaidSlots].sort(
+      (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
+    );
+    return groupSlotList(combined);
+  }, [slotFilter, onlineFreeSlots, onlinePaidSlots]);
+
+  const groupedOfflineSlots = useMemo(() => {
+    if (slotFilter === "online_free" || slotFilter === "online_paid") return [];
+    return groupSlotList(offlineSlots);
+  }, [slotFilter, offlineSlots]);
 
   const ratingAvg = expert?.rating ?? expert?.rating_avg ?? reviewsQ.data?.average_rating ?? 0;
   const reviewCount = expert?.reviews_count ?? expert?.review_count ?? reviewsQ.data?.reviews_count ?? 0;
@@ -243,11 +260,16 @@ export default function ExpertDetailScreen() {
     return true;
   };
 
+  const getMobileSlotKind = (slot: SlotItem): "online_free" | "online_paid" | "offline" => {
+    const st = (slot.session_type || "").toUpperCase();
+    if (st === "CHAT_FREE") return "online_free";
+    if (st === "CALL_PAID") return "online_paid";
+    return "offline";
+  };
+
   const toggleSlot = (slot: SlotItem) => {
-    const slotIsFree = slot.session_type === "CHAT_FREE";
-    if (slotIsFree && format === "offline") {
-      setFormat("online");
-    }
+    const slotKind = getMobileSlotKind(slot);
+    setFormat(slotKind === "offline" ? "offline" : "online");
 
     // Quick preset mode (1, 2, or 3 consecutive 30-min slots of the SAME type in 1 tap!)
     if (slotCountPreset > 0) {
@@ -258,7 +280,7 @@ export default function ExpertDetailScreen() {
         const nextSlot = openSlots.find(
           (s) =>
             new Date(s.starts_at).getTime() === nextMs &&
-            (s.session_type === "CHAT_FREE") === slotIsFree
+            getMobileSlotKind(s) === slotKind
         );
         if (!nextSlot) break;
         chain.push(nextSlot);
@@ -268,7 +290,11 @@ export default function ExpertDetailScreen() {
         showToast({
           title: `Không đủ ${slotCountPreset} khung cùng loại liên tiếp`,
           body: `Đã tự chọn ${chain.length} khung ${
-            slotIsFree ? "miễn phí (0đ)" : "có phí"
+            slotKind === "online_free"
+              ? "Online 0đ"
+              : slotKind === "online_paid"
+                ? "Online có phí"
+                : "Offline trực tiếp"
           } khả dụng (${chain.length * 30} phút).`,
           tone: "warning",
         });
@@ -277,7 +303,7 @@ export default function ExpertDetailScreen() {
       return;
     }
 
-    // Free multi-select mode (validates consecutive chain & same Free/Paid type)
+    // Free multi-select mode (validates consecutive chain & same slot type)
     setSelectedSlotIds((prev) => {
       if (prev.includes(slot.id)) {
         const remaining = prev.filter((x) => x !== slot.id);
@@ -285,10 +311,10 @@ export default function ExpertDetailScreen() {
       }
       if (prev.length > 0) {
         const firstSlot = openSlots.find((s) => s.id === prev[0]);
-        if (firstSlot && (firstSlot.session_type === "CHAT_FREE") !== slotIsFree) {
+        if (firstSlot && getMobileSlotKind(firstSlot) !== slotKind) {
           showToast({
-            title: "Không thể chọn chung Miễn phí & Có phí",
-            body: "Vui lòng đặt riêng khung giờ Miễn phí (0đ) và khung giờ Có phí.",
+            title: "Không thể chọn chung khác loại khung giờ",
+            body: "Vui lòng đặt riêng từng loại: Online 0đ, Online có phí và Offline trực tiếp.",
             tone: "warning",
           });
           return prev;
@@ -644,7 +670,7 @@ export default function ExpertDetailScreen() {
                   : "Tham vấn trực tuyến qua phòng nhắn tin 1-1 / liên kết video trên Mind Trace."}
               </Text>
 
-              {/* Free vs Paid Notice Box */}
+              {/* Free vs Paid & Online vs Offline Notice Box */}
               <View
                 style={{
                   padding: isCompact ? 11 : 13,
@@ -657,7 +683,7 @@ export default function ExpertDetailScreen() {
                 }}
               >
                 <Text style={{ fontSize: fs(12.5), fontWeight: "900", color: colors.text }}>
-                  Thông báo khung giờ Miễn phí & Có phí
+                  Phân loại khung giờ Online & Offline
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}>
                   <View
@@ -671,9 +697,26 @@ export default function ExpertDetailScreen() {
                   />
                   <Text style={{ flex: 1, fontSize: fs(11.5), color: colors.textSecondary, lineHeight: 17 }}>
                     <Text style={{ fontWeight: "800", color: colors.primary }}>
-                      Miễn phí 0đ ({freeSlotsCount} khung):
+                      Online • Miễn phí 0đ ({onlineFreeSlots.length}):
                     </Text>{" "}
                     Hỗ trợ nhắn tin — xác nhận ngay lập tức, không thu phí.
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}>
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.cool,
+                      marginTop: 5,
+                    }}
+                  />
+                  <Text style={{ flex: 1, fontSize: fs(11.5), color: colors.textSecondary, lineHeight: 17 }}>
+                    <Text style={{ fontWeight: "800", color: colors.cool }}>
+                      Online • Gọi điện có phí ({onlinePaidSlots.length}):
+                    </Text>{" "}
+                    Tham vấn trực tuyến — thanh toán tạm giữ Escrow an toàn.
                   </Text>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 7 }}>
@@ -688,54 +731,59 @@ export default function ExpertDetailScreen() {
                   />
                   <Text style={{ flex: 1, fontSize: fs(11.5), color: colors.textSecondary, lineHeight: 17 }}>
                     <Text style={{ fontWeight: "800", color: colors.warm }}>
-                      Có phí ({paidSlotsCount} khung):
+                      Offline • Trực tiếp có phí ({offlineSlots.length}):
                     </Text>{" "}
-                    Tham vấn 1-1 chuyên sâu — thanh toán tạm giữ an toàn qua Escrow.
+                    Gặp mặt trực tiếp tại phòng khám — thanh toán tạm giữ Escrow.
                   </Text>
                 </View>
               </View>
 
-              {/* Filter Pills: All / Free / Paid */}
+              {/* Filter Pills: All / Online Free / Online Paid / Offline */}
               {openSlots.length > 0 && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                   {(
                     [
                       { k: "all", label: `Tất cả (${openSlots.length})` },
-                      { k: "free", label: `Miễn phí 0đ (${freeSlotsCount})` },
-                      { k: "paid", label: `Có phí (${paidSlotsCount})` },
+                      { k: "online_free", label: `Online 0đ (${onlineFreeSlots.length})` },
+                      { k: "online_paid", label: `Online Phí (${onlinePaidSlots.length})` },
+                      { k: "offline", label: `Offline (${offlineSlots.length})` },
                     ] as const
                   ).map((tab) => {
                     const active = slotFilter === tab.k;
+                    const tintBg =
+                      tab.k === "offline"
+                        ? colors.warmSoft
+                        : tab.k === "online_paid"
+                          ? colors.coolSoft
+                          : colors.primarySoft;
+                    const tintFg =
+                      tab.k === "offline"
+                        ? colors.warm
+                        : tab.k === "online_paid"
+                          ? colors.cool
+                          : colors.primary;
                     return (
                       <BouncyPressable
                         key={tab.k}
-                        onPress={() => setSlotFilter(tab.k)}
+                        onPress={() => {
+                          setSlotFilter(tab.k);
+                          if (tab.k === "offline") setFormat("offline");
+                          else if (tab.k === "online_free" || tab.k === "online_paid") setFormat("online");
+                        }}
                         style={{
-                          paddingHorizontal: isCompact ? 10 : 12,
+                          paddingHorizontal: isCompact ? 9 : 11,
                           paddingVertical: 6.5,
                           borderRadius: 999,
                           borderWidth: 1,
-                          backgroundColor: active
-                            ? tab.k === "paid"
-                              ? colors.warmSoft
-                              : colors.primarySoft
-                            : colors.surfaceAlt,
-                          borderColor: active
-                            ? tab.k === "paid"
-                              ? colors.warm
-                              : colors.primary
-                            : colors.border,
+                          backgroundColor: active ? tintBg : colors.surfaceAlt,
+                          borderColor: active ? tintFg : colors.border,
                         }}
                       >
                         <Text
                           style={{
                             fontSize: fs(11.5),
                             fontWeight: "800",
-                            color: active
-                              ? tab.k === "paid"
-                                ? colors.warm
-                                : colors.primary
-                              : colors.textSecondary,
+                            color: active ? tintFg : colors.textSecondary,
                           }}
                         >
                           {tab.label}
@@ -746,87 +794,158 @@ export default function ExpertDetailScreen() {
                 </View>
               )}
 
-              {groupedSlots.length === 0 ? (
+              {groupedOnlineSlots.length === 0 && groupedOfflineSlots.length === 0 ? (
                 <Text style={{ color: colors.textMuted, marginTop: 10, fontSize: fs(13) }}>
                   {openSlots.length === 0
                     ? "Hiện chưa có khung giờ trống trong 14 ngày tới."
-                    : "Không có khung giờ nào thuộc bộ lọc này."}
+                    : "Không có khung giờ nào thuộc nhóm lọc này."}
                 </Text>
               ) : (
-                <View style={{ gap: 12 }}>
-                  {groupedSlots.slice(0, 6).map((grp) => (
-                    <View key={grp.dayKey} style={{ gap: 6 }}>
-                      <Text style={{ fontSize: fs(12.5), fontWeight: "800", color: colors.textSecondary }}>
-                        {grp.label}
-                      </Text>
-                      <View style={styles.slotsGrid}>
-                        {grp.items.map((slot) => {
-                          const picked = selectedSlotIds.includes(slot.id);
-                          const isFree = slot.session_type === "CHAT_FREE";
-                          const halfHourPrice =
-                            slot.price_vnd && slot.price_vnd > 0
-                              ? slot.price_vnd
-                              : Math.floor(Number(expert?.hourly_rate_vnd || 0) / 2);
-                          return (
-                            <BouncyPressable
-                              key={slot.id}
-                              onPress={() => toggleSlot(slot)}
-                              style={[
-                                styles.slotChip,
-                                {
-                                  backgroundColor: picked
-                                    ? isFree
-                                      ? colors.primary
-                                      : colors.warm
-                                    : isFree
-                                      ? colors.primarySoft
-                                      : colors.warmSoft,
-                                  borderColor: picked
-                                    ? isFree
-                                      ? colors.primary
-                                      : colors.warm
-                                    : isFree
-                                      ? colors.primary
-                                      : colors.warm,
-                                },
-                              ]}
-                            >
-                              <Text
-                                style={{
-                                  fontSize: fs(12.5),
-                                  fontWeight: "900",
-                                  color: picked
-                                    ? "#FFFFFF"
-                                    : isFree
-                                      ? colors.primary
-                                      : colors.warm,
-                                }}
-                              >
-                                {fmtHourMin(slot.starts_at)}
-                              </Text>
-                              <Text
-                                style={{
-                                  fontSize: fs(10),
-                                  fontWeight: "800",
-                                  color: picked
-                                    ? "rgba(255,255,255,0.92)"
-                                    : isFree
-                                      ? colors.primary
-                                      : colors.warm,
-                                }}
-                              >
-                                {isFree
-                                  ? "Miễn phí 0đ"
-                                  : halfHourPrice > 0
-                                    ? `Có phí • ${Math.round(halfHourPrice / 1000)}k`
-                                    : "Có phí"}
-                              </Text>
-                            </BouncyPressable>
-                          );
-                        })}
+                <View style={{ gap: 14 }}>
+                  {groupedOnlineSlots.length > 0 && (
+                    <View
+                      style={{
+                        padding: isCompact ? 10 : 12,
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: colors.cool,
+                        backgroundColor: colors.surfaceAlt,
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <Video size={14} color={colors.cool} />
+                        <Text style={{ fontSize: fs(12.5), fontWeight: "900", color: colors.cool }}>
+                          Khung giờ Trực tuyến (Online)
+                        </Text>
                       </View>
+                      {groupedOnlineSlots.slice(0, 6).map((grp) => (
+                        <View key={`on-${grp.dayKey}`} style={{ gap: 6 }}>
+                          <Text style={{ fontSize: fs(12), fontWeight: "800", color: colors.textSecondary }}>
+                            {grp.label}
+                          </Text>
+                          <View style={styles.slotsGrid}>
+                            {grp.items.map((slot) => {
+                              const picked = selectedSlotIds.includes(slot.id);
+                              const isFree = slot.session_type === "CHAT_FREE";
+                              const halfHourPrice =
+                                slot.price_vnd && slot.price_vnd > 0
+                                  ? slot.price_vnd
+                                  : Math.floor(Number(expert?.hourly_rate_vnd || 0) / 2);
+                              const accent = isFree ? colors.primary : colors.cool;
+                              const accentSoft = isFree ? colors.primarySoft : colors.coolSoft;
+                              return (
+                                <BouncyPressable
+                                  key={slot.id}
+                                  onPress={() => toggleSlot(slot)}
+                                  style={[
+                                    styles.slotChip,
+                                    {
+                                      backgroundColor: picked ? accent : accentSoft,
+                                      borderColor: accent,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: fs(12.5),
+                                      fontWeight: "900",
+                                      color: picked ? "#FFFFFF" : accent,
+                                    }}
+                                  >
+                                    {fmtHourMin(slot.starts_at)}
+                                  </Text>
+                                  <Text
+                                    style={{
+                                      fontSize: fs(10),
+                                      fontWeight: "800",
+                                      color: picked ? "rgba(255,255,255,0.92)" : accent,
+                                    }}
+                                  >
+                                    {isFree
+                                      ? "Online • 0đ"
+                                      : halfHourPrice > 0
+                                        ? `Online • ${Math.round(halfHourPrice / 1000)}k`
+                                        : "Online • Phí"}
+                                  </Text>
+                                </BouncyPressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      ))}
                     </View>
-                  ))}
+                  )}
+
+                  {groupedOfflineSlots.length > 0 && (
+                    <View
+                      style={{
+                        padding: isCompact ? 10 : 12,
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: colors.warm,
+                        backgroundColor: colors.surfaceAlt,
+                        gap: 10,
+                      }}
+                    >
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        <MapPin size={14} color={colors.warm} />
+                        <Text style={{ fontSize: fs(12.5), fontWeight: "900", color: colors.warm }}>
+                          Khung giờ Trực tiếp (Offline • Có phí)
+                        </Text>
+                      </View>
+                      {groupedOfflineSlots.slice(0, 6).map((grp) => (
+                        <View key={`off-${grp.dayKey}`} style={{ gap: 6 }}>
+                          <Text style={{ fontSize: fs(12), fontWeight: "800", color: colors.textSecondary }}>
+                            {grp.label}
+                          </Text>
+                          <View style={styles.slotsGrid}>
+                            {grp.items.map((slot) => {
+                              const picked = selectedSlotIds.includes(slot.id);
+                              const halfHourPrice =
+                                slot.price_vnd && slot.price_vnd > 0
+                                  ? slot.price_vnd
+                                  : Math.floor(Number(expert?.hourly_rate_vnd || 0) / 2);
+                              return (
+                                <BouncyPressable
+                                  key={slot.id}
+                                  onPress={() => toggleSlot(slot)}
+                                  style={[
+                                    styles.slotChip,
+                                    {
+                                      backgroundColor: picked ? colors.warm : colors.warmSoft,
+                                      borderColor: colors.warm,
+                                    },
+                                  ]}
+                                >
+                                  <Text
+                                    style={{
+                                      fontSize: fs(12.5),
+                                      fontWeight: "900",
+                                      color: picked ? "#FFFFFF" : colors.warm,
+                                    }}
+                                  >
+                                    {fmtHourMin(slot.starts_at)}
+                                  </Text>
+                                  <Text
+                                    style={{
+                                      fontSize: fs(10),
+                                      fontWeight: "800",
+                                      color: picked ? "rgba(255,255,255,0.92)" : colors.warm,
+                                    }}
+                                  >
+                                    {halfHourPrice > 0
+                                      ? `Offline • ${Math.round(halfHourPrice / 1000)}k`
+                                      : "Offline • Phí"}
+                                  </Text>
+                                </BouncyPressable>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                 </View>
               )}
 

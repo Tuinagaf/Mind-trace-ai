@@ -436,44 +436,38 @@ export default function ExpertsAndAppointmentsScreen() {
                         paddingVertical: 4,
                         borderRadius: 999,
                         backgroundColor:
-                          apt.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                          apt.session_type === "CHAT_FREE"
+                            ? colors.primarySoft
+                            : apt.format === "offline"
+                              ? colors.warmSoft
+                              : colors.coolSoft,
                       }}
                     >
-                      {apt.format === "offline" ? (
+                      {apt.format === "offline" && apt.session_type !== "CHAT_FREE" ? (
                         <MapPin size={12} color={colors.warm} />
                       ) : (
-                        <Video size={12} color={colors.cool} />
+                        <Video
+                          size={12}
+                          color={apt.session_type === "CHAT_FREE" ? colors.primary : colors.cool}
+                        />
                       )}
                       <Text
                         style={{
                           fontSize: 11,
                           fontWeight: "900",
-                          color: apt.format === "offline" ? colors.warm : colors.cool,
-                        }}
-                      >
-                        {apt.format === "offline" ? "Offline • Trực tiếp" : "Online • Trực tuyến"}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        paddingHorizontal: 9,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor:
-                          apt.session_type === "CHAT_FREE"
-                            ? colors.primarySoft
-                            : colors.surfaceAlt,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontWeight: "800",
                           color:
-                            apt.session_type === "CHAT_FREE" ? colors.primary : colors.inkMuted,
+                            apt.session_type === "CHAT_FREE"
+                              ? colors.primary
+                              : apt.format === "offline"
+                                ? colors.warm
+                                : colors.cool,
                         }}
                       >
-                        {apt.session_type === "CHAT_FREE" ? "Miễn phí 0đ" : "Có phí"}
+                        {apt.session_type === "CHAT_FREE"
+                          ? "Online • Miễn phí 0đ"
+                          : apt.format === "offline"
+                            ? "Offline • Trực tiếp có phí"
+                            : "Online • Tham vấn có phí"}
                       </Text>
                     </View>
                   </View>

@@ -8,13 +8,19 @@ import {
   getMyProfessionalWallet,
   type ProfessionalWalletData,
 } from "@/lib/billingApi";
+import { ExpertAnalyticsOverview } from "@/components/professional/ExpertAnalyticsOverview";
 import { ExpertApplicationSection } from "@/components/professional/ExpertApplicationSection";
 import {
   ExpertGoogleCalendarSection,
   type CalendarAppointmentItem,
 } from "@/components/professional/ExpertGoogleCalendarSection";
 import { ExpertScheduleSection } from "@/components/professional/ExpertScheduleSection";
-import { listMyExpertSlots, type ExpertSlotItem } from "@/lib/expertPortalApi";
+import {
+  getMyProfessionalStats,
+  listMyExpertSlots,
+  type ExpertSlotItem,
+  type ExpertStatsData,
+} from "@/lib/expertPortalApi";
 import { Alert } from "@/components/ui/Alert";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
@@ -65,6 +71,7 @@ export default function ProfessionalPortalPage() {
   const [appointments, setAppointments] = useState<CalendarAppointmentItem[]>([]);
   const [slots, setSlots] = useState<ExpertSlotItem[]>([]);
   const [wallet, setWallet] = useState<ProfessionalWalletData | null>(null);
+  const [stats, setStats] = useState<ExpertStatsData | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -123,7 +130,12 @@ export default function ProfessionalPortalPage() {
         setHasMoreClients(cRes.length >= LIST_PAGE_SIZE);
         setSlots(Array.isArray(sRes) ? sRes : []);
         void getMyProfessionalWallet().then((w) => {
-          if (active) setWallet(w);
+          if (active && w && typeof w === "object" && !Array.isArray(w)) setWallet(w);
+        }).catch(() => {});
+        void getMyProfessionalStats().then((st) => {
+          if (active && st && typeof st === "object" && !Array.isArray(st) && "total_clients" in st) {
+            setStats(st);
+          }
         }).catch(() => {});
       } catch {
         if (active) setPortalError(COPY_VI.professional.loadError);
@@ -269,6 +281,8 @@ export default function ProfessionalPortalPage() {
             </Card>
           )}
 
+          {stats && <ExpertAnalyticsOverview stats={stats} />}
+
           {wallet && (
             <Card className="p-4 flex flex-wrap items-center justify-between gap-4 border-primary/25 bg-primary/5">
               <div className="flex items-center gap-3">
@@ -315,25 +329,46 @@ export default function ProfessionalPortalPage() {
               <p className="text-sm text-ink-muted">{COPY_VI.professional.noClients}</p>
             ) : (
               <ul className="space-y-2">
-                {clients.map((c) => (
+                {clients.map((c) => {
+                  const displayName = c.display_name || c.user_id;
+                  const initials = displayName.trim().charAt(0).toUpperCase() || "K";
+                  return (
                   <li
                     key={c.user_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-strong p-3"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-strong p-3.5"
                   >
-                    <div>
-                      <p className="text-sm font-medium text-ink">{c.user_id}</p>
-                      <p className="text-xs text-ink-muted">{c.scope}</p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-full bg-primary/15 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                        {initials}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-ink truncate">{displayName}</p>
+                        <p className="text-xs text-ink-muted">
+                          Đã đồng ý chia sẻ ({c.scope === "summary" ? "Bản tóm tắt hồ sơ" : c.scope})
+                          {typeof c.completed_sessions === "number" &&
+                            ` • ${c.completed_sessions} buổi hoàn tất`}
+                        </p>
+                      </div>
                     </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="border border-strong motion-reduce:transition-none"
-                      onClick={() => handleViewSummary(c.user_id)}
-                    >
-                      {COPY_VI.professional.viewSummaryBtn}
-                    </Button>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Link
+                        href={`/professional/clients?userId=${encodeURIComponent(c.user_id)}`}
+                        className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center"
+                      >
+                        Phân tích chi tiết
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        className="border border-strong motion-reduce:transition-none"
+                        onClick={() => handleViewSummary(c.user_id)}
+                      >
+                        {COPY_VI.professional.viewSummaryBtn}
+                      </Button>
+                    </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
             {!portalLoading && hasMoreClients && (

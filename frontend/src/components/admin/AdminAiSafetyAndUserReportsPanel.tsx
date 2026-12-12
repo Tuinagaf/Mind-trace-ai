@@ -67,6 +67,7 @@ interface AdminUserReportItem {
 interface InspectedChatMessage {
   id: string;
   sender_id: string;
+  sender_name?: string;
   is_reported_user: boolean;
   message_type: string;
   content: string;
@@ -652,8 +653,8 @@ export function AdminAiSafetyAndUserReportsPanel() {
                     <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
                       <span className="font-bold text-ink">
                         {m.is_reported_user
-                          ? `${inspectedChat.report.reported_user_name} (Bị báo cáo)`
-                          : `${inspectedChat.report.reporter_name} (Người báo cáo)`}
+                          ? `${m.sender_name || inspectedChat.report.reported_user_name} (Bị báo cáo)`
+                          : `${m.sender_name || inspectedChat.report.reporter_name} (Người báo cáo)`}
                       </span>
                       <span>{m.created_at ? formatDateVi(m.created_at) : ""}</span>
                     </div>

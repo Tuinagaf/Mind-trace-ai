@@ -327,39 +327,31 @@ export default function AppointmentsPage() {
                       <span
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
-                          apt.format === "offline"
-                            ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
-                            : "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-300"
+                          apt.session_type === "CHAT_FREE"
+                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                            : apt.format === "offline"
+                              ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                              : "border-sky-500/40 bg-sky-500/15 text-sky-800 dark:text-sky-300"
                         )}
                       >
-                        {apt.format === "offline" ? (
+                        {apt.format === "offline" && apt.session_type !== "CHAT_FREE" ? (
                           <MapPin className="h-3 w-3 shrink-0" />
                         ) : (
                           <Video className="h-3 w-3 shrink-0" />
                         )}
                         <span>
-                          {apt.format === "offline"
-                            ? COPY_VI.appointmentsFlow.formatOffline
-                            : COPY_VI.appointmentsFlow.formatOnline}
+                          {apt.session_type === "CHAT_FREE"
+                            ? COPY_VI.appointmentsFlow.sessionTypeFreePill
+                            : apt.format === "offline"
+                              ? COPY_VI.appointmentsFlow.slotBadgeOfflinePaid
+                              : COPY_VI.appointmentsFlow.slotBadgeOnlinePaid}
                         </span>
-                      </span>
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold",
-                          apt.session_type === "CHAT_FREE"
-                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                            : "border-border bg-surface-muted text-ink-muted"
-                        )}
-                      >
-                        {apt.session_type === "CHAT_FREE"
-                          ? COPY_VI.appointmentsFlow.slotBadgeFree
-                          : COPY_VI.appointmentsFlow.slotBadgePaid}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {apt.payment_status && (
+                    {apt.payment_status && apt.payment_status !== "NOT_REQUIRED" && (
                       <span className="w-fit rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
                         {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}
                       </span>

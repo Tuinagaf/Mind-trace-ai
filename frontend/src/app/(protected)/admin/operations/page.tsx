@@ -31,9 +31,25 @@ export default function AdminOperationsPage() {
     by_scale: Record<string, number>;
   } | null>(null);
   const [vipOrders, setVipOrders] = useState<Array<Record<string, unknown>>>([]);
-  const [convs, setConvs] = useState<Array<{ id: string; status: string; message_count: number }>>([]);
+  const [convs, setConvs] = useState<
+    Array<{
+      id: string;
+      status: string;
+      format?: string;
+      session_type?: string;
+      client_name?: string;
+      professional_name?: string;
+      professional_title?: string;
+      conversation_label?: string;
+      scheduled_time?: string;
+      message_count: number;
+    }>
+  >([]);
   const [reason, setReason] = useState("");
-  const [decryptedMsgs, setDecryptedMsgs] = useState<Array<{ id: string; sender_role: string; content: string }>>([]);
+  const [activeConvLabel, setActiveConvLabel] = useState<string | null>(null);
+  const [decryptedMsgs, setDecryptedMsgs] = useState<
+    Array<{ id: string; sender_role: string; sender_name?: string; content: string; created_at?: string | null }>
+  >([]);
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -45,7 +61,20 @@ export default function AdminOperationsPage() {
         "/api/v1/admin/screening/summary"
       ),
       apiClient.get<Array<Record<string, unknown>>>("/api/v1/admin/vip/orders"),
-      apiClient.get<Array<{ id: string; status: string; message_count: number }>>("/api/v1/admin/conversations"),
+      apiClient.get<
+        Array<{
+          id: string;
+          status: string;
+          format?: string;
+          session_type?: string;
+          client_name?: string;
+          professional_name?: string;
+          professional_title?: string;
+          conversation_label?: string;
+          scheduled_time?: string;
+          message_count: number;
+        }>
+      >("/api/v1/admin/conversations"),
     ]);
     if (a.status === "fulfilled") setAppointments(a.value || []);
     if (s.status === "fulfilled") setScreening(s.value);
@@ -84,15 +113,17 @@ export default function AdminOperationsPage() {
     }
   };
 
-  const handleEmergencyAccess = async (convId: string) => {
+  const handleEmergencyAccess = async (convId: string, fallbackLabel?: string) => {
     setError(null);
     setNotice(null);
     try {
       const res = await apiClient.post<{
-        messages: Array<{ id: string; sender_role: string; content: string }>;
+        conversation_label?: string;
+        messages: Array<{ id: string; sender_role: string; sender_name?: string; content: string; created_at?: string | null }>;
       }>(`/api/v1/admin/conversations/${encodeURIComponent(convId)}/emergency-access`, {
         reason,
       });
+      setActiveConvLabel(res.conversation_label || fallbackLabel || null);
       setDecryptedMsgs(res.messages || []);
       setNotice("Đã mở truy cập khẩn cấp và ghi nhận bắt buộc vào Nhật ký Audit.");
     } catch (err) {
@@ -266,29 +297,62 @@ export default function AdminOperationsPage() {
             className="w-full min-h-[44px] bg-surface-muted border border-border rounded-xl px-4 text-sm text-ink"
           />
           <ul className="space-y-2.5">
-            {convs.map((c) => (
-              <li key={c.id} className="p-4 rounded-xl bg-surface-muted border border-border flex items-center justify-between gap-2 text-sm">
-                <span>
-                  Phòng #{c.id.slice(0, 8)} • {APT_STATUS_VI[c.status] || c.status} • {c.message_count} tin nhắn
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleEmergencyAccess(c.id)}
-                  className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold"
+            {convs.map((c) => {
+              const title =
+                c.conversation_label ||
+                (c.client_name || c.professional_name
+                  ? `${c.client_name || "Khách hàng"} ↔ ${c.professional_name || "Chuyên gia"}`
+                  : `Hội thoại tư vấn (${c.id.slice(0, 8)})`);
+              return (
+                <li
+                  key={c.id}
+                  className="p-4 rounded-xl bg-surface-muted border border-border flex flex-wrap items-center justify-between gap-3 text-sm"
                 >
-                  Mở truy cập khẩn cấp
-                </button>
-              </li>
-            ))}
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="font-bold text-ink truncate">{title}</p>
+                    <p className="text-xs text-ink-muted">
+                      {APT_STATUS_VI[c.status] || c.status} •{" "}
+                      {c.format === "offline" ? "Offline (Trực tiếp)" : "Online (Trực tuyến)"} •{" "}
+                      <strong>{c.message_count} tin nhắn</strong>
+                      {c.scheduled_time ? ` • ${c.scheduled_time}` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleEmergencyAccess(c.id, title)}
+                    className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold shrink-0"
+                  >
+                    Mở truy cập khẩn cấp
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {decryptedMsgs.length > 0 && (
-            <div className="p-4 rounded-xl bg-surface border border-primary/40 space-y-2">
-              <p className="text-xs font-bold text-primary">Nội dung giải mã (đã ghi Audit Log):</p>
-              {decryptedMsgs.map((m) => (
-                <p key={m.id} className="text-sm text-ink">
-                  <strong>[{m.sender_role}]:</strong> {m.content}
-                </p>
-              ))}
+            <div className="p-4 rounded-xl bg-surface border border-primary/40 space-y-2.5">
+              <p className="text-xs font-bold text-primary">
+                Nội dung giải mã {activeConvLabel ? `— ${activeConvLabel}` : ""} (đã ghi Audit Log):
+              </p>
+              <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                {decryptedMsgs.map((m) => {
+                  const isPro = m.sender_role === "professional";
+                  const roleLabel = isPro ? "Chuyên gia" : "Khách hàng";
+                  const speaker = m.sender_name ? `${m.sender_name} (${roleLabel})` : roleLabel;
+                  return (
+                    <div
+                      key={m.id}
+                      className={`rounded-xl p-3 text-sm border ${
+                        isPro
+                          ? "bg-primary/10 border-primary/25 ml-4"
+                          : "bg-surface-muted border-border mr-4"
+                      }`}
+                    >
+                      <p className="text-xs font-bold text-ink mb-0.5">{speaker}</p>
+                      <p className="text-sm text-ink whitespace-pre-wrap">{m.content}</p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </Card>

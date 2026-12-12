@@ -276,6 +276,113 @@ export default function ProAgendaScreen() {
           })}
         </View>
 
+        {/* Executive Performance & Revenue Analytics Card */}
+        {statsQ.data && (
+          <FadeSlideView delay={30}>
+            <View
+              style={{
+                padding: 14,
+                borderRadius: 20,
+                backgroundColor: colors.card,
+                borderWidth: 1,
+                borderColor: colors.border,
+                gap: 10,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: "900", color: colors.ink }}>
+                TỔNG QUAN HIỆU SUẤT & DOANH THU
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: "46%",
+                    padding: 10,
+                    borderRadius: 13,
+                    backgroundColor: colors.primarySoft,
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.primary }}>
+                    Tổng doanh thu
+                  </Text>
+                  <Text
+                    style={{ fontSize: 15, fontWeight: "900", color: colors.primary, marginTop: 2 }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    {Number(statsQ.data.total_revenue_vnd || 0).toLocaleString("vi-VN")}đ
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.inkMuted, marginTop: 1 }}>
+                    Tháng này: {Number(statsQ.data.month_revenue_vnd || 0).toLocaleString("vi-VN")}đ
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: "46%",
+                    padding: 10,
+                    borderRadius: 13,
+                    backgroundColor: colors.coolSoft,
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.cool }}>
+                    Khách quay lại
+                  </Text>
+                  <Text style={{ fontSize: 15, fontWeight: "900", color: colors.cool, marginTop: 2 }}>
+                    {Number(statsQ.data.returning_client_rate_pct || 0)}%
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.inkMuted, marginTop: 1 }}>
+                    {statsQ.data.returning_clients_count || 0}/{statsQ.data.total_clients || 0} khách (≥2 buổi)
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: "46%",
+                    padding: 10,
+                    borderRadius: 13,
+                    backgroundColor: colors.surfaceAlt,
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.inkMuted }}>
+                    Giờ đã tham vấn
+                  </Text>
+                  <Text style={{ fontSize: 14.5, fontWeight: "900", color: colors.ink, marginTop: 2 }}>
+                    {Number(statsQ.data.total_hours_completed || 0)} giờ
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.inkMuted, marginTop: 1 }}>
+                    Hoàn thành: {Math.round(Number(statsQ.data.completion_rate || 0) * 100)}%
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    minWidth: "46%",
+                    padding: 10,
+                    borderRadius: 13,
+                    backgroundColor: colors.sunSoft,
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.sun }}>
+                    Đánh giá xác thực
+                  </Text>
+                  <Text style={{ fontSize: 14.5, fontWeight: "900", color: colors.ink, marginTop: 2 }}>
+                    {Number(statsQ.data.reviews_count || 0) > 0
+                      ? `${Number(statsQ.data.avg_rating || 0).toFixed(1)} ★`
+                      : "Chưa có"}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: colors.inkMuted, marginTop: 1 }}>
+                    {Number(statsQ.data.reviews_count || 0)} đánh giá
+                  </Text>
+                </View>
+              </View>
+            </View>
+          </FadeSlideView>
+        )}
+
         {/* Pro Escrow Wallet Summary */}
         {walletQ.data && (
           <View
@@ -379,7 +486,7 @@ export default function ProAgendaScreen() {
                         </View>
                       </View>
 
-                      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                      <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
                         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                           <Clock size={12.5} color={colors.inkMuted} />
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.textSecondary }}>
@@ -397,63 +504,42 @@ export default function ProAgendaScreen() {
                             paddingVertical: 3,
                             borderRadius: 999,
                             backgroundColor:
-                              a.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                              a.session_type === "CHAT_FREE"
+                                ? colors.primarySoft
+                                : a.format === "offline"
+                                  ? colors.warmSoft
+                                  : colors.coolSoft,
                           }}
                         >
-                          {a.format === "offline" ? (
+                          {a.format === "offline" && a.session_type !== "CHAT_FREE" ? (
                             <MapPin size={11.5} color={colors.warm} />
                           ) : (
-                            <Video size={11.5} color={colors.cool} />
+                            <Video
+                              size={11.5}
+                              color={a.session_type === "CHAT_FREE" ? colors.primary : colors.cool}
+                            />
                           )}
                           <Text
                             style={{
                               fontSize: 10.5,
                               fontWeight: "900",
-                              color: a.format === "offline" ? colors.warm : colors.cool,
-                            }}
-                          >
-                            {a.format === "offline" ? "Offline • Trực tiếp" : "Online • Trực tuyến"}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {a.location_text ? (
-                        <Text
-                          style={{ fontSize: 11.5, color: colors.inkMuted, marginTop: 2 }}
-                          numberOfLines={2}
-                        >
-                          {a.format === "offline" ? "Địa điểm: " : "Phòng / Link: "}
-                          {a.location_text}
-                        </Text>
-                      ) : null}
-
-                      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>
-                        <View
-                          style={{
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 999,
-                            backgroundColor:
-                              a.session_type === "CHAT_FREE"
-                                ? colors.primarySoft
-                                : colors.warmSoft,
-                          }}
-                        >
-                          <Text
-                            style={{
-                              fontSize: 10.5,
-                              fontWeight: "800",
                               color:
                                 a.session_type === "CHAT_FREE"
                                   ? colors.primary
-                                  : colors.warm,
+                                  : a.format === "offline"
+                                    ? colors.warm
+                                    : colors.cool,
                             }}
                           >
                             {a.session_type === "CHAT_FREE"
-                              ? "Miễn phí • Chat 0đ"
-                              : a.price_total && Number(a.price_total) > 0
-                                ? `Có phí • ${Number(a.price_total).toLocaleString("vi-VN")}đ`
-                                : "Có phí • Tham vấn 1-1"}
+                              ? "Online • Miễn phí 0đ"
+                              : a.format === "offline"
+                                ? a.price_total && Number(a.price_total) > 0
+                                  ? `Offline • ${Number(a.price_total).toLocaleString("vi-VN")}đ`
+                                  : "Offline • Trực tiếp có phí"
+                                : a.price_total && Number(a.price_total) > 0
+                                  ? `Online • ${Number(a.price_total).toLocaleString("vi-VN")}đ`
+                                  : "Online • Tham vấn có phí"}
                           </Text>
                         </View>
                         {a.payment_status && a.payment_status !== "NOT_REQUIRED" && (
@@ -472,13 +558,23 @@ export default function ProAgendaScreen() {
                                   ? "Đã giải ngân"
                                   : a.payment_status === "PENDING_PAYMENT"
                                     ? "Chờ thanh toán"
-                                    : a.payment_status === "REFUNDED"
+                                    : a.payment_status === "REFUNDED_TO_USER"
                                       ? "Đã hoàn tiền"
                                       : a.payment_status}
                             </Text>
                           </View>
                         )}
                       </View>
+
+                      {a.location_text ? (
+                        <Text
+                          style={{ fontSize: 11.5, color: colors.inkMuted, marginTop: 2 }}
+                          numberOfLines={2}
+                        >
+                          {a.format === "offline" ? "Địa điểm: " : "Phòng / Link: "}
+                          {a.location_text}
+                        </Text>
+                      ) : null}
                     </View>
                   </View>
 

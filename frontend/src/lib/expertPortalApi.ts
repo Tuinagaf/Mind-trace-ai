@@ -146,6 +146,42 @@ export async function deleteExpertSlot(slotId: string): Promise<{ deleted: boole
   );
 }
 
+export interface ExpertStatsData {
+  total_clients: number;
+  new_clients_30d: number;
+  appointments_by_status: Record<string, number>;
+  completion_rate: number;
+  total_appointments?: number;
+  pending_appointments?: number;
+  confirmed_appointments?: number;
+  completed_appointments?: number;
+  cancelled_appointments?: number;
+  total_revenue_vnd?: number;
+  month_revenue_vnd?: number;
+  avg_session_value_vnd?: number;
+  wallet_available_vnd?: number;
+  wallet_held_vnd?: number;
+  returning_clients_count?: number;
+  returning_client_rate_pct?: number;
+  total_hours_completed?: number;
+  avg_rating?: number;
+  reviews_count?: number;
+  breakdown_by_type?: {
+    chat_free: number;
+    online_paid: number;
+    offline_paid: number;
+  };
+  monthly_trend?: Array<{
+    month_label: string;
+    sessions: number;
+    revenue_vnd: number;
+  }>;
+}
+
+export async function getMyProfessionalStats(): Promise<ExpertStatsData> {
+  return apiClient.get<ExpertStatsData>("/api/v1/professionals/me/stats");
+}
+
 export async function getEnrichedClientDetail(
   userId: string
 ): Promise<EnrichedClientDetail> {

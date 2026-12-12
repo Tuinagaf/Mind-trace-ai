@@ -305,30 +305,34 @@ export default function CheckoutEscrowScreen() {
                     styles.pill,
                     {
                       backgroundColor:
-                        detail.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                        detail.session_type === "CHAT_FREE"
+                          ? colors.primarySoft
+                          : detail.format === "offline"
+                            ? colors.warmSoft
+                            : colors.coolSoft,
                     },
                   ]}
                 >
-                  {detail.format === "offline" ? (
+                  {detail.format === "offline" && detail.session_type !== "CHAT_FREE" ? (
                     <MapPin size={12} color={colors.warm} />
                   ) : (
-                    <Video size={12} color={colors.cool} />
+                    <Video
+                      size={12}
+                      color={detail.session_type === "CHAT_FREE" ? colors.primary : colors.cool}
+                    />
                   )}
                   <Text
                     style={{
                       fontSize: 11,
                       fontWeight: "900",
-                      color: detail.format === "offline" ? colors.warm : colors.cool,
+                      color:
+                        detail.session_type === "CHAT_FREE"
+                          ? colors.primary
+                          : detail.format === "offline"
+                            ? colors.warm
+                            : colors.cool,
                     }}
                   >
-                    {detail.format === "offline"
-                      ? "Tham vấn Trực tiếp (Offline)"
-                      : "Tham vấn Trực tuyến (Online)"}
-                  </Text>
-                </View>
-                <View style={[styles.pill, { backgroundColor: colors.primarySoft }]}>
-                  <ShieldCheck size={12} color={colors.primary} />
-                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
                     {getSessionTypeVi(detail.session_type, detail.format)}
                   </Text>
                 </View>

@@ -253,21 +253,19 @@ export default function AppointmentCheckoutEscrowPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`inline-flex items-center gap-1.5 text-xs font-extrabold px-3 py-1 rounded-full border ${
-                      fmtMeta.isOffline
-                        ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
-                        : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                      detail.session_type === "CHAT_FREE"
+                        ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-800 dark:text-emerald-300"
+                        : fmtMeta.isOffline
+                          ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                          : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
                     }`}
                   >
-                    {fmtMeta.isOffline ? (
+                    {fmtMeta.isOffline && detail.session_type !== "CHAT_FREE" ? (
                       <MapPin className="w-3.5 h-3.5 shrink-0" />
                     ) : (
                       <Video className="w-3.5 h-3.5 shrink-0" />
                     )}
-                    <span>{fmtMeta.fullLabel}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full bg-primary/10 text-primary">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {getSessionTypeLabelVi(detail.session_type, detail.format)}
+                    <span>{getSessionTypeLabelVi(detail.session_type, detail.format)}</span>
                   </span>
                 </div>
                 <h2 className="text-lg font-bold text-ink">{detail.professional_title}</h2>
