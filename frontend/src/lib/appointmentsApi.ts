@@ -230,20 +230,29 @@ export function areSlotsConsecutive(slots: ExpertSlotItem[]): boolean {
 export function computeBookingSummary(
   slots: ExpertSlotItem[],
   hourlyRateVnd: number
-): { startIso: string; endIso: string; totalVnd: number; durationMinutes: number } | null {
+): { startIso: string; endIso: string; totalVnd: number; durationMinutes: number; isFreeChat: boolean } | null {
   if (slots.length === 0) return null;
   const sorted = [...slots].sort(
     (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)
   );
   const startMs = Date.parse(sorted[0].starts_at);
+  const lastDur = sorted[sorted.length - 1].duration_minutes || SLOT_DURATION_MINUTES;
   const lastMs = Date.parse(sorted[sorted.length - 1].starts_at);
-  const endMs = lastMs + SLOT_DURATION_MINUTES * 60 * 1000;
-  const totalVnd = Math.floor((sorted.length * (hourlyRateVnd || 0)) / 2);
+  const endMs = lastMs + lastDur * 60 * 1000;
+  const totalDuration = sorted.reduce(
+    (acc, s) => acc + (s.duration_minutes || SLOT_DURATION_MINUTES),
+    0
+  );
+  const isFreeChat = sorted.every((s) => s.session_type === "CHAT_FREE");
+  const totalVnd = isFreeChat
+    ? 0
+    : Math.round(((hourlyRateVnd || 0) * totalDuration) / 60);
   return {
     startIso: new Date(startMs).toISOString(),
     endIso: new Date(endMs).toISOString(),
     totalVnd,
-    durationMinutes: sorted.length * SLOT_DURATION_MINUTES,
+    durationMinutes: totalDuration,
+    isFreeChat,
   };
 }
 

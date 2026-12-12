@@ -67,6 +67,7 @@ export default function ExpertsPage() {
 
   const [selectedExpert, setSelectedExpert] = useState<ExpertDirectoryItem | null>(null);
   const [bookingFormat, setBookingFormat] = useState<AppointmentFormat>("online");
+  const [slotFilter, setSlotFilter] = useState<"all" | "free" | "paid">("all");
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
   const [defaultReason, setDefaultReason] = useState("");
   const [reasonTopic, setReasonTopic] = useState("");
@@ -101,6 +102,7 @@ export default function ExpertsPage() {
   function handleOpenBooking(expert: ExpertDirectoryItem) {
     setSelectedExpert(expert);
     setBookingFormat(expert.formats.includes("online") ? "online" : "offline");
+    setSlotFilter("all");
     setSelectedSlotIds([]);
     setReasonTopic(defaultReason);
     setBookingError(null);
@@ -117,6 +119,18 @@ export default function ExpertsPage() {
       setBookingError(COPY_VI.appointmentsFlow.errorMaxSlots);
       return;
     }
+    if (selectedExpert && selectedSlotIds.length > 0) {
+      const targetSlot = selectedExpert.open_slots.find((s) => s.id === slotId);
+      const firstSelected = selectedExpert.open_slots.find((s) => s.id === selectedSlotIds[0]);
+      if (targetSlot && firstSelected) {
+        const targetIsFree = targetSlot.session_type === "CHAT_FREE";
+        const firstIsFree = firstSelected.session_type === "CHAT_FREE";
+        if (targetIsFree !== firstIsFree) {
+          setBookingError(COPY_VI.appointmentsFlow.slotMixError);
+          return;
+        }
+      }
+    }
     setSelectedSlotIds((prev) => [...prev, slotId]);
   }
 
@@ -127,6 +141,33 @@ export default function ExpertsPage() {
       .map((id) => byId.get(id))
       .filter((s): s is NonNullable<typeof s> => Boolean(s));
   }, [selectedExpert, selectedSlotIds]);
+
+  const modalFreeSlotsCount = useMemo(
+    () =>
+      selectedExpert
+        ? selectedExpert.open_slots.filter((s) => s.session_type === "CHAT_FREE").length
+        : 0,
+    [selectedExpert]
+  );
+
+  const modalPaidSlotsCount = useMemo(
+    () =>
+      selectedExpert
+        ? selectedExpert.open_slots.filter((s) => s.session_type !== "CHAT_FREE").length
+        : 0,
+    [selectedExpert]
+  );
+
+  const filteredModalSlots = useMemo(() => {
+    if (!selectedExpert) return [];
+    if (slotFilter === "free") {
+      return selectedExpert.open_slots.filter((s) => s.session_type === "CHAT_FREE");
+    }
+    if (slotFilter === "paid") {
+      return selectedExpert.open_slots.filter((s) => s.session_type !== "CHAT_FREE");
+    }
+    return selectedExpert.open_slots;
+  }, [selectedExpert, slotFilter]);
 
   const bookingSummary = useMemo(() => {
     if (!selectedExpert) return null;
@@ -152,13 +193,17 @@ export default function ExpertsPage() {
 
     setSubmitting(true);
     try {
-      await bookAppointment({
+      const created = await bookAppointment({
         slot_ids: selectedSlots.map((s) => s.id),
         format: bookingFormat,
         reason_topic: reasonTopic.trim() || undefined,
       });
       setBookingSuccess(true);
-      router.push("/appointments");
+      if (created?.payment_status === "PENDING_PAYMENT") {
+        router.push(`/appointments/${created.id}/checkout`);
+      } else {
+        router.push("/appointments");
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -366,6 +411,18 @@ export default function ExpertsPage() {
                       ? `${expert.open_slots.length} ${COPY_VI.appointmentsFlow.openSlotsCountSuffix}`
                       : COPY_VI.appointmentsFlow.noOpenSlots}
                   </p>
+                  {expert.open_slots.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      <span className="inline-flex items-center rounded-full bg-emerald-500/12 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        {expert.open_slots.filter((s) => s.session_type === "CHAT_FREE").length}{" "}
+                        {COPY_VI.appointmentsFlow.slotSummaryFreeCount}
+                      </span>
+                      <span className="inline-flex items-center rounded-full bg-amber-500/12 border border-amber-500/30 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                        {expert.open_slots.filter((s) => s.session_type !== "CHAT_FREE").length}{" "}
+                        {COPY_VI.appointmentsFlow.slotSummaryPaidCount}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -478,36 +535,118 @@ export default function ExpertsPage() {
                   </div>
                 </div>
 
+                <div className="rounded-xl border border-primary/25 bg-surface-muted p-3 space-y-1 text-xs">
+                  <p className="font-bold text-ink">{COPY_VI.appointmentsFlow.slotNoticeTitle}</p>
+                  <p className="text-[11px] text-ink-muted">
+                    <strong className="text-emerald-700 dark:text-emerald-300">
+                      {COPY_VI.appointmentsFlow.slotBadgeFree} ({modalFreeSlotsCount}):
+                    </strong>{" "}
+                    {COPY_VI.appointmentsFlow.slotNoticeFreeDesc}
+                  </p>
+                  <p className="text-[11px] text-ink-muted">
+                    <strong className="text-amber-700 dark:text-amber-300">
+                      {COPY_VI.appointmentsFlow.slotBadgePaid} ({modalPaidSlotsCount}):
+                    </strong>{" "}
+                    {COPY_VI.appointmentsFlow.slotNoticePaidDesc}
+                  </p>
+                </div>
+
                 <div className="space-y-2">
-                  <span className="block text-xs font-semibold text-ink">
-                    {COPY_VI.appointmentsFlow.bookingSlotsLabel}
-                  </span>
-                  <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                    {selectedExpert.open_slots.map((slot) => {
-                      const isSelected = selectedSlotIds.includes(slot.id);
-                      return (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="block text-xs font-semibold text-ink">
+                      {COPY_VI.appointmentsFlow.bookingSlotsLabel}
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {(
+                        [
+                          {
+                            key: "all",
+                            label: `${COPY_VI.appointmentsFlow.slotFilterAll} (${selectedExpert.open_slots.length})`,
+                          },
+                          {
+                            key: "free",
+                            label: `${COPY_VI.appointmentsFlow.slotFilterFree} (${modalFreeSlotsCount})`,
+                          },
+                          {
+                            key: "paid",
+                            label: `${COPY_VI.appointmentsFlow.slotFilterPaid} (${modalPaidSlotsCount})`,
+                          },
+                        ] as const
+                      ).map((tab) => (
                         <button
-                          key={slot.id}
+                          key={tab.key}
                           type="button"
-                          data-testid={`slot-btn-${slot.id}`}
-                          aria-pressed={isSelected}
-                          onClick={() => handleToggleSlot(slot.id)}
-                          className={`flex items-center justify-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium motion-reduce:transition-none ${
-                            isSelected
-                              ? "border-primary bg-surface-muted font-semibold text-ink"
+                          onClick={() => setSlotFilter(tab.key)}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold motion-reduce:transition-none ${
+                            slotFilter === tab.key
+                              ? "border-primary bg-surface-muted text-primary"
                               : "border-strong bg-surface text-ink-muted hover:text-ink"
                           }`}
                         >
-                          <Clock className="h-3.5 w-3.5 shrink-0" />
-                          <span>{formatDateTimeVi(slot.starts_at)}</span>
+                          {tab.label}
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
+                  {filteredModalSlots.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-strong p-3 text-center text-xs text-ink-muted">
+                      {COPY_VI.appointmentsFlow.slotEmptyForFilter}
+                    </p>
+                  ) : (
+                    <div className="grid max-h-52 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                      {filteredModalSlots.map((slot) => {
+                        const isSelected = selectedSlotIds.includes(slot.id);
+                        const isFree = slot.session_type === "CHAT_FREE";
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            data-testid={`slot-btn-${slot.id}`}
+                            aria-pressed={isSelected}
+                            onClick={() => handleToggleSlot(slot.id)}
+                            className={`flex flex-col items-start gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium motion-reduce:transition-none ${
+                              isSelected
+                                ? "border-primary bg-surface-muted font-semibold text-ink"
+                                : isFree
+                                  ? "border-emerald-500/35 bg-emerald-500/5 text-ink hover:border-emerald-500/70"
+                                  : "border-amber-500/35 bg-amber-500/5 text-ink hover:border-amber-500/70"
+                            }`}
+                          >
+                            <span className="flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                              <span>{formatDateTimeVi(slot.starts_at)}</span>
+                            </span>
+                            <span
+                              className={`inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                isFree
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                              }`}
+                            >
+                              {isFree
+                                ? COPY_VI.appointmentsFlow.slotBadgeFree
+                                : COPY_VI.appointmentsFlow.slotBadgePaid}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {bookingSummary && (
-                  <div className="space-y-1 rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink">
+                  <div className="space-y-1.5 rounded-xl border border-border bg-surface-muted p-3 text-xs text-ink">
+                    <p
+                      className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
+                        bookingSummary.isFreeChat
+                          ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200"
+                          : "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                      }`}
+                    >
+                      {bookingSummary.isFreeChat
+                        ? COPY_VI.appointmentsFlow.selectedFreeNotice
+                        : COPY_VI.appointmentsFlow.selectedPaidNotice}
+                    </p>
                     <p>
                       <span className="text-ink-muted">{COPY_VI.appointmentsFlow.bookingStartLabel} </span>
                       <strong>{formatDateTimeVi(bookingSummary.startIso)}</strong>
@@ -520,7 +659,11 @@ export default function ExpertsPage() {
                       <span className="text-ink-muted">
                         {COPY_VI.appointmentsFlow.bookingTotalPriceLabel}{" "}
                       </span>
-                      <strong>{formatVnd(bookingSummary.totalVnd)}</strong>
+                      <strong>
+                        {bookingSummary.isFreeChat
+                          ? COPY_VI.appointmentsFlow.slotBadgeFree
+                          : formatVnd(bookingSummary.totalVnd)}
+                      </strong>
                     </p>
                   </div>
                 )}

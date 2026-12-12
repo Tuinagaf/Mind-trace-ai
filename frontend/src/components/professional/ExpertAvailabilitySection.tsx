@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Plus, Trash2, Lock, Unlock } from "lucide-react";
+import { CalendarClock, Plus, Trash2, Lock, Unlock, ArrowLeftRight } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
@@ -12,6 +12,7 @@ import {
   deleteExpertSlot,
   listMyExpertSlots,
   updateExpertSlotStatus,
+  updateExpertSlotType,
   type ExpertSlotItem,
 } from "@/lib/expertPortalApi";
 
@@ -50,6 +51,7 @@ export function ExpertAvailabilitySection() {
   const [singleTime, setSingleTime] = useState("14:00");
   const [creatingSingle, setCreatingSingle] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [listTypeFilter, setListTypeFilter] = useState<"all" | "free" | "paid">("all");
 
   const loadSlots = useCallback(async () => {
     setLoading(true);
@@ -156,6 +158,26 @@ export function ExpertAvailabilitySection() {
       setError(
         err instanceof ApiError ? err.message : "Không thể cập nhật trạng thái slot."
       );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSwitchSlotType = async (slot: ExpertSlotItem) => {
+    if (busyId || slot.status === "booked") return;
+    setBusyId(slot.id);
+    setError(null);
+    try {
+      const nextType = slot.session_type === "CHAT_FREE" ? "OFFLINE_PAID" : "CHAT_FREE";
+      const updated = await updateExpertSlotType(slot.id, nextType);
+      setSlots((prev) => prev.map((s) => (s.id === slot.id ? updated : s)));
+      setNotice(
+        nextType === "CHAT_FREE"
+          ? "Đã chuyển khung giờ sang Hỗ trợ nhắn tin Miễn phí (0đ)."
+          : "Đã chuyển khung giờ sang Tham vấn có phí."
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không thể đổi loại khung giờ.");
     } finally {
       setBusyId(null);
     }
@@ -396,88 +418,162 @@ export function ExpertAvailabilitySection() {
         </Card>
       </div>
 
-      {/* Current Slots List */}
-      <Card className="p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-border pb-3">
-          <h3 className="text-sm font-bold text-ink">
-            Danh sách khung giờ đã mở ({slots.length})
-          </h3>
-        </div>
+      {/* Current Slots List with Clear Free vs Paid Separation */}
+      {(() => {
+        const freeSlots = slots.filter((s) => s.session_type === "CHAT_FREE");
+        const paidSlots = slots.filter((s) => s.session_type !== "CHAT_FREE");
+        const filteredSlots =
+          listTypeFilter === "free"
+            ? freeSlots
+            : listTypeFilter === "paid"
+            ? paidSlots
+            : slots;
+        return (
+          <Card className="p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-ink">
+                  Danh sách khung giờ đã mở ({slots.length})
+                </h3>
+                <p className="text-xs text-ink-muted mt-0.5">
+                  Miễn phí (0đ): <strong className="text-primary">{freeSlots.length}</strong> • Có phí:{" "}
+                  <strong className="text-ink">{paidSlots.length}</strong> — Bấm nút{" "}
+                  <strong>0đ ↔ Có phí</strong> để đổi loại khung giờ chưa đặt.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { k: "all", label: `Tất cả (${slots.length})` },
+                    { k: "free", label: `Miễn phí 0đ (${freeSlots.length})` },
+                    { k: "paid", label: `Có phí (${paidSlots.length})` },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setListTypeFilter(f.k)}
+                    className={`min-h-[34px] px-3 rounded-xl text-xs font-bold border transition-colors ${
+                      listTypeFilter === f.k
+                        ? "bg-primary text-white border-primary"
+                        : "bg-surface-muted text-ink-muted border-border hover:border-primary"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-        {loading ? (
-          <LoadingSkeleton lines={4} />
-        ) : slots.length === 0 ? (
-          <EmptyState
-            title="Chưa có khung giờ nào"
-            description="Hãy tạo lịch cố định hàng tuần hoặc thêm khung giờ rảnh lẻ ở trên."
-          />
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {slots.map((slot) => {
-              const dt = new Date(slot.starts_at);
-              const label = Number.isNaN(dt.getTime())
-                ? slot.starts_at
-                : dt.toLocaleString("vi-VN", {
-                    weekday: "short",
-                    day: "2-digit",
-                    month: "2-digit",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  });
-              const isBooked = slot.status === "booked";
-              const isBlocked = slot.status === "blocked";
-              return (
-                <div
-                  key={slot.id}
-                  className="p-3 rounded-xl bg-surface-muted border border-border flex items-center justify-between gap-2"
-                >
-                  <div className="space-y-0.5 min-w-0">
-                    <p className="text-xs font-semibold text-ink truncate">{label}</p>
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        isBooked
-                          ? "bg-primary text-white"
-                          : isBlocked
-                          ? "bg-surface text-ink-muted border border-border"
-                          : "bg-primary/15 text-primary"
+            {loading ? (
+              <LoadingSkeleton lines={4} />
+            ) : filteredSlots.length === 0 ? (
+              <EmptyState
+                title="Chưa có khung giờ nào trong mục này"
+                description="Hãy tạo lịch cố định hàng tuần hoặc thêm khung giờ rảnh lẻ ở trên."
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {filteredSlots.map((slot) => {
+                  const dt = new Date(slot.starts_at);
+                  const label = Number.isNaN(dt.getTime())
+                    ? slot.starts_at
+                    : dt.toLocaleString("vi-VN", {
+                        weekday: "short",
+                        day: "2-digit",
+                        month: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      });
+                  const isBooked = slot.status === "booked";
+                  const isBlocked = slot.status === "blocked";
+                  const isFree = slot.session_type === "CHAT_FREE";
+                  const typeLabel = isFree
+                    ? "Miễn phí • Nhắn tin (0đ)"
+                    : slot.session_type === "CALL_PAID"
+                    ? `Có phí • Gọi điện${slot.price_vnd ? ` (${slot.price_vnd.toLocaleString("vi-VN")}đ)` : ""}`
+                    : `Có phí • Trực tiếp${slot.price_vnd ? ` (${slot.price_vnd.toLocaleString("vi-VN")}đ)` : ""}`;
+                  return (
+                    <div
+                      key={slot.id}
+                      className={`p-3 rounded-xl border flex items-center justify-between gap-2 ${
+                        isFree
+                          ? "bg-primary/5 border-primary/30"
+                          : "bg-surface-muted border-border"
                       }`}
                     >
-                      {isBooked ? "Đã đặt" : isBlocked ? "Lịch bận" : "Đang rảnh"}
-                    </span>
-                  </div>
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-xs font-bold text-ink truncate">
+                          {label} ({slot.duration_minutes}p)
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isFree
+                                ? "bg-primary text-white"
+                                : "bg-surface text-ink border border-border"
+                            }`}
+                          >
+                            {typeLabel}
+                          </span>
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              isBooked
+                                ? "bg-primary/20 text-primary"
+                                : isBlocked
+                                ? "bg-surface text-ink-muted border border-border"
+                                : "bg-primary/15 text-primary"
+                            }`}
+                          >
+                            {isBooked ? "Đã đặt" : isBlocked ? "Lịch bận" : "Đang rảnh"}
+                          </span>
+                        </div>
+                      </div>
 
-                  {!isBooked && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        disabled={busyId === slot.id}
-                        onClick={() => handleToggleSlot(slot)}
-                        title={isBlocked ? "Mở lại lịch rảnh" : "Đánh dấu bận"}
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-primary hover:border-primary"
-                      >
-                        {isBlocked ? (
-                          <Unlock className="w-3.5 h-3.5" />
-                        ) : (
-                          <Lock className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === slot.id}
-                        onClick={() => handleDeleteSlot(slot.id)}
-                        title="Xóa khung giờ"
-                        className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-accent hover:border-accent"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      {!isBooked && (
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={busyId === slot.id}
+                            onClick={() => void handleSwitchSlotType(slot)}
+                            title={isFree ? "Đổi sang Lịch có phí" : "Đổi sang Miễn phí (0đ)"}
+                            className="min-h-[34px] px-2 flex items-center justify-center gap-1 rounded-lg bg-surface border border-border text-[10px] font-bold text-ink hover:text-primary hover:border-primary"
+                          >
+                            <ArrowLeftRight className="w-3 h-3" />
+                            <span>{isFree ? "Có phí" : "0đ"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === slot.id}
+                            onClick={() => handleToggleSlot(slot)}
+                            title={isBlocked ? "Mở lại lịch rảnh" : "Đánh dấu bận"}
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-primary hover:border-primary"
+                          >
+                            {isBlocked ? (
+                              <Unlock className="w-3.5 h-3.5" />
+                            ) : (
+                              <Lock className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === slot.id}
+                            onClick={() => handleDeleteSlot(slot.id)}
+                            title="Xóa khung giờ"
+                            className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg bg-surface border border-border text-ink-muted hover:text-accent hover:border-accent"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        );
+      })()}
     </div>
   );
 }

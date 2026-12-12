@@ -306,6 +306,35 @@ export default function ExpertsAndAppointmentsScreen() {
                     </View>
                   )}
 
+                  {Array.isArray(ex.open_slots) && ex.open_slots.length > 0 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor: colors.primarySoft,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                          {ex.open_slots.filter((s: any) => s.session_type === "CHAT_FREE").length} miễn phí (0đ)
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor: colors.warmSoft,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
+                          {ex.open_slots.filter((s: any) => s.session_type !== "CHAT_FREE").length} có phí
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
                   <View style={[styles.expertFooter, { gap: 8 }]}>
                     <Text
                       style={{ fontSize: 13.5, fontWeight: "900", color: colors.ink, flex: 1 }}

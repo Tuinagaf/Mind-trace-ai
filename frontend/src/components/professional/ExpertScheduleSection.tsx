@@ -285,6 +285,7 @@ export function ExpertScheduleSection({
             const isAccepted = apt.status === "accepted";
             const canCancel = isRequested || isAccepted;
             const canMessage = isRequested || isAccepted;
+            const isFreeChat = apt.session_type === "CHAT_FREE";
 
             return (
               <li
@@ -300,7 +301,7 @@ export function ExpertScheduleSection({
                       {apt.format === "offline"
                         ? COPY_VI.appointmentsFlow.formatOffline
                         : COPY_VI.appointmentsFlow.formatOnline}{" "}
-                      • {formatVnd(apt.price_total)}
+                      • {isFreeChat ? COPY_VI.appointmentsFlow.slotBadgeFree : formatVnd(apt.price_total)}
                     </p>
                     {apt.location_text && (
                       <p className="text-xs text-ink-muted">
@@ -315,6 +316,20 @@ export function ExpertScheduleSection({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                        isFreeChat
+                          ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                          : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                      }`}
+                    >
+                      {isFreeChat
+                        ? COPY_VI.appointmentsFlow.sessionTypeFreePill
+                        : `${COPY_VI.appointmentsFlow.slotBadgePaid} • ${
+                            (apt.session_type && SESSION_TYPE_LABELS_VI[apt.session_type]) ||
+                            COPY_VI.appointmentsFlow.sessionTypePaidPill
+                          }`}
+                    </span>
                     {apt.payment_status && (
                       <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
                         {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}

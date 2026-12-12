@@ -27,6 +27,7 @@ import { api } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
 import { useToast } from "@/components/ToastContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
+import { useResponsive } from "@/utils/responsive";
 
 const WEEKDAYS = [
   { id: 0, label: "T2" },
@@ -49,6 +50,7 @@ function toLocalDateKey(d: Date): string {
 
 export default function ProAvailabilityScreen() {
   const { colors } = useTheme();
+  const { fs, isCompact } = useResponsive();
   const qc = useQueryClient();
   const { showToast } = useToast();
 
@@ -70,6 +72,7 @@ export default function ProAvailabilityScreen() {
   }, []);
 
   const [selectedDayKey, setSelectedDayKey] = useState(calendarDays[0].key);
+  const [slotTypeFilter, setSlotTypeFilter] = useState<"all" | "free" | "paid">("all");
   const [recurringOpen, setRecurringOpen] = useState(false);
   const [daysOffOpen, setDaysOffOpen] = useState(false);
 
@@ -134,6 +137,27 @@ export default function ProAvailabilityScreen() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["pro-slots"] }),
   });
 
+  const switchSlotTypeMut = useMutation({
+    mutationFn: async ({
+      id,
+      sessionType: nextType,
+    }: {
+      id: string;
+      sessionType: "CHAT_FREE" | "OFFLINE_PAID";
+    }) => api.patch(`/professionals/me/slots/${id}`, { session_type: nextType }),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["pro-slots"] });
+      showToast({
+        title:
+          vars.sessionType === "CHAT_FREE"
+            ? "Đã đổi sang lịch Miễn phí (0đ)"
+            : "Đã đổi sang lịch Có phí",
+        variant: "success",
+      });
+    },
+    onError: (e: any) => Alert.alert("Lỗi", e?.message || "Không thể đổi loại khung giờ."),
+  });
+
   const delSlotMut = useMutation({
     mutationFn: async (id: string) => api.delete(`/professionals/me/slots/${id}`),
     onSuccess: () => {
@@ -180,7 +204,24 @@ export default function ProAvailabilityScreen() {
   }, [allSlots]);
 
   const daySlots = slotsByDay[selectedDayKey] || [];
+  const dayFreeCount = daySlots.filter((s) => s.session_type === "CHAT_FREE").length;
+  const dayPaidCount = daySlots.filter((s) => s.session_type !== "CHAT_FREE").length;
+  const filteredDaySlots = useMemo(() => {
+    if (slotTypeFilter === "free") {
+      return daySlots.filter((s) => s.session_type === "CHAT_FREE");
+    }
+    if (slotTypeFilter === "paid") {
+      return daySlots.filter((s) => s.session_type !== "CHAT_FREE");
+    }
+    return daySlots;
+  }, [daySlots, slotTypeFilter]);
   const openCount = allSlots.filter((s) => s.status === "open").length;
+  const openFreeCount = allSlots.filter(
+    (s) => s.status === "open" && s.session_type === "CHAT_FREE"
+  ).length;
+  const openPaidCount = allSlots.filter(
+    (s) => s.status === "open" && s.session_type !== "CHAT_FREE"
+  ).length;
   const bookedCount = allSlots.filter((s) => s.status === "booked").length;
 
   return (
@@ -201,9 +242,11 @@ export default function ProAvailabilityScreen() {
       >
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.heading, { color: colors.ink }]}>Lịch làm việc</Text>
-            <Text style={{ fontSize: 12.5, color: colors.inkMuted, marginTop: 2 }}>
-              {openCount} khung giờ đang mở • {bookedCount} đã đặt
+            <Text style={[styles.heading, { color: colors.ink, fontSize: fs(24) }]}>
+              Lịch làm việc
+            </Text>
+            <Text style={{ fontSize: fs(12.5), color: colors.inkMuted, marginTop: 2 }}>
+              {openCount} đang mở ({openFreeCount} miễn phí 0đ • {openPaidCount} có phí) • {bookedCount} đã đặt
             </Text>
           </View>
         </View>
@@ -294,15 +337,27 @@ export default function ProAvailabilityScreen() {
         <View style={styles.legendRow}>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.primary }]} />
-            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Rảnh (Mở)</Text>
+            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
+              Rảnh • Miễn phí (0đ)
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendDot, { backgroundColor: colors.warm }]} />
+            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
+              Rảnh • Có phí
+            </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.sun }]} />
-            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Đã có khách</Text>
+            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
+              Đã có khách
+            </Text>
           </View>
           <View style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: colors.border }]} />
-            <Text style={{ fontSize: 11.5, color: colors.inkMuted, fontWeight: "700" }}>Khóa (Bận)</Text>
+            <Text style={{ fontSize: fs(11.5), color: colors.inkMuted, fontWeight: "700" }}>
+              Khóa (Bận)
+            </Text>
           </View>
         </View>
 
@@ -310,13 +365,64 @@ export default function ProAvailabilityScreen() {
         <FadeSlideView delay={50}>
           <View style={[styles.slotsBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.calTitle, { color: colors.ink, marginBottom: 0 }]}>
+              <Text style={[styles.calTitle, { color: colors.ink, marginBottom: 0, fontSize: fs(15) }]}>
                 Khung giờ ngày {selectedDayKey.split("-").reverse().join("/")}
               </Text>
-              <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>
+              <Text style={{ fontSize: fs(12), fontWeight: "700", color: colors.primary }}>
                 {daySlots.length} slot
               </Text>
             </View>
+
+            {/* Filter pills: All / Free / Paid */}
+            {daySlots.length > 0 && (
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {(
+                  [
+                    { k: "all", label: `Tất cả (${daySlots.length})` },
+                    { k: "free", label: `Miễn phí 0đ (${dayFreeCount})` },
+                    { k: "paid", label: `Có phí (${dayPaidCount})` },
+                  ] as const
+                ).map((tab) => {
+                  const active = slotTypeFilter === tab.k;
+                  return (
+                    <BouncyPressable
+                      key={tab.k}
+                      onPress={() => setSlotTypeFilter(tab.k)}
+                      style={{
+                        paddingHorizontal: isCompact ? 9 : 11,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        backgroundColor: active
+                          ? tab.k === "paid"
+                            ? colors.warmSoft
+                            : colors.primarySoft
+                          : colors.surfaceAlt,
+                        borderColor: active
+                          ? tab.k === "paid"
+                            ? colors.warm
+                            : colors.primary
+                          : colors.border,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: fs(11.5),
+                          fontWeight: "800",
+                          color: active
+                            ? tab.k === "paid"
+                              ? colors.warm
+                              : colors.primary
+                            : colors.inkMuted,
+                        }}
+                      >
+                        {tab.label}
+                      </Text>
+                    </BouncyPressable>
+                  );
+                })}
+              </View>
+            )}
 
             {slotsQ.isLoading ? (
               <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
@@ -327,15 +433,26 @@ export default function ProAvailabilityScreen() {
                   Ngày này chưa có khung giờ làm việc. Nhấn “Tạo lịch lặp lại” để thêm nhanh!
                 </Text>
               </View>
+            ) : filteredDaySlots.length === 0 ? (
+              <View style={{ alignItems: "center", paddingVertical: 18 }}>
+                <Text style={{ color: colors.inkMuted, fontSize: 12.5, textAlign: "center" }}>
+                  Không có khung giờ nào thuộc nhóm lọc này trong ngày.
+                </Text>
+              </View>
             ) : (
               <View style={styles.slotGrid}>
-                {daySlots.map((s: any) => {
+                {filteredDaySlots.map((s: any) => {
                   const isOpen = s.status === "open";
                   const isBooked = s.status === "booked";
+                  const isFree = s.session_type === "CHAT_FREE";
+                  const priceVnd = Number(s.price_vnd || 0);
                   const tStr = new Date(s.starts_at).toLocaleTimeString("vi-VN", {
                     hour: "2-digit",
                     minute: "2-digit",
                   });
+                  const openBg = isFree ? colors.primarySoft : colors.warmSoft;
+                  const openBorder = isFree ? colors.primary : colors.warm;
+                  const openText = isFree ? colors.primary : colors.warm;
                   return (
                     <BouncyPressable
                       key={s.id}
@@ -349,14 +466,28 @@ export default function ProAvailabilityScreen() {
                       }
                       onLongPress={() =>
                         !isBooked &&
-                        Alert.alert("Xóa khung giờ?", `Xóa slot ${tStr}?`, [
-                          { text: "Hủy", style: "cancel" },
-                          {
-                            text: "Xóa",
-                            style: "destructive",
-                            onPress: () => delSlotMut.mutate(s.id),
-                          },
-                        ])
+                        Alert.alert(
+                          `Khung giờ ${tStr}`,
+                          isFree
+                            ? "Đang cấu hình: Miễn phí (0đ • Hỗ trợ nhắn tin)"
+                            : "Đang cấu hình: Có phí (Tham vấn 1-1)",
+                          [
+                            {
+                              text: isFree ? "Đổi sang Lịch Có phí" : "Đổi sang Miễn phí (0đ)",
+                              onPress: () =>
+                                switchSlotTypeMut.mutate({
+                                  id: s.id,
+                                  sessionType: isFree ? "OFFLINE_PAID" : "CHAT_FREE",
+                                }),
+                            },
+                            {
+                              text: "Xóa khung giờ",
+                              style: "destructive",
+                              onPress: () => delSlotMut.mutate(s.id),
+                            },
+                            { text: "Hủy", style: "cancel" },
+                          ]
+                        )
                       }
                       style={[
                         styles.slotPill,
@@ -364,24 +495,24 @@ export default function ProAvailabilityScreen() {
                           backgroundColor: isBooked
                             ? colors.sunSoft
                             : isOpen
-                            ? colors.primarySoft
+                            ? openBg
                             : colors.surfaceAlt,
                           borderColor: isBooked
                             ? colors.sun
                             : isOpen
-                            ? colors.primary
+                            ? openBorder
                             : colors.border,
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          fontSize: 13.5,
+                          fontSize: fs(13.5),
                           fontWeight: "900",
                           color: isBooked
                             ? colors.sun
                             : isOpen
-                            ? colors.primary
+                            ? openText
                             : colors.inkMuted,
                         }}
                       >
@@ -389,21 +520,28 @@ export default function ProAvailabilityScreen() {
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                         {isBooked ? (
-                          <Text style={{ fontSize: 10, fontWeight: "800", color: colors.sun }}>
-                            Đã đặt
+                          <Text style={{ fontSize: 9.5, fontWeight: "800", color: colors.sun }}>
+                            {isFree ? "Đặt • 0đ" : "Đặt • Phí"}
                           </Text>
                         ) : isOpen ? (
                           <>
-                            <Unlock size={10} color={colors.primary} />
-                            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary }}>
-                              {s.session_type === "CHAT_FREE" ? "Chat 0đ" : "Có phí"}
+                            <Unlock size={10} color={openText} />
+                            <Text
+                              numberOfLines={1}
+                              style={{ fontSize: 9.5, fontWeight: "800", color: openText }}
+                            >
+                              {isFree
+                                ? "Miễn phí 0đ"
+                                : priceVnd > 0
+                                  ? `Phí • ${Math.round(priceVnd / 1000)}k`
+                                  : "Có phí"}
                             </Text>
                           </>
                         ) : (
                           <>
                             <Lock size={10} color={colors.inkMuted} />
-                            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.inkMuted }}>
-                              Bận
+                            <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.inkMuted }}>
+                              {isFree ? "Bận (0đ)" : "Bận (Phí)"}
                             </Text>
                           </>
                         )}
@@ -415,8 +553,8 @@ export default function ProAvailabilityScreen() {
             )}
 
             {daySlots.length > 0 && (
-              <Text style={{ fontSize: 11.5, color: colors.inkMuted, textAlign: "center" }}>
-                Mẹo: Chạm 1 lần để đổi Rảnh ↔ Bận • Nhấn giữ để xóa slot
+              <Text style={{ fontSize: 11.5, color: colors.inkMuted, textAlign: "center", lineHeight: 17 }}>
+                Mẹo: Chạm 1 lần để đổi Rảnh ↔ Bận • Nhấn giữ để đổi Miễn phí ↔ Có phí hoặc xóa slot
               </Text>
             )}
           </View>
@@ -669,7 +807,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dot: { width: 5, height: 5, borderRadius: 2.5 },
-  legendRow: { flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 8 },
+  legendRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-start",
+    gap: 10,
+    paddingHorizontal: 4,
+  },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   slotsBox: { borderRadius: 22, borderWidth: 1, padding: 16, gap: 12 },
