@@ -20,8 +20,10 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  MapPin,
   QrCode,
   ShieldCheck,
+  Video,
   Wallet,
   X,
 } from "lucide-react-native";
@@ -32,11 +34,13 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useResponsive } from "@/utils/responsive";
 
-const SESSION_TYPE_VI: Record<string, string> = {
-  CHAT_FREE: "Hỗ trợ nhắn tin (Miễn phí 0đ)",
-  CALL_PAID: "Gọi điện tham vấn (Có phí)",
-  OFFLINE_PAID: "Tham vấn trực tiếp (Có phí)",
-};
+function getSessionTypeVi(sessionType?: string, format?: string): string {
+  if (sessionType === "CHAT_FREE") return "Hỗ trợ nhắn tin (Miễn phí 0đ)";
+  if (sessionType === "CALL_PAID") return "Gọi điện tham vấn (Có phí)";
+  if (format === "offline") return "Tham vấn trực tiếp Offline (Có phí)";
+  if (format === "online") return "Tham vấn trực tuyến Online (Có phí)";
+  return "Tham vấn 1-1 (Có phí)";
+}
 
 const PAYMENT_STATUS_VI: Record<string, string> = {
   NOT_REQUIRED: "Miễn phí (0đ)",
@@ -296,10 +300,36 @@ export default function CheckoutEscrowScreen() {
             {/* Summary Card */}
             <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: r.cardPad }]}>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <View
+                  style={[
+                    styles.pill,
+                    {
+                      backgroundColor:
+                        detail.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                    },
+                  ]}
+                >
+                  {detail.format === "offline" ? (
+                    <MapPin size={12} color={colors.warm} />
+                  ) : (
+                    <Video size={12} color={colors.cool} />
+                  )}
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "900",
+                      color: detail.format === "offline" ? colors.warm : colors.cool,
+                    }}
+                  >
+                    {detail.format === "offline"
+                      ? "Tham vấn Trực tiếp (Offline)"
+                      : "Tham vấn Trực tuyến (Online)"}
+                  </Text>
+                </View>
                 <View style={[styles.pill, { backgroundColor: colors.primarySoft }]}>
                   <ShieldCheck size={12} color={colors.primary} />
                   <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
-                    {SESSION_TYPE_VI[detail.session_type] || detail.session_type}
+                    {getSessionTypeVi(detail.session_type, detail.format)}
                   </Text>
                 </View>
               </View>
@@ -312,6 +342,41 @@ export default function CheckoutEscrowScreen() {
                 <Text style={{ fontSize: r.fs(13), color: colors.inkMuted, flex: 1 }}>
                   {fmtTime(detail.scheduled_at)} • {detail.duration_minutes_total || 30} phút
                 </Text>
+              </View>
+
+              {/* Prominent Online vs Offline Guidance Box */}
+              <View
+                style={{
+                  padding: 11,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: detail.format === "offline" ? colors.warm : colors.cool,
+                  backgroundColor: detail.format === "offline" ? colors.warmSoft : colors.coolSoft,
+                  gap: 4,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: r.fs(12.5),
+                    fontWeight: "900",
+                    color: detail.format === "offline" ? colors.warm : colors.cool,
+                  }}
+                >
+                  {detail.format === "offline"
+                    ? "Hình thức: Gặp mặt trực tiếp (Offline)"
+                    : "Hình thức: Tham vấn trực tuyến (Online)"}
+                </Text>
+                <Text style={{ fontSize: r.fs(11.5), color: colors.ink, lineHeight: 17 }}>
+                  {detail.format === "offline"
+                    ? "Buổi tham vấn diễn ra gặp mặt trực tiếp tại phòng khám / địa điểm chuyên gia xác nhận."
+                    : "Buổi tham vấn diễn ra trực tuyến qua phòng nhắn tin 1-1 / liên kết trực tuyến trên Mind Trace."}
+                </Text>
+                {detail.location_text ? (
+                  <Text style={{ fontSize: r.fs(11.5), fontWeight: "800", color: colors.ink }}>
+                    {detail.format === "offline" ? "Địa điểm: " : "Phòng / Link: "}
+                    {detail.location_text}
+                  </Text>
+                ) : null}
               </View>
 
               <View

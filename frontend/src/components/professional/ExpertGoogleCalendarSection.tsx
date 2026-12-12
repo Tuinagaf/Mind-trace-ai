@@ -8,8 +8,10 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  MapPin,
   MessageSquare,
   UserCheck,
+  Video,
   X,
   Save,
   List,
@@ -310,33 +312,45 @@ export function ExpertGoogleCalendarSection({
               Chưa có lịch hẹn nào trong danh sách.
             </p>
           ) : (
-            appointments.map((apt) => (
+            appointments.map((apt) => {
+              const isOffline = apt.format === "offline";
+              return (
               <button
                 key={apt.id}
                 type="button"
                 onClick={() => openEventDetail(apt)}
                 className="w-full text-left p-4 rounded-2xl bg-surface-muted border border-border hover:border-primary hover:shadow-sm hover:-translate-y-0.5 transition-all duration-200 motion-reduce:transition-none flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
               >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-primary">
                       {formatTimeHHMM(apt.scheduled_at)}
                     </span>
                     <span className="text-sm font-bold text-ink">
                       {apt.client_name || "Khách hàng"}
                     </span>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                        isOffline
+                          ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                          : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                      }`}
+                    >
+                      {isOffline ? <MapPin className="w-3 h-3" /> : <Video className="w-3 h-3" />}
+                      <span>{isOffline ? "Offline • Trực tiếp" : "Online • Trực tuyến"}</span>
+                    </span>
                   </div>
                   <p className="text-xs text-ink-muted">
                     {apt.scheduled_time || apt.scheduled_at} •{" "}
-                    {apt.session_type === "CHAT_FREE" ? "Miễn phí (0đ • Nhắn tin)" : "Có phí • Tham vấn"} •{" "}
-                    {apt.format}
+                    {apt.session_type === "CHAT_FREE" ? "Miễn phí (0đ • Nhắn tin)" : "Có phí • Tham vấn 1-1"}
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
                   {apt.status}
                 </span>
               </button>
-            ))
+              );
+            })
           )}
         </div>
       ) : (
@@ -427,9 +441,10 @@ export function ExpertGoogleCalendarSection({
                                 className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
                               >
                                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                                  <span>
-                                    {formatTimeHHMM(apt.scheduled_at)}{" "}
-                                    {apt.session_type === "CHAT_FREE" ? "(0đ)" : "(Có phí)"}
+                                  <span className="truncate">
+                                    {formatTimeHHMM(apt.scheduled_at)} •{" "}
+                                    {apt.format === "offline" ? "Offline" : "Online"} •{" "}
+                                    {apt.session_type === "CHAT_FREE" ? "0đ" : "Phí"}
                                   </span>
                                   {hasNote && <FileText className="w-3 h-3 shrink-0" />}
                                 </div>
@@ -488,7 +503,26 @@ export function ExpertGoogleCalendarSection({
                   {selectedApt.client_name || "Khách hàng"} —{" "}
                   {formatTimeHHMM(selectedApt.scheduled_at)}
                 </h3>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                    selectedApt.format === "offline"
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                      : "bg-sky-500/15 border-sky-500/40 text-sky-800 dark:text-sky-300"
+                  }`}
+                >
+                  {selectedApt.format === "offline" ? (
+                    <MapPin className="w-3 h-3" />
+                  ) : (
+                    <Video className="w-3 h-3" />
+                  )}
+                  <span>
+                    {selectedApt.format === "offline" ? "Trực tiếp (Offline)" : "Trực tuyến (Online)"}
+                  </span>
+                </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/15 text-primary border border-primary/30">
+                  {selectedApt.session_type === "CHAT_FREE" ? "Miễn phí (0đ)" : "Có phí"}
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface text-ink border border-border">
                   {selectedApt.status}
                 </span>
               </div>

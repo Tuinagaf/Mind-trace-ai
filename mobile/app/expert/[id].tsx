@@ -23,6 +23,7 @@ import {
   MapPin,
   ShieldCheck,
   Star,
+  Video,
 } from "lucide-react-native";
 import { api, resolveMediaUrl } from "../../src/api/client";
 import { useAuth } from "../../src/auth/AuthContext";
@@ -244,6 +245,9 @@ export default function ExpertDetailScreen() {
 
   const toggleSlot = (slot: SlotItem) => {
     const slotIsFree = slot.session_type === "CHAT_FREE";
+    if (slotIsFree && format === "offline") {
+      setFormat("online");
+    }
 
     // Quick preset mode (1, 2, or 3 consecutive 30-min slots of the SAME type in 1 tap!)
     if (slotCountPreset > 0) {
@@ -592,6 +596,7 @@ export default function ExpertDetailScreen() {
               <View style={styles.formatRow}>
                 {(["online", "offline"] as const).map((f) => {
                   const active = format === f;
+                  const isOffline = f === "offline";
                   return (
                     <BouncyPressable
                       key={f}
@@ -599,24 +604,45 @@ export default function ExpertDetailScreen() {
                       style={[
                         styles.formatPill,
                         {
-                          backgroundColor: active ? colors.primary : colors.surfaceAlt,
-                          borderColor: active ? colors.primary : colors.border,
+                          flexDirection: "row",
+                          justifyContent: "center",
+                          gap: 6,
+                          backgroundColor: active
+                            ? isOffline
+                              ? colors.warm
+                              : colors.cool
+                            : colors.surfaceAlt,
+                          borderColor: active
+                            ? isOffline
+                              ? colors.warm
+                              : colors.cool
+                            : colors.border,
                         },
                       ]}
                     >
+                      {isOffline ? (
+                        <MapPin size={14} color={active ? "#FFFFFF" : colors.warm} />
+                      ) : (
+                        <Video size={14} color={active ? "#FFFFFF" : colors.cool} />
+                      )}
                       <Text
                         style={{
-                          fontWeight: "700",
-                          fontSize: 13,
+                          fontWeight: "800",
+                          fontSize: fs(12.5),
                           color: active ? "#FFFFFF" : colors.textSecondary,
                         }}
                       >
-                        {f === "online" ? "Trực tuyến (Online)" : "Trực tiếp (Offline)"}
+                        {isOffline ? "Trực tiếp (Offline)" : "Trực tuyến (Online)"}
                       </Text>
                     </BouncyPressable>
                   );
                 })}
               </View>
+              <Text style={{ fontSize: fs(11.5), color: colors.textMuted, marginTop: -6, marginBottom: 10 }}>
+                {format === "offline"
+                  ? "Gặp mặt trực tiếp tại phòng khám / địa điểm chuyên gia xác nhận."
+                  : "Tham vấn trực tuyến qua phòng nhắn tin 1-1 / liên kết video trên Mind Trace."}
+              </Text>
 
               {/* Free vs Paid Notice Box */}
               <View
@@ -817,6 +843,35 @@ export default function ExpertDetailScreen() {
                     gap: 4,
                   }}
                 >
+                  <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 4,
+                        paddingHorizontal: 8,
+                        paddingVertical: 3,
+                        borderRadius: 999,
+                        backgroundColor:
+                          format === "offline" ? colors.warmSoft : colors.coolSoft,
+                      }}
+                    >
+                      {format === "offline" ? (
+                        <MapPin size={11} color={colors.warm} />
+                      ) : (
+                        <Video size={11} color={colors.cool} />
+                      )}
+                      <Text
+                        style={{
+                          fontSize: fs(11),
+                          fontWeight: "900",
+                          color: format === "offline" ? colors.warm : colors.cool,
+                        }}
+                      >
+                        Hình thức: {format === "offline" ? "Trực tiếp (Offline)" : "Trực tuyến (Online)"}
+                      </Text>
+                    </View>
+                  </View>
                   <Text
                     style={{
                       fontSize: fs(12.5),

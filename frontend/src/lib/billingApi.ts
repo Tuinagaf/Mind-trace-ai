@@ -97,6 +97,7 @@ export interface AppointmentEscrowDetail {
   viewer_role: "user" | "professional" | "admin";
   session_type: SessionType | string;
   format: string;
+  location_text?: string | null;
   status: string;
   scheduled_at: string | null;
   scheduled_end_at: string | null;
@@ -157,10 +158,41 @@ export interface AdminBillingOverview {
 }
 
 export const SESSION_TYPE_LABELS_VI: Record<string, string> = {
-  CHAT_FREE: "Hỗ trợ nhắn tin (Miễn phí)",
+  CHAT_FREE: "Hỗ trợ nhắn tin (Miễn phí 0đ)",
   CALL_PAID: "Gọi điện tham vấn (Có phí)",
-  OFFLINE_PAID: "Tham vấn trực tiếp (Có phí)",
+  OFFLINE_PAID: "Tham vấn 1-1 (Có phí)",
 };
+
+export function getSessionTypeLabelVi(sessionType?: string | null, format?: string | null): string {
+  if (sessionType === "CHAT_FREE") return SESSION_TYPE_LABELS_VI.CHAT_FREE;
+  if (sessionType === "CALL_PAID") return SESSION_TYPE_LABELS_VI.CALL_PAID;
+  if (format === "offline") return "Tham vấn trực tiếp Offline (Có phí)";
+  if (format === "online") return "Tham vấn trực tuyến Online (Có phí)";
+  return SESSION_TYPE_LABELS_VI[sessionType || "OFFLINE_PAID"] || sessionType || "Tham vấn 1-1";
+}
+
+export function getFormatMetaVi(format?: string | null): {
+  isOffline: boolean;
+  shortLabel: string;
+  fullLabel: string;
+  hint: string;
+} {
+  const isOffline = (format || "").toLowerCase() === "offline";
+  if (isOffline) {
+    return {
+      isOffline: true,
+      shortLabel: "Offline • Trực tiếp",
+      fullLabel: "Tham vấn Trực tiếp (Offline)",
+      hint: "Gặp mặt trực tiếp tại phòng khám / địa điểm chuyên gia xác nhận.",
+    };
+  }
+  return {
+    isOffline: false,
+    shortLabel: "Online • Trực tuyến",
+    fullLabel: "Tham vấn Trực tuyến (Online)",
+    hint: "Diễn ra trực tuyến qua phòng nhắn tin 1-1 / liên kết trực tuyến trên Mind Trace.",
+  };
+}
 
 export const PAYMENT_STATUS_LABELS_VI: Record<string, string> = {
   NOT_REQUIRED: "Miễn phí (0đ)",

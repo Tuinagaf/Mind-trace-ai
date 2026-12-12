@@ -971,6 +971,7 @@ class EscrowService:
             "viewer_role": "professional" if is_expert else ("admin" if is_admin else "user"),
             "session_type": apt.session_type,
             "format": apt.format,
+            "location_text": apt.location_text,
             "status": apt.status,
             "scheduled_at": _utc_iso(apt.scheduled_at),
             "scheduled_end_at": _utc_iso(apt.scheduled_end_at),

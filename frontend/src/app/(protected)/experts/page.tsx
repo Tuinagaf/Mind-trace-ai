@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, ShieldCheck, Star, UserCheck, X } from "lucide-react";
+import { Calendar, Clock, MapPin, ShieldCheck, Star, UserCheck, Video, X } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -130,6 +130,10 @@ export default function ExpertsPage() {
           return;
         }
       }
+    }
+    const targetSlot = selectedExpert?.open_slots.find((s) => s.id === slotId);
+    if (targetSlot?.session_type === "CHAT_FREE" && bookingFormat === "offline") {
+      setBookingFormat("online");
     }
     setSelectedSlotIds((prev) => [...prev, slotId]);
   }
@@ -515,24 +519,39 @@ export default function ExpertsPage() {
                   <div className="flex gap-2">
                     {(["online", "offline"] as const).map((fmt) => {
                       const active = bookingFormat === fmt;
+                      const isOffline = fmt === "offline";
                       return (
                         <button
                           key={fmt}
                           type="button"
                           onClick={() => setBookingFormat(fmt)}
-                          className={`flex-1 rounded-xl border px-3 py-2 text-xs font-semibold motion-reduce:transition-none ${
+                          className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold motion-reduce:transition-none ${
                             active
-                              ? "border-primary bg-surface-muted text-ink"
+                              ? isOffline
+                                ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                                : "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200"
                               : "border-strong bg-surface text-ink-muted"
                           }`}
                         >
-                          {fmt === "online"
-                            ? COPY_VI.appointmentsFlow.formatOnline
-                            : COPY_VI.appointmentsFlow.formatOffline}
+                          {isOffline ? (
+                            <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          ) : (
+                            <Video className="h-3.5 w-3.5 shrink-0" />
+                          )}
+                          <span>
+                            {isOffline
+                              ? COPY_VI.appointmentsFlow.formatOffline
+                              : COPY_VI.appointmentsFlow.formatOnline}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
+                  <p className="text-[11px] text-ink-muted">
+                    {bookingFormat === "offline"
+                      ? COPY_VI.appointmentsFlow.formatBannerOfflineHint
+                      : COPY_VI.appointmentsFlow.formatBannerOnlineHint}
+                  </p>
                 </div>
 
                 <div className="rounded-xl border border-primary/25 bg-surface-muted p-3 space-y-1 text-xs">
@@ -646,6 +665,29 @@ export default function ExpertsPage() {
                       {bookingSummary.isFreeChat
                         ? COPY_VI.appointmentsFlow.selectedFreeNotice
                         : COPY_VI.appointmentsFlow.selectedPaidNotice}
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <span className="text-ink-muted">
+                        {COPY_VI.appointmentsFlow.bookingFormatSummaryLabel}{" "}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          bookingFormat === "offline"
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "bg-sky-500/15 text-sky-800 dark:text-sky-300"
+                        }`}
+                      >
+                        {bookingFormat === "offline" ? (
+                          <MapPin className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <Video className="h-3 w-3 shrink-0" />
+                        )}
+                        <span>
+                          {bookingFormat === "offline"
+                            ? COPY_VI.appointmentsFlow.formatOffline
+                            : COPY_VI.appointmentsFlow.formatOnline}
+                        </span>
+                      </span>
                     </p>
                     <p>
                       <span className="text-ink-muted">{COPY_VI.appointmentsFlow.bookingStartLabel} </span>
