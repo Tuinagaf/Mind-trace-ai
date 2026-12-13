@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   demoLabel: { fontSize: 11.5, fontWeight: "600", textAlign: "center" },
-  demoRow: { flexDirection: "row", gap: 8, justifyContent: "center" },
+  demoRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" },
   demoChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   demoChipText: { fontSize: 12, fontWeight: "700" },
   footer: {
@@ -300,5 +300,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  footerText: { fontSize: 12 },
+  footerText: { fontSize: 12, flexShrink: 1, textAlign: "center" },
 });

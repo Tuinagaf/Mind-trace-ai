@@ -656,7 +656,7 @@ export default function CompanionPage() {
                             : "bg-surface border border-border text-ink rounded-tl-none"
                         }`}
                       >
-                        <p className="whitespace-pre-line">{msg.content}</p>
+                        <p className="whitespace-pre-line break-words">{msg.content}</p>
                         {!isUser && msg.content.includes("ai_sharing") && (
                           <div className="mt-2.5">
                             <button
@@ -791,13 +791,13 @@ export default function CompanionPage() {
                 disabled={isClosedSession}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={copy.chat.inputPlaceholder}
-                className="w-full bg-surface border border-border rounded-2xl pl-4 pr-14 py-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full min-h-[54px] bg-surface border border-border rounded-2xl pl-4 pr-14 py-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary disabled:opacity-50 disabled:cursor-not-allowed"
               />
               <button
                 type="submit"
                 aria-label={copy.chat.sendAria}
                 disabled={!inputText.trim() || isTyping || isClosedSession}
-                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-primary text-white disabled:opacity-40"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-xl bg-primary text-white disabled:opacity-40"
               >
                 <Send className="w-3.5 h-3.5" />
               </button>

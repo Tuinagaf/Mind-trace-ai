@@ -83,7 +83,7 @@ export function CommentTree({ comments, onReply, disabled = false }: CommentTree
                 <span className="text-xs font-semibold text-ink">{node.author_label}</span>
                 <span className="text-[11px] text-ink-muted">{formatDateVi(node.created_at)}</span>
               </div>
-              <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap">{node.content}</p>
+              <p className="text-xs text-ink leading-relaxed whitespace-pre-wrap break-words">{node.content}</p>
               {allowReply && (
                 <div className="pt-1">
                   <button
@@ -99,19 +99,19 @@ export function CommentTree({ comments, onReply, disabled = false }: CommentTree
             </div>
 
             {allowReply && isReplying && (
-              <div className="flex items-center gap-2 ml-3">
+              <div className="flex items-center gap-2 ml-2 sm:ml-3">
                 <input
                   type="text"
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={COPY_VI.community.replyPlaceholder}
-                  className="flex-1 bg-surface border border-border rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
+                  className="flex-1 min-w-0 bg-surface border border-border rounded-xl px-3 py-2 text-xs text-ink focus:outline-none focus:border-primary"
                 />
                 <button
                   type="button"
                   disabled={isSending || !replyText.trim()}
                   onClick={() => void handleSubmitReply(node.id)}
-                  className="px-3 py-2 rounded-xl gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-50"
+                  className="px-3 py-2 rounded-xl gradient-btn-primary text-xs font-semibold inline-flex items-center gap-1 shrink-0 disabled:opacity-50"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{COPY_VI.community.s27}</span>

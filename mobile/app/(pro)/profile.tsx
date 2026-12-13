@@ -324,7 +324,7 @@ export default function ProProfileScreen() {
               <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Calendar size={17} color={colors.primary} />
-                  <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.ink }}>
+                  <Text style={{ fontSize: 15.5, fontWeight: "800", color: colors.ink, flex: 1 }}>
                     Khu vực Đặt lịch (Hiển thị với Khách hàng)
                   </Text>
                 </View>
@@ -572,5 +572,5 @@ const styles = {
     },
     divider: { height: 1, marginVertical: 2 },
   }),
-  prevMeta: (color: string) => ({ fontSize: 13.5, color, lineHeight: 20 }),
+  prevMeta: (color: string) => ({ fontSize: 13.5, color, lineHeight: 20, flex: 1 }),
 };

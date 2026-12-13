@@ -89,7 +89,7 @@ export default function CrisisSupportScreen() {
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Wind size={20} color={colors.primary} />
-              <Text style={[styles.name, { color: colors.primary }]}>
+              <Text style={[styles.name, { color: colors.primary, flex: 1 }]}>
                 Neo bình tĩnh nhanh 5-4-3-2-1
               </Text>
             </View>
@@ -101,7 +101,7 @@ export default function CrisisSupportScreen() {
             </Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
               <HeartHandshake size={16} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 12.5 }}>
+              <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 12.5, flex: 1 }}>
                 Mind Trace AI luôn đồng hành cùng sự an toàn của bạn.
               </Text>
             </View>

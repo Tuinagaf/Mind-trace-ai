@@ -108,16 +108,16 @@ export function AdminRoleManagementSection() {
             e.preventDefault();
             void loadUsers(search);
           }}
-          className="flex items-center gap-2"
+          className="flex items-center gap-2 w-full sm:w-auto"
         >
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-initial min-w-0">
             <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm theo tên, email, vai trò..."
-              className="min-h-[40px] w-56 bg-surface-muted border border-border rounded-xl pl-9 pr-3 text-xs text-ink focus:outline-none focus:border-primary"
+              className="min-h-[40px] w-full sm:w-56 bg-surface-muted border border-border rounded-xl pl-9 pr-3 text-xs text-ink focus:outline-none focus:border-primary"
             />
           </div>
           <button

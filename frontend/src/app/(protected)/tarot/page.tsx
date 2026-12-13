@@ -161,7 +161,7 @@ export default function TarotPage() {
                     <EmptyState title={COPY_VI.tarot.s1} />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-ink">{item.card?.nameEn ?? ""}</span>
+                    <span className="text-xs font-bold text-white drop-shadow-sm">{item.card?.nameEn ?? ""}</span>
                   </div>
                 </div>
 

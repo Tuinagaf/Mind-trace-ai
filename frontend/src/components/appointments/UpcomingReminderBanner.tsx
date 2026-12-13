@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, BellRing, Clock, MessageSquare } from "lucide-react";
 import { Card } from "@/components/ui/Card";
+import { formatDateVi } from "@/lib/utils";
 import {
   formatCountdownVi,
   getUpcomingReminders,
@@ -84,7 +85,7 @@ export function UpcomingReminderBanner({
         new window.Notification(
           nextApt.window === "1h" ? c.reminderBannerTitle1h : c.reminderBannerTitle24h,
           {
-            body: `${formatCountdownVi(nextApt.minutes_until)} • ${nextApt.scheduled_time}`,
+            body: `${formatCountdownVi(nextApt.minutes_until)} • ${formatDateVi(nextApt.scheduled_time)}`,
           }
         );
       }
@@ -110,7 +111,7 @@ export function UpcomingReminderBanner({
               {isUrgent ? c.reminderBannerTitle1h : c.reminderBannerTitle24h}
             </p>
             <p className="text-xs text-ink font-semibold">
-              {nextApt.peer_title} — {nextApt.scheduled_time}
+              {nextApt.peer_title} — {formatDateVi(nextApt.scheduled_time)}
             </p>
             <p className="text-[11px] text-ink-muted inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-primary" />

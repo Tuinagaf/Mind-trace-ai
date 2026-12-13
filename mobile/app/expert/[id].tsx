@@ -1103,11 +1103,11 @@ export default function ExpertDetailScreen() {
                 { backgroundColor: colors.surface, borderColor: colors.border },
               ]}
             >
-              <View style={styles.rowBetween}>
-                <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0 }]}>
+              <View style={[styles.rowBetween, { gap: 8 }]}>
+                <Text style={[styles.sectionTitle, { color: colors.text, marginBottom: 0, flex: 1 }]} numberOfLines={1}>
                   Đánh giá đã xác thực ({reviewCount})
                 </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 }}>
                   <CheckCircle2 size={14} color={colors.primary} />
                   <Text style={{ fontSize: 11, color: colors.primary, fontWeight: "700" }}>
                     Chống spam
@@ -1156,11 +1156,11 @@ export default function ExpertDetailScreen() {
                         { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
                       ]}
                     >
-                      <View style={styles.rowBetween}>
-                        <Text style={{ fontWeight: "700", color: colors.text, fontSize: 13 }}>
+                      <View style={[styles.rowBetween, { gap: 8 }]}>
+                        <Text style={{ fontWeight: "700", color: colors.text, fontSize: 13, flex: 1 }} numberOfLines={1}>
                           {rv.author_display}
                         </Text>
-                        <Text style={{ color: colors.warning, fontWeight: "800", fontSize: 13 }}>
+                        <Text style={{ color: colors.warning, fontWeight: "800", fontSize: 13, flexShrink: 0 }}>
                           {"★".repeat(rv.rating)}
                         </Text>
                       </View>

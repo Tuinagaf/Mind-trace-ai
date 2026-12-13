@@ -314,7 +314,7 @@ export default function ConsultationChatPage() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-12">
+    <div className="mx-auto max-w-6xl space-y-6 py-2 sm:py-4 pb-12">
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
         <div className="flex items-center gap-3.5">
@@ -429,7 +429,9 @@ export default function ConsultationChatPage() {
                     </div>
                     <div className="flex items-center gap-1.5 text-xs text-ink-muted">
                       <Calendar className="w-3.5 h-3.5 shrink-0 text-primary/80" />
-                      <span className="truncate">{room.scheduled_time}</span>
+                      <span className="truncate">
+                        {room.scheduled_time ? formatDateVi(room.scheduled_time) : "—"}
+                      </span>
                     </div>
                     {room.last_message && (
                       <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed pt-0.5">
@@ -455,34 +457,40 @@ export default function ConsultationChatPage() {
           </Card>
 
           {/* Right Column: Active Encrypted Thread */}
-          <Card className="lg:col-span-8 p-6 flex flex-col min-h-[540px] space-y-5">
+          <Card className="lg:col-span-8 p-4 sm:p-6 flex flex-col min-h-[540px] min-w-0 space-y-5">
             {activeRoom && (
               <>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-b border-border pb-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
-                      <MessageSquare className="w-5 h-5 text-primary" />
-                    </div>
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-bold text-ink truncate">
-                          {activeRoom.peer_display_name}
-                        </h2>
-                        {activeRoom.peer_is_verified && (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary whitespace-nowrap">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            {c.verifiedBadge}
-                          </span>
-                        )}
+                <div className="flex flex-col gap-3 border-b border-border pb-4">
+                  <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
+                        <MessageSquare className="w-5 h-5 text-primary" />
                       </div>
-                      <p className="text-xs text-ink-muted">{activeRoom.scheduled_time}</p>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <h2 className="text-base font-bold text-ink truncate max-w-full">
+                            {activeRoom.peer_display_name}
+                          </h2>
+                          {activeRoom.peer_is_verified && (
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary whitespace-nowrap shrink-0">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>{c.verifiedBadge}</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-ink-muted">
+                          {activeRoom.scheduled_time
+                            ? formatDateVi(activeRoom.scheduled_time)
+                            : "—"}
+                        </p>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {activeTimerDisplay && (
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border",
+                          "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border whitespace-nowrap",
                           activeTimerDisplay.isTimeUp
                             ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
                             : "bg-primary/10 border-primary/30 text-primary"
@@ -504,9 +512,9 @@ export default function ConsultationChatPage() {
                           variant="secondary"
                           disabled={finishingSession}
                           onClick={() => void handleFinishChatSession()}
-                          className="min-h-[38px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
+                          className="min-h-[36px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
-                          <PauseCircle className="w-3.5 h-3.5" />
+                          <PauseCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {finishingSession ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
                           </span>
@@ -515,15 +523,15 @@ export default function ConsultationChatPage() {
                     {activeRoom.session_type && activeRoom.session_type !== "CHAT_FREE" && (
                       <Link
                         href={`/appointments/${activeRoom.appointment_id}/checkout`}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-full border border-primary/25 transition-colors"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-full border border-primary/25 transition-colors whitespace-nowrap"
                       >
-                        <Clock className="w-3.5 h-3.5" />
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
                         <span>Phiên &amp; Escrow</span>
                       </Link>
                     )}
-                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border max-w-full">
                       <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span>{c.encryptedNotice}</span>
+                      <span className="truncate sm:whitespace-normal">{c.encryptedNotice}</span>
                     </span>
                   </div>
                 </div>
@@ -667,16 +675,16 @@ export default function ConsultationChatPage() {
                       placeholder={
                         uploadingMedia ? "Đang tải tệp phương tiện lên..." : c.inputPlaceholder
                       }
-                      className="flex-1 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
+                      className="flex-1 min-w-0 min-h-[44px] bg-surface-raised border border-[var(--border-strong)] rounded-xl px-3 sm:px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none"
                     />
                     <Button
                       type="submit"
                       variant="primary"
                       disabled={sending || uploadingMedia || !draft.trim()}
-                      className="min-h-[44px] px-5 flex items-center gap-2 shrink-0 motion-reduce:transition-none"
+                      className="min-h-[44px] px-3 sm:px-5 flex items-center gap-1.5 sm:gap-2 shrink-0 motion-reduce:transition-none"
                     >
-                      <Send className="w-4 h-4" />
-                      <span>{sending ? c.sendingBtn : c.sendBtn}</span>
+                      <Send className="w-4 h-4 shrink-0" />
+                      <span className="hidden sm:inline">{sending ? c.sendingBtn : c.sendBtn}</span>
                     </Button>
                   </form>
                 ) : (
@@ -718,6 +726,6 @@ export default function ConsultationChatPage() {
         onClose={() => setSharePickerOpen(false)}
         onShare={handleShareItem}
       />
-    </main>
+    </div>
   );
 }

@@ -181,14 +181,14 @@ export function EmotionalCheckinCard() {
   return (
     <Card className="p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-primary/20 text-primary">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-border mb-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 rounded-lg bg-primary/20 text-primary shrink-0">
               <Smile className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-ink">{COPY_VI.dashboard.checkinTitle}</h3>
-              <p className="text-[11px] text-ink-muted">{COPY_VI.dashboard.checkinSubtitle}</p>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink truncate">{COPY_VI.dashboard.checkinTitle}</h3>
+              <p className="text-[11px] text-ink-muted truncate">{COPY_VI.dashboard.checkinSubtitle}</p>
             </div>
           </div>
           <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary border border-primary/25 shrink-0">
@@ -238,7 +238,7 @@ export function EmotionalCheckinCard() {
 
         {/* 5 Mood Icons */}
         <p className="text-xs text-ink-muted mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
-        <div className="grid grid-cols-5 gap-2 mb-4">
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mb-4">
           {MOODS.map((m) => {
             const isSelected = selectedMood === m.score;
             return (
@@ -247,7 +247,7 @@ export function EmotionalCheckinCard() {
                 key={m.score}
                 onClick={() => handleMoodChange(m.score)}
                 className={cn(
-                  "flex flex-col items-center justify-center p-2.5 rounded-xl border transition-all text-center",
+                  "flex flex-col items-center justify-center p-1.5 sm:p-2.5 rounded-xl border transition-all text-center min-w-0",
                   isSelected
                     ? "bg-surface-muted border-primary text-ink scale-105"
                     : "bg-surface-raised border-[var(--border-strong)] text-ink-muted hover:bg-surface-muted hover:text-ink"

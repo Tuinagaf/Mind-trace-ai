@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -551,7 +553,7 @@ export default function CheckoutEscrowScreen() {
                 style={[styles.primaryBtn, { backgroundColor: colors.cool }]}
               >
                 <Clock size={17} color="#FFFFFF" />
-                <Text style={{ fontSize: r.fs(13.5), fontWeight: "900", color: "#FFFFFF" }}>
+                <Text style={{ fontSize: r.fs(13.5), fontWeight: "900", color: "#FFFFFF", flexShrink: 1, textAlign: "center" }}>
                   Vào phiên trực tiếp &amp; Đồng hồ đếm giờ →
                 </Text>
               </BouncyPressable>
@@ -583,8 +585,16 @@ export default function CheckoutEscrowScreen() {
                     }}
                   >
                     <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>{tx.tx_type}</Text>
-                      <Text style={{ fontSize: 12.5, fontWeight: "900", color: colors.primary }}>
+                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink, flex: 1 }}>
+                        {({
+                          ESCROW_HOLD: "Tạm giữ Escrow",
+                          ESCROW_RELEASE: "Giải ngân chuyên gia",
+                          ESCROW_REFUND: "Hoàn tiền khách hàng",
+                          OVERTIME_PAYMENT: "Thanh toán phí quá giờ",
+                          DISPUTE_SPLIT: "Phân chia tranh chấp",
+                        } as Record<string, string>)[tx.tx_type] || tx.tx_type}
+                      </Text>
+                      <Text style={{ fontSize: 12.5, fontWeight: "900", color: colors.primary, flexShrink: 0 }}>
                         {fmtVnd(tx.amount_vnd)}
                       </Text>
                     </View>
@@ -599,62 +609,67 @@ export default function CheckoutEscrowScreen() {
 
       {/* Open Dispute Modal */}
       <Modal visible={disputeOpen} transparent animationType="slide" onRequestClose={() => setDisputeOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={[styles.sheet, { backgroundColor: colors.card, padding: r.isCompact ? 16 : 20 }]}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ fontSize: r.fs(17), fontWeight: "900", color: colors.ink }}>
-                Mở khiếu nại tranh chấp
-              </Text>
-              <Pressable onPress={() => setDisputeOpen(false)}>
-                <X size={20} color={colors.inkMuted} />
-              </Pressable>
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-              {[
-                { k: "CHECKIN_NO_SHOW", l: "Check-in / Vắng mặt" },
-                { k: "ESCROW_SETTLEMENT", l: "Hoàn / Giữ tiền" },
-                { k: "OVERTIME_DISPUTE", l: "Phí quá giờ" },
-              ].map((opt) => (
-                <BouncyPressable
-                  key={opt.k}
-                  onPress={() => setDisputeType(opt.k)}
-                  style={[
-                    styles.pill,
-                    { backgroundColor: disputeType === opt.k ? colors.primary : colors.surfaceAlt },
-                  ]}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: "800", color: disputeType === opt.k ? "#FFFFFF" : colors.ink }}>
-                    {opt.l}
-                  </Text>
-                </BouncyPressable>
-              ))}
-            </View>
-            <TextInput
-              value={disputeReason}
-              onChangeText={setDisputeReason}
-              multiline
-              placeholder="Mô tả sự cố (tối thiểu 10 ký tự)..."
-              placeholderTextColor={colors.inkMuted}
-              style={{
-                minHeight: 90,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.surfaceAlt,
-                color: colors.ink,
-                padding: 12,
-                textAlignVertical: "top",
-              }}
-            />
-            <BouncyPressable
-              disabled={busy}
-              onPress={() => void handleSubmitDispute()}
-              style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
-            >
-              <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 14 }}>Gửi lên Quản trị viên</Text>
-            </BouncyPressable>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.backdrop}
+        >
+          <View style={[styles.sheet, { backgroundColor: colors.card, padding: r.isCompact ? 16 : 20, maxHeight: "88%" }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <Text style={{ fontSize: r.fs(17), fontWeight: "900", color: colors.ink, flex: 1 }}>
+                  Mở khiếu nại tranh chấp
+                </Text>
+                <Pressable onPress={() => setDisputeOpen(false)}>
+                  <X size={20} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[
+                  { k: "CHECKIN_NO_SHOW", l: "Check-in / Vắng mặt" },
+                  { k: "ESCROW_SETTLEMENT", l: "Hoàn / Giữ tiền" },
+                  { k: "OVERTIME_DISPUTE", l: "Phí quá giờ" },
+                ].map((opt) => (
+                  <BouncyPressable
+                    key={opt.k}
+                    onPress={() => setDisputeType(opt.k)}
+                    style={[
+                      styles.pill,
+                      { backgroundColor: disputeType === opt.k ? colors.primary : colors.surfaceAlt },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: disputeType === opt.k ? "#FFFFFF" : colors.ink }}>
+                      {opt.l}
+                    </Text>
+                  </BouncyPressable>
+                ))}
+              </View>
+              <TextInput
+                value={disputeReason}
+                onChangeText={setDisputeReason}
+                multiline
+                placeholder="Mô tả sự cố (tối thiểu 10 ký tự)..."
+                placeholderTextColor={colors.inkMuted}
+                style={{
+                  minHeight: 90,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  backgroundColor: colors.surfaceAlt,
+                  color: colors.ink,
+                  padding: 12,
+                  textAlignVertical: "top",
+                }}
+              />
+              <BouncyPressable
+                disabled={busy}
+                onPress={() => void handleSubmitDispute()}
+                style={[styles.primaryBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 14 }}>Gửi lên Quản trị viên</Text>
+              </BouncyPressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -680,12 +695,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 14,
     paddingVertical: 13,
     borderRadius: 15,
   },
   secondaryBtn: {
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 14,
     borderWidth: 1,

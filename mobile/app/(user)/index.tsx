@@ -499,7 +499,7 @@ export default function UserHomeScreen() {
               <View style={styles.heroTopRow}>
                 <View style={styles.heroPill}>
                   <CheckCircle2 size={13} color="#FFFFFF" />
-                  <Text style={styles.heroPillText}>
+                  <Text style={styles.heroPillText} numberOfLines={1}>
                     HOÀN THÀNH {completedToday}/{todayActivities.length} BÀI HÔM NAY
                   </Text>
                 </View>
@@ -573,7 +573,7 @@ export default function UserHomeScreen() {
                   <View style={styles.heroTopRow}>
                     <View style={styles.heroPill}>
                       <Sparkles size={12} color="#FFFFFF" />
-                      <Text style={styles.heroPillText}>
+                      <Text style={styles.heroPillText} numberOfLines={1}>
                         {completedToday > 0
                           ? `ĐÃ XONG ${completedToday}/${todayActivities.length} • TIẾP THEO`
                           : `LỘ TRÌNH HÔM NAY • ${atmosphere.dayTag.toUpperCase()}`}
@@ -585,7 +585,7 @@ export default function UserHomeScreen() {
                   </View>
 
                   <View style={styles.heroMainRow}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={styles.heroPeriodSub}>{atmosphere.periodLabel}</Text>
                       <Text style={styles.heroTitle} numberOfLines={2}>
                         {featuredActivity?.title || "Thở chậm 4-4-6 để dịu nhịp tim"}
@@ -1154,7 +1154,7 @@ export default function UserHomeScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 118, gap: 14 },
+  scroll: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 136, gap: 14 },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1200,17 +1200,18 @@ const styles = StyleSheet.create({
   kpiValue: { fontSize: 15.5, fontWeight: "900", marginTop: 2 },
   kpiLabel: { fontSize: 10.5, fontWeight: "600", textAlign: "center" },
   heroCard: { borderRadius: 24, padding: 18, gap: 12 },
-  heroTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  heroTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   heroPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
+    flexShrink: 1,
     backgroundColor: "rgba(255,255,255,0.2)",
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
   },
-  heroPillText: { color: "#FFFFFF", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.6 },
+  heroPillText: { color: "#FFFFFF", fontSize: 10.5, fontWeight: "800", letterSpacing: 0.5, flexShrink: 1 },
   playCircle: {
     width: 36,
     height: 36,
@@ -1269,7 +1270,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 13.5,
   },
-  checkinBtn: { height: 46, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  checkinBtn: { minHeight: 46, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   chartRow: {
     flexDirection: "row",
     alignItems: "flex-end",

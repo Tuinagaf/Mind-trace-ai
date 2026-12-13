@@ -188,11 +188,11 @@ export default function AiAnalysisScreen() {
                     const pct = Math.min(100, Math.max(8, Number(dim.score_pct ?? dim.score ?? 0)));
                     return (
                       <View key={`dim-${dim.key || dim.code || idx}`} style={{ gap: 4 }}>
-                        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
+                        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, flex: 1 }}>
                             {dim.label_vi || dim.label || dim.name}
                           </Text>
-                          <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                          <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary, flexShrink: 0 }}>
                             {pct}%
                           </Text>
                         </View>
@@ -224,7 +224,7 @@ export default function AiAnalysisScreen() {
                   >
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                       <Sparkles size={15} color={colors.primary} />
-                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.primary }}>
+                      <Text style={{ fontSize: 13, fontWeight: "800", color: colors.primary, flex: 1 }}>
                         Lộ trình AI thiết kế riêng ({finalResult.recommended_schedule.activities.length} bài tập)
                       </Text>
                     </View>
@@ -305,16 +305,16 @@ export default function AiAnalysisScreen() {
                 { backgroundColor: colors.card, borderColor: colors.border },
               ]}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 }}>
                   <Sparkles size={15} color={colors.primary} />
                   <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12.5 }}>
                     Vòng {roundNum} / {maxRounds}
                   </Text>
                 </View>
                 {dimLabel ? (
-                  <View style={[styles.dimPill, { backgroundColor: colors.primarySoft }]}>
-                    <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                  <View style={[styles.dimPill, { backgroundColor: colors.primarySoft, flexShrink: 1 }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }} numberOfLines={1}>
                       {dimLabel}
                     </Text>
                   </View>
@@ -570,10 +570,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+    paddingHorizontal: 14,
     paddingVertical: 14,
     borderRadius: 16,
   },
-  primaryBtnText: { color: "#FFFFFF", fontSize: 14.5, fontWeight: "800" },
+  primaryBtnText: { color: "#FFFFFF", fontSize: 14.5, fontWeight: "800", flexShrink: 1, textAlign: "center" },
   secondaryBtn: {
     flexDirection: "row",
     alignItems: "center",

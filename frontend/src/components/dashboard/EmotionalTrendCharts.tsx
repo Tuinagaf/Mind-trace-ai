@@ -90,7 +90,7 @@ export function EmotionalTrendCharts({ overview }: EmotionalTrendChartsProps) {
           </div>
 
           {/* Metric Highlights */}
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
             <div className="p-3 rounded-xl bg-surface-muted border border-border">
               <span className="text-[10px] text-ink-muted">{COPY_VI.dashboard.trendAvgMood}</span>
               <p className="text-lg font-bold text-accent mt-0.5">

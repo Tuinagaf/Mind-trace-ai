@@ -103,11 +103,11 @@ export default function NotificationsScreen() {
                 <Text style={{ color: colors.textSecondary, fontSize: 13.5, lineHeight: 19 }}>
                   {n.message}
                 </Text>
-                <View style={styles.rowBetween}>
-                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700" }}>
+                <View style={[styles.rowBetween, { gap: 8 }]}>
+                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700", flex: 1 }} numberOfLines={1}>
                     {n.action_label || "Xem chi tiết →"}
                   </Text>
-                  <Text style={{ color: colors.textMuted, fontSize: 11 }}>
+                  <Text style={{ color: colors.textMuted, fontSize: 11, flexShrink: 0 }}>
                     {n.created_at ? new Date(n.created_at).toLocaleString("vi-VN") : ""}
                   </Text>
                 </View>

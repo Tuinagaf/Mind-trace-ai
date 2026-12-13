@@ -83,7 +83,7 @@ export function AIAnalysisCard() {
           <label className="text-xs text-ink-muted font-medium block">
             {COPY_VI.dashboard.aiInputLabel}
           </label>
-          <div className="relative">
+          <div className="space-y-2.5">
             <textarea
               rows={3}
               value={text}
@@ -91,23 +91,26 @@ export function AIAnalysisCard() {
               placeholder={COPY_VI.dashboard.aiInputPlaceholder}
               className="w-full bg-surface-raised border border-[var(--border-strong)] rounded-xl p-3 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary transition-colors motion-reduce:transition-none resize-none"
             />
-            <button
-              onClick={handleAnalyze}
-              disabled={loading || !text.trim()}
-              className="absolute right-3 bottom-3 min-h-[44px] px-3 py-1.5 rounded-lg gradient-btn-primary text-xs flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
-                  <span>{COPY_VI.dashboard.aiAnalyzing}</span>
-                </>
-              ) : (
-                <>
-                  <Send className="w-3.5 h-3.5" />
-                  <span>{COPY_VI.dashboard.aiAnalyzeBtn}</span>
-                </>
-              )}
-            </button>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleAnalyze}
+                disabled={loading || !text.trim()}
+                className="min-h-[40px] px-4 py-2 rounded-lg gradient-btn-primary text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {loading ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
+                    <span>{COPY_VI.dashboard.aiAnalyzing}</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{COPY_VI.dashboard.aiAnalyzeBtn}</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
 

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   BarChart3,
   Compass,
@@ -111,7 +111,7 @@ export function NewUserTourModal({
         <View
           style={[
             styles.sheet,
-            { backgroundColor: colors.card, borderColor: colors.border },
+            { backgroundColor: colors.card, borderColor: colors.border, maxHeight: "86%" },
           ]}
         >
           <View style={styles.topRow}>
@@ -126,21 +126,23 @@ export function NewUserTourModal({
             </Pressable>
           </View>
 
-          <Animated.View style={[styles.body, { opacity: fadeAnim }]}>
-            <View style={[styles.iconHero, { backgroundColor: accentBg }]}>
-              <Icon size={36} color={accentColor} />
-            </View>
-            <Text style={[styles.title, { color: colors.ink }]}>{step.title}</Text>
-            <Text style={[styles.desc, { color: colors.inkMuted }]}>{step.desc}</Text>
-            <View
-              style={[
-                styles.tipBox,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
-              ]}
-            >
-              <Text style={[styles.tipText, { color: colors.ink }]}>💡 {step.tip}</Text>
-            </View>
-          </Animated.View>
+          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+            <Animated.View style={[styles.body, { opacity: fadeAnim }]}>
+              <View style={[styles.iconHero, { backgroundColor: accentBg }]}>
+                <Icon size={36} color={accentColor} />
+              </View>
+              <Text style={[styles.title, { color: colors.ink }]}>{step.title}</Text>
+              <Text style={[styles.desc, { color: colors.inkMuted }]}>{step.desc}</Text>
+              <View
+                style={[
+                  styles.tipBox,
+                  { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.tipText, { color: colors.ink }]}>💡 {step.tip}</Text>
+              </View>
+            </Animated.View>
+          </ScrollView>
 
           {/* Dots */}
           <View style={styles.dotsRow}>
@@ -170,9 +172,7 @@ export function NewUserTourModal({
               >
                 <Text style={[styles.secondaryBtnText, { color: colors.ink }]}>Quay lại</Text>
               </BouncyPressable>
-            ) : (
-              <View style={{ width: 88 }} />
-            )}
+            ) : null}
 
             <BouncyPressable
               onPress={() => {

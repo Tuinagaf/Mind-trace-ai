@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -82,6 +82,7 @@ function formatReadableMessage(raw: string): string {
 export default function CompanionScreen() {
   const { colors } = useTheme();
   const { showToast } = useToast();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -612,7 +613,7 @@ export default function CompanionScreen() {
                                     </Text>
                                   ) : null}
 
-                                  <View style={{ flexDirection: "row", gap: 8, marginTop: 9 }}>
+                                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 9 }}>
                                     <BouncyPressable
                                       onPress={() =>
                                         router.push(
@@ -623,20 +624,22 @@ export default function CompanionScreen() {
                                       }
                                       style={{
                                         flex: 1,
+                                        minWidth: 96,
                                         flexDirection: "row",
                                         alignItems: "center",
                                         justifyContent: "center",
-                                        gap: 5,
+                                        gap: 4,
                                         paddingVertical: 8,
-                                        paddingHorizontal: 10,
+                                        paddingHorizontal: 8,
                                         borderRadius: 11,
                                         backgroundColor: colors.primary,
                                       }}
                                     >
                                       <Play size={12} color="#FFFFFF" fill="#FFFFFF" />
                                       <Text
+                                        numberOfLines={1}
                                         style={{
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                           fontWeight: "800",
                                           color: "#FFFFFF",
                                         }}
@@ -654,7 +657,7 @@ export default function CompanionScreen() {
                                         justifyContent: "center",
                                         gap: 4,
                                         paddingVertical: 8,
-                                        paddingHorizontal: 11,
+                                        paddingHorizontal: 9,
                                         borderRadius: 11,
                                         borderWidth: 1,
                                         borderColor: isAdded ? colors.primary : colors.border,
@@ -664,13 +667,14 @@ export default function CompanionScreen() {
                                       }}
                                     >
                                       {isAdded ? (
-                                        <Check size={13} color={colors.primary} />
+                                        <Check size={12} color={colors.primary} />
                                       ) : (
-                                        <Plus size={13} color={colors.ink} />
+                                        <Plus size={12} color={colors.ink} />
                                       )}
                                       <Text
+                                        numberOfLines={1}
                                         style={{
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                           fontWeight: "800",
                                           color: isAdded ? colors.primary : colors.ink,
                                         }}
@@ -678,7 +682,7 @@ export default function CompanionScreen() {
                                         {isAdded
                                           ? "Đã thêm"
                                           : isAdding
-                                          ? "Đang thêm..."
+                                          ? "Đang lưu..."
                                           : "Lộ trình"}
                                       </Text>
                                     </BouncyPressable>
@@ -702,7 +706,7 @@ export default function CompanionScreen() {
               {
                 backgroundColor: colors.canvas,
                 borderTopColor: colors.border,
-                paddingBottom: keyboardVisible ? 10 : 96,
+                paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 10) + 92,
               },
             ]}
           >

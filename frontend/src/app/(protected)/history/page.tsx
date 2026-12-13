@@ -253,7 +253,7 @@ export default function HistoryPage() {
       {/* Private Data Banner if not logged in */}
       {!isAuthenticated && (
         <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3">
             <Lock className="w-5 h-5 text-accent flex-shrink-0" />
             <div className="text-xs text-ink-muted">
               <span className="font-bold text-ink">{COPY_VI.history.s17} </span>
@@ -330,7 +330,7 @@ export default function HistoryPage() {
                     </span>
                   )}
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold text-ink">{item.title}</h3>
                       {item.isMock ? (
                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent">
@@ -379,7 +379,7 @@ export default function HistoryPage() {
             {COPY_VI.history.s31}
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3">
           <Link
             href="/screening"
             className="gradient-btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-md"

@@ -490,9 +490,9 @@ export default function SocialMessagesPage() {
       {notice && <Alert variant="info">{notice}</Alert>}
 
       {/* Unified 3-Pane Social Messenger Shell */}
-      <div className="rounded-[24px] border border-border bg-[var(--card)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[640px]">
+      <div className="rounded-[24px] border border-border bg-[var(--card)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100vh-13rem)] lg:max-h-[780px] min-h-[580px]">
         {/* LEFT PANE: Conversations / Requests / Discover */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-border flex flex-col bg-[var(--sidebar)]/70">
+        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-border flex flex-col min-h-0 max-h-[420px] lg:max-h-none bg-[var(--sidebar)]/70">
           {/* Segmented Tabs */}
           <div className="p-3.5 border-b border-border space-y-3">
             <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--surface-secondary)] border border-border">
@@ -736,7 +736,7 @@ export default function SocialMessagesPage() {
             {leftTab === "discover" && (
               <div className="space-y-3.5">
                 <form onSubmit={handleSearchUsers} className="flex gap-2">
-                  <div className="relative flex-1">
+                  <div className="relative flex-1 min-w-0">
                     <Search className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
@@ -869,12 +869,12 @@ export default function SocialMessagesPage() {
         </aside>
 
         {/* CENTER PANE: Active Social Chat Window */}
-        <section className="lg:col-span-8 xl:col-span-6 flex flex-col min-h-[540px] bg-[var(--card)]">
+        <section className="lg:col-span-8 xl:col-span-6 flex flex-col min-h-[480px] max-h-[680px] lg:min-h-0 lg:max-h-none bg-[var(--card)]">
           {selectedFriend ? (
             <>
               {/* Chat Header */}
-              <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3 bg-[var(--card)]">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border flex flex-wrap items-center justify-between gap-2.5 bg-[var(--card)]">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="relative shrink-0">
                     <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--sage-soft)] border border-primary/35 flex items-center justify-center font-bold text-sm text-primary">
                       {selectedFriend.avatar_url ? (
@@ -921,9 +921,9 @@ export default function SocialMessagesPage() {
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Link
                     href={`/users/${selectedFriend.user_id}`}
-                    className="px-3 py-1.5 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary text-[11px] font-semibold text-ink inline-flex items-center gap-1"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary text-[11px] font-semibold text-ink inline-flex items-center gap-1"
                   >
-                    <span>Trang cá nhân</span>
+                    <span className="hidden sm:inline">Trang cá nhân</span>
                     <ExternalLink className="w-3 h-3" />
                   </Link>
                   <button
@@ -1073,7 +1073,7 @@ export default function SocialMessagesPage() {
                       ? "Đang tải tệp phương tiện lên..."
                       : `Nhắn tin cho ${selectedFriend.display_name}...`
                   }
-                  className="flex-1 min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
+                  className="flex-1 min-w-0 min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-3.5 sm:px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
                 />
                 <button
                   type="submit"

@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -442,8 +444,9 @@ export default function ProAgendaScreen() {
           </View>
         ) : (
           filtered.map((a: any, idx: number) => {
-            const whenIso = a.starts_at || a.scheduled_at;
-            const d = whenIso ? new Date(whenIso) : null;
+            const whenIso = a.starts_at || a.scheduled_at || a.scheduled_time;
+            const parsedDate = whenIso ? new Date(whenIso) : null;
+            const d = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : null;
             const meta = STATUS_META[a.status] || { label: a.status, tone: "muted" };
             const pillBg =
               meta.tone === "sun"
@@ -476,7 +479,7 @@ export default function ProAgendaScreen() {
                       </Text>
                     </View>
 
-                    <View style={{ flex: 1, gap: 3 }}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                       <View style={styles.rowBetween}>
                         <Text style={{ fontWeight: "800", color: colors.ink, fontSize: 15.5, flex: 1 }} numberOfLines={1}>
                           {a.user_display_name || a.client_name || "Khách hàng"}
@@ -675,65 +678,70 @@ export default function ProAgendaScreen() {
 
       {/* Appointment Notes Modal */}
       <Modal visible={Boolean(noteAppt)} animationType="slide" transparent onRequestClose={() => setNoteAppt(null)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <View style={styles.rowBetween}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>
-                Tóm tắt & Ghi chú buổi hẹn
-              </Text>
-              <Pressable onPress={() => setNoteAppt(null)}>
-                <X size={22} color={colors.inkMuted} />
-              </Pressable>
-            </View>
-
-            <Text style={[styles.lbl, { color: colors.inkMuted }]}>
-              Tóm tắt chia sẻ cho khách hàng
-            </Text>
-            <TextInput
-              value={summaryShareable}
-              onChangeText={setSummaryShareable}
-              placeholder="Khách hàng có thể xem lại phần tóm tắt này..."
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-
-            <Text style={[styles.lbl, { color: colors.inkMuted }]}>
-              Ghi chú lâm sàng riêng tư (Mã hóa)
-            </Text>
-            <TextInput
-              value={privateNotes}
-              onChangeText={setPrivateNotes}
-              placeholder="Chỉ mình bạn xem được ghi chú này..."
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-
-            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Đề xuất theo dõi</Text>
-            <TextInput
-              value={followUp}
-              onChangeText={setFollowUp}
-              placeholder="VD: Duy trì bài thở 4-4-6 mỗi tối..."
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { minHeight: 46, backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-
-            <BouncyPressable
-              disabled={saveNotesMut.isPending}
-              onPress={() => saveNotesMut.mutate()}
-              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
-            >
-              {saveNotesMut.isPending ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>
-                  Lưu ghi chú buổi tham vấn
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.card, maxHeight: "88%" }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]}>
+                  Tóm tắt & Ghi chú buổi hẹn
                 </Text>
-              )}
-            </BouncyPressable>
+                <Pressable onPress={() => setNoteAppt(null)}>
+                  <X size={22} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+
+              <Text style={[styles.lbl, { color: colors.inkMuted }]}>
+                Tóm tắt chia sẻ cho khách hàng
+              </Text>
+              <TextInput
+                value={summaryShareable}
+                onChangeText={setSummaryShareable}
+                placeholder="Khách hàng có thể xem lại phần tóm tắt này..."
+                placeholderTextColor={colors.inkMuted}
+                multiline
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+
+              <Text style={[styles.lbl, { color: colors.inkMuted }]}>
+                Ghi chú lâm sàng riêng tư (Mã hóa)
+              </Text>
+              <TextInput
+                value={privateNotes}
+                onChangeText={setPrivateNotes}
+                placeholder="Chỉ mình bạn xem được ghi chú này..."
+                placeholderTextColor={colors.inkMuted}
+                multiline
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+
+              <Text style={[styles.lbl, { color: colors.inkMuted }]}>Đề xuất theo dõi</Text>
+              <TextInput
+                value={followUp}
+                onChangeText={setFollowUp}
+                placeholder="VD: Duy trì bài thở 4-4-6 mỗi tối..."
+                placeholderTextColor={colors.inkMuted}
+                style={[styles.input, { minHeight: 46, backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+
+              <BouncyPressable
+                disabled={saveNotesMut.isPending}
+                onPress={() => saveNotesMut.mutate()}
+                style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+              >
+                {saveNotesMut.isPending ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>
+                    Lưu ghi chú buổi tham vấn
+                  </Text>
+                )}
+              </BouncyPressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
@@ -741,7 +749,7 @@ export default function ProAgendaScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: 16, paddingBottom: 118, gap: 14 },
+  scroll: { padding: 16, paddingBottom: 136, gap: 14 },
   topHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   roleLabel: { fontSize: 11, fontWeight: "800", letterSpacing: 0.8 },
   heading: { fontSize: 22, fontWeight: "900", marginTop: 1 },

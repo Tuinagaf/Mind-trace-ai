@@ -762,13 +762,16 @@ export default function ConsultationChatScreen() {
                 ]}
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
                   style={{
                     fontSize: 12.5,
                     fontWeight: "800",
                     color: shareTab === "exercises" ? "#FFFFFF" : colors.inkMuted,
                   }}
                 >
-                  Bài tập chăm sóc ({shareExercises.length})
+                  Bài tập ({shareExercises.length})
                 </Text>
               </BouncyPressable>
               <BouncyPressable
@@ -782,13 +785,16 @@ export default function ConsultationChatScreen() {
                 ]}
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
                   style={{
                     fontSize: 12.5,
                     fontWeight: "800",
                     color: shareTab === "posts" ? "#FFFFFF" : colors.inkMuted,
                   }}
                 >
-                  Bài viết Cộng đồng ({sharePosts.length})
+                  Bài viết ({sharePosts.length})
                 </Text>
               </BouncyPressable>
             </View>

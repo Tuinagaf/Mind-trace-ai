@@ -356,7 +356,7 @@ export default function WellnessPlanPage() {
   const safety = overview?.safety;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-12">
+    <div className="mx-auto max-w-5xl space-y-6 py-2 sm:py-4 pb-12">
       {/* Header & Action Toolbar (synced with live workers.dev calm layout) */}
       <header className="space-y-5 border-b border-border pb-6">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -653,7 +653,7 @@ export default function WellnessPlanPage() {
                   <p className="text-xs font-bold text-ink">
                     Gợi ý hoạt động tiếp theo phù hợp với bạn:
                   </p>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {celebration.next_recommendations.map((rec) => (
                       <div
                         key={rec.id}
@@ -915,7 +915,7 @@ export default function WellnessPlanPage() {
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {overview.time_context.recommended_activities.slice(0, 3).map((rec) => (
                     <div
                       key={`tod-${rec.id}`}
@@ -933,7 +933,7 @@ export default function WellnessPlanPage() {
                           {rec.description_vi || rec.short_description}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="secondary"
@@ -1444,6 +1444,6 @@ export default function WellnessPlanPage() {
             : undefined
         }
       />
-    </main>
+    </div>
   );
 }

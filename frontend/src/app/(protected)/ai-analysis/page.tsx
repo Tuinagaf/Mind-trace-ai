@@ -822,12 +822,12 @@ export default function AIAnalysisPage() {
               {/* Overall Hero Meters */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-5 rounded-2xl bg-canvas border border-border space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Gauge className="w-4 h-4 text-primary" />
-                      Chỉ số Cân bằng tinh thần
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Gauge className="w-4 h-4 text-primary shrink-0" />
+                      <span className="truncate">Chỉ số Cân bằng tinh thần</span>
                     </span>
-                    <span className="text-lg font-extrabold text-primary">
+                    <span className="text-lg font-extrabold text-primary shrink-0 whitespace-nowrap">
                       {deepResult.overall_wellbeing_index ?? 50} / 100
                     </span>
                   </div>
@@ -840,12 +840,12 @@ export default function AIAnalysisPage() {
                 </div>
 
                 <div className="p-5 rounded-2xl bg-canvas border border-border space-y-2">
-                  <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Activity className="w-4 h-4 text-accent" />
-                      Chỉ số Áp lực tổng hợp
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-muted">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Activity className="w-4 h-4 text-accent shrink-0" />
+                      <span className="truncate">Chỉ số Áp lực tổng hợp</span>
                     </span>
-                    <span className="text-lg font-extrabold text-accent">
+                    <span className="text-lg font-extrabold text-accent shrink-0 whitespace-nowrap">
                       {deepResult.overall_stress_index ?? 50} / 100
                     </span>
                   </div>

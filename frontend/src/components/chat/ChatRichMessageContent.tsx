@@ -107,11 +107,11 @@ export function ChatRichMessageContent({
     return (
       <div className="space-y-2">
         {loading ? (
-          <div className="w-52 h-36 rounded-xl bg-black/15 animate-pulse flex items-center justify-center text-xs opacity-75">
+          <div className="w-52 max-w-full h-36 rounded-xl bg-black/15 animate-pulse flex items-center justify-center text-xs opacity-75">
             Đang tải ảnh...
           </div>
         ) : failed || !blobUrl ? (
-          <div className="w-52 p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
+          <div className="w-52 max-w-full p-3 rounded-xl border border-white/20 bg-black/15 flex items-center gap-2 text-xs">
             <ImageOff className="w-4 h-4 shrink-0" />
             <span>Không thể hiển thị ảnh</span>
           </div>

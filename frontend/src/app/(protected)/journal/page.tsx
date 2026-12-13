@@ -464,8 +464,8 @@ export default function JournalPage() {
       )}
 
       {/* Search Bar */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1">
+      <div className="flex items-center gap-3 sm:gap-4">
+        <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"

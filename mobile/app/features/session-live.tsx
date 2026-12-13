@@ -517,7 +517,12 @@ export default function LiveSessionScreen() {
                     <Text style={{ fontWeight: "900", color: colors.primary }}>
                       {fmtVnd(snap.overtime_invoice.final_amount_vnd)}
                     </Text>{" "}
-                    • Trạng thái: {snap.overtime_invoice.status}
+                    • Trạng thái:{" "}
+                    {({
+                      UNPAID_OVERTIME: "Chưa thanh toán",
+                      PAID: "Đã thanh toán",
+                      WAIVED: "Đã miễn giảm",
+                    } as Record<string, string>)[snap.overtime_invoice.status] || snap.overtime_invoice.status}
                   </Text>
                   {snap.viewer_role === "user" &&
                     snap.overtime_invoice.status === "UNPAID_OVERTIME" && (
@@ -525,7 +530,15 @@ export default function LiveSessionScreen() {
                         onPress={() => router.push("/features/checkout?mode=debt" as any)}
                         style={[styles.btn, { backgroundColor: colors.primary }]}
                       >
-                        <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: r.fs(13.5) }}>
+                        <Text
+                          style={{
+                            color: "#FFFFFF",
+                            fontWeight: "900",
+                            fontSize: r.fs(13.5),
+                            flexShrink: 1,
+                            textAlign: "center",
+                          }}
+                        >
                           Thanh toán ngay để mở khóa đặt lịch →
                         </Text>
                       </BouncyPressable>

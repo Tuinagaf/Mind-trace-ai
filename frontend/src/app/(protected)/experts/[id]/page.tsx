@@ -331,7 +331,7 @@ export default function ExpertDetailPage() {
             {/* Avatar + Headline Row */}
             <div className="px-6 sm:px-8 pb-7">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-12 sm:-mt-14 mb-5">
-                <div className="relative">
+                <div className="relative w-fit shrink-0">
                   {expert.avatar_url ? (
                     <img
                       src={expert.avatar_url}
@@ -750,7 +750,7 @@ export default function ExpertDetailPage() {
             </div>
 
             {/* RIGHT STICKY BOOKING PANEL */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4">
+            <aside className="lg:col-span-4 lg:sticky lg:top-32 space-y-4">
               <Card className="p-6 space-y-4 border-primary/25">
                 <div className="border-b border-border pb-3">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
@@ -816,7 +816,7 @@ export default function ExpertDetailPage() {
                       <span className="block text-xs font-semibold text-ink">
                         {COPY_VI.appointmentsFlow.bookingFormatLabel}
                       </span>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
                         {(["online", "offline"] as const).map((fmt) => {
                           const active = bookingFormat === fmt;
                           const isOffline = fmt === "offline";
