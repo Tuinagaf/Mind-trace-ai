@@ -61,6 +61,12 @@ def _create_verified_expert(prefix: str, hourly_rate_vnd: int = 600_000):
     uid, headers = _create_user(prefix)
     db = SessionLocal()
     try:
+        from app.models.user import User
+
+        u = db.query(User).filter(User.id == uid).first()
+        if u is not None:
+            u.role = "professional"
+        db.add(UserRole(user_id=uid, role="professional"))
         pro = Professional(
             id=str(uuid.uuid4()),
             user_id=uid,
