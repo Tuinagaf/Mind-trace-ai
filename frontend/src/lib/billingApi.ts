@@ -359,3 +359,162 @@ export async function updateAdminBillingPolicies(
 export async function settleDueEscrowByAdmin(): Promise<Record<string, number>> {
   return apiClient.post<Record<string, number>>("/admin/billing/settle-due", {});
 }
+
+// --- PR 2: Session Timer, Heartbeat, Overtime Decision & Ops Admin Live Monitor ---
+export interface OvertimeQuote {
+  overtime_seconds: number;
+  grace_minutes: number;
+  block_minutes: number;
+  billable_blocks: number;
+  billable_minutes: number;
+  hourly_rate_vnd: number;
+  suggested_amount_vnd: number;
+}
+
+export interface SessionTimerSnapshot {
+  appointment_id: string;
+  session_type: SessionType | string;
+  format: string;
+  status: string;
+  viewer_role?: "user" | "professional";
+  server_now_utc: string;
+  scheduled_at: string | null;
+  scheduled_end_at: string | null;
+  planned_end_at: string | null;
+  duration_minutes: number;
+  duration_seconds: number;
+  user_joined_session_at: string | null;
+  expert_joined_session_at: string | null;
+  both_joined: boolean;
+  session_started_at: string | null;
+  session_ended_at: string | null;
+  is_started: boolean;
+  is_ended: boolean;
+  elapsed_seconds: number;
+  remaining_seconds: number;
+  is_time_up: boolean;
+  overtime_seconds: number;
+  overtime_status:
+    | "NONE"
+    | "PENDING_EXPERT_DECISION"
+    | "BILLED_UNPAID"
+    | "BILLED_PAID"
+    | "COMPLETED_NO_OVERTIME"
+    | string;
+  last_heartbeat_at: string | null;
+  connection_state: "IDLE" | "WAITING_PEER" | "ACTIVE" | "RECONNECTING" | "ENDED" | string;
+  time_up_notified_at: string | null;
+  overtime_quote: OvertimeQuote;
+  overtime_invoice: OvertimeInvoiceItem | null;
+  idempotent_replay?: boolean;
+}
+
+export interface AdminLiveSessionRow extends SessionTimerSnapshot {
+  client_name: string;
+  professional_name: string;
+  session_label: string;
+  is_overtime_alert: boolean;
+}
+
+export interface AdminConsultationThreadRow {
+  id: string;
+  user_id: string;
+  professional_id: string;
+  client_name: string;
+  professional_name: string;
+  thread_label: string;
+  status: "ACTIVE" | "PAUSED_BETWEEN_SESSIONS" | string;
+  active_appointment_id: string | null;
+  paused_at: string | null;
+  paused_by_role: string | null;
+  auto_pause_at: string | null;
+  last_message_at: string | null;
+  overdue_autopause: boolean;
+}
+
+export interface AdminLiveSessionsData {
+  server_now_utc: string;
+  max_overtime_alert_minutes: number;
+  live_sessions: AdminLiveSessionRow[];
+  stuck_alerts_count: number;
+  consultation_threads: AdminConsultationThreadRow[];
+}
+
+export function formatMmSs(totalSeconds: number): string {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(s / 3600);
+  const mins = Math.floor((s % 3600) / 60);
+  const secs = s % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
+export async function getAppointmentSession(appointmentId: string): Promise<SessionTimerSnapshot> {
+  return apiClient.get<SessionTimerSnapshot>(
+    `/appointments/${encodeURIComponent(appointmentId)}/session`
+  );
+}
+
+export async function startAppointmentSession(
+  appointmentId: string
+): Promise<SessionTimerSnapshot> {
+  return apiClient.post<SessionTimerSnapshot>(
+    `/appointments/${encodeURIComponent(appointmentId)}/session/start`,
+    {}
+  );
+}
+
+export async function sendSessionHeartbeat(
+  appointmentId: string
+): Promise<SessionTimerSnapshot> {
+  return apiClient.post<SessionTimerSnapshot>(
+    `/appointments/${encodeURIComponent(appointmentId)}/session/heartbeat`,
+    {}
+  );
+}
+
+export async function endAppointmentSession(
+  appointmentId: string
+): Promise<SessionTimerSnapshot> {
+  return apiClient.post<SessionTimerSnapshot>(
+    `/appointments/${encodeURIComponent(appointmentId)}/session/end`,
+    {}
+  );
+}
+
+export async function decideAppointmentOvertime(
+  appointmentId: string,
+  payload: { action: "CHARGE" | "WAIVE"; final_amount_vnd?: number }
+): Promise<SessionTimerSnapshot> {
+  return apiClient.post<SessionTimerSnapshot>(
+    `/appointments/${encodeURIComponent(appointmentId)}/overtime/decide`,
+    payload
+  );
+}
+
+export async function getAdminLiveSessions(): Promise<AdminLiveSessionsData> {
+  return apiClient.get<AdminLiveSessionsData>("/admin/sessions/live");
+}
+
+export async function adminForceEndSession(
+  appointmentId: string,
+  reason: string
+): Promise<SessionTimerSnapshot> {
+  return apiClient.post<SessionTimerSnapshot>(
+    `/admin/sessions/${encodeURIComponent(appointmentId)}/force-end`,
+    { reason }
+  );
+}
+
+export async function adminUpdateThreadStatus(
+  threadId: string,
+  payload: { action: "PAUSE" | "REOPEN"; reason: string }
+): Promise<{
+  id: string;
+  status: string;
+  paused_at: string | null;
+  paused_by_role: string | null;
+  auto_pause_at: string | null;
+}> {
+  return apiClient.post(`/admin/threads/${encodeURIComponent(threadId)}/status`, payload);
+}

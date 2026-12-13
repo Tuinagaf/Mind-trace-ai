@@ -2,12 +2,16 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
+  PauseCircle,
+  PlayCircle,
   RefreshCw,
   Scale,
   ShieldCheck,
   Sliders,
+  StopCircle,
   Wallet,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -17,8 +21,12 @@ import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
 import { formatDateTimeVi } from "@/lib/appointmentsApi";
 import {
+  adminForceEndSession,
+  adminUpdateThreadStatus,
+  formatMmSs,
   formatMoneyVnd,
   getAdminBillingOverview,
+  getAdminLiveSessions,
   listAdminDisputes,
   listAdminEscrowTransactions,
   listAdminOvertimeInvoices,
@@ -29,17 +37,19 @@ import {
   settleDueEscrowByAdmin,
   updateAdminBillingPolicies,
   type AdminBillingOverview,
+  type AdminLiveSessionsData,
   type BillingPolicy,
   type BookingDisputeItem,
   type EscrowTransactionItem,
   type OvertimeInvoiceItem,
 } from "@/lib/billingApi";
 
-type SubTab = "disputes" | "overtime" | "wallets" | "policies";
+type SubTab = "live" | "disputes" | "overtime" | "wallets" | "policies";
 
 export function AdminFinanceEscrowSection() {
-  const [subTab, setSubTab] = useState<SubTab>("disputes");
+  const [subTab, setSubTab] = useState<SubTab>("live");
   const [overview, setOverview] = useState<AdminBillingOverview | null>(null);
+  const [liveData, setLiveData] = useState<AdminLiveSessionsData | null>(null);
   const [disputes, setDisputes] = useState<BookingDisputeItem[]>([]);
   const [invoices, setInvoices] = useState<OvertimeInvoiceItem[]>([]);
   const [wallets, setWallets] = useState<
@@ -74,14 +84,16 @@ export function AdminFinanceEscrowSection() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [ov, dList, iList, wList, txList] = await Promise.all([
+      const [ov, liveRes, dList, iList, wList, txList] = await Promise.all([
         getAdminBillingOverview(),
+        getAdminLiveSessions().catch(() => null),
         listAdminDisputes("all"),
         listAdminOvertimeInvoices("all"),
         listAdminProfessionalWallets(),
         listAdminEscrowTransactions({ limit: 40 }),
       ]);
       setOverview(ov);
+      setLiveData(liveRes);
       setDisputes(dList);
       setInvoices(iList);
       setWallets(wList);
@@ -109,7 +121,7 @@ export function AdminFinanceEscrowSection() {
     try {
       const res = await settleDueEscrowByAdmin();
       setNoticeMsg(
-        `Đã quét chốt tự động: Hết hạn TT=${res.PAYMENT_EXPIRED || 0}, Chuyên gia vắng=${res.EXPERT_NO_SHOW || 0}, Khách vắng=${res.USER_NO_SHOW || 0}, Cả 2 vắng=${res.EXPIRED_NO_SHOW || 0}.`
+        `Đã quét vòng đời PR 1+2: Hết hạn TT=${res.PAYMENT_EXPIRED || 0}, Chuyên gia vắng=${res.EXPERT_NO_SHOW || 0}, Khách vắng=${res.USER_NO_SHOW || 0}, Nhắc vào phiên=${res.START_NOTIFIED || 0}, Báo hết giờ=${res.TIME_UP_NOTIFIED || 0}, Auto-pause chat=${res.AUTO_PAUSED_THREADS || 0}.`
       );
       await loadAll();
     } catch (err) {
@@ -184,6 +196,53 @@ export function AdminFinanceEscrowSection() {
       await loadAll();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Không thể ghi nhận chi trả.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleForceEndSession(appointmentId: string) {
+    const reason =
+      window.prompt("Nhập lý do buộc kết thúc phiên bị treo (tối thiểu 10 ký tự để ghi Audit Log):") ||
+      "";
+    if (reason.trim().length < 10) {
+      setErrorMsg("Bắt buộc nhập lý do tối thiểu 10 ký tự để lưu Audit Log.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await adminForceEndSession(appointmentId, reason.trim());
+      setNoticeMsg("Đã buộc kết thúc phiên an toàn và lưu Audit Log.");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể buộc kết thúc phiên.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleToggleThreadStatus(threadId: string, action: "PAUSE" | "REOPEN") {
+    const reason =
+      window.prompt(
+        `Nhập lý do ${action === "PAUSE" ? "tạm dừng" : "mở lại"} phòng chat (tối thiểu 10 ký tự):`
+      ) || "";
+    if (reason.trim().length < 10) {
+      setErrorMsg("Bắt buộc nhập lý do tối thiểu 10 ký tự để lưu Audit Log.");
+      return;
+    }
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await adminUpdateThreadStatus(threadId, { action, reason: reason.trim() });
+      setNoticeMsg(
+        `Đã ${action === "PAUSE" ? "tạm dừng" : "mở lại"} phòng trò chuyện và lưu Audit Log.`
+      );
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Thao tác trên phòng chat thất bại.");
     } finally {
       setBusy(false);
     }
@@ -292,6 +351,11 @@ export function AdminFinanceEscrowSection() {
       <div className="flex flex-wrap gap-2">
         {(
           [
+            {
+              k: "live",
+              label: `Giám sát Phiên Live (${liveData?.live_sessions.length ?? 0})`,
+              icon: Activity,
+            },
             { k: "disputes", label: `Tranh chấp (${disputes.length})`, icon: Scale },
             { k: "overtime", label: `Công nợ quá giờ (${invoices.length})`, icon: AlertTriangle },
             { k: "wallets", label: `Ví & Sổ cái (${wallets.length})`, icon: Wallet },
@@ -317,6 +381,133 @@ export function AdminFinanceEscrowSection() {
           );
         })}
       </div>
+
+      {/* Sub-tab 0: PR 2 Live Session Monitor & Persistent Consultation Threads */}
+      {subTab === "live" && (
+        <div className="space-y-6">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-ink">
+                Phiên tham vấn đang chạy trực tiếp ({liveData?.live_sessions.length ?? 0})
+              </h3>
+              {liveData && liveData.stuck_alerts_count > 0 && (
+                <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/35">
+                  Cảnh báo {liveData.stuck_alerts_count} phiên quá giờ ≥{" "}
+                  {liveData.max_overtime_alert_minutes} phút
+                </span>
+              )}
+            </div>
+            {!liveData || liveData.live_sessions.length === 0 ? (
+              <EmptyState
+                title="Hiện không có phiên tham vấn nào đang chạy trực tiếp"
+                description="Khi cả hai bên xác nhận bắt đầu phiên, bộ đếm trực tiếp sẽ hiển thị tại đây (chỉ metadata, tuyệt đối không giải mã nội dung riêng tư)."
+              />
+            ) : (
+              liveData.live_sessions.map((s) => (
+                <Card
+                  key={s.appointment_id}
+                  className={`p-4 flex flex-wrap items-center justify-between gap-3 ${
+                    s.is_overtime_alert ? "border-amber-500/50 bg-amber-500/5" : ""
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-ink">{s.session_label}</span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-surface-muted border border-border text-primary">
+                        {s.session_type} • {s.connection_state}
+                      </span>
+                      {s.is_overtime_alert && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+                          Cảnh báo treo phiên!
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Đã trôi qua: <strong>{formatMmSs(s.elapsed_seconds)}</strong> / Gói{" "}
+                      {s.duration_minutes}p • Quá giờ:{" "}
+                      <strong>+{formatMmSs(s.overtime_seconds)}</strong>
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={() => void handleForceEndSession(s.appointment_id)}
+                    className="min-h-[38px] text-xs inline-flex items-center gap-1.5"
+                  >
+                    <StopCircle className="w-3.5 h-3.5" />
+                    <span>Buộc kết thúc phiên</span>
+                  </Button>
+                </Card>
+              ))
+            )}
+          </div>
+
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-ink">
+              Phòng trò chuyện Chuyên gia bền vững ({liveData?.consultation_threads.length ?? 0})
+            </h3>
+            {!liveData || liveData.consultation_threads.length === 0 ? (
+              <p className="text-xs text-ink-muted">Chưa có phòng trò chuyện nào.</p>
+            ) : (
+              liveData.consultation_threads.map((t) => (
+                <Card
+                  key={t.id}
+                  className="p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-ink">{t.thread_label}</span>
+                      <span
+                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                          t.status === "ACTIVE"
+                            ? "bg-primary/10 border-primary/30 text-primary"
+                            : "bg-surface-muted border-border text-ink-muted"
+                        }`}
+                      >
+                        {t.status === "ACTIVE" ? "Đang mở (ACTIVE)" : "Tạm dừng giữa các lịch"}
+                      </span>
+                      {t.overdue_autopause && (
+                        <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                          Quá hạn auto-pause
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-ink-muted">
+                      Auto-pause dự kiến:{" "}
+                      {t.auto_pause_at ? formatDateTimeVi(t.auto_pause_at) : "Chưa đặt"}
+                      {t.paused_by_role ? ` • Tạm dừng bởi: ${t.paused_by_role}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    {t.status === "ACTIVE" ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => void handleToggleThreadStatus(t.id, "PAUSE")}
+                        className="min-h-[36px] text-xs inline-flex items-center gap-1"
+                      >
+                        <PauseCircle className="w-3.5 h-3.5" /> Tạm dừng
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() => void handleToggleThreadStatus(t.id, "REOPEN")}
+                        className="min-h-[36px] text-xs inline-flex items-center gap-1"
+                      >
+                        <PlayCircle className="w-3.5 h-3.5" /> Mở lại
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              ))
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Sub-tab 1: Disputes */}
       {subTab === "disputes" && (

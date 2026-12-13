@@ -5,13 +5,20 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
-from app.models.professional import Appointment, ExpertAppointmentMessage, ExpertSlot, Professional
+from app.models.professional import (
+    Appointment,
+    ConsultationThread,
+    ExpertAppointmentMessage,
+    ExpertSlot,
+    Professional,
+)
 from app.models.user import User
 from app.services.escrow_service import EscrowService, VALID_SESSION_TYPES
 from app.services.notification_service import create_notification_from_template
@@ -20,7 +27,7 @@ MAX_CONSECUTIVE_SLOTS = 8  # 8 * 30 phút = 4 giờ
 SLOT_DURATION_MINUTES = 30
 DIRECTORY_WINDOW_DAYS = 14
 VALID_FORMATS = frozenset({"online", "offline"})
-ACTIVE_MESSAGE_STATUSES = frozenset({"requested", "accepted"})
+ACTIVE_MESSAGE_STATUSES = frozenset({"requested", "accepted", "confirmed", "in_progress"})
 
 
 def _to_utc(dt: datetime) -> datetime:
@@ -121,6 +128,12 @@ def _serialize_appointment_for_user(
         "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
         "no_show_outcome": getattr(apt, "no_show_outcome", None),
         "escrow_settled_at": _to_utc(apt.escrow_settled_at).isoformat() if getattr(apt, "escrow_settled_at", None) else None,
+        "session_started_at": _to_utc(apt.session_started_at).isoformat() if getattr(apt, "session_started_at", None) else None,
+        "session_ended_at": _to_utc(apt.session_ended_at).isoformat() if getattr(apt, "session_ended_at", None) else None,
+        "user_joined_session_at": _to_utc(apt.user_joined_session_at).isoformat() if getattr(apt, "user_joined_session_at", None) else None,
+        "expert_joined_session_at": _to_utc(apt.expert_joined_session_at).isoformat() if getattr(apt, "expert_joined_session_at", None) else None,
+        "overtime_seconds": int(getattr(apt, "overtime_seconds", None) or 0),
+        "overtime_status": getattr(apt, "overtime_status", None) or "NONE",
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
@@ -155,6 +168,12 @@ def _serialize_appointment_for_pro(apt: Appointment) -> dict:
         "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
         "no_show_outcome": getattr(apt, "no_show_outcome", None),
         "escrow_settled_at": _to_utc(apt.escrow_settled_at).isoformat() if getattr(apt, "escrow_settled_at", None) else None,
+        "session_started_at": _to_utc(apt.session_started_at).isoformat() if getattr(apt, "session_started_at", None) else None,
+        "session_ended_at": _to_utc(apt.session_ended_at).isoformat() if getattr(apt, "session_ended_at", None) else None,
+        "user_joined_session_at": _to_utc(apt.user_joined_session_at).isoformat() if getattr(apt, "user_joined_session_at", None) else None,
+        "expert_joined_session_at": _to_utc(apt.expert_joined_session_at).isoformat() if getattr(apt, "expert_joined_session_at", None) else None,
+        "overtime_seconds": int(getattr(apt, "overtime_seconds", None) or 0),
+        "overtime_status": getattr(apt, "overtime_status", None) or "NONE",
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
@@ -585,13 +604,16 @@ class ExpertSlotService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
-        if apt.status != "accepted":
+        if apt.status not in ("accepted", "confirmed", "in_progress"):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted.",
+                message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted hoặc in_progress.",
             )
         apt.status = "completed"
+        if getattr(apt, "session_ended_at", None) is None:
+            apt.session_ended_at = datetime.now(timezone.utc)
+        ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="professional")
         create_notification_from_template(
             db, user_id=apt.user_id, template_key="appointment_completed"
         )
@@ -621,6 +643,7 @@ class ExpertSlotService:
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
         EscrowService.handle_cancellation_refund(db, apt, cancelled_by="professional")
+        ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="professional")
         create_notification_from_template(
             db, user_id=apt.user_id, template_key="appointment_cancelled"
         )
@@ -1039,6 +1062,17 @@ class ExpertSlotService:
             s.status = "booked"
             s.appointment_id = apt.id
 
+        # PR 2: Reuse/reopen single persistent consultation thread per (user_id, professional_id)
+        from app.services.session_timer_service import SessionTimerService
+
+        SessionTimerService.get_or_create_thread(
+            db,
+            user_id=user_id,
+            professional_id=pro.id,
+            appointment=apt,
+            policy=policy,
+        )
+
         create_notification_from_template(
             db,
             user_id=pro.user_id,
@@ -1165,6 +1199,7 @@ class ExpertSlotService:
         apt.status = "cancelled"
         _release_appointment_slots(db, apt)
         refund_info = EscrowService.handle_cancellation_refund(db, apt, cancelled_by="user", now=now)
+        ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="user")
         if apt.professional and apt.professional.user_id:
             create_notification_from_template(
                 db, user_id=apt.professional.user_id, template_key="appointment_cancelled"
@@ -1249,35 +1284,67 @@ class ExpertSlotService:
         return _serialize_appointment_for_user(apt, apt.professional)
 
     # ------------------------------------------------------------------
-    # Encrypted in-appointment messages
+    # Encrypted in-appointment messages (PR 2 Persistent Thread Aware)
     # ------------------------------------------------------------------
+    @staticmethod
+    def _pause_thread_if_no_other_active(
+        db: Session,
+        apt: Appointment,
+        *,
+        paused_by_role: str = "system",
+    ) -> None:
+        """Pause persistent consultation thread when appointment ends and no other active booking exists."""
+        thread = (
+            db.query(ConsultationThread)
+            .filter(
+                ConsultationThread.user_id == apt.user_id,
+                ConsultationThread.professional_id == apt.professional_id,
+            )
+            .first()
+        )
+        if thread is None:
+            return
+        other_active = (
+            db.query(Appointment)
+            .filter(
+                Appointment.user_id == apt.user_id,
+                Appointment.professional_id == apt.professional_id,
+                Appointment.id != apt.id,
+                Appointment.status.in_(list(ACTIVE_MESSAGE_STATUSES)),
+            )
+            .order_by(Appointment.scheduled_at.asc())
+            .first()
+        )
+        now = datetime.now(timezone.utc)
+        if other_active is not None:
+            thread.active_appointment_id = other_active.id
+            thread.status = "ACTIVE"
+            thread.updated_at = now
+        elif thread.status == "ACTIVE":
+            thread.status = "PAUSED_BETWEEN_SESSIONS"
+            thread.paused_at = now
+            thread.paused_by_role = paused_by_role
+            thread.updated_at = now
+
     @staticmethod
     def _resolve_message_participant(
         db: Session,
         appointment_id: str,
         current_user: User,
-    ) -> tuple[Appointment, Professional, str]:
-        apt = (
-            db.query(Appointment)
-            .options(joinedload(Appointment.professional))
-            .filter(Appointment.id == appointment_id)
-            .first()
+    ) -> Tuple[Appointment, Professional, str, ConsultationThread]:
+        from app.services.session_timer_service import SessionTimerService
+
+        apt, thread, is_expert = SessionTimerService.resolve_room_or_appointment(
+            db, appointment_id, current_user
         )
-        if not apt or not apt.professional:
+        pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
+        if not pro:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
-        if apt.user_id == current_user.id:
-            return apt, apt.professional, "user"
-        if apt.professional.user_id == current_user.id:
-            return apt, apt.professional, "professional"
-        raise AppException(
-            status_code=404,
-            code=ErrorCode.RESOURCE_NOT_FOUND,
-            message="Không tìm thấy lịch hẹn.",
-        )
+        return apt, pro, ("professional" if is_expert else "user"), thread
 
     @staticmethod
     def _serialize_consultation_msg(m: ExpertAppointmentMessage, pro: Professional) -> dict:
@@ -1293,12 +1360,19 @@ class ExpertSlotService:
             if msg_type in ("image", "video") and att and att.get("media_ref")
             else None
         )
+        if m.sender_role == "system":
+            sender_name = "Hệ thống Mind Trace"
+        elif m.sender_role == "professional":
+            sender_name = pro.title
+        else:
+            sender_name = "Người dùng"
         return {
             "id": m.id,
             "appointment_id": m.appointment_id,
             "room_id": m.appointment_id,
+            "thread_id": getattr(m, "thread_id", None),
             "sender_role": m.sender_role,
-            "sender_display_name": pro.title if m.sender_role == "professional" else "Người dùng",
+            "sender_display_name": sender_name,
             "content": decrypt_field(m.content) or "",
             "message_type": msg_type,
             "attachment": att,
@@ -1316,14 +1390,20 @@ class ExpertSlotService:
         message_type: str = "text",
         attachment: Optional[dict] = None,
     ) -> dict:
-        apt, pro, sender_role = ExpertSlotService._resolve_message_participant(
+        apt, pro, sender_role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
+        if thread.status == "PAUSED_BETWEEN_SESSIONS":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Phiên tư vấn đã kết thúc. Lịch sử trò chuyện được giữ nguyên và sẽ mở lại ở lần đặt lịch tiếp theo.",
+            )
         if apt.status not in ACTIVE_MESSAGE_STATUSES:
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Chỉ có thể nhắn tin khi lịch hẹn đang ở trạng thái requested hoặc accepted.",
+                message="Chỉ có thể nhắn tin khi lịch hẹn đang hoạt động.",
             )
         msg_type = message_type if message_type in ("text", "share_post", "share_exercise") else "text"
         text = (content or "").strip()
@@ -1347,14 +1427,19 @@ class ExpertSlotService:
                 )
                 text = f"Đã chia sẻ: {title}"
 
+        now = datetime.now(timezone.utc)
         msg = ExpertAppointmentMessage(
             appointment_id=apt.id,
+            thread_id=thread.id,
             sender_role=sender_role,
             content=encrypt_field(text),
             message_type=msg_type,
             attachment_json=json.dumps(attachment, ensure_ascii=False) if attachment else None,
+            created_at=now,
         )
         db.add(msg)
+        thread.last_message_at = now
+        thread.updated_at = now
         recipient_id = apt.user_id if sender_role == "professional" else pro.user_id
         if recipient_id and recipient_id != current_user.id:
             create_notification_from_template(
@@ -1384,9 +1469,15 @@ class ExpertSlotService:
     ) -> dict:
         from app.services.chat_media_service import save_chat_media
 
-        apt, pro, sender_role = ExpertSlotService._resolve_message_participant(
+        apt, pro, sender_role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
+        if thread.status == "PAUSED_BETWEEN_SESSIONS":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Phiên tư vấn đã kết thúc. Lịch sử trò chuyện được giữ nguyên và sẽ mở lại ở lần đặt lịch tiếp theo.",
+            )
         if apt.status not in ACTIVE_MESSAGE_STATUSES:
             raise AppException(
                 status_code=409,
@@ -1401,14 +1492,19 @@ class ExpertSlotService:
             "filename": (filename or "")[:120],
             "size_bytes": len(data),
         }
+        now = datetime.now(timezone.utc)
         msg = ExpertAppointmentMessage(
             appointment_id=apt.id,
+            thread_id=thread.id,
             sender_role=sender_role,
             content=encrypt_field(text),
             message_type=kind,
             attachment_json=json.dumps(att, ensure_ascii=False),
+            created_at=now,
         )
         db.add(msg)
+        thread.last_message_at = now
+        thread.updated_at = now
         recipient_id = apt.user_id if sender_role == "professional" else pro.user_id
         if recipient_id and recipient_id != current_user.id:
             create_notification_from_template(
@@ -1435,14 +1531,17 @@ class ExpertSlotService:
     ) -> Tuple[bytes, str]:
         from app.services.chat_media_service import read_chat_media
 
-        apt, _pro, _role = ExpertSlotService._resolve_message_participant(
+        apt, _pro, _role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
         msg = (
             db.query(ExpertAppointmentMessage)
             .filter(
                 ExpertAppointmentMessage.id == message_id,
-                ExpertAppointmentMessage.appointment_id == apt.id,
+                or_(
+                    ExpertAppointmentMessage.appointment_id == apt.id,
+                    ExpertAppointmentMessage.thread_id == thread.id,
+                ),
             )
             .first()
         )
@@ -1460,19 +1559,33 @@ class ExpertSlotService:
         appointment_id: str,
         current_user: User,
     ) -> List[dict]:
-        apt, pro, _sender_role = ExpertSlotService._resolve_message_participant(
+        apt, pro, _sender_role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
-        if apt.status not in (ACTIVE_MESSAGE_STATUSES | {"completed"}):
+        pair_apt_ids = [
+            row[0]
+            for row in db.query(Appointment.id)
+            .filter(
+                Appointment.user_id == thread.user_id,
+                Appointment.professional_id == thread.professional_id,
+            )
+            .all()
+        ]
+        rows = (
+            db.query(ExpertAppointmentMessage)
+            .filter(
+                or_(
+                    ExpertAppointmentMessage.thread_id == thread.id,
+                    ExpertAppointmentMessage.appointment_id.in_(pair_apt_ids) if pair_apt_ids else False,
+                )
+            )
+            .order_by(ExpertAppointmentMessage.created_at.asc(), ExpertAppointmentMessage.id.asc())
+            .all()
+        )
+        if not rows and apt.status not in (ACTIVE_MESSAGE_STATUSES | {"completed"}):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Chỉ có thể xem tin nhắn khi lịch hẹn đang ở trạng thái requested, accepted hoặc đã hoàn tất.",
             )
-        rows = (
-            db.query(ExpertAppointmentMessage)
-            .filter(ExpertAppointmentMessage.appointment_id == apt.id)
-            .order_by(ExpertAppointmentMessage.created_at.asc(), ExpertAppointmentMessage.id.asc())
-            .all()
-        )
         return [ExpertSlotService._serialize_consultation_msg(m, pro) for m in rows]

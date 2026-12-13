@@ -97,6 +97,16 @@ class Appointment(Base):
     expert_checked_in_at = Column(DateTime(timezone=True), nullable=True)
     no_show_outcome = Column(String(32), nullable=True)  # EXPERT_NO_SHOW | USER_NO_SHOW | EXPIRED_NO_SHOW
     escrow_settled_at = Column(DateTime(timezone=True), nullable=True)
+    # PR 2: Session Timer, Heartbeat & Overtime Tracking (all UTC)
+    session_started_at = Column(DateTime(timezone=True), nullable=True)
+    session_ended_at = Column(DateTime(timezone=True), nullable=True)
+    user_joined_session_at = Column(DateTime(timezone=True), nullable=True)
+    expert_joined_session_at = Column(DateTime(timezone=True), nullable=True)
+    overtime_seconds = Column(Integer, nullable=False, default=0, server_default="0")
+    last_heartbeat_at = Column(DateTime(timezone=True), nullable=True)
+    overtime_status = Column(String(32), nullable=False, default="NONE", server_default="NONE")  # NONE | PENDING_EXPERT_DECISION | BILLED_UNPAID | PAID | COMPLETED_NO_OVERTIME
+    time_up_notified_at = Column(DateTime(timezone=True), nullable=True)
+    start_notified_at = Column(DateTime(timezone=True), nullable=True)
     location_text = Column(String(255), nullable=True)
     decline_reason = Column(Text, nullable=True)
     proposed_alt_time = Column(DateTime(timezone=True), nullable=True)
@@ -130,17 +140,49 @@ class ExpertSlot(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
 
+class ConsultationThread(Base):
+    """Persistent 1-on-1 chat thread per (user_id, professional_id) pair preserving history across sessions."""
+
+    __tablename__ = "consultation_threads"
+    __table_args__ = (
+        UniqueConstraint("user_id", "professional_id", name="uq_consultation_threads_user_pro"),
+        Index("ix_consultation_threads_status_autopause", "status", "auto_pause_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    professional_id = Column(String(36), ForeignKey("professionals.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(32), nullable=False, default="ACTIVE", server_default="ACTIVE")  # ACTIVE | PAUSED_BETWEEN_SESSIONS
+    active_appointment_id = Column(
+        String(36),
+        ForeignKey("appointments.id", ondelete="SET NULL", use_alter=True, name="fk_consultation_threads_active_apt"),
+        nullable=True,
+    )
+    paused_at = Column(DateTime(timezone=True), nullable=True)
+    paused_by_role = Column(String(24), nullable=True)  # professional | system_auto | admin
+    auto_pause_at = Column(DateTime(timezone=True), nullable=True)
+    last_message_at = Column(DateTime(timezone=True), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now)
+    updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
 class ExpertAppointmentMessage(Base):
     __tablename__ = "expert_appointment_messages"
     __table_args__ = (
         Index("ix_expert_apt_messages_apt_created", "appointment_id", "created_at"),
+        Index("ix_expert_apt_messages_thread_created", "thread_id", "created_at"),
     )
 
     id = Column(String(36), primary_key=True, default=generate_uuid)
     appointment_id = Column(String(36), ForeignKey("appointments.id", ondelete="CASCADE"), nullable=False)
-    sender_role = Column(String(20), nullable=False)  # user | professional
+    thread_id = Column(
+        String(36),
+        ForeignKey("consultation_threads.id", ondelete="SET NULL", use_alter=True, name="fk_expert_apt_messages_thread_id"),
+        nullable=True,
+    )
+    sender_role = Column(String(20), nullable=False)  # user | professional | system
     content = Column(Text, nullable=False)  # encrypted via encrypt_field
-    message_type = Column(String(24), nullable=False, default="text", server_default="text")
+    message_type = Column(String(24), nullable=False, default="text", server_default="text")  # text | image | video | share_exercise | share_post | system_notice
     attachment_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)
 

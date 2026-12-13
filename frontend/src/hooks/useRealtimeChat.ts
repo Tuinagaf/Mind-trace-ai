@@ -38,8 +38,10 @@ export interface RealtimeSocialFriendUpdatePayload {
 export interface RealtimeConsultationMessagePayload {
   id: string;
   room_id: string;
+  thread_id?: string | null;
+  thread_status?: string | null;
   appointment_id: string;
-  sender_role: "user" | "professional";
+  sender_role: "user" | "professional" | "system";
   sender_display_name: string;
   content: string;
   message_type?: string;

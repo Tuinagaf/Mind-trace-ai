@@ -545,6 +545,18 @@ export default function CheckoutEscrowScreen() {
               </BouncyPressable>
 
               <BouncyPressable
+                onPress={() =>
+                  router.push(`/features/session-live?appointmentId=${detail.appointment_id}` as any)
+                }
+                style={[styles.primaryBtn, { backgroundColor: colors.cool }]}
+              >
+                <Clock size={17} color="#FFFFFF" />
+                <Text style={{ fontSize: r.fs(13.5), fontWeight: "900", color: "#FFFFFF" }}>
+                  Vào phiên trực tiếp &amp; Đồng hồ đếm giờ →
+                </Text>
+              </BouncyPressable>
+
+              <BouncyPressable
                 onPress={() => setDisputeOpen(true)}
                 style={[styles.secondaryBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
               >

@@ -345,3 +345,84 @@ def pay_my_overtime_invoice(
             idempotency_key=idempotency_key,
         )
     )
+
+
+# ---------------------------------------------------------------------------
+# PR 2: Session Timer, 2-Way Start, Heartbeat Checkpoint & Overtime Billing
+# ---------------------------------------------------------------------------
+@appointments_router.get("/{appointment_id}/session")
+def get_appointment_session_timer(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Lấy trạng thái đồng hồ đếm ngược / quá giờ chuẩn UTC và ước tính phí phát sinh."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(SessionTimerService.get_session_state(db, current_user, appointment_id))
+
+
+@appointments_router.post("/{appointment_id}/session/start")
+def start_appointment_session(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Xác nhận 'Bắt đầu lịch tham vấn' (2 phía). Đồng hồ chỉ chạy & giải ngân khi CẢ HAI đã xác nhận."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(SessionTimerService.start_session(db, current_user, appointment_id))
+
+
+@appointments_router.post("/{appointment_id}/session/heartbeat")
+def heartbeat_appointment_session(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Checkpoint overtime_seconds định kỳ (~20s) lên server để không mất dữ liệu khi rớt mạng."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(SessionTimerService.record_heartbeat(db, current_user, appointment_id))
+
+
+@appointments_router.post("/{appointment_id}/session/end")
+def end_appointment_session(
+    appointment_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Kết thúc phiên tham vấn (idempotent), chốt thời gian dư & chuẩn bị quyết định phí quá giờ."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(SessionTimerService.end_session(db, current_user, appointment_id))
+
+
+class OvertimeDecisionRequest(BaseModel):
+    action: str = Field(..., max_length=16)  # CHARGE | WAIVE
+    final_amount_vnd: Optional[int] = Field(default=None, ge=0)
+
+
+@appointments_router.post("/{appointment_id}/overtime/decide")
+def decide_appointment_overtime(
+    appointment_id: str,
+    payload: OvertimeDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chuyên gia chốt CHARGE (tính thêm tiền <= gợi ý) hoặc WAIVE (không tính phí quá giờ)."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(
+        SessionTimerService.decide_overtime(
+            db,
+            current_user,
+            appointment_id,
+            action=payload.action,
+            final_amount_vnd=payload.final_amount_vnd,
+        )
+    )

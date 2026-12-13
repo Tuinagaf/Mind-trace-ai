@@ -38,6 +38,7 @@ const STATUS_META: Record<string, { label: string; tone: "sun" | "primary" | "mu
   pending: { label: "Chờ duyệt", tone: "sun" },
   accepted: { label: "Đã xác nhận", tone: "primary" },
   confirmed: { label: "Đã xác nhận", tone: "primary" },
+  in_progress: { label: "Đang diễn ra", tone: "primary" },
   completed: { label: "Hoàn tất", tone: "muted" },
   cancelled: { label: "Đã hủy", tone: "danger" },
   declined: { label: "Từ chối", tone: "danger" },
@@ -157,7 +158,8 @@ export default function ProAgendaScreen() {
     allAppts.filter((a) => a.status === "completed").length;
 
   const filtered = allAppts.filter((a) => {
-    if (filter === "active") return ["requested", "pending", "accepted", "confirmed"].includes(a.status);
+    if (filter === "active")
+      return ["requested", "pending", "accepted", "confirmed", "in_progress"].includes(a.status);
     if (filter === "completed") return a.status === "completed";
     return true;
   });
@@ -608,8 +610,19 @@ export default function ProAgendaScreen() {
                       </>
                     )}
 
-                    {["confirmed", "accepted"].includes(a.status) && (
+                    {["confirmed", "accepted", "in_progress"].includes(a.status) && (
                       <>
+                        <BouncyPressable
+                          onPress={() =>
+                            router.push(`/features/session-live?appointmentId=${a.id}` as any)
+                          }
+                          style={[styles.actBtn, { backgroundColor: colors.coolSoft }]}
+                        >
+                          <Clock size={15} color={colors.cool} />
+                          <Text style={{ color: colors.cool, fontWeight: "800", fontSize: 12 }}>
+                            Đồng hồ phiên
+                          </Text>
+                        </BouncyPressable>
                         <BouncyPressable
                           onPress={() => router.push(`/features/checkout?appointmentId=${a.id}` as any)}
                           style={[styles.actBtn, { backgroundColor: colors.warmSoft }]}

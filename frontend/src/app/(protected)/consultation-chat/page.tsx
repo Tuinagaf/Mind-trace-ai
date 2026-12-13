@@ -5,9 +5,12 @@ import Link from "next/link";
 import {
   Calendar,
   CheckCircle2,
+  Clock,
+  Info,
   Lock,
   MessageSquare,
   Paperclip,
+  PauseCircle,
   RefreshCw,
   Send,
   Share2,
@@ -25,6 +28,7 @@ import {
 import { ChatSharePickerModal } from "@/components/chat/ChatSharePickerModal";
 import { useRealtimeChat } from "@/hooks/useRealtimeChat";
 import {
+  finishConsultationSession,
   listConsultationMessages,
   listConsultationRooms,
   sendConsultationMediaMessage,
@@ -32,6 +36,7 @@ import {
   type ConsultationMessage,
   type ConsultationRoom,
 } from "@/lib/consultationChatApi";
+import { formatMmSs } from "@/lib/billingApi";
 import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
@@ -51,9 +56,12 @@ export default function ConsultationChatPage() {
 
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [finishingSession, setFinishingSession] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [sharePickerOpen, setSharePickerOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const selectedRoomIdRef = useRef<string | null>(null);
@@ -138,8 +146,11 @@ export default function ConsultationChatPage() {
           return prev;
         }
         const target = prev[idx];
+        const nextThreadStatus = ev.thread_status || target.thread_status;
         const updated: ConsultationRoom = {
           ...target,
+          thread_status: nextThreadStatus,
+          can_send: nextThreadStatus === "PAUSED_BETWEEN_SESSIONS" ? false : target.can_send,
           last_message: ev.content,
           last_message_at: ev.created_at,
           message_count: target.message_count + 1,
@@ -165,6 +176,11 @@ export default function ConsultationChatPage() {
     bottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
   }, [messages.length]);
 
+  useEffect(() => {
+    const id = setInterval(() => setNowTickMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
   // Fallback silent refresh when SSE is temporarily disconnected
   useEffect(() => {
     if (isRealtimeConnected || !selectedRoomId) return;
@@ -177,6 +193,39 @@ export default function ConsultationChatPage() {
   }, [isRealtimeConnected, selectedRoomId, loadMessages]);
 
   const activeRoom = rooms.find((r) => r.room_id === selectedRoomId) ?? null;
+
+  const activeTimerDisplay = (() => {
+    const t = activeRoom?.session_timer;
+    if (!t || t.is_ended) return null;
+    if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
+    const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
+    const deltaSec = Math.max(0, Math.floor((nowTickMs - snapTs) / 1000));
+    const elapsed = t.elapsed_seconds + (t.is_started || t.is_time_up ? deltaSec : 0);
+    const remaining = Math.max(0, t.duration_seconds - elapsed);
+    const overtime = Math.max(t.overtime_seconds, Math.max(0, elapsed - t.duration_seconds));
+    return {
+      isTimeUp: remaining === 0 && (t.is_started || t.is_time_up),
+      remaining,
+      overtime,
+    };
+  })();
+
+  const handleFinishChatSession = async () => {
+    if (!activeRoom || finishingSession) return;
+    setFinishingSession(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const res = await finishConsultationSession(activeRoom.room_id);
+      setNoticeMsg(res.banner_message);
+      await loadRooms();
+      await loadMessages(activeRoom.room_id, true);
+    } catch {
+      setErrorMsg("Không thể tạm dừng phiên nhắn tin lúc này. Vui lòng thử lại.");
+    } finally {
+      setFinishingSession(false);
+    }
+  };
 
   const handleSendMedia = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -308,6 +357,7 @@ export default function ConsultationChatPage() {
       </header>
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
+      {noticeMsg && <Alert variant="info">{noticeMsg}</Alert>}
 
       {loadingRooms ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -428,10 +478,54 @@ export default function ConsultationChatPage() {
                       <p className="text-xs text-ink-muted">{activeRoom.scheduled_time}</p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border self-start sm:self-center shrink-0">
-                    <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
-                    <span>{c.encryptedNotice}</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+                    {activeTimerDisplay && (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border",
+                          activeTimerDisplay.isTimeUp
+                            ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                            : "bg-primary/10 border-primary/30 text-primary"
+                        )}
+                      >
+                        <Clock className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {activeTimerDisplay.isTimeUp
+                            ? `Hết giờ • +${formatMmSs(activeTimerDisplay.overtime)}`
+                            : `Còn ${formatMmSs(activeTimerDisplay.remaining)}`}
+                        </span>
+                      </span>
+                    )}
+                    {activeRoom.peer_role === "user" &&
+                      activeRoom.can_send &&
+                      activeRoom.thread_status !== "PAUSED_BETWEEN_SESSIONS" && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={finishingSession}
+                          onClick={() => void handleFinishChatSession()}
+                          className="min-h-[38px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
+                        >
+                          <PauseCircle className="w-3.5 h-3.5" />
+                          <span>
+                            {finishingSession ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
+                          </span>
+                        </Button>
+                      )}
+                    {activeRoom.session_type && activeRoom.session_type !== "CHAT_FREE" && (
+                      <Link
+                        href={`/appointments/${activeRoom.appointment_id}/checkout`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-full border border-primary/25 transition-colors"
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>Phiên &amp; Escrow</span>
+                      </Link>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border">
+                      <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span>{c.encryptedNotice}</span>
+                    </span>
+                  </div>
                 </div>
 
                 {/* Messages List */}
@@ -460,6 +554,8 @@ export default function ConsultationChatPage() {
                               year: "numeric",
                             })
                         : "";
+                      const isSystem =
+                        msg.sender_role === "system" || msg.message_type === "system_notice";
                       const isPeer = msg.sender_role === activeRoom.peer_role;
                       return (
                         <React.Fragment key={msg.id}>
@@ -470,34 +566,43 @@ export default function ConsultationChatPage() {
                               </span>
                             </div>
                           )}
-                          <div
-                            className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
-                          >
-                            <div
-                              className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed border ${
-                                isPeer
-                                  ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md shadow-xs"
-                                  : "bg-gradient-to-br from-primary to-primary/85 text-white border-primary/80 rounded-2xl rounded-br-md shadow-md shadow-primary/15"
-                              }`}
-                            >
-                              <p className="text-[11px] font-semibold opacity-80 mb-1">
-                                {msg.sender_display_name}
-                              </p>
-                              <ChatRichMessageContent
-                                content={msg.content}
-                                messageType={msg.message_type}
-                                attachment={msg.attachment}
-                                mediaUrl={msg.media_url}
-                                isMine={!isPeer}
-                              />
+                          {isSystem ? (
+                            <div className="flex justify-center my-2">
+                              <div className="max-w-[90%] inline-flex items-start gap-2 px-4 py-2.5 rounded-2xl bg-surface border border-primary/25 text-xs text-ink-muted leading-relaxed shadow-xs">
+                                <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                                <span>{msg.content}</span>
+                              </div>
                             </div>
-                            {msg.created_at && (
-                              <span className="text-[11px] text-ink-muted mt-1 px-1">
-                                {formatDateVi(msg.created_at)}
-                                {!isPeer ? " ✓✓" : ""}
-                              </span>
-                            )}
-                          </div>
+                          ) : (
+                            <div
+                              className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
+                            >
+                              <div
+                                className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed border ${
+                                  isPeer
+                                    ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md shadow-xs"
+                                    : "bg-gradient-to-br from-primary to-primary/85 text-white border-primary/80 rounded-2xl rounded-br-md shadow-md shadow-primary/15"
+                                }`}
+                              >
+                                <p className="text-[11px] font-semibold opacity-80 mb-1">
+                                  {msg.sender_display_name}
+                                </p>
+                                <ChatRichMessageContent
+                                  content={msg.content}
+                                  messageType={msg.message_type}
+                                  attachment={msg.attachment}
+                                  mediaUrl={msg.media_url}
+                                  isMine={!isPeer}
+                                />
+                              </div>
+                              {msg.created_at && (
+                                <span className="text-[11px] text-ink-muted mt-1 px-1">
+                                  {formatDateVi(msg.created_at)}
+                                  {!isPeer ? " ✓✓" : ""}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </React.Fragment>
                       );
                     })
@@ -575,9 +680,32 @@ export default function ConsultationChatPage() {
                     </Button>
                   </form>
                 ) : (
-                  <Alert variant="info" className="text-sm">
-                    {c.readonlyNotice}
-                  </Alert>
+                  <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-ink">
+                        {activeRoom.thread_status === "PAUSED_BETWEEN_SESSIONS"
+                          ? "Phiên tư vấn đã tạm dừng — lịch sử vẫn được giữ nguyên"
+                          : c.readonlyNotice}
+                      </p>
+                      <p className="text-xs text-ink-muted leading-relaxed">
+                        {activeRoom.paused_banner ||
+                          "Toàn bộ lịch sử trò chuyện được lưu an toàn và sẽ tự động mở khóa trở lại khi bạn đặt lịch tiếp theo với chuyên gia này."}
+                      </p>
+                    </div>
+                    {activeRoom.peer_role === "professional" && (
+                      <Link
+                        href={
+                          activeRoom.professional_id
+                            ? `/experts/${activeRoom.professional_id}`
+                            : "/experts"
+                        }
+                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0 hover:opacity-95 transition-opacity"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Đặt lịch mới với chuyên gia</span>
+                      </Link>
+                    )}
+                  </div>
                 )}
               </>
             )}
