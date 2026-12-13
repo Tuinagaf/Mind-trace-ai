@@ -1064,8 +1064,10 @@ class ExpertSlotService:
         )
         for ex_apt in user_active_apts:
             ex_start = _to_utc(ex_apt.scheduled_at)
-            ex_end = _to_utc(ex_apt.scheduled_end_at) or (
-                ex_start + timedelta(minutes=int(ex_apt.duration_minutes_total or SLOT_DURATION_MINUTES))
+            ex_end = (
+                _to_utc(ex_apt.scheduled_end_at)
+                if ex_apt.scheduled_end_at is not None
+                else ex_start + timedelta(minutes=int(ex_apt.duration_minutes_total or SLOT_DURATION_MINUTES))
             )
             if ex_start < end_dt and ex_end > first_dt:
                 raise AppException(
