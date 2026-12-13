@@ -1136,6 +1136,7 @@ def _build_deep_crisis_response(
     raw_text: str,
 ) -> Dict[str, Any]:
     """Local crisis short-circuit for Deep Questions (never calls Gemini)."""
+    from datetime import datetime, timezone
     from app.services.crisis_detector import CrisisDetector
     from app.services.privacy_gateway import CRISIS_FIXED_REPLY_VI
     from app.repositories.ai_audit_repository import AIAuditRepository
