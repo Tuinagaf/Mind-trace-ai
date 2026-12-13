@@ -25,7 +25,10 @@ from app.services.chat_media_service import (
 )
 from app.services.community_service import _detect_image_magic
 from app.services.image_storage import get_image_storage
-from app.services.notification_service import create_notification_from_template
+from app.services.notification_service import (
+    create_notification_from_template,
+    notify_users_with_roles,
+)
 from app.services.presence_service import (
     get_last_active_iso,
     get_thread_read_at,
@@ -234,10 +237,16 @@ def get_friend_suggestions(
         rel = rel_map.get(u.id, "none")
         if rel == "friends":
             continue
+        prof = u.profile
+        vis = (prof.profile_visibility if prof and prof.profile_visibility else "public")
+        fields = _parse_field_privacy(prof.field_privacy_json if prof else None)
+        can_see_public = vis == "public"
+
         mutual = mutual_map.get(u.id, 0)
-        posts_cnt = posts_count_map.get(u.id, 0)
-        bio = _user_bio(u)
-        role_upper = str(u.role or "USER").upper()
+        posts_cnt = posts_count_map.get(u.id, 0) if (can_see_public and fields.get("show_posts", True)) else 0
+        bio = _user_bio(u) if (can_see_public and fields.get("show_bio", True)) else ""
+        visible_role = u.role if (can_see_public and fields.get("show_role", True)) else None
+        role_upper = str(visible_role or "USER").upper()
 
         if mutual > 0:
             reason = f"Có {mutual} bạn chung trên Mind Trace"
@@ -258,7 +267,7 @@ def get_friend_suggestions(
                     "id": u.id,
                     "display_name": _user_display_name(u),
                     "avatar_url": _user_avatar(u),
-                    "role": u.role,
+                    "role": visible_role,
                     "bio": bio,
                     "mutual_friends_count": mutual,
                     "community_posts_count": posts_cnt,
@@ -309,18 +318,26 @@ def search_social_users(
 
     out = []
     for u in users:
+        rel = rel_map.get(u.id, "none")
+        is_friend = rel == "friends"
+        prof = u.profile
+        vis = (prof.profile_visibility if prof and prof.profile_visibility else "public")
+        fields = _parse_field_privacy(prof.field_privacy_json if prof else None)
+        can_view = vis == "public" or (vis == "friends_only" and is_friend)
+
         name = _user_display_name(u)
-        bio = _user_bio(u)
-        if term and term not in name.lower() and term not in bio.lower():
+        visible_bio = _user_bio(u) if (can_view and fields.get("show_bio", True)) else ""
+        visible_role = u.role if (can_view and fields.get("show_role", True)) else None
+        if term and term not in name.lower() and term not in visible_bio.lower():
             continue
         out.append(
             {
                 "id": u.id,
                 "display_name": name,
                 "avatar_url": _user_avatar(u),
-                "role": u.role,
-                "bio": bio,
-                "relation": rel_map.get(u.id, "none"),
+                "role": visible_role,
+                "bio": visible_bio,
+                "relation": rel,
             }
         )
         if len(out) >= limit:
@@ -367,8 +384,19 @@ def send_friend_request(
         existing.sender_id = current_user.id
         existing.receiver_id = target.id
         existing.status = "pending"
+        create_notification_from_template(db, user_id=target.id, template_key="friend_request_received")
         db.commit()
         db.refresh(existing)
+        realtime_chat_hub.publish_to_users(
+            [current_user.id, target.id],
+            "social_friend_update",
+            {
+                "request_id": existing.id,
+                "status": existing.status,
+                "sender_id": current_user.id,
+                "receiver_id": target.id,
+            },
+        )
         return ok({"id": existing.id, "status": existing.status})
 
     req = FriendRequest(sender_id=current_user.id, receiver_id=target.id, status="pending")
@@ -455,6 +483,12 @@ def respond_friend_request(
     )
     if not req:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy lời mời kết bạn.")
+    if req.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Lời mời kết bạn này đã được xử lý trước đó.",
+        )
     req.status = "accepted" if payload.action == "accept" else "declined"
     if req.status == "accepted":
         create_notification_from_template(db, user_id=req.sender_id, template_key="friend_request_accepted")
@@ -651,6 +685,7 @@ def send_direct_message(
     db.commit()
     db.refresh(msg)
     mark_thread_read(current_user.id, friend_user_id)
+    mark_thread_read(current_user.id, friend_user_id)
     serialized = _serialize_direct_message(msg, current_user.id)
     event_data = {
         **serialized,
@@ -698,6 +733,7 @@ async def send_direct_message_media(
     create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
     db.commit()
     db.refresh(msg)
+    mark_thread_read(current_user.id, friend_user_id)
 
     serialized = _serialize_direct_message(msg, current_user.id)
     event_data = {**serialized, "sender_display_name": _user_display_name(current_user)}
@@ -1116,14 +1152,12 @@ async def report_social_user(
     )
     db.add(report)
 
-    admin_ids: set[str] = set()
-    for (aid,) in db.query(User.id).filter(User.role.in_(["ADMIN", "MODERATOR"])).all():
-        admin_ids.add(aid)
-    for (aid,) in db.query(UserRole.user_id).filter(UserRole.role.in_(["ADMIN", "MODERATOR"])).all():
-        admin_ids.add(aid)
-    for aid in admin_ids:
-        if aid != current_user.id:
-            create_notification_from_template(db, user_id=aid, template_key="user_report_created")
+    notify_users_with_roles(
+        db,
+        roles=("moderator", "ops_admin"),
+        template_key="user_report_created",
+        exclude_user_id=current_user.id,
+    )
 
     db.commit()
     db.refresh(report)

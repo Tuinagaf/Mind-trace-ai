@@ -731,20 +731,35 @@ def get_admin_stats(
         or 0
     )
 
-    # Nhóm con: chuyên gia theo trạng thái (pending / approved)
+    # Nhóm con: chuyên gia theo trạng thái (chỉ lấy bản ghi thẩm định mới nhất cho mỗi chuyên gia)
     pro_rows = (
-        db.query(Professional.is_verified, ProfessionalVerification.verification_status)
+        db.query(
+            Professional.id,
+            Professional.is_verified,
+            ProfessionalVerification.verification_status,
+            ProfessionalVerification.created_at,
+            ProfessionalVerification.id,
+        )
         .outerjoin(
             ProfessionalVerification,
             Professional.id == ProfessionalVerification.professional_id,
         )
+        .order_by(
+            Professional.id.asc(),
+            ProfessionalVerification.created_at.desc(),
+            ProfessionalVerification.id.desc(),
+        )
         .all()
     )
+    seen_pros: set[str] = set()
     pro_counts = {"pending": 0, "approved": 0}
-    for is_verified, ver_status in pro_rows:
+    for pro_id, is_verified, ver_status, _ver_created, _ver_id in pro_rows:
+        if pro_id in seen_pros:
+            continue
+        seen_pros.add(pro_id)
         if is_verified or ver_status == "approved":
             pro_counts["approved"] += 1
-        elif ver_status != "rejected":
+        elif ver_status not in ("rejected", "suspended"):
             pro_counts["pending"] += 1
     professionals_by_status = {
         status_key: _suppress_subgroup(cnt)
@@ -925,6 +940,7 @@ def get_expert_suspension_detail(
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == expert_id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
         .first()
     )
     if ver is None or ver.verification_status != "suspended":
@@ -1086,6 +1102,8 @@ def decide_expert_appeal(
         ver.verification_status = "approved"
         ver.appeal_status = "overturned"
         sync_professional_verification_status(db, pro, is_verified=True)
+    ver.reviewed_at = now
+    ver.reviewed_by = admin_user.id
 
     db.add(
         AdminAuditLog(
@@ -1276,6 +1294,23 @@ def admin_broadcast_notification(
         )
     )
     db.commit()
+    if user_ids:
+        from app.services.realtime_chat import realtime_chat_hub
+
+        realtime_chat_hub.publish_to_users(
+            user_ids,
+            "notification",
+            {
+                "title": title,
+                "message": msg,
+                "notification_type": "broadcast",
+                "action_url": "/dashboard",
+                "action_label": "Xem thông báo",
+                "category": "system",
+                "priority": "high",
+                "created_at": utc_now().isoformat(),
+            },
+        )
     return ok({"sent_count": len(user_ids), "target_role": payload.target_role})
 
 
@@ -1768,11 +1803,15 @@ class AdminUserReportResolveRequest(BaseModel):
     note: Optional[str] = Field(None, max_length=500)
 
 
+def _effective_mod_role(db: Session, user: User) -> str:
+    return "moderator" if has_role(db, user.id, "moderator") else "ops_admin"
+
+
 @router.get("/community/knowledge-posts")
 def admin_list_knowledge_community_posts(
     status_filter: str = Query("pending_approval", alias="status"),
     limit: int = Query(50, ge=1, le=100),
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
     """Danh sách bài viết chủ đề Kiến thức trên Cộng đồng (chờ duyệt / đã duyệt / từ chối)."""
@@ -1823,7 +1862,7 @@ def admin_list_knowledge_community_posts(
 def admin_review_knowledge_community_post(
     post_id: str,
     payload: KnowledgePostReviewRequest,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
@@ -1834,6 +1873,12 @@ def admin_review_knowledge_community_post(
             status_code=404,
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy bài viết Kiến thức.",
+        )
+    if post.approval_status != "pending_approval":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Bài viết Kiến thức này đã được duyệt/từ chối trước đó.",
         )
 
     now = utc_now()
@@ -1851,13 +1896,14 @@ def admin_review_knowledge_community_post(
         post.approval_note = (payload.note or "").strip() or "Nội dung chưa đáp ứng tiêu chuẩn bài viết Kiến thức."
         create_notification_from_template(db, user_id=post.author_id, template_key="knowledge_post_rejected")
 
+    used_role = _effective_mod_role(db, admin_user)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
             action="review_knowledge_community_post",
             target_user_id=post.author_id,
-            role="moderator",
-            detail=validate_audit_detail({"source": "community_knowledge", "decision": payload.decision}),
+            role=used_role,
+            detail=validate_audit_detail({"source": "community_knowledge", "role": used_role, "decision": payload.decision}),
             created_at=now,
         )
     )
@@ -1873,7 +1919,7 @@ def admin_review_knowledge_community_post(
 
 @router.get("/ai-safety/config")
 def admin_get_ai_safety_config(
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
     """Lấy trạng thái công tắc AI quét nội dung độc hại (mặc định TẮT để tiết kiệm quota)."""
@@ -1885,7 +1931,7 @@ def admin_get_ai_safety_config(
 @router.patch("/ai-safety/config")
 def admin_update_ai_safety_config(
     payload: AiSafetyConfigUpdateRequest,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
@@ -1893,14 +1939,15 @@ def admin_update_ai_safety_config(
     from app.services.ai_content_safety_service import set_ai_toxicity_scan_enabled
 
     cfg = set_ai_toxicity_scan_enabled(db, payload.enabled, admin_user.id)
+    used_role = _effective_mod_role(db, admin_user)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
             action="toggle_ai_toxicity_scanner",
             target_user_id=admin_user.id,
-            role="moderator",
+            role=used_role,
             detail=validate_audit_detail(
-                {"source": "ai_safety", "decision": "enabled" if payload.enabled else "disabled"}
+                {"source": "ai_safety", "role": used_role, "decision": "enabled" if payload.enabled else "disabled"}
             ),
             created_at=utc_now(),
         )
@@ -1912,7 +1959,7 @@ def admin_update_ai_safety_config(
 @router.get("/ai-safety/alerts")
 def admin_list_ai_safety_alerts(
     limit: int = Query(50, ge=1, le=100),
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
     """Danh sách bài viết bị AI cảnh báo có dấu hiệu độc hại/gây hại."""
@@ -1952,7 +1999,7 @@ def admin_list_ai_safety_alerts(
 @router.post("/ai-safety/scan-recent")
 def admin_scan_recent_posts_with_ai(
     limit: int = Query(10, ge=1, le=20),
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
@@ -1961,6 +2008,18 @@ def admin_scan_recent_posts_with_ai(
 
     results = scan_recent_unscanned_posts(db, limit=limit)
     flagged = sum(1 for r in results if r.get("status") == "flagged")
+    used_role = _effective_mod_role(db, admin_user)
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="ai_safety_scan_recent",
+            target_user_id=admin_user.id,
+            role=used_role,
+            detail=validate_audit_detail({"source": "ai_safety", "role": used_role, "decision": f"scanned_{len(results)}"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
     return ok({"scanned_count": len(results), "flagged_count": flagged, "results": results})
 
 
@@ -1968,7 +2027,7 @@ def admin_scan_recent_posts_with_ai(
 def admin_handle_ai_safety_alert(
     post_id: str,
     payload: AiSafetyAlertActionRequest,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
@@ -1984,13 +2043,14 @@ def admin_handle_ai_safety_alert(
     else:
         post.ai_safety_status = "safe"
 
+    used_role = _effective_mod_role(db, admin_user)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
             action="resolve_ai_safety_alert",
             target_user_id=post.author_id,
-            role="moderator",
-            detail=validate_audit_detail({"source": "ai_safety", "decision": payload.action}),
+            role=used_role,
+            detail=validate_audit_detail({"source": "ai_safety", "role": used_role, "decision": payload.action}),
             created_at=utc_now(),
         )
     )
@@ -2002,7 +2062,7 @@ def admin_handle_ai_safety_alert(
 def admin_list_user_reports(
     status_filter: str = Query("all", alias="status"),
     limit: int = Query(50, ge=1, le=100),
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
     """Danh sách báo cáo người dùng kiểu Messenger (kèm trạng thái ảnh minh chứng & quyền xem chat)."""
@@ -2062,10 +2122,10 @@ def admin_list_user_reports(
 @router.get("/user-reports/{report_id}/evidence")
 def admin_get_user_report_evidence(
     report_id: str,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
-    """Trả ảnh minh chứng của báo cáo người dùng cho quản trị viên."""
+    """Trả ảnh minh chứng của báo cáo người dùng cho quản trị viên (có ghi AuditLog)."""
     from fastapi import Response as FastAPIResponse
     from app.models.social_vip import UserReport
     from app.services.community_service import _media_type_for_ext
@@ -2079,13 +2139,25 @@ def admin_get_user_report_evidence(
         content = storage.read(report.evidence_image_ref)
     except FileNotFoundError:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp ảnh minh chứng.")
+    used_role = _effective_mod_role(db, admin_user)
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="view_user_report_evidence",
+            target_user_id=report.reported_user_id,
+            role=used_role,
+            detail=validate_audit_detail({"source": "user_report_evidence", "role": used_role, "decision": "viewed"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
     return FastAPIResponse(content=content, media_type=_media_type_for_ext(report.evidence_image_ref))
 
 
 @router.get("/user-reports/{report_id}/chat-messages")
 def admin_inspect_reported_chat_messages(
     report_id: str,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
 ):
     """Xem đúng đoạn chat giữa người báo cáo và người bị báo cáo KHI VÀ CHỈ KHI người báo cáo đã cấp quyền."""
@@ -2103,13 +2175,14 @@ def admin_inspect_reported_chat_messages(
             message="Người báo cáo chưa cấp quyền truy cập đoạn chat này.",
         )
 
+    used_role = _effective_mod_role(db, admin_user)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
             action="inspect_reported_user_chat",
             target_user_id=report.reported_user_id,
-            role="moderator",
-            detail=validate_audit_detail({"source": "user_report_chat", "decision": "granted_access"}),
+            role=used_role,
+            detail=validate_audit_detail({"source": "user_report_chat", "role": used_role, "decision": "granted_access"}),
             created_at=utc_now(),
         )
     )
@@ -2181,16 +2254,42 @@ def admin_inspect_reported_chat_messages(
 def admin_resolve_user_report(
     report_id: str,
     payload: AdminUserReportResolveRequest,
-    admin_user: User = Depends(require_role("moderator")),
+    admin_user: User = Depends(require_role("moderator", "ops_admin")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Xử lý báo cáo người dùng: cảnh cáo, tạm khóa tài khoản hoặc đóng báo cáo."""
     from app.models.social_vip import UserReport
+    from app.models.user import RefreshToken
 
     report = db.query(UserReport).filter(UserReport.id == report_id).first()
     if not report:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy báo cáo.")
+    if report.status != "pending":
+        raise AppException(
+            status_code=409,
+            code=ErrorCode.IDEMPOTENCY_CONFLICT,
+            message="Báo cáo người dùng này đã được xử lý trước đó.",
+        )
+
+    if payload.action == "deactivate":
+        target_u = db.query(User).filter(User.id == report.reported_user_id).first()
+        if target_u is not None:
+            if (
+                target_u.id == admin_user.id
+                or str(target_u.role or "").upper() == "ADMIN"
+                or has_role(db, target_u.id, "ops_admin")
+            ):
+                raise AppException(
+                    status_code=403,
+                    code=ErrorCode.AUTH_FORBIDDEN,
+                    message="Không thể tạm khóa tài khoản quản trị viên hệ thống.",
+                )
+            target_u.is_active = False
+            db.query(RefreshToken).filter(
+                RefreshToken.user_id == target_u.id,
+                RefreshToken.is_revoked.is_(False),
+            ).update({"is_revoked": True}, synchronize_session=False)
 
     now = utc_now()
     report.status = "dismissed" if payload.action == "dismiss" else "resolved"
@@ -2199,19 +2298,15 @@ def admin_resolve_user_report(
     report.reviewed_by_id = admin_user.id
     report.reviewed_at = now
 
-    if payload.action == "deactivate":
-        target_u = db.query(User).filter(User.id == report.reported_user_id).first()
-        if target_u and str(target_u.role or "").upper() != "ADMIN":
-            target_u.is_active = False
-
     create_notification_from_template(db, user_id=report.reporter_id, template_key="user_report_resolved")
+    used_role = _effective_mod_role(db, admin_user)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
             action="resolve_user_report",
             target_user_id=report.reported_user_id,
-            role="moderator",
-            detail=validate_audit_detail({"source": "user_report", "decision": payload.action}),
+            role=used_role,
+            detail=validate_audit_detail({"source": "user_report", "role": used_role, "decision": payload.action}),
             created_at=now,
         )
     )
@@ -2931,7 +3026,19 @@ def admin_settle_due_escrow(
     """Chạy chốt tự động vòng đời PR 1 + PR 2 (hết hạn thanh toán, No-show, hết giờ, auto-pause 8h)."""
     from app.services.session_lifecycle_worker import run_lifecycle_tick
 
-    return ok(run_lifecycle_tick(db))
+    result = run_lifecycle_tick(db)
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="billing_settle_due",
+            target_user_id=admin_user.id,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "billing_lifecycle", "role": "ops_admin", "decision": "tick"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    return ok(result)
 
 
 # ---------------------------------------------------------------------------

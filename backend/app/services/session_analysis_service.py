@@ -113,6 +113,8 @@ def analyze_session(db: Session, session_id: str) -> Optional[SessionInsight]:
     session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
     if session is None or session.status != "closed":
         return None
+    if session.mode != "counsel":
+        return None
 
     existing = (
         db.query(SessionInsight)
@@ -131,8 +133,11 @@ def analyze_session(db: Session, session_id: str) -> Optional[SessionInsight]:
     decrypted_texts: List[str] = []
     for m in msgs:
         plain = decrypt_field(m.content)
-        if plain:
-            decrypted_texts.append(plain)
+        if plain and plain.strip():
+            decrypted_texts.append(plain.strip())
+
+    if not decrypted_texts:
+        return None
 
     score, label, topics, summary = _score_and_topics_from_texts(decrypted_texts)
     now = utc_now()

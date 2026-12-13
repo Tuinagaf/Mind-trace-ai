@@ -23,7 +23,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import desc, select
+from sqlalchemy import and_, desc, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.clinical import ScreeningResult
@@ -82,8 +82,12 @@ def _infer_activity_category(activity_id: str) -> str:
 
 def aggregate_wellness_signals(db: Session, user_id: str) -> Dict[str, Any]:
     """Collect and summarize all 4 wellness signals for a user without failing if any is absent."""
-    today_date = date.today()
-    today_str = _today_vn_str()
+    now_vn = datetime.now(timezone.utc).astimezone(VN_TZ)
+    today_date = now_vn.date()
+    today_str = now_vn.strftime("%Y-%m-%d")
+    today_start_utc = datetime(
+        now_vn.year, now_vn.month, now_vn.day, 0, 0, 0, tzinfo=VN_TZ
+    ).astimezone(timezone.utc)
     cutoff_7d_date = today_date - timedelta(days=6)
     cutoff_14d_dt = datetime.now(timezone.utc) - timedelta(days=14)
 
@@ -143,13 +147,19 @@ def aggregate_wellness_signals(db: Session, user_id: str) -> Dict[str, Any]:
             "consecutive_low_days": 0,
         }
 
-    # 2. Today's EmotionCheckin (up to 2/day)
+    # 2. Today's EmotionCheckin (up to 2/day; hỗ trợ cả check-in thiếu header X-Timezone nên local_day IS NULL)
     today_checkins: List[EmotionCheckin] = list(
         db.execute(
             select(EmotionCheckin)
             .where(
                 EmotionCheckin.user_id == user_id,
-                EmotionCheckin.local_day == today_str,
+                or_(
+                    EmotionCheckin.local_day == today_str,
+                    and_(
+                        EmotionCheckin.local_day.is_(None),
+                        EmotionCheckin.created_at >= today_start_utc,
+                    ),
+                ),
             )
             .order_by(desc(EmotionCheckin.created_at))
         )

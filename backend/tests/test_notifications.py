@@ -26,7 +26,7 @@ def _register_and_login(email_prefix: str, password: str = "Passw0rd123!", full_
     )
     assert login.status_code == 200, login.text
     token = login.json()["data"]["access_token"]
-    return {"Authorization": f"Bearer {token}"}
+    return {"Authorization": f"Bearer {token}", "X-Client-Platform": "ios"}
 
 
 def test_list_notifications_only_returns_own():

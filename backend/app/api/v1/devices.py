@@ -25,16 +25,14 @@ def register_device(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Đăng ký hoặc cập nhật push token thiết bị (idempotent theo push_token trong cùng user)."""
+    """Đăng ký hoặc cập nhật push token thiết bị (chuyển chủ sở hữu an toàn khi đổi tài khoản trên cùng máy)."""
     existing = (
         db.query(DeviceToken)
-        .filter(
-            DeviceToken.user_id == current_user.id,
-            DeviceToken.push_token == payload.push_token,
-        )
+        .filter(DeviceToken.push_token == payload.push_token)
         .first()
     )
     if existing:
+        existing.user_id = current_user.id
         existing.platform = payload.platform
         existing.app_version = payload.app_version
         existing.is_active = True

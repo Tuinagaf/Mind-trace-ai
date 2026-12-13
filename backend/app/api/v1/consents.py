@@ -137,21 +137,22 @@ def grant_expert_consent(
     current_user=Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    from app.models.privacy import ExpertConsent
+    from app.models.professional import Professional
 
-    existing = (
-        db.query(ExpertConsent)
-        .filter(
-            ExpertConsent.user_id == current_user.id,
-            ExpertConsent.professional_id == professional_id,
-            ExpertConsent.revoked_at.is_(None),
+    pro = db.query(Professional).filter(Professional.id == professional_id).first()
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
         )
-        .first()
+
+    ConsentService.set_consent_key(
+        db=db,
+        user_id=current_user.id,
+        key=f"share_with_expert_{professional_id}",
+        granted=True,
     )
-    if not existing:
-        existing = ExpertConsent(user_id=current_user.id, professional_id=professional_id)
-        db.add(existing)
-        db.commit()
     return {"success": True, "data": {"professional_id": professional_id, "granted": True}}
 
 
@@ -162,23 +163,15 @@ def revoke_expert_consent(
     current_user=Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    from app.models.base import utc_now
-    from app.models.privacy import ExpertConsent
     from app.models.professional import Professional
     from app.services.notification_service import create_notification_from_template
 
-    active = (
-        db.query(ExpertConsent)
-        .filter(
-            ExpertConsent.user_id == current_user.id,
-            ExpertConsent.professional_id == professional_id,
-            ExpertConsent.revoked_at.is_(None),
-        )
-        .all()
+    ConsentService.set_consent_key(
+        db=db,
+        user_id=current_user.id,
+        key=f"share_with_expert_{professional_id}",
+        granted=False,
     )
-    now = utc_now()
-    for c in active:
-        c.revoked_at = now
     pro = db.query(Professional).filter(Professional.id == professional_id).first()
     if pro:
         create_notification_from_template(
@@ -186,7 +179,7 @@ def revoke_expert_consent(
             user_id=pro.user_id,
             template_key="consent_revoked",
         )
-    db.commit()
+        db.commit()
     return {"success": True, "data": {"professional_id": professional_id, "revoked": True}}
 
 

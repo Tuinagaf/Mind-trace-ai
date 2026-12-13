@@ -25,8 +25,13 @@ router = APIRouter(prefix="/community", tags=["Social Community"])
 
 def _extract_optional_user_id(request: Request) -> Optional[str]:
     auth_header = request.headers.get("Authorization", "")
+    token_str = ""
     if auth_header.startswith("Bearer "):
-        payload = decode_access_token(auth_header[7:].strip())
+        token_str = auth_header[7:].strip()
+    elif request.cookies.get("access_token"):
+        token_str = (request.cookies.get("access_token") or "").strip()
+    if token_str:
+        payload = decode_access_token(token_str)
         if payload:
             return payload.get("sub")
     return None
@@ -94,10 +99,14 @@ async def upload_post_image(
 @router.get("/posts/{post_id}/image")
 def get_post_image(
     post_id: str,
+    request: Request,
     index: int = Query(0, ge=0, le=10),
     db: Session = Depends(get_db),
 ):
-    content, media_type = CommunityService.get_post_image(db, post_id=post_id, index=index)
+    current_user_id = _extract_optional_user_id(request)
+    content, media_type = CommunityService.get_post_image(
+        db, post_id=post_id, index=index, current_user_id=current_user_id
+    )
     return Response(content=content, media_type=media_type)
 
 
@@ -115,9 +124,11 @@ def toggle_post_reaction(
 @router.get("/posts/{post_id}/reactions")
 def get_post_reactions(
     post_id: str,
+    request: Request,
     db: Session = Depends(get_db),
 ):
-    return ok(CommunityService.get_reactions(db, post_id=post_id))
+    current_user_id = _extract_optional_user_id(request)
+    return ok(CommunityService.get_reactions(db, post_id=post_id, current_user_id=current_user_id))
 
 
 @router.post("/posts/{post_id}/save")

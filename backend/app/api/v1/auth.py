@@ -31,10 +31,18 @@ from app.services.notification_service import create_notification_from_template
 
 def rate_limit_auth_ip(request: Request) -> None:
     ip = get_client_ip(request)
-    if request.url.path.startswith(f"{settings.API_V1_STR}/auth/sessions"):
-        allowed, retry_after = get_rate_limiter().check(f"rl:auth_sessions:{ip}", limit=30, window_seconds=60)
-    else:
+    path = request.url.path
+    prefix = f"{settings.API_V1_STR}/auth"
+    strict_paths = {
+        f"{prefix}/login",
+        f"{prefix}/register",
+        f"{prefix}/change-password",
+        f"{prefix}/account",
+    }
+    if path in strict_paths:
         allowed, retry_after = get_rate_limiter().check(f"rl:auth:{ip}", limit=10, window_seconds=60)
+    else:
+        allowed, retry_after = get_rate_limiter().check(f"rl:auth_sessions:{ip}", limit=60, window_seconds=60)
     if not allowed:
         raise_rate_limit_exceeded(retry_after)
 
@@ -128,6 +136,12 @@ def login(request: Request, response: Response, login_data: UserLogin, db: Sessi
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Email hoặc mật khẩu không chính xác.",
+        )
+    if not user.is_active:
+        raise AppException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.",
         )
 
     platform = _get_platform(request)
@@ -336,6 +350,7 @@ def change_password(
 
 @router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
 def delete_my_account(
+    request: Request,
     payload: DeleteAccountIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -348,7 +363,10 @@ def delete_my_account(
     db.query(Professional).filter(Professional.user_id == current_user.id).delete(synchronize_session=False)
     db.delete(current_user)
     db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    if _get_platform(request) == "web":
+        _clear_web_auth_cookies(resp)
+    return resp
 
 
 def _resolve_current_family_id(request: Request, db: Session, user_id: str) -> Optional[str]:
@@ -480,12 +498,15 @@ def revoke_other_auth_sessions(
     from app.core.responses import ok
 
     current_fid = _resolve_current_family_id(request, db, current_user.id)
+    if not current_fid:
+        # Không xác định được family_id hiện tại -> tuyệt đối không thu hồi nhầm chính phiên đang gọi.
+        return ok({"revoked_sessions": 0})
+
     query = db.query(RefreshToken).filter(
         RefreshToken.user_id == current_user.id,
         RefreshToken.is_revoked.is_(False),
+        RefreshToken.family_id != current_fid,
     )
-    if current_fid:
-        query = query.filter(RefreshToken.family_id != current_fid)
 
     rows = query.all()
     revoked_families = {r.family_id for r in rows}

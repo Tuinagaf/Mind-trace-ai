@@ -163,6 +163,8 @@ def build_context(
         )
         for m in msg_rows:
             plain = decrypt_field(m.content) or ""
+            if "\n\n__WELLNESS_SHARE__:" in plain:
+                plain = plain.split("\n\n__WELLNESS_SHARE__:", 1)[0].rstrip()
             turns.append({"sender_type": m.sender_type, "content": plain})
 
     # (e) Truy xuất Kho Kiến thức đã xuất bản (RAG từ bảng knowledge_articles)

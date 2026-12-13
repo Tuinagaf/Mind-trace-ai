@@ -143,7 +143,10 @@ def get_my_client_detail(
         .order_by(Appointment.created_at.desc())
         .all()
     )
-    has_shared_apt = any(bool(a.agreed_share) for a in apts)
+    def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+        if dt is None:
+            return None
+        return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
 
     latest_consent = (
         db.query(ExpertConsent)
@@ -155,6 +158,20 @@ def get_my_client_detail(
         .first()
     )
     has_active_consent = bool(latest_consent is not None and latest_consent.revoked_at is None)
+    revoked_at_utc = _as_utc(latest_consent.revoked_at) if (latest_consent and latest_consent.revoked_at) else None
+
+    active_shared_apts = [
+        a for a in apts
+        if bool(a.agreed_share) and a.status not in ("cancelled", "declined")
+    ]
+    if revoked_at_utc is not None:
+        # Nếu người dùng đã chủ động thu hồi consent, chỉ cho phép lại nếu có lịch hẹn mới xác nhận chia sẻ sau mốc thu hồi.
+        has_shared_apt = any(
+            (_as_utc(a.created_at) or datetime.min.replace(tzinfo=timezone.utc)) > revoked_at_utc
+            for a in active_shared_apts
+        )
+    else:
+        has_shared_apt = bool(active_shared_apts)
 
     if not has_shared_apt and not has_active_consent:
         if latest_consent is not None and latest_consent.revoked_at is not None:
