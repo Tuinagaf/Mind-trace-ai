@@ -1,6 +1,6 @@
 """Add PR 2 consultation_threads, message thread_id backfill, and appointment session timer/overtime columns.
 
-Revision ID: 0038_session_timer_threads_overtime
+Revision ID: 0038_session_timer_overtime
 Revises: 0037_booking_types_and_escrow
 Create Date: 2026-12-13
 """
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0038_session_timer_threads_overtime"
+revision = "0038_session_timer_overtime"
 down_revision = "0037_booking_types_and_escrow"
 branch_labels = None
 depends_on = None
