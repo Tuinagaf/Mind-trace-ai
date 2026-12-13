@@ -124,7 +124,8 @@ export default function ExpertsAndAppointmentsScreen() {
   };
 
   const shownAppointments = appointments.filter((a) => {
-    if (aptFilter === "active") return a.status === "requested" || a.status === "accepted";
+    if (aptFilter === "active")
+      return a.status === "requested" || a.status === "accepted" || a.status === "in_progress";
     if (aptFilter === "completed") return a.status === "completed";
     return true;
   });
@@ -394,7 +395,10 @@ export default function ExpertsAndAppointmentsScreen() {
             </ScrollView>
 
             {shownAppointments.map((apt) => {
-              const canShare = ["requested", "accepted", "completed"].includes(apt.status);
+              const isFreeChat = apt.session_type === "CHAT_FREE";
+              const isInProgress = apt.status === "in_progress";
+              const isPendingPayment = !isFreeChat && apt.payment_status === "PENDING_PAYMENT";
+              const canShare = ["requested", "accepted", "in_progress", "completed"].includes(apt.status);
               const isCompleted = apt.status === "completed";
               const chosenStars = ratingMap[apt.id] ?? apt.my_review?.rating ?? 5;
               const chosenComment = commentMap[apt.id] ?? apt.my_review?.comment ?? "";
@@ -426,6 +430,7 @@ export default function ExpertsAndAppointmentsScreen() {
                           pending: "Chờ xác nhận",
                           accepted: "Đã xác nhận",
                           confirmed: "Đã xác nhận",
+                          in_progress: "Đang diễn ra",
                           completed: "Đã hoàn tất",
                           cancelled: "Đã hủy",
                           declined: "Từ chối",
@@ -543,58 +548,93 @@ export default function ExpertsAndAppointmentsScreen() {
                     </View>
                   )}
 
-                  {["requested", "accepted", "completed"].includes(apt.status) && (
+                  {["requested", "accepted", "in_progress", "completed"].includes(apt.status) && (
                     <View style={{ gap: 8 }}>
+                      {/* Paid Sessions: Primary CTA -> Pay Escrow or Enter Live Session/Escrow */}
+                      {!isFreeChat && (isPendingPayment || apt.status === "accepted" || isInProgress) && (
+                        <BouncyPressable
+                          onPress={() =>
+                            router.push(
+                              (isInProgress
+                                ? `/features/session-live?appointmentId=${apt.id}`
+                                : `/features/checkout?appointmentId=${apt.id}`) as any
+                            )
+                          }
+                          style={[
+                            styles.chatRoomBtn,
+                            {
+                              backgroundColor: colors.primary,
+                            },
+                          ]}
+                        >
+                          <ShieldCheck size={15} color="#FFFFFF" />
+                          <Text
+                            style={{
+                              fontSize: 12.5,
+                              fontWeight: "800",
+                              flexShrink: 1,
+                              textAlign: "center",
+                              color: "#FFFFFF",
+                            }}
+                          >
+                            {isPendingPayment
+                              ? "Thanh toán tạm giữ Escrow ngay →"
+                              : isInProgress
+                                ? "Vào phiên đang diễn ra →"
+                                : "Vào phiên & Đồng hồ Escrow →"}
+                          </Text>
+                        </BouncyPressable>
+                      )}
+
+                      {/* Direct 1-1 Consultation Chat Room (Primary CTA for CHAT_FREE) */}
                       <BouncyPressable
-                        onPress={() => router.push(`/features/checkout?appointmentId=${apt.id}` as any)}
+                        onPress={() => router.push(`/consultation/${apt.id}` as any)}
                         style={[
                           styles.chatRoomBtn,
                           {
                             backgroundColor:
-                              apt.payment_status === "PENDING_PAYMENT"
-                                ? colors.primary
-                                : colors.primarySoft,
+                              isFreeChat && !isCompleted ? colors.primary : colors.coolSoft,
                           },
                         ]}
                       >
-                        <ShieldCheck
+                        <MessageSquare
                           size={15}
-                          color={
-                            apt.payment_status === "PENDING_PAYMENT" ? "#FFFFFF" : colors.primary
-                          }
+                          color={isFreeChat && !isCompleted ? "#FFFFFF" : colors.cool}
                         />
                         <Text
                           style={{
                             fontSize: 12.5,
                             fontWeight: "800",
-                            flexShrink: 1,
-                            textAlign: "center",
-                            color:
-                              apt.payment_status === "PENDING_PAYMENT" ? "#FFFFFF" : colors.primary,
-                          }}
-                        >
-                          {apt.payment_status === "PENDING_PAYMENT"
-                            ? "Thanh toán tạm giữ Escrow ngay →"
-                            : "Trạng thái Escrow & Tôi đã tham gia →"}
-                        </Text>
-                      </BouncyPressable>
-                      <BouncyPressable
-                        onPress={() => router.push(`/consultation/${apt.id}` as any)}
-                        style={[styles.chatRoomBtn, { backgroundColor: colors.coolSoft }]}
-                      >
-                        <MessageSquare size={15} color={colors.cool} />
-                        <Text
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: "800",
-                            color: colors.cool,
+                            color: isFreeChat && !isCompleted ? "#FFFFFF" : colors.cool,
                             flexShrink: 1,
                             textAlign: "center",
                           }}
                         >
-                          Mở phòng nhắn tin 1-1 với chuyên gia
+                          {isCompleted
+                            ? "Xem lại lịch sử chat với chuyên gia"
+                            : "Mở phòng nhắn tin 1-1 với chuyên gia →"}
                         </Text>
                       </BouncyPressable>
+
+                      {!isFreeChat && isCompleted && (
+                        <BouncyPressable
+                          onPress={() => router.push(`/features/checkout?appointmentId=${apt.id}` as any)}
+                          style={[styles.chatRoomBtn, { backgroundColor: colors.surfaceAlt }]}
+                        >
+                          <ShieldCheck size={15} color={colors.inkMuted} />
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: "700",
+                              color: colors.inkMuted,
+                              flexShrink: 1,
+                              textAlign: "center",
+                            }}
+                          >
+                            Chi tiết Escrow &amp; Hóa đơn
+                          </Text>
+                        </BouncyPressable>
+                      )}
                     </View>
                   )}
 

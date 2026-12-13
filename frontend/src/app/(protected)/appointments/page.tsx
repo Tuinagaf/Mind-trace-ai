@@ -14,7 +14,6 @@ import {
   Star,
   Video,
 } from "lucide-react";
-import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { UpcomingReminderBanner } from "@/components/appointments/UpcomingReminderBanner";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -53,6 +52,8 @@ function getStatusLabel(status: string): string {
       return COPY_VI.appointmentsFlow.statusRequested;
     case "accepted":
       return COPY_VI.appointmentsFlow.statusAccepted;
+    case "in_progress":
+      return COPY_VI.appointmentsFlow.statusInProgress;
     case "declined":
       return COPY_VI.appointmentsFlow.statusDeclined;
     case "completed":
@@ -70,7 +71,6 @@ export default function AppointmentsPage() {
 
   const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [openMessagesId, setOpenMessagesId] = useState<string | null>(null);
   const [shareFeedbackById, setShareFeedbackById] = useState<Record<string, string>>({});
 
   // Review form state per appointment
@@ -113,7 +113,9 @@ export default function AppointmentsPage() {
 
   const filteredAppointments = useMemo(() => {
     if (filterTab === "active") {
-      return appointments.filter((a) => a.status === "requested" || a.status === "accepted");
+      return appointments.filter(
+        (a) => a.status === "requested" || a.status === "accepted" || a.status === "in_progress"
+      );
     }
     if (filterTab === "completed") {
       return appointments.filter((a) => a.status === "completed");
@@ -122,7 +124,10 @@ export default function AppointmentsPage() {
   }, [appointments, filterTab]);
 
   const activeCount = useMemo(
-    () => appointments.filter((a) => a.status === "requested" || a.status === "accepted").length,
+    () =>
+      appointments.filter(
+        (a) => a.status === "requested" || a.status === "accepted" || a.status === "in_progress"
+      ).length,
     [appointments]
   );
   const completedCount = useMemo(
@@ -298,14 +303,21 @@ export default function AppointmentsPage() {
       ) : (
         <div className="space-y-4">
           {filteredAppointments.map((apt) => {
+            const isFreeChat = apt.session_type === "CHAT_FREE";
+            const isInProgress = apt.status === "in_progress";
+            const isCompleted = apt.status === "completed";
+            const isPendingPayment = !isFreeChat && apt.payment_status === "PENDING_PAYMENT";
             const canCancel = apt.status === "requested" || apt.status === "accepted";
-            const canMessage = apt.status === "requested" || apt.status === "accepted";
+            const canOpenChat =
+              apt.status === "requested" ||
+              apt.status === "accepted" ||
+              isInProgress ||
+              isCompleted;
             const canShare =
               apt.status === "requested" ||
               apt.status === "accepted" ||
-              apt.status === "completed";
-            const isCompleted = apt.status === "completed";
-            const isMessagesOpen = openMessagesId === apt.id;
+              isInProgress ||
+              isCompleted;
             const shareFeedback = shareFeedbackById[apt.id];
             const reviewFeedback = reviewFeedbackById[apt.id];
             const currentRating = reviewRatingById[apt.id] ?? apt.my_review?.rating ?? 5;
@@ -351,25 +363,26 @@ export default function AppointmentsPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {apt.payment_status && apt.payment_status !== "NOT_REQUIRED" && (
-                      <span className="w-fit rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
+                    {!isFreeChat && apt.payment_status && apt.payment_status !== "NOT_REQUIRED" && (
+                      <span
+                        className={cn(
+                          "w-fit rounded-full border px-2.5 py-1 text-[11px] font-bold",
+                          isPendingPayment
+                            ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "border-primary/25 bg-primary/10 text-primary"
+                        )}
+                      >
                         {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}
                       </span>
                     )}
-                    <Link
-                      href={`/appointments/${apt.id}/checkout`}
-                      className="inline-flex items-center rounded-full border border-border bg-surface px-3 py-1 text-xs font-bold text-ink hover:border-primary hover:text-primary transition-colors"
-                    >
-                      {apt.payment_status === "PENDING_PAYMENT"
-                        ? COPY_VI.appointmentsFlow.payNowCta
-                        : COPY_VI.appointmentsFlow.escrowCheckinCta}
-                    </Link>
                     <span
                       className={cn(
                         "w-fit rounded-full border px-3 py-1 text-xs font-semibold shrink-0",
-                        isCompleted
-                          ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
-                          : "border-border bg-surface-muted text-ink"
+                        isInProgress
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : isCompleted
+                            ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
+                            : "border-border bg-surface-muted text-ink"
                       )}
                     >
                       {getStatusLabel(apt.status)}
@@ -665,24 +678,62 @@ export default function AppointmentsPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  {canMessage ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setOpenMessagesId(isMessagesOpen ? null : apt.id)}
-                      className="border border-strong motion-reduce:transition-none"
-                    >
-                      <MessageSquare className="h-4 w-4" />
-                      <span>
-                        {isMessagesOpen
-                          ? COPY_VI.appointmentsFlow.messagesToggleClose
-                          : COPY_VI.appointmentsFlow.messagesToggleOpen}
-                      </span>
-                    </Button>
-                  ) : (
-                    <span />
-                  )}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Paid Session Primary Action: Pay Escrow OR Enter Session & Timer */}
+                    {!isFreeChat && isPendingPayment && apt.status !== "cancelled" && apt.status !== "declined" && (
+                      <Link
+                        href={`/appointments/${apt.id}/checkout`}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 transition-opacity"
+                      >
+                        <Clock className="h-4 w-4 shrink-0" />
+                        <span>{COPY_VI.appointmentsFlow.payEscrowFullCta}</span>
+                      </Link>
+                    )}
+
+                    {!isFreeChat && !isPendingPayment && (apt.status === "accepted" || isInProgress) && (
+                      <Link
+                        href={`/appointments/${apt.id}/checkout`}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 transition-opacity"
+                      >
+                        <Clock className="h-4 w-4 shrink-0" />
+                        <span>
+                          {isInProgress
+                            ? COPY_VI.appointmentsFlow.enterLiveSessionCta
+                            : COPY_VI.appointmentsFlow.enterSessionTimerCta}
+                        </span>
+                      </Link>
+                    )}
+
+                    {/* Unified Full Realtime 1-1 Consultation Chat Room */}
+                    {canOpenChat && (
+                      <Link
+                        href={`/consultation-chat?room=${encodeURIComponent(apt.id)}`}
+                        className={cn(
+                          "min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors",
+                          isFreeChat && !isCompleted
+                            ? "bg-primary text-white hover:opacity-95"
+                            : "border border-strong bg-surface text-ink hover:border-primary hover:text-primary"
+                        )}
+                      >
+                        <MessageSquare className="h-4 w-4 shrink-0" />
+                        <span>
+                          {isCompleted
+                            ? COPY_VI.appointmentsFlow.viewChatHistoryCta
+                            : COPY_VI.appointmentsFlow.openChatRoomCta}
+                        </span>
+                      </Link>
+                    )}
+
+                    {!isFreeChat && isCompleted && (
+                      <Link
+                        href={`/appointments/${apt.id}/checkout`}
+                        className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-muted px-3.5 py-2 text-xs font-semibold text-ink hover:border-primary hover:text-primary transition-colors"
+                      >
+                        <span>{COPY_VI.appointmentsFlow.escrowInvoiceDetailCta}</span>
+                      </Link>
+                    )}
+                  </div>
 
                   {canCancel && confirmCancelId !== apt.id && (
                     <Button
@@ -690,7 +741,7 @@ export default function AppointmentsPage() {
                       variant="secondary"
                       disabled={busyId === apt.id}
                       onClick={() => setConfirmCancelId(apt.id)}
-                      className="border border-strong motion-reduce:transition-none"
+                      className="min-h-[44px] border border-strong motion-reduce:transition-none"
                     >
                       {COPY_VI.appointmentsFlow.cancelAppointmentBtn}
                     </Button>
@@ -721,10 +772,6 @@ export default function AppointmentsPage() {
                       </Button>
                     </div>
                   </div>
-                )}
-
-                {canMessage && isMessagesOpen && (
-                  <AppointmentMessagesPanel appointmentId={apt.id} />
                 )}
               </Card>
             );

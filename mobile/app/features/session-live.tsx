@@ -19,6 +19,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  MessageSquare,
   PlayCircle,
   ShieldCheck,
   StopCircle,
@@ -383,8 +384,8 @@ export default function LiveSessionScreen() {
                           }}
                         >
                           {alreadyJoinedByMe
-                            ? "Đã bấm — Đang chờ bên còn lại"
-                            : "Bắt đầu lịch tham vấn"}
+                            ? "Đã xác nhận — Đang chờ bên còn lại"
+                            : "Xác nhận tham gia & Bắt đầu phiên"}
                         </Text>
                       </BouncyPressable>
                     )}
@@ -414,6 +415,27 @@ export default function LiveSessionScreen() {
                         </Text>
                       </BouncyPressable>
                     )}
+
+                    <BouncyPressable
+                      onPress={() => router.push(`/consultation/${appointmentId}` as any)}
+                      style={[
+                        styles.btn,
+                        {
+                          backgroundColor: colors.coolSoft,
+                        },
+                      ]}
+                    >
+                      <MessageSquare size={17} color={colors.cool} />
+                      <Text
+                        style={{
+                          color: colors.cool,
+                          fontWeight: "800",
+                          fontSize: r.fs(13.5),
+                        }}
+                      >
+                        Mở phòng nhắn tin 1-1
+                      </Text>
+                    </BouncyPressable>
                   </View>
                 )}
               </View>

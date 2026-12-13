@@ -66,6 +66,7 @@ export default function ConsultationChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
   const selectedRoomIdRef = useRef<string | null>(null);
   selectedRoomIdRef.current = selectedRoomId;
+  const requestedRoomAppliedRef = useRef(false);
 
   const loadRooms = useCallback(async () => {
     setLoadingRooms(true);
@@ -75,7 +76,24 @@ export default function ConsultationChatPage() {
       const list = Array.isArray(data) ? data : [];
       setRooms(list);
       setHasMoreRooms(list.length === ROOMS_PAGE_SIZE);
+      const requestedRoomParam =
+        typeof window !== "undefined" && !requestedRoomAppliedRef.current
+          ? new URLSearchParams(window.location.search).get("room")
+          : null;
       setSelectedRoomId((prev) => {
+        if (requestedRoomParam) {
+          const matched = list.find(
+            (r) =>
+              r.room_id === requestedRoomParam ||
+              r.appointment_id === requestedRoomParam ||
+              r.active_appointment_id === requestedRoomParam ||
+              Boolean(r.appointment_ids?.includes(requestedRoomParam))
+          );
+          if (matched) {
+            requestedRoomAppliedRef.current = true;
+            return matched.room_id;
+          }
+        }
         if (prev && list.some((r) => r.room_id === prev)) return prev;
         return list.length > 0 ? list[0].room_id : null;
       });
@@ -427,10 +445,32 @@ export default function ConsultationChatPage() {
                         {room.can_send ? c.statusActive : c.statusClosed}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-                      <Calendar className="w-3.5 h-3.5 shrink-0 text-primary/80" />
-                      <span className="truncate">
-                        {room.scheduled_time ? formatDateVi(room.scheduled_time) : "—"}
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <Calendar className="w-3.5 h-3.5 shrink-0 text-primary/80" />
+                        <span className="truncate">
+                          {room.scheduled_time ? formatDateVi(room.scheduled_time) : "—"}
+                        </span>
+                      </span>
+                      <span
+                        className={cn(
+                          "text-[11px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap",
+                          room.session_type === "CHAT_FREE"
+                            ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                            : room.payment_status === "PENDING_PAYMENT"
+                              ? "bg-amber-500/15 border-amber-500/35 text-amber-800 dark:text-amber-300"
+                              : "bg-sky-500/10 border-sky-500/30 text-sky-800 dark:text-sky-300"
+                        )}
+                      >
+                        {room.session_type === "CHAT_FREE"
+                          ? "Miễn phí 0đ"
+                          : room.payment_status === "PENDING_PAYMENT"
+                            ? "Chờ thanh toán"
+                            : room.appointment_status === "in_progress"
+                              ? "Đang diễn ra"
+                              : room.format === "offline"
+                                ? "Offline • Có phí"
+                                : "Online • Có phí"}
                       </span>
                     </div>
                     {room.last_message && (
@@ -487,6 +527,24 @@ export default function ConsultationChatPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border whitespace-nowrap",
+                        activeRoom.session_type === "CHAT_FREE"
+                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                          : activeRoom.format === "offline"
+                            ? "bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-300"
+                            : "bg-sky-500/12 border-sky-500/35 text-sky-800 dark:text-sky-300"
+                      )}
+                    >
+                      <span>
+                        {activeRoom.session_type === "CHAT_FREE"
+                          ? "Nhắn tin hỗ trợ • Miễn phí 0đ"
+                          : activeRoom.format === "offline"
+                            ? "Tham vấn trực tiếp (Offline)"
+                            : "Tham vấn trực tuyến (Online)"}
+                      </span>
+                    </span>
                     {activeTimerDisplay && (
                       <span
                         className={cn(
@@ -505,6 +563,7 @@ export default function ConsultationChatPage() {
                       </span>
                     )}
                     {activeRoom.peer_role === "user" &&
+                      activeRoom.session_type === "CHAT_FREE" &&
                       activeRoom.can_send &&
                       activeRoom.thread_status !== "PAUSED_BETWEEN_SESSIONS" && (
                         <Button
@@ -512,7 +571,7 @@ export default function ConsultationChatPage() {
                           variant="secondary"
                           disabled={finishingSession}
                           onClick={() => void handleFinishChatSession()}
-                          className="min-h-[36px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap"
+                          className="min-h-[38px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap"
                         >
                           <PauseCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>
@@ -523,10 +582,23 @@ export default function ConsultationChatPage() {
                     {activeRoom.session_type && activeRoom.session_type !== "CHAT_FREE" && (
                       <Link
                         href={`/appointments/${activeRoom.appointment_id}/checkout`}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 px-3 py-1.5 rounded-full border border-primary/25 transition-colors whitespace-nowrap"
+                        className={cn(
+                          "min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-colors whitespace-nowrap",
+                          activeRoom.payment_status === "PENDING_PAYMENT"
+                            ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
+                            : "text-white bg-primary border-primary hover:opacity-95"
+                        )}
                       >
                         <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>Phiên &amp; Escrow</span>
+                        <span>
+                          {activeRoom.payment_status === "PENDING_PAYMENT"
+                            ? activeRoom.peer_role === "professional"
+                              ? "Thanh toán Escrow ngay →"
+                              : "Xem trạng thái Escrow →"
+                            : activeRoom.appointment_status === "in_progress"
+                              ? "Phiên đang diễn ra • Xem đồng hồ →"
+                              : "Vào phiên & Đồng hồ →"}
+                        </span>
                       </Link>
                     )}
                     <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border max-w-full">
@@ -535,6 +607,27 @@ export default function ConsultationChatPage() {
                     </span>
                   </div>
                 </div>
+
+                {/* Contextual Escrow Guidance Banner for Paid Pending Appointments */}
+                {activeRoom.session_type &&
+                  activeRoom.session_type !== "CHAT_FREE" &&
+                  activeRoom.payment_status === "PENDING_PAYMENT" && (
+                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="text-xs text-ink leading-relaxed">
+                        {activeRoom.peer_role === "professional"
+                          ? "Lịch tham vấn có phí này đang chờ thanh toán tạm giữ (Escrow). Hoàn tất thanh toán để xác nhận khung giờ và mở đồng hồ phiên."
+                          : "Khách hàng chưa hoàn tất thanh toán tạm giữ (Escrow) cho lịch hẹn này."}
+                      </p>
+                      <Link
+                        href={`/appointments/${activeRoom.appointment_id}/checkout`}
+                        className="min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0 hover:opacity-95 transition-opacity"
+                      >
+                        {activeRoom.peer_role === "professional"
+                          ? "Thanh toán ngay →"
+                          : "Chi tiết Escrow →"}
+                      </Link>
+                    </div>
+                  )}
 
                 {/* Messages List */}
                 <div className="flex-1 overflow-y-auto space-y-4 p-4 rounded-2xl bg-surface-muted/45 border border-border/60 min-h-[260px] max-h-[420px]">

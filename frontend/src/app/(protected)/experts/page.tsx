@@ -221,6 +221,8 @@ export default function ExpertsPage() {
       setBookingSuccess(true);
       if (created?.payment_status === "PENDING_PAYMENT") {
         router.push(`/appointments/${created.id}/checkout`);
+      } else if (created?.session_type === "CHAT_FREE") {
+        router.push(`/consultation-chat?room=${encodeURIComponent(created.id)}`);
       } else {
         router.push("/appointments");
       }

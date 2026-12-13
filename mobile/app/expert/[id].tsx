@@ -145,13 +145,17 @@ export default function ExpertDetailScreen() {
           tone: "success",
         });
         router.push(`/features/checkout?appointmentId=${created.id}` as any);
+      } else if (created?.session_type === "CHAT_FREE" && created?.id) {
+        showToast({
+          title: "Đặt lịch thành công!",
+          body: "Phòng nhắn tin miễn phí đã sẵn sàng — bạn có thể bắt đầu trao đổi ngay.",
+          tone: "success",
+        });
+        router.push(`/consultation/${created.id}` as any);
       } else {
         showToast({
           title: "Đặt lịch thành công!",
-          body:
-            created?.session_type === "CHAT_FREE"
-              ? "Lịch hỗ trợ nhắn tin miễn phí đã được xác nhận ngay lập tức."
-              : "Chuyên gia sẽ xác nhận lịch hẹn của bạn sớm nhất.",
+          body: "Chuyên gia sẽ xác nhận lịch hẹn của bạn sớm nhất.",
           tone: "success",
         });
         router.push("/(user)/experts");
