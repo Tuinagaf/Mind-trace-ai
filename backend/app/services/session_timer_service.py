@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.core.audit_detail import validate_audit_detail
+from app.services.role_service import validate_audit_detail
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.models.admin_role import AdminAuditLog
