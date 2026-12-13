@@ -1,6 +1,6 @@
 import React from "react";
 import { Tabs } from "expo-router";
-import { CalendarDays, Clock, UserCog, Users } from "lucide-react-native";
+import { CalendarDays, Clock, Timer, UserCog, Users } from "lucide-react-native";
 import { FloatingTabBar } from "@/components/FloatingTabBar";
 
 export default function ProTabsLayout() {
@@ -14,6 +14,13 @@ export default function ProTabsLayout() {
         options={{
           title: "Lịch hẹn",
           tabBarIcon: ({ color, size }) => <CalendarDays size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="sessions"
+        options={{
+          title: "Phiên",
+          tabBarIcon: ({ color, size }) => <Timer size={size} color={color} />,
         }}
       />
       <Tabs.Screen

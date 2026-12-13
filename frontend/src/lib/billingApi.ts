@@ -375,12 +375,19 @@ export interface SessionTimerSnapshot {
   appointment_id: string;
   session_type: SessionType | string;
   format: string;
+  delivery_mode?: "offline" | "online" | string;
+  timing_mode?: "in_person_manual" | "realtime_online" | string;
+  location_text?: string | null;
   status: string;
   viewer_role?: "user" | "professional";
   server_now_utc: string;
   scheduled_at: string | null;
   scheduled_end_at: string | null;
   planned_end_at: string | null;
+  start_window_opens_at?: string | null;
+  start_window_closes_at?: string | null;
+  can_start_now?: boolean;
+  start_blocked_reason?: string | null;
   duration_minutes: number;
   duration_seconds: number;
   user_joined_session_at: string | null;
@@ -390,6 +397,7 @@ export interface SessionTimerSnapshot {
   session_ended_at: string | null;
   is_started: boolean;
   is_ended: boolean;
+  ended_early?: boolean;
   elapsed_seconds: number;
   remaining_seconds: number;
   is_time_up: boolean;
@@ -517,4 +525,86 @@ export async function adminUpdateThreadStatus(
   auto_pause_at: string | null;
 }> {
   return apiClient.post(`/admin/threads/${encodeURIComponent(threadId)}/status`, payload);
+}
+
+export interface SessionOverviewItem {
+  appointment_id: string;
+  professional_id: string;
+  professional_title: string;
+  peer_name: string;
+  session_type: SessionType | string;
+  format: string;
+  delivery_mode: "offline" | "online" | string;
+  timing_mode: "in_person_manual" | "realtime_online" | string;
+  location_text: string | null;
+  status: string;
+  payment_status: string;
+  price_vnd: number;
+  scheduled_at: string | null;
+  scheduled_end_at: string | null;
+  duration_minutes_total: number;
+  actual_duration_minutes: number;
+  elapsed_seconds: number;
+  remaining_seconds: number;
+  overtime_seconds: number;
+  overtime_status: string;
+  overtime_invoice: OvertimeInvoiceItem | null;
+  user_checked_in_at: string | null;
+  expert_checked_in_at: string | null;
+  session_started_at: string | null;
+  session_ended_at: string | null;
+  can_start_now: boolean;
+  start_window_opens_at: string | null;
+  start_blocked_reason: string | null;
+  ended_early: boolean;
+  connection_state: string;
+  has_open_dispute: boolean;
+  disputes_count: number;
+  notes: string | null;
+  summary_shareable: string | null;
+  follow_up_plan: string | null;
+  my_review: {
+    rating: number;
+    comment: string | null;
+    moderation_status: string;
+  } | null;
+}
+
+export interface SessionsOverviewData {
+  scope: "user" | "professional" | string;
+  has_professional_profile: boolean;
+  kpis: {
+    total_sessions: number;
+    completed_sessions: number;
+    active_sessions: number;
+    upcoming_sessions: number;
+    early_ended_sessions: number;
+    overtime_sessions: number;
+    offline_sessions: number;
+    online_sessions: number;
+    total_actual_minutes: number;
+    total_booked_minutes: number;
+    total_amount_vnd: number;
+    wallet_held_vnd: number;
+    wallet_available_vnd: number;
+  };
+  items: SessionOverviewItem[];
+}
+
+export async function getSessionsOverview(
+  scope: "auto" | "user" | "professional" = "auto",
+  limit = 50
+): Promise<SessionsOverviewData> {
+  return apiClient.get<SessionsOverviewData>(
+    `/appointments/sessions-overview?scope=${encodeURIComponent(scope)}&limit=${limit}`
+  );
+}
+
+export async function updateAppointmentLocation(
+  appointmentId: string,
+  locationText: string
+): Promise<{ appointment_id: string; location_text: string }> {
+  return apiClient.patch(`/appointments/${encodeURIComponent(appointmentId)}/location`, {
+    location_text: locationText,
+  });
 }

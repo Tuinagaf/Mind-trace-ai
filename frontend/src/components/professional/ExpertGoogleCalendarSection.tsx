@@ -345,18 +345,39 @@ export function ExpertGoogleCalendarSection({
   return (
     <Card className="p-5 sm:p-6 space-y-4 overflow-hidden" data-testid="expert-google-calendar">
       {/* Smooth Google Calendar Toolbar */}
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 border-b border-border pb-4">
-        <div className="space-y-0.5">
-          <h2 className="text-base font-bold text-ink flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-primary" />
-            <span>Lịch làm việc & Tham vấn (Google Calendar View)</span>
-          </h2>
-          <p className="text-xs text-ink-muted">
-            Trục giờ trực quan 08:00–20:00 • Bấm trực tiếp dấu + trên ô giờ để tạo khung giờ rảnh (Online 0đ / Online Có phí / Offline), hoặc bấm vào sự kiện để quản lý ngay.
-          </p>
+      <div className="space-y-3 border-b border-border pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary shrink-0" />
+              <span>Lịch làm việc &amp; Tham vấn (Google Calendar View)</span>
+            </h2>
+            <p className="text-xs text-ink-muted">
+              Trục giờ trực quan 08:00–20:00 • Bấm trực tiếp dấu + trên ô giờ để tạo khung giờ rảnh (Online 0đ / Online Có phí / Offline), hoặc bấm vào sự kiện để quản lý ngay.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => openQuickCreate()}
+              className="min-h-[38px] px-3.5 rounded-xl text-xs font-bold bg-primary text-[var(--primary-foreground)] inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tạo khung giờ</span>
+            </button>
+
+            <Link
+              href="/professional/availability"
+              className="min-h-[38px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            >
+              <Clock className="w-3.5 h-3.5 text-primary" />
+              <span>Quản lý nâng cao</span>
+            </Link>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* View Mode Switcher */}
           <div className="inline-flex items-center p-0.5 rounded-xl bg-surface-muted border border-border">
             {(
@@ -375,7 +396,7 @@ export function ExpertGoogleCalendarSection({
                   onClick={() => setViewMode(m.id)}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-200 motion-reduce:transition-none ${
                     active
-                      ? "bg-primary text-white shadow-sm"
+                      ? "bg-primary text-[var(--primary-foreground)] shadow-sm"
                       : "text-ink-muted hover:text-ink"
                   }`}
                 >
@@ -386,63 +407,48 @@ export function ExpertGoogleCalendarSection({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setWeekOffset(0);
-              setDayOffset(0);
-            }}
-            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary transition-colors"
-          >
-            Hôm nay
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setWeekOffset(0);
+                setDayOffset(0);
+              }}
+              className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary transition-colors whitespace-nowrap"
+            >
+              Hôm nay
+            </button>
 
-          <div className="inline-flex items-center rounded-xl border border-border bg-surface-muted">
-            <button
-              type="button"
-              aria-label="Khoảng trước"
-              onClick={() =>
-                viewMode === "day"
-                  ? setDayOffset((d) => d - 1)
-                  : setWeekOffset((w) => w - 1)
-              }
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="px-2.5 text-xs font-semibold text-ink whitespace-nowrap">
-              {rangeLabel}
-            </span>
-            <button
-              type="button"
-              aria-label="Khoảng sau"
-              onClick={() =>
-                viewMode === "day"
-                  ? setDayOffset((d) => d + 1)
-                  : setWeekOffset((w) => w + 1)
-              }
-              className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            <div className="inline-flex items-center rounded-xl border border-border bg-surface-muted">
+              <button
+                type="button"
+                aria-label="Khoảng trước"
+                onClick={() =>
+                  viewMode === "day"
+                    ? setDayOffset((d) => d - 1)
+                    : setWeekOffset((w) => w - 1)
+                }
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="px-2.5 text-xs font-semibold text-ink whitespace-nowrap">
+                {rangeLabel}
+              </span>
+              <button
+                type="button"
+                aria-label="Khoảng sau"
+                onClick={() =>
+                  viewMode === "day"
+                    ? setDayOffset((d) => d + 1)
+                    : setWeekOffset((w) => w + 1)
+                }
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center text-ink-muted hover:text-ink transition-colors"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => openQuickCreate()}
-            className="min-h-[36px] px-3.5 rounded-xl text-xs font-bold bg-primary text-white inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Tạo khung giờ</span>
-          </button>
-
-          <Link
-            href="/professional/availability"
-            className="min-h-[36px] px-3 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center gap-1.5 transition-colors"
-          >
-            <Clock className="w-3.5 h-3.5 text-primary" />
-            <span>Quản lý nâng cao</span>
-          </Link>
         </div>
       </div>
 
@@ -502,7 +508,7 @@ export function ExpertGoogleCalendarSection({
                 onClick={() => setCreateMode(m.k)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold border ${
                   createMode === m.k
-                    ? "bg-primary text-white border-primary"
+                    ? "bg-primary text-[var(--primary-foreground)] border-primary"
                     : "bg-surface text-ink-muted border-border"
                 }`}
               >
@@ -611,7 +617,7 @@ export function ExpertGoogleCalendarSection({
                       }
                       className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
                         active
-                          ? "bg-primary text-white border-primary"
+                          ? "bg-primary text-[var(--primary-foreground)] border-primary"
                           : "bg-surface text-ink-muted border-border"
                       }`}
                     >
@@ -669,7 +675,7 @@ export function ExpertGoogleCalendarSection({
             <button
               type="submit"
               disabled={creatingSlot}
-              className="min-h-[38px] px-4 rounded-xl text-xs font-bold bg-primary text-white disabled:opacity-60"
+              className="min-h-[38px] px-4 rounded-xl text-xs font-bold bg-primary text-[var(--primary-foreground)] disabled:opacity-60"
             >
               {creatingSlot ? "Đang tạo..." : "Lưu lên lịch"}
             </button>
@@ -764,7 +770,7 @@ export function ExpertGoogleCalendarSection({
                     </p>
                     <span
                       className={`mt-1 inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
-                        isToday ? "bg-primary text-white shadow-sm" : "text-ink"
+                        isToday ? "bg-primary text-[var(--primary-foreground)] shadow-sm" : "text-ink"
                       }`}
                     >
                       {day.getDate()}
@@ -820,7 +826,7 @@ export function ExpertGoogleCalendarSection({
                                 key={apt.id}
                                 type="button"
                                 onClick={() => openEventDetail(apt)}
-                                className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-white shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
+                                className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-[var(--primary-foreground)] shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
                               >
                                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
                                   <span className="truncate">
@@ -929,7 +935,7 @@ export function ExpertGoogleCalendarSection({
                 onClick={() => void handleChangeSlotType(selectedSlot, opt.k)}
                 className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${
                   (selectedSlot.session_type || "OFFLINE_PAID") === opt.k
-                    ? "bg-primary text-white border-primary"
+                    ? "bg-primary text-[var(--primary-foreground)] border-primary"
                     : "bg-surface text-ink border-border hover:border-primary"
                 }`}
               >
@@ -1093,7 +1099,7 @@ export function ExpertGoogleCalendarSection({
               <button
                 type="submit"
                 disabled={savingNotes}
-                className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 hover:opacity-90 transition-opacity"
+                className="min-h-[40px] px-4 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60 hover:opacity-90 transition-opacity"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{savingNotes ? "Đang lưu..." : "Lưu ghi chú lịch hẹn"}</span>

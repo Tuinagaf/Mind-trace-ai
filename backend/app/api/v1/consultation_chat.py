@@ -162,6 +162,8 @@ def list_consultation_rooms(
             or next((x for x in apt_list if x.id == thread.active_appointment_id), None)
             or apt_list[0]
         )
+        # Keep active_appointment_id consistent with primary_apt to prevent UI format/session mismatches
+        resolved_active_apt_id = primary_apt.id
         pro = pros_by_id.get(pid)
         is_pro_viewer = my_pro is not None and pid == my_pro.id
         pair_msgs = msgs_by_pair.get(pair_key, [])
@@ -230,6 +232,17 @@ def list_consultation_rooms(
             and primary_apt.status in ACTIVE_MESSAGE_STATUSES
         )
 
+        from app.models.professional import BookingDispute
+
+        has_open_dispute = (
+            db.query(BookingDispute.id)
+            .filter(
+                BookingDispute.appointment_id == primary_apt.id,
+                BookingDispute.status.in_(["OPEN", "UNDER_REVIEW"]),
+            )
+            .first()
+            is not None
+        )
         peer_uid = uid if is_pro_viewer else (pro.user_id if pro else None)
         rooms.append(
             {
@@ -238,15 +251,24 @@ def list_consultation_rooms(
                 "thread_id": thread.id,
                 "thread_status": thread.status,
                 "appointment_id": primary_apt.id,
-                "active_appointment_id": thread.active_appointment_id or primary_apt.id,
+                "active_appointment_id": resolved_active_apt_id,
                 "appointment_ids": [a.id for a in apt_list],
                 "professional_id": pid,
                 "session_type": getattr(primary_apt, "session_type", None) or "OFFLINE_PAID",
                 "payment_status": getattr(primary_apt, "payment_status", None) or "NOT_REQUIRED",
                 "price_vnd": int(getattr(primary_apt, "price_vnd", 0) or 0),
+                "duration_minutes_total": int(getattr(primary_apt, "duration_minutes_total", 30) or 30),
                 "user_checked_in_at": _to_utc_iso(getattr(primary_apt, "user_checked_in_at", None)),
                 "expert_checked_in_at": _to_utc_iso(getattr(primary_apt, "expert_checked_in_at", None)),
                 "location_text": getattr(primary_apt, "location_text", None),
+                "notes": getattr(primary_apt, "notes", None),
+                "delivery_mode": timer_snap.get("delivery_mode"),
+                "can_start_now": bool(timer_snap.get("can_start_now")),
+                "start_window_opens_at": timer_snap.get("start_window_opens_at"),
+                "start_window_closes_at": timer_snap.get("start_window_closes_at"),
+                "start_blocked_reason": timer_snap.get("start_blocked_reason"),
+                "ended_early": bool(timer_snap.get("ended_early")),
+                "has_open_dispute": has_open_dispute,
                 "peer_role": "user" if is_pro_viewer else "professional",
                 "peer_display_name": peer_name,
                 "peer_is_verified": bool(pro.is_verified) if pro else False,
@@ -254,7 +276,7 @@ def list_consultation_rooms(
                 "peer_last_active_at": get_last_active_iso(peer_uid),
                 "scheduled_time": primary_apt.scheduled_time,
                 "appointment_status": primary_apt.status,
-                "format": primary_apt.format,
+                "format": timer_snap.get("format") or primary_apt.format,
                 "can_send": can_send,
                 "paused_at": _to_utc_iso(thread.paused_at),
                 "paused_by_role": thread.paused_by_role,

@@ -19,11 +19,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  MapPin,
   MessageSquare,
   PlayCircle,
   ShieldCheck,
   StopCircle,
   Timer,
+  Video,
 } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
@@ -90,9 +92,17 @@ export default function LiveSessionScreen() {
     return () => clearInterval(id);
   }, [snap?.is_started, snap?.is_ended]);
 
-  // 20s server-authoritative heartbeat while live
+  // 20s server-authoritative heartbeat while ONLINE session is live (skip for Offline in-person meetings)
   useEffect(() => {
-    if (!appointmentId || !snap?.is_started || snap?.is_ended || !isAppActive) return;
+    if (
+      !appointmentId ||
+      !snap?.is_started ||
+      snap?.is_ended ||
+      snap?.delivery_mode === "offline" ||
+      !isAppActive
+    ) {
+      return;
+    }
     const id = setInterval(() => {
       void api
         .post<any>(`/appointments/${appointmentId}/session/heartbeat`, {})
@@ -102,7 +112,7 @@ export default function LiveSessionScreen() {
         .catch(() => {});
     }, 20000);
     return () => clearInterval(id);
-  }, [appointmentId, snap?.is_started, snap?.is_ended, isAppActive, qc]);
+  }, [appointmentId, snap?.is_started, snap?.is_ended, snap?.delivery_mode, isAppActive, qc]);
 
   const liveClock = (() => {
     if (!snap) return { elapsed: 0, remaining: 0, overtime: 0, isTimeUp: false };
@@ -212,7 +222,11 @@ export default function LiveSessionScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       <ScreenHeader
         title="Phiên tham vấn & Đồng hồ"
-        subtitle="Đồng bộ chuẩn UTC • Chống rớt mạng"
+        subtitle={
+          snap?.delivery_mode === "offline"
+            ? "Offline • Gặp trực tiếp (Tính giờ 2 phía)"
+            : "Online • Đồng bộ chuẩn UTC"
+        }
       />
 
       <ScrollView
@@ -243,6 +257,47 @@ export default function LiveSessionScreen() {
         ) : (
           <FadeSlideView>
             <View style={{ gap: 14 }}>
+              {/* Explicit Offline vs Online Format Banner */}
+              <View
+                style={[
+                  styles.card,
+                  {
+                    backgroundColor:
+                      snap.delivery_mode === "offline" ? colors.warmSoft : colors.coolSoft,
+                    borderColor:
+                      snap.delivery_mode === "offline" ? colors.warm : colors.cool,
+                    padding: 13,
+                    gap: 4,
+                  },
+                ]}
+              >
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  {snap.delivery_mode === "offline" ? (
+                    <MapPin size={15} color={colors.warm} />
+                  ) : (
+                    <Video size={15} color={colors.cool} />
+                  )}
+                  <Text
+                    style={{
+                      fontSize: r.fs(13),
+                      fontWeight: "900",
+                      color: snap.delivery_mode === "offline" ? colors.warm : colors.cool,
+                      flex: 1,
+                    }}
+                  >
+                    {snap.delivery_mode === "offline"
+                      ? "Tham vấn trực tiếp (Offline — Không phụ thuộc kết nối mạng)"
+                      : "Tham vấn trực tuyến (Online — Có tự động giữ giờ)"}
+                  </Text>
+                </View>
+                {snap.location_text ? (
+                  <Text style={{ fontSize: r.fs(12), color: colors.ink, fontWeight: "700" }}>
+                    {snap.delivery_mode === "offline" ? "Địa điểm gặp mặt: " : "Phòng / Link: "}
+                    {snap.location_text}
+                  </Text>
+                ) : null}
+              </View>
+
               {/* Main Clock Card */}
               <View
                 style={[
@@ -278,7 +333,9 @@ export default function LiveSessionScreen() {
                     {snap.connection_state === "ACTIVE"
                       ? liveClock.isTimeUp
                         ? "ĐANG TÍNH THỜI GIAN PHÁT SINH"
-                        : "PHIÊN ĐANG DIỄN RA"
+                        : snap.delivery_mode === "offline"
+                          ? "ĐANG GẶP TRỰC TIẾP (OFFLINE)"
+                          : "PHIÊN ĐANG DIỄN RA"
                       : snap.connection_state === "WAITING_PEER"
                       ? "ĐANG CHỜ ĐỐI PHƯƠNG XÁC NHẬN"
                       : snap.connection_state === "RECONNECTING"
@@ -361,31 +418,45 @@ export default function LiveSessionScreen() {
                   <View style={{ width: "100%", gap: 10, marginTop: 12 }}>
                     {!snap.both_joined && (
                       <BouncyPressable
-                        disabled={busy || alreadyJoinedByMe}
+                        disabled={busy || alreadyJoinedByMe || snap.can_start_now === false}
                         onPress={() => void handleStart()}
                         style={[
                           styles.btn,
                           {
-                            backgroundColor: alreadyJoinedByMe
-                              ? colors.surfaceAlt
-                              : colors.primary,
+                            backgroundColor:
+                              alreadyJoinedByMe || snap.can_start_now === false
+                                ? colors.surfaceAlt
+                                : colors.primary,
                           },
                         ]}
                       >
                         <PlayCircle
                           size={18}
-                          color={alreadyJoinedByMe ? colors.inkMuted : "#FFFFFF"}
+                          color={
+                            alreadyJoinedByMe || snap.can_start_now === false
+                              ? colors.inkMuted
+                              : "#FFFFFF"
+                          }
                         />
                         <Text
                           style={{
-                            color: alreadyJoinedByMe ? colors.inkMuted : "#FFFFFF",
+                            color:
+                              alreadyJoinedByMe || snap.can_start_now === false
+                                ? colors.inkMuted
+                                : "#FFFFFF",
                             fontWeight: "900",
-                            fontSize: r.fs(14),
+                            fontSize: r.fs(13.5),
+                            flexShrink: 1,
+                            textAlign: "center",
                           }}
                         >
                           {alreadyJoinedByMe
                             ? "Đã xác nhận — Đang chờ bên còn lại"
-                            : "Xác nhận tham gia & Bắt đầu phiên"}
+                            : snap.can_start_now === false
+                              ? snap.start_window_opens_at
+                                ? `Chưa đến giờ (Mở lúc ${new Date(snap.start_window_opens_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})`
+                                : "Chưa đến giờ mở phiên"
+                              : "Xác nhận tham gia & Bắt đầu phiên"}
                         </Text>
                       </BouncyPressable>
                     )}

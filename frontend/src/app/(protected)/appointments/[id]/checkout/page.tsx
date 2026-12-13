@@ -108,9 +108,16 @@ export default function AppointmentCheckoutEscrowPage() {
     return () => clearInterval(id);
   }, [sessionSnap]);
 
-  // 20s server-authoritative heartbeat checkpoint while session is live
+  // 20s server-authoritative heartbeat checkpoint while ONLINE session is live (skip for Offline in-person meetings)
   useEffect(() => {
-    if (!sessionSnap || !sessionSnap.is_started || sessionSnap.is_ended || !rawId || isDebtMode) {
+    if (
+      !sessionSnap ||
+      !sessionSnap.is_started ||
+      sessionSnap.is_ended ||
+      sessionSnap.delivery_mode === "offline" ||
+      !rawId ||
+      isDebtMode
+    ) {
       return;
     }
     const id = setInterval(() => {
@@ -119,7 +126,7 @@ export default function AppointmentCheckoutEscrowPage() {
         .catch(() => {});
     }, 20000);
     return () => clearInterval(id);
-  }, [sessionSnap?.is_started, sessionSnap?.is_ended, rawId, isDebtMode]);
+  }, [sessionSnap?.is_started, sessionSnap?.is_ended, sessionSnap?.delivery_mode, rawId, isDebtMode]);
 
   const liveClock = (() => {
     if (!sessionSnap) return null;
@@ -504,7 +511,7 @@ export default function AppointmentCheckoutEscrowPage() {
                             onClick={() => setPayMethod(m.k)}
                             className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 text-xs font-bold transition-colors ${
                               active
-                                ? "border-primary bg-primary text-white shadow-sm"
+                                ? "border-primary bg-primary text-[var(--primary-foreground)] shadow-sm"
                                 : "border-border bg-surface text-ink hover:border-primary/50"
                             }`}
                           >
@@ -551,7 +558,9 @@ export default function AppointmentCheckoutEscrowPage() {
                       )}
                       <span className="text-xs font-bold px-3 py-1 rounded-full border border-border bg-surface-muted text-ink">
                         {sessionSnap?.connection_state === "ACTIVE"
-                          ? "Đang diễn ra"
+                          ? sessionSnap.delivery_mode === "offline"
+                            ? "Đang gặp trực tiếp (Offline)"
+                            : "Đang diễn ra (Online)"
                           : sessionSnap?.connection_state === "WAITING_PEER"
                           ? "Đang chờ bên còn lại"
                           : sessionSnap?.connection_state === "RECONNECTING"
@@ -656,6 +665,7 @@ export default function AppointmentCheckoutEscrowPage() {
                               variant="primary"
                               disabled={
                                 busy ||
+                                sessionSnap.can_start_now === false ||
                                 (sessionSnap.viewer_role === "user" &&
                                   Boolean(sessionSnap.user_joined_session_at)) ||
                                 (sessionSnap.viewer_role === "professional" &&
@@ -670,6 +680,10 @@ export default function AppointmentCheckoutEscrowPage() {
                               (sessionSnap.viewer_role === "professional" &&
                                 sessionSnap.expert_joined_session_at)
                                 ? "Đã xác nhận — Đang chờ bên còn lại"
+                                : sessionSnap.can_start_now === false
+                                ? sessionSnap.start_window_opens_at
+                                  ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(sessionSnap.start_window_opens_at)})`
+                                  : "Chưa đến giờ mở phiên"
                                 : "Xác nhận tham gia & Bắt đầu phiên"}
                             </Button>
                           )}

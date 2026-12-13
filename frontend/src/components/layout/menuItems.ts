@@ -25,6 +25,7 @@ import {
   Bell,
   Crown,
   SlidersHorizontal,
+  Timer,
 } from "lucide-react";
 import type React from "react";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -209,6 +210,14 @@ export const MENU_ITEMS: MenuItem[] = [
     section: SIDEBAR_SECTIONS.careAndSupport,
   },
   {
+    name: "Tổng quan phiên",
+    href: "/sessions",
+    icon: Timer,
+    section: SIDEBAR_SECTIONS.careAndSupport,
+    badge: "Chi tiết",
+    badgeTone: "mint",
+  },
+  {
     name: COPY_VI.nav.consultationChat,
     href: "/consultation-chat",
     icon: MessageSquare,
@@ -303,6 +312,15 @@ export const MENU_ITEMS: MenuItem[] = [
     icon: BarChart3,
     section: SIDEBAR_SECTIONS.expertWorkspace,
     roleScope: "professional",
+  },
+  {
+    name: "Tổng quan phiên",
+    href: "/sessions",
+    icon: Timer,
+    section: SIDEBAR_SECTIONS.expertWorkspace,
+    roleScope: "professional",
+    badge: "Chi tiết",
+    badgeTone: "mint",
   },
   {
     name: "Tin nhắn khách hàng",

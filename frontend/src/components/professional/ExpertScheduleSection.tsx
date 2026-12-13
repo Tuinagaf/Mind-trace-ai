@@ -406,7 +406,7 @@ export function ExpertScheduleSection({
                       href={`/consultation-chat?room=${encodeURIComponent(apt.id)}`}
                       className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
                         isFreeChat && isLiveOrAccepted
-                          ? "bg-primary text-white hover:opacity-95"
+                          ? "bg-primary text-[var(--primary-foreground)] hover:opacity-95"
                           : "border border-strong bg-surface text-ink hover:border-primary hover:text-primary"
                       }`}
                     >
