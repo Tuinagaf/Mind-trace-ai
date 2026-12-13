@@ -2,13 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, FileText, MapPin, MessageSquare, Video } from "lucide-react";
+import { Clock, FileText, MapPin, MessageSquare, Video } from "lucide-react";
 import {
-  checkInAppointment,
   getSessionTypeLabelVi,
   PAYMENT_STATUS_LABELS_VI,
 } from "@/lib/billingApi";
-import { AppointmentMessagesPanel } from "@/components/appointments/AppointmentMessagesPanel";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -46,6 +44,8 @@ function getStatusLabel(status: string): string {
       return COPY_VI.appointmentsFlow.statusRequested;
     case "accepted":
       return COPY_VI.appointmentsFlow.statusAccepted;
+    case "in_progress":
+      return "Đang diễn ra";
     case "declined":
       return COPY_VI.appointmentsFlow.statusDeclined;
     case "completed":
@@ -89,9 +89,6 @@ export function ExpertScheduleSection({
   const [summaryShareable, setSummaryShareable] = useState("");
   const [privateNotes, setPrivateNotes] = useState("");
   const [followUpPlan, setFollowUpPlan] = useState("");
-
-  // Messages panel state
-  const [messagesOpenId, setMessagesOpenId] = useState<string | null>(null);
 
   function openAcceptForm(apt: ProAppointmentItem) {
     setActionError(null);
@@ -283,9 +280,17 @@ export function ExpertScheduleSection({
           {displayedAppointments.map((apt) => {
             const isRequested = apt.status === "requested";
             const isAccepted = apt.status === "accepted";
+            const isInProgress = apt.status === "in_progress";
+            const isCompleted = apt.status === "completed";
+            const isLiveOrAccepted = isAccepted || isInProgress;
             const canCancel = isRequested || isAccepted;
-            const canMessage = isRequested || isAccepted;
             const isFreeChat = apt.session_type === "CHAT_FREE";
+            const isPaidSession = !isFreeChat;
+            const canOpenChat = isRequested || isLiveOrAccepted || isCompleted;
+            const isLegacyManualComplete =
+              isPaidSession &&
+              isAccepted &&
+              (!apt.payment_status || apt.payment_status === "NOT_REQUIRED");
 
             return (
               <li
@@ -336,64 +341,25 @@ export function ExpertScheduleSection({
                           : getSessionTypeLabelVi(apt.session_type, apt.format)}
                       </span>
                     </span>
-                    {apt.payment_status && apt.payment_status !== "NOT_REQUIRED" && (
+                    {!isFreeChat && apt.payment_status && apt.payment_status !== "NOT_REQUIRED" && (
                       <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
                         {PAYMENT_STATUS_LABELS_VI[apt.payment_status] || apt.payment_status}
                       </span>
                     )}
-                    <span className="rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-semibold text-ink">
+                    <span
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                        isInProgress
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "border-border bg-surface-muted text-ink"
+                      }`}
+                    >
                       {getStatusLabel(apt.status)}
                     </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  {isAccepted && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={busyId === apt.id || Boolean(apt.expert_checked_in_at)}
-                        onClick={async () => {
-                          setBusyId(apt.id);
-                          setActionError(null);
-                          setActionNotice(null);
-                          try {
-                            const updated = await checkInAppointment(apt.id);
-                            setActionNotice(
-                              updated.both_checked_in
-                                ? "Cả hai đã xác nhận tham gia! Khoản tiền Escrow đã được giải ngân vào ví của bạn."
-                                : "Đã ghi nhận bạn tham gia! Đang chờ khách hàng bấm 'Tôi đã tham gia'."
-                            );
-                            onAppointmentUpdated({
-                              ...apt,
-                              expert_checked_in_at: updated.expert_checked_in_at,
-                              user_checked_in_at: updated.user_checked_in_at,
-                              payment_status: updated.payment_status,
-                            });
-                          } catch (err) {
-                            setActionError(
-                              err instanceof ApiError
-                                ? err.message
-                                : "Chưa thể xác nhận tham gia lúc này."
-                            );
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                        className="motion-reduce:transition-none"
-                      >
-                        <CheckCircle2 className="w-4 h-4 mr-1.5" />
-                        {apt.expert_checked_in_at ? "Đã xác nhận tham gia ✓" : "Tôi đã tham gia"}
-                      </Button>
-                      <Link
-                        href={`/appointments/${apt.id}/checkout`}
-                        className="inline-flex items-center rounded-xl border border-border bg-surface-muted px-3 py-2 text-xs font-semibold text-ink hover:border-primary"
-                      >
-                        Chi tiết Escrow →
-                      </Link>
-                    </>
-                  )}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Pending Requests: Accept / Decline */}
                   {isRequested && (
                     <>
                       <Button
@@ -402,7 +368,7 @@ export function ExpertScheduleSection({
                         data-testid={`open-accept-${apt.id}`}
                         disabled={busyId === apt.id}
                         onClick={() => openAcceptForm(apt)}
-                        className="motion-reduce:transition-none"
+                        className="min-h-[44px] motion-reduce:transition-none"
                       >
                         {COPY_VI.appointmentsFlow.acceptBtn}
                       </Button>
@@ -412,34 +378,67 @@ export function ExpertScheduleSection({
                         data-testid={`open-decline-${apt.id}`}
                         disabled={busyId === apt.id}
                         onClick={() => openDeclineForm(apt)}
-                        className="border border-strong motion-reduce:transition-none"
+                        className="min-h-[44px] border border-strong motion-reduce:transition-none"
                       >
                         {COPY_VI.appointmentsFlow.declineBtn}
                       </Button>
                     </>
                   )}
 
-                  {isAccepted && (
-                    <Button
-                      type="button"
-                      variant="primary"
-                      disabled={busyId === apt.id}
-                      onClick={() => handleComplete(apt)}
-                      className="motion-reduce:transition-none"
+                  {/* Paid Active Sessions: 1 Primary CTA to Session/Escrow Control Room */}
+                  {isPaidSession && isLiveOrAccepted && (
+                    <Link
+                      href={`/appointments/${apt.id}/checkout`}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:opacity-95 transition-opacity"
                     >
-                      {COPY_VI.appointmentsFlow.completeBtn}
-                    </Button>
+                      <Clock className="h-4 w-4 shrink-0" />
+                      <span>
+                        {isInProgress
+                          ? "Phiên đang diễn ra • Quản lý →"
+                          : "Vào phiên & Escrow →"}
+                      </span>
+                    </Link>
                   )}
 
-                  {canCancel && (
+                  {/* Unified Realtime 1-1 Consultation Chat (Primary CTA for CHAT_FREE) */}
+                  {canOpenChat && (
+                    <Link
+                      href={`/consultation-chat?room=${encodeURIComponent(apt.id)}`}
+                      className={`min-h-[44px] inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors ${
+                        isFreeChat && isLiveOrAccepted
+                          ? "bg-primary text-white hover:opacity-95"
+                          : "border border-strong bg-surface text-ink hover:border-primary hover:text-primary"
+                      }`}
+                    >
+                      <MessageSquare className="h-4 w-4 shrink-0" />
+                      <span>
+                        {isCompleted
+                          ? "Xem lại lịch sử chat"
+                          : "Mở phòng chat 1-1 →"}
+                      </span>
+                    </Link>
+                  )}
+
+                  {/* Completed Paid Sessions: Quick Escrow & Overtime Summary */}
+                  {isPaidSession && isCompleted && (
+                    <Link
+                      href={`/appointments/${apt.id}/checkout`}
+                      className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface-muted px-3.5 py-2 text-xs font-semibold text-ink hover:border-primary hover:text-primary transition-colors"
+                    >
+                      <span>Chi tiết Escrow</span>
+                    </Link>
+                  )}
+
+                  {/* Legacy non-Escrow manual complete only (never conflicts with HELD_IN_ESCROW) */}
+                  {isLegacyManualComplete && (
                     <Button
                       type="button"
                       variant="secondary"
                       disabled={busyId === apt.id}
-                      onClick={() => setCancelConfirmId(apt.id)}
-                      className="border border-strong motion-reduce:transition-none"
+                      onClick={() => handleComplete(apt)}
+                      className="min-h-[44px] border border-strong motion-reduce:transition-none"
                     >
-                      {COPY_VI.appointmentsFlow.cancelAppointmentBtn}
+                      {COPY_VI.appointmentsFlow.completeBtn}
                     </Button>
                   )}
 
@@ -447,7 +446,7 @@ export function ExpertScheduleSection({
                     type="button"
                     variant="secondary"
                     onClick={() => handleToggleNotes(apt.id)}
-                    className="border border-strong motion-reduce:transition-none"
+                    className="min-h-[44px] border border-strong motion-reduce:transition-none"
                   >
                     <FileText className="h-4 w-4" />
                     <span>
@@ -457,19 +456,15 @@ export function ExpertScheduleSection({
                     </span>
                   </Button>
 
-                  {canMessage && (
+                  {canCancel && (
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => setMessagesOpenId(messagesOpenId === apt.id ? null : apt.id)}
-                      className="border border-strong motion-reduce:transition-none"
+                      disabled={busyId === apt.id}
+                      onClick={() => setCancelConfirmId(apt.id)}
+                      className="min-h-[44px] border border-strong motion-reduce:transition-none"
                     >
-                      <MessageSquare className="h-4 w-4" />
-                      <span>
-                        {messagesOpenId === apt.id
-                          ? COPY_VI.appointmentsFlow.messagesToggleClose
-                          : COPY_VI.appointmentsFlow.messagesToggleOpen}
-                      </span>
+                      {COPY_VI.appointmentsFlow.cancelAppointmentBtn}
                     </Button>
                   )}
                 </div>
@@ -692,9 +687,6 @@ export function ExpertScheduleSection({
                   </div>
                 )}
 
-                {canMessage && messagesOpenId === apt.id && (
-                  <AppointmentMessagesPanel appointmentId={apt.id} />
-                )}
               </li>
             );
           })}

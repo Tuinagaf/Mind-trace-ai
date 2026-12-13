@@ -8,8 +8,14 @@ export interface ConsultationRoom {
   thread_status?: "ACTIVE" | "PAUSED_BETWEEN_SESSIONS" | string;
   appointment_id: string;
   active_appointment_id?: string;
+  appointment_ids?: string[];
   professional_id?: string;
   session_type?: string;
+  payment_status?: string;
+  price_vnd?: number;
+  user_checked_in_at?: string | null;
+  expert_checked_in_at?: string | null;
+  location_text?: string | null;
   peer_role: "user" | "professional";
   peer_display_name: string;
   peer_is_verified: boolean;

@@ -107,8 +107,12 @@ def list_consultation_rooms(
     threads_by_pair: Dict[tuple[str, str], ConsultationThread] = {}
     for pair_key, apt_list in pair_apts.items():
         uid, pid = pair_key
-        # Prefer active appointment, else most recent
-        primary_apt = next((x for x in apt_list if x.status in ACTIVE_MESSAGE_STATUSES), apt_list[0])
+        # Prefer in_progress, then other active appointments, else most recent
+        primary_apt = (
+            next((x for x in apt_list if x.status == "in_progress"), None)
+            or next((x for x in apt_list if x.status in ACTIVE_MESSAGE_STATUSES), None)
+            or apt_list[0]
+        )
         thread = SessionTimerService.get_or_create_thread(
             db,
             user_id=uid,
@@ -152,8 +156,10 @@ def list_consultation_rooms(
         uid, pid = pair_key
         thread = threads_by_pair[pair_key]
         primary_apt = (
-            next((x for x in apt_list if x.id == thread.active_appointment_id), None)
+            next((x for x in apt_list if x.status == "in_progress"), None)
+            or next((x for x in apt_list if x.id == thread.active_appointment_id and x.status in ACTIVE_MESSAGE_STATUSES), None)
             or next((x for x in apt_list if x.status in ACTIVE_MESSAGE_STATUSES), None)
+            or next((x for x in apt_list if x.id == thread.active_appointment_id), None)
             or apt_list[0]
         )
         pro = pros_by_id.get(pid)
@@ -233,8 +239,14 @@ def list_consultation_rooms(
                 "thread_status": thread.status,
                 "appointment_id": primary_apt.id,
                 "active_appointment_id": thread.active_appointment_id or primary_apt.id,
+                "appointment_ids": [a.id for a in apt_list],
                 "professional_id": pid,
                 "session_type": getattr(primary_apt, "session_type", None) or "OFFLINE_PAID",
+                "payment_status": getattr(primary_apt, "payment_status", None) or "NOT_REQUIRED",
+                "price_vnd": int(getattr(primary_apt, "price_vnd", 0) or 0),
+                "user_checked_in_at": _to_utc_iso(getattr(primary_apt, "user_checked_in_at", None)),
+                "expert_checked_in_at": _to_utc_iso(getattr(primary_apt, "expert_checked_in_at", None)),
+                "location_text": getattr(primary_apt, "location_text", None),
                 "peer_role": "user" if is_pro_viewer else "professional",
                 "peer_display_name": peer_name,
                 "peer_is_verified": bool(pro.is_verified) if pro else False,

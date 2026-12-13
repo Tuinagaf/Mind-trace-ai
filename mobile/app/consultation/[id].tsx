@@ -29,6 +29,7 @@ import {
   PauseCircle,
   Send,
   Share2,
+  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react-native";
@@ -116,7 +117,15 @@ export default function ConsultationChatScreen() {
 
   const roomMeta = useMemo(() => {
     const rows: any[] = roomsQ.data || [];
-    return rows.find((r) => r.appointment_id === id || r.room_id === id) || null;
+    return (
+      rows.find(
+        (r) =>
+          r.appointment_id === id ||
+          r.room_id === id ||
+          r.active_appointment_id === id ||
+          (Array.isArray(r.appointment_ids) && r.appointment_ids.includes(id))
+      ) || null
+    );
   }, [roomsQ.data, id]);
 
   const peerDisplayName =
@@ -319,82 +328,145 @@ export default function ConsultationChatScreen() {
         </View>
       ) : null}
 
-      {/* PR 2 Timer Strip & Expert "Đã nhắn tin xong lịch này" Action */}
-      {(timerPill || (viewerRole === "professional" && !readOnly)) && (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            paddingHorizontal: 14,
-            paddingVertical: 8,
-            backgroundColor: colors.card,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.border,
-          }}
-        >
-          {timerPill ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
-                borderRadius: 999,
-                backgroundColor: timerPill.isTimeUp ? colors.warmSoft : colors.primarySoft,
-              }}
-            >
-              <Clock size={13} color={timerPill.isTimeUp ? colors.warm : colors.primary} />
-              <Text
+      {/* Contextual Session Strip: Timer + Expert Finish (CHAT_FREE) OR Paid Session/Escrow Action */}
+      {(() => {
+        const isFreeChat = !roomMeta?.session_type || roomMeta.session_type === "CHAT_FREE";
+        const isPaid = Boolean(roomMeta?.session_type && roomMeta.session_type !== "CHAT_FREE");
+        const isPendingPay = isPaid && roomMeta?.payment_status === "PENDING_PAYMENT";
+        const showExpertFinish = viewerRole === "professional" && !readOnly && isFreeChat;
+        const showStrip = Boolean(timerPill || showExpertFinish || isPaid);
+        if (!showStrip) return null;
+        const targetAptId = roomMeta?.appointment_id || id;
+        return (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              backgroundColor: isPendingPay ? colors.warmSoft : colors.card,
+              borderBottomWidth: 1,
+              borderBottomColor: colors.border,
+            }}
+          >
+            {timerPill ? (
+              <View
                 style={{
-                  fontSize: 12,
-                  fontWeight: "800",
-                  color: timerPill.isTimeUp ? colors.warm : colors.primary,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: timerPill.isTimeUp ? colors.warmSoft : colors.primarySoft,
                 }}
               >
-                {timerPill.label}
-              </Text>
-            </View>
-          ) : (
-            <View />
-          )}
+                <Clock size={13} color={timerPill.isTimeUp ? colors.warm : colors.primary} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "800",
+                    color: timerPill.isTimeUp ? colors.warm : colors.primary,
+                  }}
+                >
+                  {timerPill.label}
+                </Text>
+              </View>
+            ) : isPaid ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flex: 1 }}>
+                <ShieldCheck size={14} color={isPendingPay ? colors.warm : colors.primary} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "800",
+                    color: isPendingPay ? colors.warm : colors.ink,
+                    flexShrink: 1,
+                  }}
+                >
+                  {isPendingPay
+                    ? viewerRole === "user"
+                      ? "Chờ thanh toán tạm giữ Escrow"
+                      : "Khách hàng chưa thanh toán Escrow"
+                    : roomMeta?.appointment_status === "in_progress"
+                      ? "Phiên tham vấn đang diễn ra"
+                      : roomMeta?.format === "offline"
+                        ? "Lịch trực tiếp (Offline)"
+                        : "Lịch trực tuyến (Online)"}
+                </Text>
+              </View>
+            ) : (
+              <View />
+            )}
 
-          {viewerRole === "professional" && !readOnly && (
-            <BouncyPressable
-              disabled={finishMut.isPending}
-              onPress={() =>
-                Alert.alert(
-                  "Kết thúc phiên nhắn tin?",
-                  "Phòng chat sẽ tạm dừng (PAUSED_BETWEEN_SESSIONS) và giữ nguyên 100% lịch sử cho lần đặt lịch tiếp theo.",
-                  [
-                    { text: "Hủy", style: "cancel" },
-                    { text: "Xác nhận", onPress: () => finishMut.mutate() },
-                  ]
-                )
-              }
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 5,
-                paddingHorizontal: 11,
-                paddingVertical: 6,
-                borderRadius: 999,
-                backgroundColor: colors.surfaceAlt,
-                borderWidth: 1,
-                borderColor: colors.border,
-              }}
-            >
-              <PauseCircle size={14} color={colors.primary} />
-              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
-                {finishMut.isPending ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
-              </Text>
-            </BouncyPressable>
-          )}
-        </View>
-      )}
+            {showExpertFinish && (
+              <BouncyPressable
+                disabled={finishMut.isPending}
+                onPress={() =>
+                  Alert.alert(
+                    "Kết thúc phiên nhắn tin?",
+                    "Phòng chat sẽ tạm dừng (PAUSED_BETWEEN_SESSIONS) và giữ nguyên 100% lịch sử cho lần đặt lịch tiếp theo.",
+                    [
+                      { text: "Hủy", style: "cancel" },
+                      { text: "Xác nhận", onPress: () => finishMut.mutate() },
+                    ]
+                  )
+                }
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: colors.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                }}
+              >
+                <PauseCircle size={14} color={colors.primary} />
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
+                  {finishMut.isPending ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
+                </Text>
+              </BouncyPressable>
+            )}
+
+            {isPaid && (
+              <BouncyPressable
+                onPress={() =>
+                  router.push(
+                    (isPendingPay
+                      ? `/features/checkout?appointmentId=${targetAptId}`
+                      : `/features/session-live?appointmentId=${targetAptId}`) as any
+                  )
+                }
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  backgroundColor: colors.primary,
+                }}
+              >
+                <Clock size={13} color="#FFFFFF" />
+                <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                  {isPendingPay
+                    ? viewerRole === "user"
+                      ? "Thanh toán ngay →"
+                      : "Chi tiết Escrow →"
+                    : roomMeta?.appointment_status === "in_progress"
+                      ? "Đồng hồ phiên →"
+                      : "Vào phiên & Escrow →"}
+                </Text>
+              </BouncyPressable>
+            )}
+          </View>
+        );
+      })()}
 
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: mode === "dark" ? "#0F1815" : "#EEF4F1" }}

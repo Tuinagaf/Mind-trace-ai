@@ -10,6 +10,7 @@ import {
   Clock,
   CreditCard,
   MapPin,
+  MessageSquare,
   PlayCircle,
   QrCode,
   ShieldCheck,
@@ -25,7 +26,6 @@ import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
 import { formatDateTimeVi } from "@/lib/appointmentsApi";
 import {
-  checkInAppointment,
   decideAppointmentOvertime,
   endAppointmentSession,
   formatMmSs,
@@ -222,30 +222,11 @@ export default function AppointmentCheckoutEscrowPage() {
       const updated = await payAppointmentEscrow(detail.appointment_id, payMethod);
       setDetail(updated);
       setNoticeMsg(
-        "Thanh toán thành công! Khoản tiền hiện đang ở trạng thái Tạm giữ an toàn (HELD_IN_ESCROW) và chỉ giải ngân khi cả hai xác nhận tham gia."
+        "Thanh toán thành công! Khoản tiền đang được tạm giữ an toàn (HELD_IN_ESCROW). Bạn đã có thể mở phòng chat 1-1 và bấm 'Xác nhận tham gia & Bắt đầu phiên' khi đến giờ hẹn."
       );
+      await loadData();
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Thanh toán thất bại, vui lòng thử lại.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleCheckIn() {
-    if (!detail) return;
-    setBusy(true);
-    setErrorMsg(null);
-    setNoticeMsg(null);
-    try {
-      const updated = await checkInAppointment(detail.appointment_id);
-      setDetail(updated);
-      setNoticeMsg(
-        updated.both_checked_in
-          ? "Cả hai bên đã xác nhận tham gia! Khoản tiền Escrow đã được giải ngân an toàn cho chuyên gia."
-          : "Đã ghi nhận bạn tham gia! Hệ thống đang chờ bên còn lại bấm 'Tôi đã tham gia' để hoàn tất xác thực."
-      );
-    } catch (err) {
-      setErrorMsg(err instanceof ApiError ? err.message : "Không thể xác nhận tham gia lúc này.");
     } finally {
       setBusy(false);
     }
@@ -317,6 +298,15 @@ export default function AppointmentCheckoutEscrowPage() {
             Cơ chế giữ tiền an toàn: tiền chỉ được giải ngân cho chuyên gia khi cả hai bên cùng xác nhận đã tham gia phiên.
           </p>
         </div>
+        {detail && detail.viewer_role !== "admin" && (
+          <Link
+            href={`/consultation-chat?room=${encodeURIComponent(detail.appointment_id)}`}
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-primary/35 bg-primary/10 px-4 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-colors shrink-0"
+          >
+            <MessageSquare className="w-4 h-4 shrink-0" />
+            <span>Mở phòng chat 1-1 →</span>
+          </Link>
+        )}
       </header>
 
       {errorMsg && <Alert variant="warning">{errorMsg}</Alert>}
@@ -460,349 +450,354 @@ export default function AppointmentCheckoutEscrowPage() {
               </div>
             </div>
 
-            {/* Step 1: Payment Checkout Box if PENDING_PAYMENT */}
-            {detail.payment_status === "PENDING_PAYMENT" && detail.viewer_role === "user" && (
-              <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+            {/* Fast-path for Free Chat (0đ) — no Escrow or check-in needed */}
+            {detail.session_type === "CHAT_FREE" ? (
+              <div className="space-y-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/8 p-5">
                 <div className="space-y-1">
                   <h3 className="text-sm font-bold text-ink">
-                    Chọn phương thức thanh toán tạm giữ (Demo Escrow Checkout)
+                    Lịch nhắn tin hỗ trợ miễn phí (0đ)
                   </h3>
-                  <p className="text-xs text-ink-muted">
-                    Khoản tiền sẽ nằm ở trạng thái <strong>HELD_IN_ESCROW</strong> (tạm giữ an toàn) cho đến khi cả hai cùng bấm &ldquo;Tôi đã tham gia&rdquo;.
-                    {detail.payment_expires_at && (
-                      <> Giữ khung giờ đến: {formatDateTimeVi(detail.payment_expires_at)}.</>
-                    )}
+                  <p className="text-xs text-ink-muted leading-relaxed">
+                    Phiên nhắn tin miễn phí không đi qua bước thanh toán hay tạm giữ Escrow. Bạn có thể vào thẳng phòng chat 1-1 để trao đổi cùng{" "}
+                    {detail.viewer_role === "professional" ? "khách hàng" : "chuyên gia"} ngay bây giờ.
                   </p>
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {(
-                    [
-                      { k: "VIETQR_DEMO", label: "VietQR (Demo)", icon: QrCode },
-                      { k: "DEMO_WALLET", label: "Ví Mind Trace (Demo)", icon: Wallet },
-                      { k: "CARD_DEMO", label: "Thẻ nội địa / Visa (Demo)", icon: CreditCard },
-                    ] as const
-                  ).map((m) => {
-                    const Icon = m.icon;
-                    const active = payMethod === m.k;
-                    return (
-                      <button
-                        key={m.k}
-                        type="button"
-                        onClick={() => setPayMethod(m.k)}
-                        className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 text-xs font-bold transition-colors ${
-                          active
-                            ? "border-primary bg-primary text-white shadow-sm"
-                            : "border-border bg-surface text-ink hover:border-primary/50"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span>{m.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={busy}
-                  onClick={() => void handlePayEscrow()}
-                  className="w-full min-h-[46px]"
+                <Link
+                  href={`/consultation-chat?room=${encodeURIComponent(detail.appointment_id)}`}
+                  className="min-h-[46px] w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-white hover:opacity-95 transition-opacity"
                 >
-                  {busy
-                    ? "Đang xử lý tạm giữ Escrow..."
-                    : `Xác nhận thanh toán ${formatMoneyVnd(detail.price_vnd)} vào Ví tạm giữ`}
-                </Button>
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span>Vào phòng nhắn tin 1-1 ngay →</span>
+                </Link>
               </div>
-            )}
-
-            {/* Step 2: 2-Way Check-In ("Tôi đã tham gia") */}
-            <div className="space-y-4 rounded-2xl border border-border bg-surface-muted/50 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-ink">Xác nhận tham gia 2 phía (Check-in)</h3>
-                  <p className="text-xs text-ink-muted">
-                    Cửa sổ check-in mở từ{" "}
-                    <strong>
-                      {detail.checkin_window.opens_at
-                        ? formatDateTimeVi(detail.checkin_window.opens_at)
-                        : "15 phút trước giờ hẹn"}
-                    </strong>{" "}
-                    đến{" "}
-                    <strong>
-                      {detail.checkin_window.closes_at
-                        ? formatDateTimeVi(detail.checkin_window.closes_at)
-                        : "15 phút sau giờ hẹn"}
-                    </strong>
-                    .
-                  </p>
-                </div>
-                {detail.both_checked_in && (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-primary/15 text-primary">
-                    <CheckCircle2 className="w-4 h-4" /> Đã xác nhận đủ 2 phía
-                  </span>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <p className="text-xs font-semibold text-ink-muted">Người dùng</p>
-                  <p className="text-sm font-bold text-ink mt-1">
-                    {detail.user_checked_in_at
-                      ? `✓ Đã xác nhận (${formatDateTimeVi(detail.user_checked_in_at)})`
-                      : "Chưa bấm xác nhận"}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <p className="text-xs font-semibold text-ink-muted">Chuyên gia</p>
-                  <p className="text-sm font-bold text-ink mt-1">
-                    {detail.expert_checked_in_at
-                      ? `✓ Đã xác nhận (${formatDateTimeVi(detail.expert_checked_in_at)})`
-                      : "Chưa bấm xác nhận"}
-                  </p>
-                </div>
-              </div>
-
-              {detail.viewer_role !== "admin" && (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    disabled={
-                      busy ||
-                      detail.checkin_window.already_checked_in ||
-                      !detail.checkin_window.can_checkin_now
-                    }
-                    onClick={() => void handleCheckIn()}
-                    className="min-h-[44px]"
-                  >
-                    <CheckCircle2 className="w-4 h-4 mr-1.5" />
-                    {detail.checkin_window.already_checked_in
-                      ? "Bạn đã xác nhận tham gia"
-                      : detail.checkin_window.can_checkin_now
-                      ? "Tôi đã tham gia"
-                      : "Chưa đến cửa sổ Check-in"}
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => setDisputeOpen((v) => !v)}
-                    className="min-h-[44px]"
-                  >
-                    Gửi khiếu nại / Tranh chấp
-                  </Button>
-                </div>
-              )}
-
-              {detail.no_show_outcome && (
-                <Alert variant="warning">
-                  Kết quả xử lý vắng mặt tự động: <strong>{detail.no_show_outcome}</strong>.
-                </Alert>
-              )}
-            </div>
-
-            {/* Step 3: PR 2 Live Session Timer, 2-Way Start & Overtime Billing */}
-            {sessionSnap && liveClock && detail.viewer_role !== "admin" && (
-              <div className="space-y-4 rounded-2xl border border-primary/30 bg-surface p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Timer className="w-5 h-5 text-primary shrink-0" />
-                    <div>
+            ) : (
+              <>
+                {/* Step 1: Payment Checkout Box if PENDING_PAYMENT */}
+                {detail.payment_status === "PENDING_PAYMENT" && detail.viewer_role === "user" && (
+                  <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+                    <div className="space-y-1">
                       <h3 className="text-sm font-bold text-ink">
-                        Đồng hồ Phiên tham vấn &amp; Quản lý Quá giờ (UTC)
+                        Bước 1: Thanh toán tạm giữ an toàn (Demo Escrow Checkout)
                       </h3>
                       <p className="text-xs text-ink-muted">
-                        Đồng hồ chỉ bắt đầu chạy khi cả Người dùng và Chuyên gia đều bấm &ldquo;Bắt đầu lịch tham vấn&rdquo;.
+                        Khoản tiền sẽ nằm ở trạng thái <strong>HELD_IN_ESCROW</strong> (tạm giữ an toàn) cho đến khi cả hai cùng xác nhận bắt đầu phiên.
+                        {detail.payment_expires_at && (
+                          <> Giữ khung giờ đến: {formatDateTimeVi(detail.payment_expires_at)}.</>
+                        )}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {(
+                        [
+                          { k: "VIETQR_DEMO", label: "VietQR (Demo)", icon: QrCode },
+                          { k: "DEMO_WALLET", label: "Ví Mind Trace (Demo)", icon: Wallet },
+                          { k: "CARD_DEMO", label: "Thẻ nội địa / Visa (Demo)", icon: CreditCard },
+                        ] as const
+                      ).map((m) => {
+                        const Icon = m.icon;
+                        const active = payMethod === m.k;
+                        return (
+                          <button
+                            key={m.k}
+                            type="button"
+                            onClick={() => setPayMethod(m.k)}
+                            className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 text-xs font-bold transition-colors ${
+                              active
+                                ? "border-primary bg-primary text-white shadow-sm"
+                                : "border-border bg-surface text-ink hover:border-primary/50"
+                            }`}
+                          >
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span>{m.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() => void handlePayEscrow()}
+                      className="w-full min-h-[46px]"
+                    >
+                      {busy
+                        ? "Đang xử lý tạm giữ Escrow..."
+                        : `Xác nhận thanh toán ${formatMoneyVnd(detail.price_vnd)} vào Ví tạm giữ`}
+                    </Button>
+                  </div>
+                )}
+
+                {/* Step 2 (Unified): 2-Way Confirmation + Live Session Timer & Overtime */}
+                <div className="space-y-4 rounded-2xl border border-primary/30 bg-surface p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Timer className="w-5 h-5 text-primary shrink-0" />
+                      <div>
+                        <h3 className="text-sm font-bold text-ink">
+                          Bước 2: Xác nhận tham gia &amp; Đồng hồ Phiên tham vấn
+                        </h3>
+                        <p className="text-xs text-ink-muted">
+                          Bấm 1 nút duy nhất để xác nhận tham gia, giải ngân Escrow an toàn và khởi chạy đồng hồ khi cả hai cùng sẵn sàng.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {detail.both_checked_in && (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full bg-primary/15 text-primary">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Đã xác nhận 2 phía
+                        </span>
+                      )}
+                      <span className="text-xs font-bold px-3 py-1 rounded-full border border-border bg-surface-muted text-ink">
+                        {sessionSnap?.connection_state === "ACTIVE"
+                          ? "Đang diễn ra"
+                          : sessionSnap?.connection_state === "WAITING_PEER"
+                          ? "Đang chờ bên còn lại"
+                          : sessionSnap?.connection_state === "RECONNECTING"
+                          ? "Tạm mất kết nối (giữ giờ)"
+                          : sessionSnap?.connection_state === "ENDED"
+                          ? "Đã kết thúc"
+                          : "Chưa bắt đầu"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 2-Party Status Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-border bg-surface-muted/40 p-3.5">
+                      <p className="text-xs font-semibold text-ink-muted">Người dùng</p>
+                      <p className="text-sm font-bold text-ink mt-1">
+                        {detail.user_checked_in_at || sessionSnap?.user_joined_session_at
+                          ? `✓ Đã xác nhận (${formatDateTimeVi(
+                              (detail.user_checked_in_at || sessionSnap?.user_joined_session_at) as string
+                            )})`
+                          : "Chưa bấm xác nhận"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-surface-muted/40 p-3.5">
+                      <p className="text-xs font-semibold text-ink-muted">Chuyên gia</p>
+                      <p className="text-sm font-bold text-ink mt-1">
+                        {detail.expert_checked_in_at || sessionSnap?.expert_joined_session_at
+                          ? `✓ Đã xác nhận (${formatDateTimeVi(
+                              (detail.expert_checked_in_at || sessionSnap?.expert_joined_session_at) as string
+                            )})`
+                          : "Chưa bấm xác nhận"}
                       </p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold px-3 py-1 rounded-full border border-border bg-surface-muted text-ink">
-                    {sessionSnap.connection_state === "ACTIVE"
-                      ? "Đang diễn ra"
-                      : sessionSnap.connection_state === "WAITING_PEER"
-                      ? "Đang chờ bên còn lại"
-                      : sessionSnap.connection_state === "RECONNECTING"
-                      ? "Tạm mất kết nối (giữ giờ)"
-                      : sessionSnap.connection_state === "ENDED"
-                      ? "Đã kết thúc"
-                      : "Chưa bắt đầu"}
-                  </span>
-                </div>
 
-                {/* Big Timer Readout */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 text-center">
-                    <p className="text-xs font-semibold text-ink-muted">Thời lượng gói đặt</p>
-                    <p className="text-xl font-extrabold text-ink mt-1">
-                      {sessionSnap.duration_minutes} phút
-                    </p>
-                  </div>
-                  <div
-                    className={`rounded-xl border p-3.5 text-center ${
-                      liveClock.isTimeUp
-                        ? "border-amber-500/40 bg-amber-500/10"
-                        : "border-primary/30 bg-primary/5"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-ink-muted">
-                      {liveClock.isTimeUp ? "Thời gian phát sinh (Quá giờ)" : "Thời gian còn lại"}
-                    </p>
-                    <p
-                      className={`text-2xl font-extrabold tabular-nums mt-1 ${
-                        liveClock.isTimeUp ? "text-amber-700 dark:text-amber-300" : "text-primary"
-                      }`}
-                    >
-                      {liveClock.isTimeUp
-                        ? `+${formatMmSs(liveClock.overtime)}`
-                        : formatMmSs(liveClock.remaining)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 text-center">
-                    <p className="text-xs font-semibold text-ink-muted">Trạng thái quá giờ</p>
-                    <p className="text-xs font-bold text-ink mt-2">
-                      {sessionSnap.overtime_status === "PENDING_EXPERT_DECISION"
-                        ? "Chờ chuyên gia chốt phí"
-                        : sessionSnap.overtime_status === "BILLED_UNPAID"
-                        ? "Có hóa đơn chưa thanh toán"
-                        : sessionSnap.overtime_status === "BILLED_PAID"
-                        ? "Đã tất toán phí quá giờ"
-                        : sessionSnap.overtime_status === "COMPLETED_NO_OVERTIME"
-                        ? "Hoàn tất (Không thu phí dư)"
-                        : "Trong giờ tiêu chuẩn"}
-                    </p>
-                  </div>
-                </div>
+                  {detail.no_show_outcome && (
+                    <Alert variant="warning">
+                      Kết quả xử lý vắng mặt tự động: <strong>{detail.no_show_outcome}</strong>.
+                    </Alert>
+                  )}
 
-                {/* Action buttons: 2-Way Start & End */}
-                {!sessionSnap.is_ended && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    {!sessionSnap.both_joined && (
-                      <Button
-                        type="button"
-                        variant="primary"
-                        disabled={
-                          busy ||
-                          (sessionSnap.viewer_role === "user" && Boolean(sessionSnap.user_joined_session_at)) ||
-                          (sessionSnap.viewer_role === "professional" &&
-                            Boolean(sessionSnap.expert_joined_session_at))
-                        }
-                        onClick={() => void handleStartSession()}
-                        className="min-h-[44px]"
-                      >
-                        <PlayCircle className="w-4 h-4 mr-1.5" />
-                        {(sessionSnap.viewer_role === "user" && sessionSnap.user_joined_session_at) ||
-                        (sessionSnap.viewer_role === "professional" &&
-                          sessionSnap.expert_joined_session_at)
-                          ? "Đã bấm Bắt đầu — Đang chờ đối phương"
-                          : "Bắt đầu lịch tham vấn"}
-                      </Button>
-                    )}
-
-                    {sessionSnap.is_started && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => void handleEndSession()}
-                        className="min-h-[44px]"
-                      >
-                        <StopCircle className="w-4 h-4 mr-1.5" />
-                        Kết thúc phiên &amp; Chốt thời gian
-                      </Button>
-                    )}
-                  </div>
-                )}
-
-                {/* Expert Overtime Billing Decision Panel */}
-                {sessionSnap.viewer_role === "professional" &&
-                  sessionSnap.is_ended &&
-                  sessionSnap.overtime_status === "PENDING_EXPERT_DECISION" && (
-                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-3">
-                      <div className="space-y-1">
-                        <h4 className="text-sm font-bold text-ink">
-                          Chốt phí thời gian phát sinh ({formatMmSs(sessionSnap.overtime_seconds)})
-                        </h4>
-                        <p className="text-xs text-ink-muted leading-relaxed">
-                          Công thức minh bạch: miễn phí{" "}
-                          <strong>{sessionSnap.overtime_quote.grace_minutes} phút ân hạn</strong> đầu tiên, sau đó làm tròn lên mỗi{" "}
-                          <strong>block {sessionSnap.overtime_quote.block_minutes} phút</strong> →{" "}
-                          <strong>{sessionSnap.overtime_quote.billable_minutes} phút tính phí</strong>. Mức gợi ý tối đa:{" "}
-                          <strong className="text-primary">
-                            {formatMoneyVnd(sessionSnap.overtime_quote.suggested_amount_vnd)}
-                          </strong>
-                          .
+                  {/* Big Timer Readout */}
+                  {sessionSnap && liveClock && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 text-center">
+                        <p className="text-xs font-semibold text-ink-muted">Thời lượng gói đặt</p>
+                        <p className="text-xl font-extrabold text-ink mt-1">
+                          {sessionSnap.duration_minutes} phút
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex-1 min-w-[200px] space-y-1">
-                          <span className="text-xs font-semibold text-ink">
-                            Số tiền thực thu (VNĐ, tối đa {formatMoneyVnd(sessionSnap.overtime_quote.suggested_amount_vnd)})
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={sessionSnap.overtime_quote.suggested_amount_vnd}
-                            value={customOvertimeVnd}
-                            onChange={(e) => setCustomOvertimeVnd(e.target.value)}
-                            className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink"
-                          />
-                        </label>
-                        <div className="flex flex-wrap gap-2 pt-4">
-                          <Button
-                            type="button"
-                            variant="primary"
-                            disabled={busy}
-                            onClick={() => void handleDecideOvertime("CHARGE")}
-                            className="min-h-[42px]"
-                          >
-                            Tính thêm tiền
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => void handleDecideOvertime("WAIVE")}
-                            className="min-h-[42px]"
-                          >
-                            Không tính phí phát sinh
-                          </Button>
-                        </div>
+                      <div
+                        className={`rounded-xl border p-3.5 text-center ${
+                          liveClock.isTimeUp
+                            ? "border-amber-500/40 bg-amber-500/10"
+                            : "border-primary/30 bg-primary/5"
+                        }`}
+                      >
+                        <p className="text-xs font-semibold text-ink-muted">
+                          {liveClock.isTimeUp ? "Thời gian phát sinh (Quá giờ)" : "Thời gian còn lại"}
+                        </p>
+                        <p
+                          className={`text-2xl font-extrabold tabular-nums mt-1 ${
+                            liveClock.isTimeUp ? "text-amber-700 dark:text-amber-300" : "text-primary"
+                          }`}
+                        >
+                          {liveClock.isTimeUp
+                            ? `+${formatMmSs(liveClock.overtime)}`
+                            : formatMmSs(liveClock.remaining)}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 text-center">
+                        <p className="text-xs font-semibold text-ink-muted">Trạng thái quá giờ</p>
+                        <p className="text-xs font-bold text-ink mt-2">
+                          {sessionSnap.overtime_status === "PENDING_EXPERT_DECISION"
+                            ? "Chờ chuyên gia chốt phí"
+                            : sessionSnap.overtime_status === "BILLED_UNPAID"
+                            ? "Có hóa đơn chưa thanh toán"
+                            : sessionSnap.overtime_status === "BILLED_PAID"
+                            ? "Đã tất toán phí quá giờ"
+                            : sessionSnap.overtime_status === "COMPLETED_NO_OVERTIME"
+                            ? "Hoàn tất (Không thu phí dư)"
+                            : "Trong giờ tiêu chuẩn"}
+                        </p>
                       </div>
                     </div>
                   )}
 
-                {/* Issued Overtime Invoice Summary */}
-                {sessionSnap.overtime_invoice && (
-                  <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div className="space-y-0.5">
-                      <p className="font-bold text-ink">
-                        Hóa đơn phí quá giờ: {formatMoneyVnd(sessionSnap.overtime_invoice.final_amount_vnd)} (
-                        {sessionSnap.overtime_invoice.billable_minutes} phút)
-                      </p>
-                      <p className="text-ink-muted">
-                        Trạng thái: <strong>{sessionSnap.overtime_invoice.status}</strong>
-                      </p>
-                    </div>
-                    {sessionSnap.viewer_role === "user" &&
-                      sessionSnap.overtime_invoice.status === "UNPAID_OVERTIME" && (
-                        <Button
-                          type="button"
-                          variant="primary"
-                          disabled={busy}
-                          onClick={() =>
-                            void handlePayOvertime(sessionSnap.overtime_invoice!.id)
-                          }
-                          className="min-h-[38px] text-xs"
-                        >
-                          Thanh toán ngay
-                        </Button>
+                  {/* Unified Action Buttons */}
+                  {detail.viewer_role !== "admin" && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {detail.payment_status === "PENDING_PAYMENT" ? (
+                        <p className="text-xs font-medium text-ink-muted">
+                          {detail.viewer_role === "user"
+                            ? "Hãy hoàn tất Bước 1 (Thanh toán tạm giữ Escrow) ở trên để mở nút bắt đầu phiên."
+                            : "Đang chờ khách hàng hoàn tất thanh toán tạm giữ Escrow."}
+                        </p>
+                      ) : (
+                        <>
+                          {sessionSnap && !sessionSnap.is_ended && !sessionSnap.both_joined && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={
+                                busy ||
+                                (sessionSnap.viewer_role === "user" &&
+                                  Boolean(sessionSnap.user_joined_session_at)) ||
+                                (sessionSnap.viewer_role === "professional" &&
+                                  Boolean(sessionSnap.expert_joined_session_at))
+                              }
+                              onClick={() => void handleStartSession()}
+                              className="min-h-[44px]"
+                            >
+                              <PlayCircle className="w-4 h-4 mr-1.5" />
+                              {(sessionSnap.viewer_role === "user" &&
+                                sessionSnap.user_joined_session_at) ||
+                              (sessionSnap.viewer_role === "professional" &&
+                                sessionSnap.expert_joined_session_at)
+                                ? "Đã xác nhận — Đang chờ bên còn lại"
+                                : "Xác nhận tham gia & Bắt đầu phiên"}
+                            </Button>
+                          )}
+
+                          {sessionSnap && !sessionSnap.is_ended && sessionSnap.is_started && (
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={busy}
+                              onClick={() => void handleEndSession()}
+                              className="min-h-[44px]"
+                            >
+                              <StopCircle className="w-4 h-4 mr-1.5" />
+                              Kết thúc phiên &amp; Chốt thời gian
+                            </Button>
+                          )}
+
+                          <Link
+                            href={`/consultation-chat?room=${encodeURIComponent(detail.appointment_id)}`}
+                            className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-strong bg-surface-muted px-4 py-2 text-xs font-bold text-ink hover:border-primary hover:text-primary transition-colors"
+                          >
+                            <MessageSquare className="w-4 h-4 shrink-0" />
+                            <span>Mở phòng chat 1-1</span>
+                          </Link>
+
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => setDisputeOpen((v) => !v)}
+                            className="min-h-[44px]"
+                          >
+                            Gửi khiếu nại / Tranh chấp
+                          </Button>
+                        </>
                       )}
-                  </div>
-                )}
-              </div>
+                    </div>
+                  )}
+
+                  {/* Expert Overtime Billing Decision Panel */}
+                  {sessionSnap &&
+                    sessionSnap.viewer_role === "professional" &&
+                    sessionSnap.is_ended &&
+                    sessionSnap.overtime_status === "PENDING_EXPERT_DECISION" && (
+                      <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-4 space-y-3">
+                        <div className="space-y-1">
+                          <h4 className="text-sm font-bold text-ink">
+                            Chốt phí thời gian phát sinh ({formatMmSs(sessionSnap.overtime_seconds)})
+                          </h4>
+                          <p className="text-xs text-ink-muted leading-relaxed">
+                            Công thức minh bạch: miễn phí{" "}
+                            <strong>{sessionSnap.overtime_quote.grace_minutes} phút ân hạn</strong> đầu tiên, sau đó làm tròn lên mỗi{" "}
+                            <strong>block {sessionSnap.overtime_quote.block_minutes} phút</strong> →{" "}
+                            <strong>{sessionSnap.overtime_quote.billable_minutes} phút tính phí</strong>. Mức gợi ý tối đa:{" "}
+                            <strong className="text-primary">
+                              {formatMoneyVnd(sessionSnap.overtime_quote.suggested_amount_vnd)}
+                            </strong>
+                            .
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="flex-1 min-w-[200px] space-y-1">
+                            <span className="text-xs font-semibold text-ink">
+                              Số tiền thực thu (VNĐ, tối đa {formatMoneyVnd(sessionSnap.overtime_quote.suggested_amount_vnd)})
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={sessionSnap.overtime_quote.suggested_amount_vnd}
+                              value={customOvertimeVnd}
+                              onChange={(e) => setCustomOvertimeVnd(e.target.value)}
+                              className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink"
+                            />
+                          </label>
+                          <div className="flex flex-wrap gap-2 pt-4">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              disabled={busy}
+                              onClick={() => void handleDecideOvertime("CHARGE")}
+                              className="min-h-[42px]"
+                            >
+                              Tính thêm tiền
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={busy}
+                              onClick={() => void handleDecideOvertime("WAIVE")}
+                              className="min-h-[42px]"
+                            >
+                              Không tính phí phát sinh
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* Issued Overtime Invoice Summary */}
+                  {sessionSnap?.overtime_invoice && (
+                    <div className="rounded-xl border border-border bg-surface-muted/50 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-ink">
+                          Hóa đơn phí quá giờ: {formatMoneyVnd(sessionSnap.overtime_invoice.final_amount_vnd)} (
+                          {sessionSnap.overtime_invoice.billable_minutes} phút)
+                        </p>
+                        <p className="text-ink-muted">
+                          Trạng thái: <strong>{sessionSnap.overtime_invoice.status}</strong>
+                        </p>
+                      </div>
+                      {sessionSnap.viewer_role === "user" &&
+                        sessionSnap.overtime_invoice.status === "UNPAID_OVERTIME" && (
+                          <Button
+                            type="button"
+                            variant="primary"
+                            disabled={busy}
+                            onClick={() =>
+                              void handlePayOvertime(sessionSnap.overtime_invoice!.id)
+                            }
+                            className="min-h-[38px] text-xs"
+                          >
+                            Thanh toán ngay
+                          </Button>
+                        )}
+                    </div>
+                  )}
+                </div>
+              </>
             )}
 
             {/* Time-Up Popup Modal */}

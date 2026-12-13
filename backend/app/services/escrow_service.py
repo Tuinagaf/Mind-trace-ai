@@ -604,6 +604,16 @@ class EscrowService:
             if apt.status in ("requested", "pending"):
                 apt.status = "accepted"
                 apt.confirmed_at = current
+            # Ensure persistent consultation thread is ACTIVE and points to this paid appointment
+            from app.services.session_timer_service import SessionTimerService
+
+            SessionTimerService.get_or_create_thread(
+                db,
+                user_id=apt.user_id,
+                professional_id=apt.professional_id,
+                appointment=apt,
+                reopen_if_paused=True,
+            )
             create_notification_from_template(db, user_id=apt.user_id, template_key="escrow_held")
             if pro is not None:
                 create_notification_from_template(db, user_id=pro.user_id, template_key="appointment_accepted")

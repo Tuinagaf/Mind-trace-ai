@@ -591,84 +591,123 @@ export default function ProAgendaScreen() {
                     </View>
                   ) : null}
 
-                  <View style={styles.actionsWrap}>
-                    {["requested", "pending"].includes(a.status) && (
-                      <>
-                        <BouncyPressable
-                          onPress={() => actionMut.mutate({ id: a.id, action: "accept" })}
-                          style={[styles.actBtn, { flex: 1, backgroundColor: colors.primary }]}
-                        >
-                          <Check size={15} color="#FFFFFF" />
-                          <Text style={styles.actBtnWhite}>Xác nhận</Text>
-                        </BouncyPressable>
-                        <BouncyPressable
-                          onPress={() => actionMut.mutate({ id: a.id, action: "decline" })}
-                          style={[styles.actBtn, { flex: 1, backgroundColor: colors.dangerSoft }]}
-                        >
-                          <X size={15} color={colors.danger} />
-                          <Text style={{ color: colors.danger, fontWeight: "800", fontSize: 12.5 }}>
-                            Từ chối
-                          </Text>
-                        </BouncyPressable>
-                      </>
-                    )}
+                  {(() => {
+                    const isFreeChat = a.session_type === "CHAT_FREE";
+                    const isPaid = !isFreeChat;
+                    const isLiveOrAccepted = ["confirmed", "accepted", "in_progress"].includes(a.status);
+                    const isInProgress = a.status === "in_progress";
+                    const isPendingPayment = isPaid && a.payment_status === "PENDING_PAYMENT";
+                    const isLegacyManualComplete =
+                      isPaid &&
+                      ["confirmed", "accepted"].includes(a.status) &&
+                      (!a.payment_status || a.payment_status === "NOT_REQUIRED");
 
-                    {["confirmed", "accepted", "in_progress"].includes(a.status) && (
-                      <>
-                        <BouncyPressable
-                          onPress={() =>
-                            router.push(`/features/session-live?appointmentId=${a.id}` as any)
-                          }
-                          style={[styles.actBtn, { backgroundColor: colors.coolSoft }]}
-                        >
-                          <Clock size={15} color={colors.cool} />
-                          <Text style={{ color: colors.cool, fontWeight: "800", fontSize: 12 }}>
-                            Đồng hồ phiên
-                          </Text>
-                        </BouncyPressable>
-                        <BouncyPressable
-                          onPress={() => router.push(`/features/checkout?appointmentId=${a.id}` as any)}
-                          style={[styles.actBtn, { backgroundColor: colors.warmSoft }]}
-                        >
-                          <CheckCircle2 size={15} color={colors.warm} />
-                          <Text style={{ color: colors.warm, fontWeight: "800", fontSize: 12 }}>
-                            {a.expert_checked_in_at ? "Đã check-in ✓" : "Tôi đã tham gia"}
-                          </Text>
-                        </BouncyPressable>
-                        <BouncyPressable
-                          onPress={() => actionMut.mutate({ id: a.id, action: "complete" })}
-                          style={[styles.actBtn, { backgroundColor: colors.primary }]}
-                        >
-                          <CheckCircle2 size={15} color="#FFFFFF" />
-                          <Text style={styles.actBtnWhite}>Hoàn tất</Text>
-                        </BouncyPressable>
-                      </>
-                    )}
+                    return (
+                      <View style={styles.actionsWrap}>
+                        {["requested", "pending"].includes(a.status) && (
+                          <>
+                            <BouncyPressable
+                              onPress={() => actionMut.mutate({ id: a.id, action: "accept" })}
+                              style={[styles.actBtn, { flex: 1, backgroundColor: colors.primary }]}
+                            >
+                              <Check size={15} color="#FFFFFF" />
+                              <Text style={styles.actBtnWhite}>Xác nhận</Text>
+                            </BouncyPressable>
+                            <BouncyPressable
+                              onPress={() => actionMut.mutate({ id: a.id, action: "decline" })}
+                              style={[styles.actBtn, { flex: 1, backgroundColor: colors.dangerSoft }]}
+                            >
+                              <X size={15} color={colors.danger} />
+                              <Text style={{ color: colors.danger, fontWeight: "800", fontSize: 12.5 }}>
+                                Từ chối
+                              </Text>
+                            </BouncyPressable>
+                          </>
+                        )}
 
-                    {["confirmed", "accepted", "completed"].includes(a.status) && (
-                      <>
-                        <BouncyPressable
-                          onPress={() => router.push(`/consultation/${a.id}` as any)}
-                          style={[styles.actBtn, { backgroundColor: colors.primarySoft }]}
-                        >
-                          <MessageSquare size={15} color={colors.primary} />
-                          <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 12.5 }}>
-                            Chat 1-1
-                          </Text>
-                        </BouncyPressable>
+                        {/* Paid Active Sessions: Single Clear CTA to Session/Escrow Control */}
+                        {isPaid && isLiveOrAccepted && (
+                          <BouncyPressable
+                            onPress={() =>
+                              router.push(
+                                (isPendingPayment
+                                  ? `/features/checkout?appointmentId=${a.id}`
+                                  : `/features/session-live?appointmentId=${a.id}`) as any
+                              )
+                            }
+                            style={[styles.actBtn, { backgroundColor: colors.primary }]}
+                          >
+                            <Clock size={15} color="#FFFFFF" />
+                            <Text style={styles.actBtnWhite}>
+                              {isPendingPayment
+                                ? "Trạng thái Escrow →"
+                                : isInProgress
+                                  ? "Phiên đang diễn ra →"
+                                  : "Vào phiên & Đồng hồ →"}
+                            </Text>
+                          </BouncyPressable>
+                        )}
 
-                        <BouncyPressable
-                          onPress={() => void openNotesModal(a)}
-                          style={[styles.actBtn, { backgroundColor: colors.surfaceAlt }]}
-                        >
-                          <FileEdit size={15} color={colors.ink} />
-                          <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 12.5 }}>
-                            Ghi chú
-                          </Text>
-                        </BouncyPressable>
-                      </>
-                    )}
-                  </View>
+                        {isLegacyManualComplete && (
+                          <BouncyPressable
+                            onPress={() => actionMut.mutate({ id: a.id, action: "complete" })}
+                            style={[styles.actBtn, { backgroundColor: colors.warmSoft }]}
+                          >
+                            <CheckCircle2 size={15} color={colors.warm} />
+                            <Text style={{ color: colors.warm, fontWeight: "800", fontSize: 12 }}>
+                              Hoàn tất
+                            </Text>
+                          </BouncyPressable>
+                        )}
+
+                        {/* Unified 1-1 Chat (Primary CTA for CHAT_FREE) & Notes */}
+                        {["confirmed", "accepted", "in_progress", "completed"].includes(a.status) && (
+                          <>
+                            <BouncyPressable
+                              onPress={() => router.push(`/consultation/${a.id}` as any)}
+                              style={[
+                                styles.actBtn,
+                                {
+                                  backgroundColor:
+                                    isFreeChat && isLiveOrAccepted
+                                      ? colors.primary
+                                      : colors.primarySoft,
+                                },
+                              ]}
+                            >
+                              <MessageSquare
+                                size={15}
+                                color={isFreeChat && isLiveOrAccepted ? "#FFFFFF" : colors.primary}
+                              />
+                              <Text
+                                style={{
+                                  color: isFreeChat && isLiveOrAccepted ? "#FFFFFF" : colors.primary,
+                                  fontWeight: "800",
+                                  fontSize: 12.5,
+                                }}
+                              >
+                                {isFreeChat && isLiveOrAccepted
+                                  ? "Mở phòng Chat 1-1 →"
+                                  : a.status === "completed"
+                                    ? "Lịch sử Chat"
+                                    : "Chat 1-1"}
+                              </Text>
+                            </BouncyPressable>
+
+                            <BouncyPressable
+                              onPress={() => void openNotesModal(a)}
+                              style={[styles.actBtn, { backgroundColor: colors.surfaceAlt }]}
+                            >
+                              <FileEdit size={15} color={colors.ink} />
+                              <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 12.5 }}>
+                                Ghi chú
+                              </Text>
+                            </BouncyPressable>
+                          </>
+                        )}
+                      </View>
+                    );
+                  })()}
                 </View>
               </FadeSlideView>
             );
