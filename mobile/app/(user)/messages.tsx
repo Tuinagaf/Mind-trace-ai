@@ -818,9 +818,30 @@ export default function MessagesHubScreen() {
     <AppBackground>
     <SafeAreaView style={[styles.safe, { backgroundColor: "transparent" }]} edges={["top"]}>
       <View style={styles.topHeader}>
-        <Text style={[styles.pageTitle, { color: colors.ink }]}>Nhắn tin</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Text style={[styles.pageTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+            Nhắn tin
+          </Text>
+          <BouncyPressable
+            onPress={() => router.push("/features/sessions?scope=user" as any)}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <HeartHandshake size={13} color={colors.primary} />
+            <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
+              Tổng quan phiên
+            </Text>
+          </BouncyPressable>
+        </View>
         <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
-          Trò chuyện bạn bè & tham vấn 1-1 cùng chuyên gia
+          Trò chuyện bạn bè &amp; tham vấn 1-1 cùng chuyên gia
         </Text>
       </View>
 

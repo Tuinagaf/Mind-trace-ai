@@ -301,6 +301,21 @@ def test_two_way_start_escrow_release_overtime_charge_debt_block_and_waive():
         == 200
     )
 
+    # 0. Starting 5 hours BEFORE scheduled_at MUST be blocked with 409!
+    r_too_early = client.post(f"/api/v1/appointments/{apt1_id}/session/start", headers=h_user)
+    assert r_too_early.status_code == 409
+
+    # Move apt1 inside the 15-minute check-in/start window (scheduled_at = now + 5m)
+    db = SessionLocal()
+    try:
+        a1_win = db.query(Appointment).filter(Appointment.id == apt1_id).first()
+        assert a1_win is not None
+        a1_win.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        a1_win.scheduled_end_at = a1_win.scheduled_at + timedelta(minutes=30)
+        db.commit()
+    finally:
+        db.close()
+
     # 1. Only User starts -> timer MUST NOT start yet!
     r_u_start = client.post(f"/api/v1/appointments/{apt1_id}/session/start", headers=h_user)
     assert r_u_start.status_code == 200
@@ -402,6 +417,14 @@ def test_two_way_start_escrow_release_overtime_charge_debt_block_and_waive():
     assert r_b2.status_code == 201
     apt2_id = r_b2.json()["data"]["id"]
     client.post(f"/api/v1/appointments/{apt2_id}/pay", headers=h_user, json={"payment_method": "DEMO_WALLET"})
+    db = SessionLocal()
+    try:
+        a2_win = db.query(Appointment).filter(Appointment.id == apt2_id).first()
+        a2_win.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        a2_win.scheduled_end_at = a2_win.scheduled_at + timedelta(minutes=30)
+        db.commit()
+    finally:
+        db.close()
     client.post(f"/api/v1/appointments/{apt2_id}/session/start", headers=h_user)
     client.post(f"/api/v1/appointments/{apt2_id}/session/start", headers=h_pro)
     db = SessionLocal()
@@ -450,6 +473,14 @@ def test_ops_admin_live_session_monitor_force_end_and_thread_override():
         json={"slot_ids": [slot_id], "format": "online"},
     ).json()["data"]["id"]
     client.post(f"/api/v1/appointments/{apt_id}/pay", headers=h_user, json={"payment_method": "DEMO_WALLET"})
+    db = SessionLocal()
+    try:
+        a_win = db.query(Appointment).filter(Appointment.id == apt_id).first()
+        a_win.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        a_win.scheduled_end_at = a_win.scheduled_at + timedelta(minutes=30)
+        db.commit()
+    finally:
+        db.close()
     client.post(f"/api/v1/appointments/{apt_id}/session/start", headers=h_user)
     client.post(f"/api/v1/appointments/{apt_id}/session/start", headers=h_pro)
 
@@ -530,3 +561,126 @@ def test_ops_admin_live_session_monitor_force_end_and_thread_override():
         assert len(logs) >= 3
     finally:
         db.close()
+
+
+def test_qa_session_protections_and_sessions_overview():
+    """Verifies P0/P1 QA fixes:
+    - OFFLINE_PAID always coerced to format='offline' and never enters online RECONNECTING state
+    - Price inflation on /accept blocked with 422
+    - Double-booking overlapping timestamps across experts blocked with 409
+    - Premature /session/start blocked with 409; post-start early end allows Admin dispute refund/clawback
+    - GET /appointments/sessions-overview returns accurate KPIs & session detail for both User and Expert
+    """
+    u_id, h_u = _create_user("qa_fix_u")
+    _p1_uid, p1_id, h_p1 = _create_verified_expert("qa_fix_p1", hourly_rate_vnd=500_000)
+    _p2_uid, p2_id, h_p2 = _create_verified_expert("qa_fix_p2", hourly_rate_vnd=500_000)
+    _adm_uid, h_adm = _create_user("qa_fix_adm", ops_admin=True)
+
+    t_slot = _future_half_hour(10)
+    s1 = client.post(
+        "/api/v1/professionals/me/slots",
+        headers=h_p1,
+        json={"starts_at": [t_slot.isoformat()], "session_type": "OFFLINE_PAID", "duration_minutes": 30},
+    ).json()["data"][0]["id"]
+    s2 = client.post(
+        "/api/v1/professionals/me/slots",
+        headers=h_p2,
+        json={"starts_at": [t_slot.isoformat()], "session_type": "CALL_PAID", "duration_minutes": 30},
+    ).json()["data"][0]["id"]
+
+    # 1. Booking OFFLINE_PAID with format="online" MUST coerce to format="offline"
+    r_book = client.post(
+        "/api/v1/appointments",
+        headers=h_u,
+        json={"slot_ids": [s1], "format": "online", "reason_topic": "Tham vấn trực tiếp"},
+    )
+    assert r_book.status_code == 201
+    apt = r_book.json()["data"]
+    assert apt["format"] == "offline"
+    assert apt["session_type"] == "OFFLINE_PAID"
+    apt_id = apt["id"]
+
+    # 2. Double-booking same timestamp with Expert 2 MUST be blocked (409)
+    r_overlap = client.post(
+        "/api/v1/appointments",
+        headers=h_u,
+        json={"slot_ids": [s2], "format": "online"},
+    )
+    assert r_overlap.status_code == 409
+
+    # 3. Price inflation on /accept MUST be blocked (422)
+    r_inflate = client.post(
+        f"/api/v1/professionals/me/appointments/{apt_id}/accept",
+        headers=h_p1,
+        json={"location_text": "Phòng 301", "price_total": "9999000"},
+    )
+    assert r_inflate.status_code == 422
+
+    # 4. Pay Escrow -> update offline address -> premature start 10h early blocked (409)
+    assert client.post(f"/api/v1/appointments/{apt_id}/pay", headers=h_u, json={"payment_method": "VIETQR_DEMO"}).status_code == 200
+    assert client.patch(f"/api/v1/appointments/{apt_id}/location", headers=h_p1, json={"location_text": "123 Nguyễn Huệ, Q1"}).status_code == 200
+    assert client.post(f"/api/v1/appointments/{apt_id}/session/start", headers=h_u).status_code == 409
+
+    # 5. Shift into start window -> User joins -> User cannot self-cancel after joining (409)
+    db = SessionLocal()
+    try:
+        a_obj = db.query(Appointment).filter(Appointment.id == apt_id).first()
+        a_obj.scheduled_at = datetime.now(timezone.utc) + timedelta(minutes=5)
+        a_obj.scheduled_end_at = a_obj.scheduled_at + timedelta(minutes=30)
+        db.commit()
+    finally:
+        db.close()
+
+    assert client.post(f"/api/v1/appointments/{apt_id}/session/start", headers=h_u).status_code == 200
+    assert client.post(f"/api/v1/appointments/{apt_id}/cancel", headers=h_u).status_code == 409
+
+    # Expert joins -> OFFLINE session starts; even with stale heartbeat > 5m, connection_state stays ACTIVE (not RECONNECTING!)
+    r_start = client.post(f"/api/v1/appointments/{apt_id}/session/start", headers=h_p1)
+    assert r_start.status_code == 200
+    assert r_start.json()["data"]["delivery_mode"] == "offline"
+    assert r_start.json()["data"]["timing_mode"] == "in_person_manual"
+
+    db = SessionLocal()
+    try:
+        a_obj = db.query(Appointment).filter(Appointment.id == apt_id).first()
+        a_obj.last_heartbeat_at = datetime.now(timezone.utc) - timedelta(minutes=20)
+        db.commit()
+    finally:
+        db.close()
+    r_snap = client.get(f"/api/v1/appointments/{apt_id}/session", headers=h_u)
+    assert r_snap.status_code == 200
+    assert r_snap.json()["data"]["connection_state"] == "ACTIVE"
+
+    # 6. Expert ends early -> ended_early=True -> User opens dispute -> Ops Admin refunds via clawback (200, no 409 deadlock!)
+    r_end = client.post(f"/api/v1/appointments/{apt_id}/session/end", headers=h_p1)
+    assert r_end.status_code == 200
+    assert r_end.json()["data"]["ended_early"] is True
+
+    r_disp = client.post(
+        f"/api/v1/appointments/{apt_id}/disputes",
+        headers=h_u,
+        json={"dispute_type": "SESSION_QUALITY", "reason": "Chuyên gia tự ý kết thúc phiên chỉ sau vài giây."},
+    )
+    assert r_disp.status_code == 201
+    disp_id = r_disp.json()["data"]["id"]
+
+    r_resolve = client.post(
+        f"/api/v1/admin/disputes/{disp_id}/resolve",
+        headers=h_adm,
+        json={"resolution_action": "FORCE_REFUND_TO_USER", "reason": "Xác nhận chuyên gia kết thúc sớm bất thường, hoàn 100% cho khách."},
+    )
+    assert r_resolve.status_code == 200
+    assert r_resolve.json()["data"]["refund_amount_vnd"] == 250_000
+
+    # 7. Sessions Overview API works cleanly for both User & Expert
+    r_ov_u = client.get("/api/v1/appointments/sessions-overview?scope=user", headers=h_u)
+    assert r_ov_u.status_code == 200
+    ov_u = r_ov_u.json()["data"]
+    assert ov_u["kpis"]["total_sessions"] >= 1
+    assert ov_u["kpis"]["offline_sessions"] >= 1
+    assert ov_u["items"][0]["ended_early"] is True
+    assert ov_u["items"][0]["location_text"] == "123 Nguyễn Huệ, Q1"
+
+    r_ov_p = client.get("/api/v1/appointments/sessions-overview?scope=professional", headers=h_p1)
+    assert r_ov_p.status_code == 200
+    assert r_ov_p.json()["data"]["kpis"]["total_sessions"] >= 1

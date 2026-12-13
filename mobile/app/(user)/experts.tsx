@@ -133,7 +133,28 @@ export default function ExpertsAndAppointmentsScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: colors.ink }]}>Chuyên gia & Tham vấn</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <Text style={[styles.title, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
+            Chuyên gia &amp; Tham vấn
+          </Text>
+          <BouncyPressable
+            onPress={() => router.push("/features/sessions?scope=user" as any)}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 5,
+              paddingHorizontal: 11,
+              paddingVertical: 6,
+              borderRadius: 999,
+              backgroundColor: colors.primarySoft,
+            }}
+          >
+            <Clock size={13} color={colors.primary} />
+            <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
+              Tổng quan phiên
+            </Text>
+          </BouncyPressable>
+        </View>
         <View
           style={[
             styles.segment,

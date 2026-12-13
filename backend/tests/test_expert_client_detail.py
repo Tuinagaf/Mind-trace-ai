@@ -74,7 +74,7 @@ def _create_slot_and_book(pro_h: dict, user_h: dict, days_ahead: int, hour: int)
     r_slot = client.post(
         "/api/v1/professionals/me/slots",
         headers=pro_h,
-        json={"starts_at": [dt.isoformat()]},
+        json={"starts_at": [dt.isoformat()], "session_type": "CALL_PAID"},
     )
     assert r_slot.status_code == 201, r_slot.text
     slot_id = r_slot.json()["data"][0]["id"]

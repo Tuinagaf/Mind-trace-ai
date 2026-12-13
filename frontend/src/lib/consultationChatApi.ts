@@ -13,9 +13,18 @@ export interface ConsultationRoom {
   session_type?: string;
   payment_status?: string;
   price_vnd?: number;
+  duration_minutes_total?: number;
   user_checked_in_at?: string | null;
   expert_checked_in_at?: string | null;
   location_text?: string | null;
+  notes?: string | null;
+  delivery_mode?: "offline" | "online" | string;
+  can_start_now?: boolean;
+  start_window_opens_at?: string | null;
+  start_window_closes_at?: string | null;
+  start_blocked_reason?: string | null;
+  ended_early?: boolean;
+  has_open_dispute?: boolean;
   peer_role: "user" | "professional";
   peer_display_name: string;
   peer_is_verified: boolean;

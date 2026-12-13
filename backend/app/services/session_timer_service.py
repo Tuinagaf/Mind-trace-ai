@@ -314,6 +314,26 @@ class SessionTimerService:
                 code=ErrorCode.AUTH_FORBIDDEN,
                 message="Chỉ chuyên gia mới có thể kết thúc phiên nhắn tin này.",
             )
+        if apt.session_type != "CHAT_FREE":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Phiên tham vấn có phí (Online/Offline) phải được kết thúc qua nút 'Kết thúc phiên' để chốt thời lượng và đảm bảo an toàn Escrow.",
+            )
+        policy = EscrowService.get_or_create_policy(db)
+        sched_start = _to_utc(apt.scheduled_at)
+        before_min = int(policy.checkin_open_before_minutes or 15)
+        if (
+            sched_start is not None
+            and current < (sched_start - timedelta(minutes=before_min))
+            and apt.session_started_at is None
+            and apt.time_up_notified_at is None
+        ):
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message=f"Chưa đến giờ hẹn lịch nhắn tin miễn phí (mở từ {before_min} phút trước giờ hẹn), không thể chốt kết thúc sớm.",
+            )
 
         already_paused = thread.status == "PAUSED_BETWEEN_SESSIONS"
         if not already_paused:
@@ -410,16 +430,63 @@ class SessionTimerService:
             effective_overtime_sec = int(apt.overtime_seconds or 0)
             planned_end = sched_end
 
+        is_offline = apt.session_type == "OFFLINE_PAID" or apt.format == "offline"
+        before_min = int(pol.checkin_open_before_minutes or 15)
+        grace_after_min = int(pol.checkin_grace_after_minutes or 15)
+        start_window_opens = (
+            sched_start - timedelta(minutes=before_min) if sched_start is not None else None
+        )
+        grace_close = (
+            sched_start + timedelta(minutes=grace_after_min) if sched_start is not None else None
+        )
+        start_window_closes = (
+            max(sched_end, grace_close)
+            if (sched_end is not None and grace_close is not None)
+            else (sched_end or grace_close)
+        )
+
         is_started = started_utc is not None
         is_ended = ended_utc is not None or apt.status in ("completed", "cancelled", "declined")
         is_time_up = bool(anchor_start is not None and elapsed_sec >= duration_sec)
+        ended_early = bool(
+            apt.session_type != "CHAT_FREE"
+            and ended_utc is not None
+            and started_utc is not None
+            and elapsed_sec < max(60, duration_sec - 60)
+        )
+
+        start_blocked_reason: Optional[str] = None
+        if is_ended:
+            can_start_now = False
+            start_blocked_reason = "Phiên tham vấn đã kết thúc hoặc đã đóng."
+        elif apt.payment_status == "DISPUTED":
+            can_start_now = False
+            start_blocked_reason = "Phiên đang tạm đóng băng để xử lý khiếu nại."
+        elif apt.session_type != "CHAT_FREE" and apt.payment_status == "PENDING_PAYMENT":
+            can_start_now = False
+            start_blocked_reason = "Cần thanh toán tạm giữ Escrow trước khi bắt đầu phiên."
+        elif is_started:
+            can_start_now = True
+        elif start_window_opens is not None and current < start_window_opens:
+            can_start_now = False
+            start_blocked_reason = f"Chưa đến giờ mở phiên (mở từ {before_min} phút trước giờ hẹn)."
+        elif (
+            start_window_closes is not None
+            and current > start_window_closes
+            and not (apt.user_joined_session_at or apt.expert_joined_session_at)
+        ):
+            can_start_now = False
+            start_blocked_reason = "Đã quá cửa sổ xác nhận bắt đầu của lịch hẹn này."
+        else:
+            can_start_now = True
 
         last_hb = _to_utc(apt.last_heartbeat_at)
         connection_state = "IDLE"
         if is_ended:
             connection_state = "ENDED"
         elif is_started:
-            if last_hb is None or (current - last_hb).total_seconds() <= RECONNECT_GRACE_SECONDS:
+            # In-person offline sessions do not depend on continuous online network heartbeats
+            if is_offline or last_hb is None or (current - last_hb).total_seconds() <= RECONNECT_GRACE_SECONDS:
                 connection_state = "ACTIVE"
             else:
                 connection_state = "RECONNECTING"
@@ -438,12 +505,19 @@ class SessionTimerService:
         return {
             "appointment_id": apt.id,
             "session_type": apt.session_type,
-            "format": apt.format,
+            "format": "offline" if is_offline else "online",
+            "delivery_mode": "offline" if is_offline else "online",
+            "timing_mode": "in_person_manual" if is_offline else "realtime_online",
+            "location_text": getattr(apt, "location_text", None),
             "status": apt.status,
             "server_now_utc": _utc_iso(current),
             "scheduled_at": _utc_iso(sched_start),
             "scheduled_end_at": _utc_iso(sched_end),
             "planned_end_at": _utc_iso(planned_end),
+            "start_window_opens_at": _utc_iso(start_window_opens),
+            "start_window_closes_at": _utc_iso(start_window_closes),
+            "can_start_now": can_start_now,
+            "start_blocked_reason": start_blocked_reason,
             "duration_minutes": duration_min,
             "duration_seconds": duration_sec,
             "user_joined_session_at": _utc_iso(apt.user_joined_session_at),
@@ -453,6 +527,7 @@ class SessionTimerService:
             "session_ended_at": _utc_iso(ended_utc),
             "is_started": is_started,
             "is_ended": is_ended,
+            "ended_early": ended_early,
             "elapsed_seconds": elapsed_sec,
             "remaining_seconds": remaining_sec,
             "is_time_up": is_time_up,
@@ -548,6 +623,20 @@ class SessionTimerService:
                 message="Người dùng cần thanh toán vào Ví tạm giữ (Escrow) trước khi bắt đầu phiên.",
             )
 
+        # Enforce scheduled time window (cannot accept/start a session hours or days before scheduled time)
+        policy = EscrowService.get_or_create_policy(db)
+        sched_start = _to_utc(apt.scheduled_at)
+        before_min = int(policy.checkin_open_before_minutes or 15)
+        if sched_start is not None and apt.session_started_at is None:
+            opens_at = sched_start - timedelta(minutes=before_min)
+            if current < opens_at:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message=f"Chưa đến giờ mở phiên tham vấn (chỉ có thể xác nhận tham gia từ {before_min} phút trước giờ hẹn).",
+                )
+
+        was_started = apt.session_started_at is not None
         if is_expert:
             if apt.expert_joined_session_at is None:
                 apt.expert_joined_session_at = current
@@ -576,6 +665,24 @@ class SessionTimerService:
                     amount_vnd=int(apt.price_vnd),
                     idempotency_key=f"escrow_release:{apt.id}",
                     note="Giải ngân tự động khi cả hai bên xác nhận bắt đầu phiên tham vấn.",
+                    now=current,
+                )
+            if not was_started:
+                is_offline = apt.session_type == "OFFLINE_PAID" or apt.format == "offline"
+                mode_lbl = "trực tiếp (Offline)" if is_offline else "trực tuyến (Online)"
+                thread = SessionTimerService.get_or_create_thread(
+                    db,
+                    user_id=apt.user_id,
+                    professional_id=apt.professional_id,
+                    appointment=apt,
+                    policy=policy,
+                    reopen_if_paused=True,
+                )
+                SessionTimerService.insert_system_notice(
+                    db,
+                    appointment=apt,
+                    thread=thread,
+                    content=f"Cả hai bên đã xác nhận tham gia. Phiên tham vấn {mode_lbl} đã chính thức bắt đầu tính giờ!",
                     now=current,
                 )
 
@@ -730,6 +837,45 @@ class SessionTimerService:
             else:
                 if apt.overtime_status in ("NONE", "", None):
                     apt.overtime_status = "COMPLETED_NO_OVERTIME"
+
+            elapsed_min = int(round(int(pre_snap["elapsed_seconds"] or 0) / 60.0))
+            booked_min = int(pre_snap["duration_minutes"] or 30)
+            ended_early = bool(
+                apt.session_type != "CHAT_FREE"
+                and int(pre_snap["elapsed_seconds"] or 0) < max(60, int(pre_snap["duration_seconds"] or 1800) - 60)
+            )
+            actor_label = "Chuyên gia" if is_expert else "Người dùng"
+            notice_text = (
+                f"{actor_label} đã kết thúc phiên tham vấn (thời lượng thực tế {elapsed_min}/{booked_min} phút). "
+                + (
+                    "Lưu ý: Phiên kết thúc sớm hơn gói đã đặt — người dùng có thể gửi khiếu nại/hoàn tiền hoặc đánh giá ngay tại mục Tổng quan phiên."
+                    if ended_early
+                    else "Cảm ơn hai bên đã hoàn tất buổi tham vấn. Người dùng có thể xem chi tiết phiên và gửi đánh giá."
+                )
+            )
+            thread = SessionTimerService.get_or_create_thread(
+                db,
+                user_id=apt.user_id,
+                professional_id=apt.professional_id,
+                appointment=apt,
+                policy=policy,
+            )
+            SessionTimerService.insert_system_notice(
+                db,
+                appointment=apt,
+                thread=thread,
+                content=notice_text,
+                now=current,
+            )
+            peer_uid = apt.user_id if is_expert else (pro.user_id if pro else None)
+            if peer_uid:
+                send_push_to_user(
+                    db,
+                    peer_uid,
+                    title="Phiên tham vấn đã kết thúc",
+                    body=notice_text[:140],
+                    route="/features/sessions",
+                )
 
             db.commit()
             db.refresh(apt)
@@ -1104,4 +1250,182 @@ class SessionTimerService:
             "paused_at": _utc_iso(thread.paused_at),
             "paused_by_role": thread.paused_by_role,
             "auto_pause_at": _utc_iso(thread.auto_pause_at),
+        }
+
+    # ------------------------------------------------------------------
+    # Unified Session Overview & Detail History (User & Professional)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def get_sessions_overview(
+        db: Session,
+        actor_user: User,
+        *,
+        scope: str = "auto",
+        limit: int = 50,
+        now: Optional[datetime] = None,
+    ) -> Dict[str, Any]:
+        """Returns comprehensive session KPIs and detailed session records for User or Professional."""
+        from app.models.professional import BookingDispute, ExpertAppointmentNote, ExpertReview
+
+        current = _utc_now(now)
+        policy = EscrowService.get_or_create_policy(db)
+        my_pro = db.query(Professional).filter(Professional.user_id == actor_user.id).first()
+        has_pro = my_pro is not None
+
+        req_scope = (scope or "auto").strip().lower()
+        if req_scope == "professional" and has_pro:
+            effective_scope = "professional"
+        elif req_scope == "user":
+            effective_scope = "user"
+        else:
+            effective_scope = "professional" if has_pro else "user"
+
+        q = db.query(Appointment).options(
+            joinedload(Appointment.professional),
+            joinedload(Appointment.user).joinedload(User.identity_vault),
+            joinedload(Appointment.user).joinedload(User.profile),
+        )
+        if effective_scope == "professional" and my_pro is not None:
+            apts = (
+                q.filter(Appointment.professional_id == my_pro.id)
+                .order_by(Appointment.scheduled_at.desc(), Appointment.created_at.desc())
+                .limit(limit)
+                .all()
+            )
+        else:
+            apts = (
+                q.filter(Appointment.user_id == actor_user.id)
+                .order_by(Appointment.scheduled_at.desc(), Appointment.created_at.desc())
+                .limit(limit)
+                .all()
+            )
+
+        apt_ids = [a.id for a in apts]
+        notes_by_apt: Dict[str, ExpertAppointmentNote] = {}
+        reviews_by_apt: Dict[str, ExpertReview] = {}
+        disputes_by_apt: Dict[str, List[BookingDispute]] = {}
+        if apt_ids:
+            for n in db.query(ExpertAppointmentNote).filter(ExpertAppointmentNote.appointment_id.in_(apt_ids)).all():
+                notes_by_apt[n.appointment_id] = n
+            for r in db.query(ExpertReview).filter(ExpertReview.appointment_id.in_(apt_ids)).all():
+                reviews_by_apt[r.appointment_id] = r
+            for d in db.query(BookingDispute).filter(BookingDispute.appointment_id.in_(apt_ids)).all():
+                disputes_by_apt.setdefault(d.appointment_id, []).append(d)
+
+        items: List[Dict[str, Any]] = []
+        completed_count = 0
+        active_count = 0
+        upcoming_count = 0
+        early_ended_count = 0
+        overtime_count = 0
+        total_actual_minutes = 0
+        total_booked_minutes = 0
+        total_amount_vnd = 0
+        offline_count = 0
+        online_count = 0
+
+        for a in apts:
+            pro = a.professional
+            snap = SessionTimerService.build_timer_snapshot(db, a, now=current, policy=policy, pro=pro)
+            note = notes_by_apt.get(a.id)
+            rev = reviews_by_apt.get(a.id)
+            disp_list = disputes_by_apt.get(a.id, [])
+            open_disp = next((d for d in disp_list if d.status in ("OPEN", "UNDER_REVIEW")), None)
+
+            actual_min = int(round(int(snap["elapsed_seconds"] or 0) / 60.0)) if snap["is_started"] else 0
+            booked_min = int(snap["duration_minutes"] or 30)
+            is_offline = snap["delivery_mode"] == "offline"
+
+            if is_offline:
+                offline_count += 1
+            else:
+                online_count += 1
+            if a.status == "completed":
+                completed_count += 1
+                total_actual_minutes += actual_min
+                total_booked_minutes += booked_min
+                total_amount_vnd += int(a.price_vnd or 0)
+            elif a.status == "in_progress":
+                active_count += 1
+            elif a.status in ("requested", "pending", "accepted", "confirmed"):
+                upcoming_count += 1
+            if snap.get("ended_early"):
+                early_ended_count += 1
+            if int(snap.get("overtime_seconds") or 0) > 0:
+                overtime_count += 1
+
+            # Privacy-respecting peer display name
+            if effective_scope == "professional":
+                peer_name = _resolve_user_name(a.user, "Khách hàng") if a.agreed_share else "Khách hàng (Ẩn danh)"
+            else:
+                peer_name = pro.title if pro else "Chuyên gia"
+
+            items.append(
+                {
+                    "appointment_id": a.id,
+                    "professional_id": a.professional_id,
+                    "professional_title": pro.title if pro else "Chuyên gia",
+                    "peer_name": peer_name,
+                    "session_type": a.session_type,
+                    "format": snap["format"],
+                    "delivery_mode": snap["delivery_mode"],
+                    "timing_mode": snap["timing_mode"],
+                    "location_text": a.location_text,
+                    "status": a.status,
+                    "payment_status": a.payment_status,
+                    "price_vnd": int(a.price_vnd or 0),
+                    "scheduled_at": snap["scheduled_at"],
+                    "scheduled_end_at": snap["scheduled_end_at"],
+                    "duration_minutes_total": booked_min,
+                    "actual_duration_minutes": actual_min,
+                    "elapsed_seconds": snap["elapsed_seconds"],
+                    "remaining_seconds": snap["remaining_seconds"],
+                    "overtime_seconds": snap["overtime_seconds"],
+                    "overtime_status": snap["overtime_status"],
+                    "overtime_invoice": snap["overtime_invoice"],
+                    "user_checked_in_at": _utc_iso(a.user_checked_in_at),
+                    "expert_checked_in_at": _utc_iso(a.expert_checked_in_at),
+                    "session_started_at": snap["session_started_at"],
+                    "session_ended_at": snap["session_ended_at"],
+                    "can_start_now": snap["can_start_now"],
+                    "start_window_opens_at": snap["start_window_opens_at"],
+                    "start_blocked_reason": snap["start_blocked_reason"],
+                    "ended_early": snap["ended_early"],
+                    "connection_state": snap["connection_state"],
+                    "has_open_dispute": open_disp is not None,
+                    "disputes_count": len(disp_list),
+                    "notes": a.notes,
+                    "summary_shareable": note.summary_shareable if note else None,
+                    "follow_up_plan": note.follow_up_plan if note else None,
+                    "my_review": (
+                        {
+                            "rating": rev.rating,
+                            "comment": rev.comment,
+                            "moderation_status": rev.moderation_status,
+                        }
+                        if rev
+                        else None
+                    ),
+                }
+            )
+
+        return {
+            "scope": effective_scope,
+            "has_professional_profile": has_pro,
+            "kpis": {
+                "total_sessions": len(items),
+                "completed_sessions": completed_count,
+                "active_sessions": active_count,
+                "upcoming_sessions": upcoming_count,
+                "early_ended_sessions": early_ended_count,
+                "overtime_sessions": overtime_count,
+                "offline_sessions": offline_count,
+                "online_sessions": online_count,
+                "total_actual_minutes": total_actual_minutes,
+                "total_booked_minutes": total_booked_minutes,
+                "total_amount_vnd": total_amount_vnd,
+                "wallet_held_vnd": int(getattr(my_pro, "wallet_held_vnd", 0) or 0) if my_pro else 0,
+                "wallet_available_vnd": int(getattr(my_pro, "wallet_available_vnd", 0) or 0) if my_pro else 0,
+            },
+            "items": items,
         }

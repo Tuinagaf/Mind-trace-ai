@@ -209,22 +209,20 @@ def test_p1_1_late_cancel_does_not_strand_escrow_and_p1_7_rooms_read_keeps_pause
     ).json()["data"]["id"]
     assert client.post(f"/api/v1/appointments/{apt_id}/pay", headers=h_u, json={"payment_method": "DEMO_WALLET"}).status_code == 200
 
-    # Expert pauses chat thread via finish-session on PAID booking -> pauses thread WITHOUT completing paid appointment!
+    # Expert calling finish-session on a PAID booking MUST be blocked (409) so Escrow/Timer flow cannot be bypassed!
     r_fin = client.post(f"/api/v1/consultation-chat/rooms/{apt_id}/finish-session", headers=h_p)
-    assert r_fin.status_code == 200
-    assert r_fin.json()["data"]["thread_status"] == "PAUSED_BETWEEN_SESSIONS"
-    assert r_fin.json()["data"]["appointment_status"] != "completed"
-
-    # P1-7: Reading GET /consultation-chat/rooms MUST NOT silently reopen PAUSED thread!
-    r_rooms = client.get("/api/v1/consultation-chat/rooms", headers=h_u)
-    assert r_rooms.status_code == 200
-    assert r_rooms.json()["data"][0]["thread_status"] == "PAUSED_BETWEEN_SESSIONS"
-    assert r_rooms.json()["data"][0]["can_send"] is False
+    assert r_fin.status_code == 409
 
     # P1-1: Late user cancel (< 4h) settles Escrow (never left stuck in HELD_IN_ESCROW!)
     r_cancel = client.post(f"/api/v1/appointments/{apt_id}/cancel", headers=h_u)
     assert r_cancel.status_code == 200
     assert r_cancel.json()["data"]["payment_status"] == "RELEASED_TO_EXPERT"
+
+    # P1-7: Reading GET /consultation-chat/rooms MUST NOT silently reopen PAUSED thread after cancel!
+    r_rooms = client.get("/api/v1/consultation-chat/rooms", headers=h_u)
+    assert r_rooms.status_code == 200
+    assert r_rooms.json()["data"][0]["thread_status"] == "PAUSED_BETWEEN_SESSIONS"
+    assert r_rooms.json()["data"][0]["can_send"] is False
 
 
 def test_p0_4_p0_5_p0_6_crisis_runs_before_consent_across_all_ai_paths():

@@ -3,18 +3,26 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   Calendar,
   CheckCircle2,
   Clock,
   Info,
   Lock,
+  MapPin,
   MessageSquare,
   Paperclip,
   PauseCircle,
+  PlayCircle,
   RefreshCw,
   Send,
   Share2,
+  ShieldCheck,
+  StopCircle,
+  Timer,
   UserCheck,
+  Video,
+  Wallet,
 } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Card } from "@/components/ui/Card";
@@ -36,7 +44,25 @@ import {
   type ConsultationMessage,
   type ConsultationRoom,
 } from "@/lib/consultationChatApi";
-import { formatMmSs } from "@/lib/billingApi";
+import { ApiError } from "@/lib/apiClient";
+import {
+  acceptProfessionalAppointment,
+  declineProfessionalAppointment,
+  formatDateTimeVi,
+} from "@/lib/appointmentsApi";
+import {
+  decideAppointmentOvertime,
+  endAppointmentSession,
+  formatMmSs,
+  formatMoneyVnd,
+  getAppointmentSession,
+  openAppointmentDispute,
+  payAppointmentEscrow,
+  payOvertimeInvoice,
+  sendSessionHeartbeat,
+  startAppointmentSession,
+  type SessionTimerSnapshot,
+} from "@/lib/billingApi";
 import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
@@ -62,6 +88,14 @@ export default function ConsultationChatPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+
+  // In-chat Session Controls State
+  const [sessionSnap, setSessionSnap] = useState<SessionTimerSnapshot | null>(null);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [acceptLocInput, setAcceptLocInput] = useState("");
+  const [confirmEndOpen, setConfirmEndOpen] = useState(false);
+  const [chatDisputeOpen, setChatDisputeOpen] = useState(false);
+  const [chatDisputeReason, setChatDisputeReason] = useState("");
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const selectedRoomIdRef = useRef<string | null>(null);
@@ -212,8 +246,50 @@ export default function ConsultationChatPage() {
 
   const activeRoom = rooms.find((r) => r.room_id === selectedRoomId) ?? null;
 
+  const refreshSessionSnap = useCallback(async (appointmentId: string) => {
+    try {
+      const snap = await getAppointmentSession(appointmentId);
+      setSessionSnap(snap);
+    } catch {
+      setSessionSnap(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    setConfirmEndOpen(false);
+    setChatDisputeOpen(false);
+    if (activeRoom?.appointment_id) {
+      setAcceptLocInput(activeRoom.location_text || "");
+      void refreshSessionSnap(activeRoom.appointment_id);
+    } else {
+      setSessionSnap(null);
+    }
+  }, [activeRoom?.appointment_id, activeRoom?.location_text, refreshSessionSnap]);
+
+  // 20s heartbeat ONLY for live ONLINE sessions while chatting (never for Offline in-person meetings)
+  useEffect(() => {
+    if (
+      !activeRoom?.appointment_id ||
+      !sessionSnap ||
+      !sessionSnap.is_started ||
+      sessionSnap.is_ended ||
+      sessionSnap.delivery_mode === "offline"
+    ) {
+      return;
+    }
+    const aptId = activeRoom.appointment_id;
+    const id = setInterval(() => {
+      void sendSessionHeartbeat(aptId)
+        .then((next) => setSessionSnap(next))
+        .catch(() => {});
+    }, 20000);
+    return () => clearInterval(id);
+  }, [activeRoom?.appointment_id, sessionSnap?.is_started, sessionSnap?.is_ended, sessionSnap?.delivery_mode]);
+
+  const effectiveTimer = sessionSnap || activeRoom?.session_timer || null;
+
   const activeTimerDisplay = (() => {
-    const t = activeRoom?.session_timer;
+    const t = effectiveTimer;
     if (!t || t.is_ended) return null;
     if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
     const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
@@ -223,10 +299,174 @@ export default function ConsultationChatPage() {
     const overtime = Math.max(t.overtime_seconds, Math.max(0, elapsed - t.duration_seconds));
     return {
       isTimeUp: remaining === 0 && (t.is_started || t.is_time_up),
+      elapsed,
       remaining,
       overtime,
     };
   })();
+
+  const handleInChatAccept = async () => {
+    if (!activeRoom || sessionBusy) return;
+    const isOffline = activeRoom.delivery_mode === "offline" || activeRoom.format === "offline";
+    if (isOffline && !acceptLocInput.trim()) {
+      setErrorMsg("Lịch trực tiếp (Offline) bắt buộc nhập địa điểm gặp mặt trước khi chấp nhận.");
+      return;
+    }
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await acceptProfessionalAppointment(activeRoom.appointment_id, {
+        location_text: acceptLocInput.trim() || "Phòng tham vấn trực tuyến Mind Trace",
+      });
+      setNoticeMsg("Đã chấp nhận lịch hẹn ngay trong phòng chat!");
+      await Promise.all([loadRooms(), refreshSessionSnap(activeRoom.appointment_id)]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể chấp nhận lịch hẹn lúc này.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatDecline = async () => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await declineProfessionalAppointment(activeRoom.appointment_id, {
+        reason: "Khung giờ này hiện không phù hợp, vui lòng chọn khung giờ khác.",
+      });
+      setNoticeMsg("Đã từ chối lịch hẹn và hoàn trả khung giờ.");
+      await loadRooms();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể từ chối lịch hẹn lúc này.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatPayEscrow = async () => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await payAppointmentEscrow(activeRoom.appointment_id, "VIETQR_DEMO");
+      setNoticeMsg(
+        "Đã thanh toán tạm giữ Escrow (HELD_IN_ESCROW) thành công! Khi đến giờ hẹn, cả hai bấm 'Xác nhận tham gia & Bắt đầu phiên' ngay tại đây."
+      );
+      await Promise.all([loadRooms(), refreshSessionSnap(activeRoom.appointment_id)]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể thanh toán Escrow lúc này.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatStartSession = async () => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const next = await startAppointmentSession(activeRoom.appointment_id);
+      setSessionSnap(next);
+      setNoticeMsg(
+        next.both_joined
+          ? "Cả hai bên đã xác nhận tham gia! Đồng hồ phiên đang chạy và Escrow đã giải ngân an toàn."
+          : "Đã ghi nhận xác nhận tham gia của bạn — đang chờ bên còn lại bấm để bắt đầu tính giờ."
+      );
+      await Promise.all([loadRooms(), loadMessages(activeRoom.room_id, true)]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Chưa đến giờ mở phiên tham vấn.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatEndSession = async () => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const next = await endAppointmentSession(activeRoom.appointment_id);
+      setSessionSnap(next);
+      setConfirmEndOpen(false);
+      setNoticeMsg(
+        next.ended_early
+          ? "Phiên đã kết thúc sớm hơn thời lượng đặt. Chi tiết đã lưu tại mục Tổng quan phiên."
+          : "Đã kết thúc phiên tham vấn và chốt thời lượng thực tế."
+      );
+      await Promise.all([loadRooms(), loadMessages(activeRoom.room_id, true)]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể kết thúc phiên lúc này.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatDecideOvertime = async (action: "CHARGE" | "WAIVE") => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const next = await decideAppointmentOvertime(activeRoom.appointment_id, { action });
+      setSessionSnap(next);
+      setNoticeMsg(
+        action === "CHARGE"
+          ? "Đã xuất hóa đơn phí quá giờ theo mức chuẩn cho người dùng."
+          : "Đã miễn phí thời gian phát sinh cho buổi tham vấn này."
+      );
+      await loadRooms();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể chốt phí quá giờ.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatPayOvertime = async (invoiceId: string) => {
+    if (!activeRoom || sessionBusy) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await payOvertimeInvoice(invoiceId, "DEMO_WALLET");
+      setNoticeMsg("Đã thanh toán hóa đơn quá giờ! Tài khoản đặt lịch đã được mở khóa.");
+      await Promise.all([loadRooms(), refreshSessionSnap(activeRoom.appointment_id)]);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể thanh toán hóa đơn quá giờ.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatDispute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeRoom || sessionBusy || chatDisputeReason.trim().length < 10) return;
+    setSessionBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      await openAppointmentDispute(activeRoom.appointment_id, {
+        dispute_type: "SESSION_QUALITY",
+        reason: chatDisputeReason.trim(),
+      });
+      setChatDisputeOpen(false);
+      setChatDisputeReason("");
+      setNoticeMsg(
+        "Đã gửi khiếu nại đến Quản trị viên (Ops Admin). Hồ sơ tranh chấp đã được ghi nhận để bảo vệ quyền lợi của bạn."
+      );
+      await loadRooms();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể gửi khiếu nại lúc này.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
 
   const handleFinishChatSession = async () => {
     if (!activeRoom || finishingSession) return;
@@ -518,116 +758,421 @@ export default function ConsultationChatPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-ink-muted">
-                          {activeRoom.scheduled_time
-                            ? formatDateVi(activeRoom.scheduled_time)
-                            : "—"}
+                        <p className="text-xs text-ink-muted flex items-center gap-1.5">
+                          <Lock className="w-3 h-3 text-primary shrink-0" />
+                          <span>
+                            {activeRoom.scheduled_time
+                              ? formatDateVi(activeRoom.scheduled_time)
+                              : "—"}{" "}
+                            • {c.encryptedNotice}
+                          </span>
                         </p>
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border whitespace-nowrap",
-                        activeRoom.session_type === "CHAT_FREE"
-                          ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
-                          : activeRoom.format === "offline"
-                            ? "bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-300"
-                            : "bg-sky-500/12 border-sky-500/35 text-sky-800 dark:text-sky-300"
-                      )}
-                    >
-                      <span>
-                        {activeRoom.session_type === "CHAT_FREE"
-                          ? "Nhắn tin hỗ trợ • Miễn phí 0đ"
-                          : activeRoom.format === "offline"
-                            ? "Tham vấn trực tiếp (Offline)"
-                            : "Tham vấn trực tuyến (Online)"}
-                      </span>
-                    </span>
-                    {activeTimerDisplay && (
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full border whitespace-nowrap",
-                          activeTimerDisplay.isTimeUp
-                            ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
-                            : "bg-primary/10 border-primary/30 text-primary"
-                        )}
-                      >
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {activeTimerDisplay.isTimeUp
-                            ? `Hết giờ • +${formatMmSs(activeTimerDisplay.overtime)}`
-                            : `Còn ${formatMmSs(activeTimerDisplay.remaining)}`}
-                        </span>
-                      </span>
-                    )}
-                    {activeRoom.peer_role === "user" &&
-                      activeRoom.session_type === "CHAT_FREE" &&
-                      activeRoom.can_send &&
-                      activeRoom.thread_status !== "PAUSED_BETWEEN_SESSIONS" && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          disabled={finishingSession}
-                          onClick={() => void handleFinishChatSession()}
-                          className="min-h-[38px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap"
-                        >
-                          <PauseCircle className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            {finishingSession ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
-                          </span>
-                        </Button>
-                      )}
-                    {activeRoom.session_type && activeRoom.session_type !== "CHAT_FREE" && (
-                      <Link
-                        href={`/appointments/${activeRoom.appointment_id}/checkout`}
-                        className={cn(
-                          "min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-1.5 rounded-full border transition-colors whitespace-nowrap",
-                          activeRoom.payment_status === "PENDING_PAYMENT"
-                            ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25"
-                            : "text-white bg-primary border-primary hover:opacity-95"
-                        )}
-                      >
-                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                        <span>
-                          {activeRoom.payment_status === "PENDING_PAYMENT"
-                            ? activeRoom.peer_role === "professional"
-                              ? "Thanh toán Escrow ngay →"
-                              : "Xem trạng thái Escrow →"
-                            : activeRoom.appointment_status === "in_progress"
-                              ? "Phiên đang diễn ra • Xem đồng hồ →"
-                              : "Vào phiên & Đồng hồ →"}
-                        </span>
-                      </Link>
-                    )}
-                    <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted bg-surface-muted px-3 py-1.5 rounded-full border border-border max-w-full">
-                      <Lock className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span className="truncate sm:whitespace-normal">{c.encryptedNotice}</span>
-                    </span>
-                  </div>
-                </div>
+                  {/* Embedded In-Chat Session Control Dock */}
+                  {(() => {
+                    const isExpertViewer = activeRoom.peer_role === "user";
+                    const isFreeChat = activeRoom.session_type === "CHAT_FREE";
+                    const isOffline =
+                      effectiveTimer?.delivery_mode === "offline" ||
+                      activeRoom.delivery_mode === "offline" ||
+                      activeRoom.format === "offline";
+                    const isPendingPayment =
+                      !isFreeChat && activeRoom.payment_status === "PENDING_PAYMENT";
+                    const canStartNow = effectiveTimer?.can_start_now ?? activeRoom.can_start_now ?? false;
+                    const opensAt = effectiveTimer?.start_window_opens_at ?? activeRoom.start_window_opens_at;
+                    const alreadyJoinedByMe = isExpertViewer
+                      ? Boolean(effectiveTimer?.expert_joined_session_at)
+                      : Boolean(effectiveTimer?.user_joined_session_at);
+                    const isLiveStarted = Boolean(effectiveTimer?.is_started && !effectiveTimer?.is_ended);
+                    const isEnded = Boolean(
+                      effectiveTimer?.is_ended || activeRoom.appointment_status === "completed"
+                    );
+                    const endedEarly = Boolean(effectiveTimer?.ended_early || activeRoom.ended_early);
 
-                {/* Contextual Escrow Guidance Banner for Paid Pending Appointments */}
-                {activeRoom.session_type &&
-                  activeRoom.session_type !== "CHAT_FREE" &&
-                  activeRoom.payment_status === "PENDING_PAYMENT" && (
-                    <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <p className="text-xs text-ink leading-relaxed">
-                        {activeRoom.peer_role === "professional"
-                          ? "Lịch tham vấn có phí này đang chờ thanh toán tạm giữ (Escrow). Hoàn tất thanh toán để xác nhận khung giờ và mở đồng hồ phiên."
-                          : "Khách hàng chưa hoàn tất thanh toán tạm giữ (Escrow) cho lịch hẹn này."}
-                      </p>
-                      <Link
-                        href={`/appointments/${activeRoom.appointment_id}/checkout`}
-                        className="min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0 hover:opacity-95 transition-opacity"
-                      >
-                        {activeRoom.peer_role === "professional"
-                          ? "Thanh toán ngay →"
-                          : "Chi tiết Escrow →"}
-                      </Link>
-                    </div>
-                  )}
+                    return (
+                      <div className="rounded-2xl border border-primary/25 bg-surface-muted/50 p-3.5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-nowrap",
+                                isFreeChat
+                                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                                  : isOffline
+                                    ? "bg-amber-500/12 border-amber-500/35 text-amber-800 dark:text-amber-300"
+                                    : "bg-sky-500/12 border-sky-500/35 text-sky-800 dark:text-sky-300"
+                              )}
+                            >
+                              {isOffline && !isFreeChat ? (
+                                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                              ) : (
+                                <Video className="w-3.5 h-3.5 shrink-0" />
+                              )}
+                              <span>
+                                {isFreeChat
+                                  ? "Nhắn tin hỗ trợ • Miễn phí 0đ"
+                                  : isOffline
+                                    ? "Offline • Gặp trực tiếp (Tính giờ trực tiếp)"
+                                    : "Online • Tham vấn trực tuyến"}
+                              </span>
+                            </span>
+
+                            {activeTimerDisplay && (
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-nowrap tabular-nums",
+                                  activeTimerDisplay.isTimeUp
+                                    ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                                    : "bg-primary/15 border-primary/35 text-primary"
+                                )}
+                              >
+                                <Timer className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {activeTimerDisplay.isTimeUp
+                                    ? `Quá giờ +${formatMmSs(activeTimerDisplay.overtime)}`
+                                    : `Còn ${formatMmSs(activeTimerDisplay.remaining)}`}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+
+                          <Link
+                            href="/sessions"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline whitespace-nowrap"
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Tổng quan phiên →</span>
+                          </Link>
+                        </div>
+
+                        {activeRoom.location_text && (
+                          <p className="text-xs text-ink-muted flex items-center gap-1.5">
+                            {isOffline ? (
+                              <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            ) : (
+                              <Video className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                            )}
+                            <span className="truncate">
+                              <strong>{isOffline ? "Địa điểm gặp:" : "Phòng / Link:"}</strong>{" "}
+                              {activeRoom.location_text}
+                            </span>
+                          </p>
+                        )}
+
+                        {/* 1. Expert inline Accept / Decline when requested */}
+                        {isExpertViewer && activeRoom.appointment_status === "requested" && (
+                          <div className="space-y-2.5 pt-1">
+                            {isOffline && (
+                              <input
+                                type="text"
+                                value={acceptLocInput}
+                                onChange={(e) => setAcceptLocInput(e.target.value)}
+                                placeholder="Nhập địa điểm gặp mặt (bắt buộc cho lịch Offline)..."
+                                className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                              />
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={sessionBusy}
+                                onClick={() => void handleInChatAccept()}
+                                className="min-h-[40px] text-xs"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />
+                                Chấp nhận lịch hẹn này
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={sessionBusy}
+                                onClick={() => void handleInChatDecline()}
+                                className="min-h-[40px] text-xs border border-strong"
+                              >
+                                Từ chối lịch
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 2. Paid Pending Payment -> Inline Escrow Pay Button */}
+                        {isPendingPayment && activeRoom.appointment_status !== "cancelled" && activeRoom.appointment_status !== "declined" && (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
+                            <p className="text-xs text-ink leading-relaxed">
+                              {isExpertViewer
+                                ? `Khách hàng chưa hoàn tất thanh toán tạm giữ Escrow (${formatMoneyVnd(activeRoom.price_vnd || 0)}).`
+                                : `Cần thanh toán tạm giữ an toàn ${formatMoneyVnd(activeRoom.price_vnd || 0)} vào Ví Escrow để xác nhận lịch và mở phiên.`}
+                            </p>
+                            {!isExpertViewer ? (
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  disabled={sessionBusy}
+                                  onClick={() => void handleInChatPayEscrow()}
+                                  className="min-h-[40px] text-xs"
+                                >
+                                  <Wallet className="w-3.5 h-3.5 mr-1.5" />
+                                  {sessionBusy ? "Đang xử lý..." : "Thanh toán Escrow ngay"}
+                                </Button>
+                                <Link
+                                  href={`/appointments/${activeRoom.appointment_id}/checkout`}
+                                  className="min-h-[40px] inline-flex items-center px-3 rounded-xl border border-border bg-surface text-xs font-semibold text-ink hover:border-primary"
+                                >
+                                  Chi tiết
+                                </Link>
+                              </div>
+                            ) : (
+                              <Link
+                                href={`/appointments/${activeRoom.appointment_id}/checkout`}
+                                className="min-h-[38px] inline-flex items-center px-3 rounded-xl border border-border bg-surface text-xs font-bold text-ink shrink-0"
+                              >
+                                Xem Escrow →
+                              </Link>
+                            )}
+                          </div>
+                        )}
+
+                        {/* 3. Paid Active Session: 2-Way Start (Time-Window Guarded) & End Directly Inside Chat */}
+                        {!isFreeChat && !isPendingPayment && !isEnded && activeRoom.appointment_status !== "cancelled" && activeRoom.appointment_status !== "declined" && (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                              <span
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg border",
+                                  effectiveTimer?.user_joined_session_at
+                                    ? "bg-primary/10 border-primary/30 text-primary"
+                                    : "bg-surface border-border text-ink-muted"
+                                )}
+                              >
+                                Người dùng: {effectiveTimer?.user_joined_session_at ? "✓ Đã sẵn sàng" : "Chưa bấm"}
+                              </span>
+                              <span
+                                className={cn(
+                                  "px-2.5 py-1 rounded-lg border",
+                                  effectiveTimer?.expert_joined_session_at
+                                    ? "bg-primary/10 border-primary/30 text-primary"
+                                    : "bg-surface border-border text-ink-muted"
+                                )}
+                              >
+                                Chuyên gia: {effectiveTimer?.expert_joined_session_at ? "✓ Đã sẵn sàng" : "Chưa bấm"}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {!isLiveStarted ? (
+                                <Button
+                                  type="button"
+                                  variant="primary"
+                                  disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
+                                  onClick={() => void handleInChatStartSession()}
+                                  className="min-h-[40px] text-xs"
+                                >
+                                  <PlayCircle className="w-4 h-4 mr-1.5 shrink-0" />
+                                  <span>
+                                    {alreadyJoinedByMe
+                                      ? "Đã xác nhận — Chờ bên còn lại"
+                                      : !canStartNow
+                                        ? opensAt
+                                          ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(opensAt)})`
+                                          : "Chưa đến giờ mở phiên"
+                                        : "Xác nhận tham gia & Bắt đầu phiên"}
+                                  </span>
+                                </Button>
+                              ) : !confirmEndOpen ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  disabled={sessionBusy}
+                                  onClick={() => setConfirmEndOpen(true)}
+                                  className="min-h-[40px] text-xs border border-strong"
+                                >
+                                  <StopCircle className="w-4 h-4 mr-1.5 shrink-0" />
+                                  <span>Kết thúc phiên &amp; Chốt giờ</span>
+                                </Button>
+                              ) : (
+                                <div className="w-full rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 space-y-2">
+                                  <p className="text-xs text-ink font-semibold">
+                                    {activeTimerDisplay && !activeTimerDisplay.isTimeUp
+                                      ? `Phiên vẫn còn ${formatMmSs(activeTimerDisplay.remaining)} trong gói đã đặt. Bạn có chắc muốn kết thúc sớm? (Hệ thống sẽ ghi nhận 'Kết thúc sớm' và cho phép người dùng phản hồi/khiếu nại).`
+                                      : "Xác nhận kết thúc phiên tham vấn và chốt thời lượng thực tế?"}
+                                  </p>
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      type="button"
+                                      variant="primary"
+                                      disabled={sessionBusy}
+                                      onClick={() => void handleInChatEndSession()}
+                                      className="min-h-[38px] text-xs"
+                                    >
+                                      Xác nhận kết thúc
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      onClick={() => setConfirmEndOpen(false)}
+                                      className="min-h-[38px] text-xs"
+                                    >
+                                      Tiếp tục phiên
+                                    </Button>
+                                  </div>
+                                </div>
+                              )}
+
+                              <Link
+                                href={`/appointments/${activeRoom.appointment_id}/checkout`}
+                                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl border border-border bg-surface text-xs font-semibold text-ink hover:border-primary"
+                              >
+                                <Clock className="w-3.5 h-3.5 text-primary" />
+                                <span>Escrow &amp; Đồng hồ lớn</span>
+                              </Link>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 4. Free Chat Expert 1-click Finish (Time-Window Guarded) */}
+                        {isExpertViewer &&
+                          isFreeChat &&
+                          activeRoom.can_send &&
+                          activeRoom.thread_status !== "PAUSED_BETWEEN_SESSIONS" && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={finishingSession || !canStartNow}
+                                onClick={() => void handleFinishChatSession()}
+                                className="min-h-[40px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap border border-strong"
+                              >
+                                <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {finishingSession
+                                    ? "Đang chốt..."
+                                    : !canStartNow
+                                      ? "Chưa đến giờ lịch (chưa thể chốt)"
+                                      : "Đã nhắn tin xong lịch này"}
+                                </span>
+                              </Button>
+                            </div>
+                          )}
+
+                        {/* 5. Post-End Inline Overtime Decision (Expert) / Pay Overtime (User) / Early-End Recourse */}
+                        {!isFreeChat && isEnded && effectiveTimer?.overtime_status === "PENDING_EXPERT_DECISION" && isExpertViewer && (
+                          <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-xs font-semibold text-ink">
+                              Phát sinh quá giờ ({formatMmSs(effectiveTimer.overtime_seconds)}) • Gợi ý:{" "}
+                              <strong>{formatMoneyVnd(effectiveTimer.overtime_quote.suggested_amount_vnd)}</strong>
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={sessionBusy}
+                                onClick={() => void handleInChatDecideOvertime("CHARGE")}
+                                className="min-h-[36px] text-xs"
+                              >
+                                Tính thêm tiền
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={sessionBusy}
+                                onClick={() => void handleInChatDecideOvertime("WAIVE")}
+                                className="min-h-[36px] text-xs"
+                              >
+                                Miễn phí dư
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {!isFreeChat &&
+                          !isExpertViewer &&
+                          effectiveTimer?.overtime_invoice?.status === "UNPAID_OVERTIME" && (
+                            <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-ink">
+                                Có hóa đơn phí quá giờ chưa thanh toán:{" "}
+                                <strong>{formatMoneyVnd(effectiveTimer.overtime_invoice.final_amount_vnd)}</strong>
+                              </p>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={sessionBusy}
+                                onClick={() =>
+                                  void handleInChatPayOvertime(effectiveTimer.overtime_invoice!.id)
+                                }
+                                className="min-h-[36px] text-xs"
+                              >
+                                Thanh toán ngay
+                              </Button>
+                            </div>
+                          )}
+
+                        {!isFreeChat && !isExpertViewer && isEnded && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="text-xs text-ink-muted">
+                              {endedEarly
+                                ? "Phiên đã kết thúc sớm — bạn có thể gửi khiếu nại hoàn tiền hoặc xem chi tiết & đánh giá."
+                                : "Phiên tham vấn đã hoàn tất — bạn có thể xem chi tiết và gửi đánh giá."}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href="/sessions"
+                                className="min-h-[36px] inline-flex items-center px-3 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-bold"
+                              >
+                                Chi tiết &amp; Đánh giá
+                              </Link>
+                              {!activeRoom.has_open_dispute && (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  onClick={() => setChatDisputeOpen((v) => !v)}
+                                  className="min-h-[36px] text-xs border border-strong"
+                                >
+                                  <AlertTriangle className="w-3.5 h-3.5 mr-1" />
+                                  Khiếu nại kết thúc sớm
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {chatDisputeOpen && (
+                          <form onSubmit={handleInChatDispute} className="space-y-2 pt-2 border-t border-border">
+                            <textarea
+                              rows={2}
+                              required
+                              minLength={10}
+                              value={chatDisputeReason}
+                              onChange={(e) => setChatDisputeReason(e.target.value)}
+                              placeholder="Mô tả sự cố (ví dụ: chuyên gia tự ý ngắt phiên khi chưa hết giờ) — tối thiểu 10 ký tự..."
+                              className="w-full rounded-xl border border-border bg-surface p-2.5 text-xs text-ink"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setChatDisputeOpen(false)}
+                                className="min-h-[36px] text-xs"
+                              >
+                                Hủy
+                              </Button>
+                              <Button
+                                type="submit"
+                                variant="primary"
+                                disabled={sessionBusy || chatDisputeReason.trim().length < 10}
+                                className="min-h-[36px] text-xs"
+                              >
+                                Gửi khiếu nại
+                              </Button>
+                            </div>
+                          </form>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
 
                 {/* Messages List */}
                 <div className="flex-1 overflow-y-auto space-y-4 p-4 rounded-2xl bg-surface-muted/45 border border-border/60 min-h-[260px] max-h-[420px]">
@@ -794,17 +1339,26 @@ export default function ConsultationChatPage() {
                       </p>
                     </div>
                     {activeRoom.peer_role === "professional" && (
-                      <Link
-                        href={
-                          activeRoom.professional_id
-                            ? `/experts/${activeRoom.professional_id}`
-                            : "/experts"
-                        }
-                        className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shrink-0 hover:opacity-95 transition-opacity"
-                      >
-                        <Calendar className="w-3.5 h-3.5" />
-                        <span>Đặt lịch mới với chuyên gia</span>
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Link
+                          href="/sessions"
+                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-strong bg-surface text-ink text-xs font-bold hover:border-primary"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                          <span>Tổng quan &amp; Đánh giá</span>
+                        </Link>
+                        <Link
+                          href={
+                            activeRoom.professional_id
+                              ? `/experts/${activeRoom.professional_id}`
+                              : "/experts"
+                          }
+                          className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-bold hover:opacity-95 transition-opacity"
+                        >
+                          <Calendar className="w-3.5 h-3.5" />
+                          <span>Đặt lịch mới</span>
+                        </Link>
+                      </div>
                     )}
                   </div>
                 )}

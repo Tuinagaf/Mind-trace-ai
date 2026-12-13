@@ -601,6 +601,10 @@ class EscrowService:
             if pro is not None:
                 pro.wallet_held_vnd = int(pro.wallet_held_vnd or 0) + int(apt.price_vnd)
             apt.payment_status = "HELD_IN_ESCROW"
+            if apt.format == "offline" and not (apt.location_text or "").strip() and pro is not None:
+                default_loc = (getattr(pro, "workplace", None) or "").strip()
+                if default_loc:
+                    apt.location_text = default_loc[:255]
             if apt.status in ("requested", "pending"):
                 apt.status = "accepted"
                 apt.confirmed_at = current
@@ -1284,15 +1288,22 @@ class EscrowService:
         final_release = 0
 
         if action in ("FORCE_RELEASE_TO_EXPERT", "FORCE_REFUND_TO_USER", "PARTIAL_SPLIT"):
-            if not apt or apt.payment_status not in ("HELD_IN_ESCROW", "DISPUTED"):
+            allowed_statuses = (
+                ("HELD_IN_ESCROW", "DISPUTED")
+                if action == "FORCE_RELEASE_TO_EXPERT"
+                else ("HELD_IN_ESCROW", "DISPUTED", "RELEASED_TO_EXPERT")
+            )
+            if not apt or apt.payment_status not in allowed_statuses:
                 raise AppException(
                     status_code=409,
                     code=ErrorCode.IDEMPOTENCY_CONFLICT,
                     message=(
-                        "Chỉ có thể giải ngân/hoàn tiền/chia tỷ lệ khi khoản tiền đang ở trạng thái "
-                        "HELD_IN_ESCROW hoặc DISPUTED (tránh giải ngân hoặc hoàn tiền 2 lần)."
+                        "Không thể thực hiện phán quyết tài chính cho trạng thái thanh toán hiện tại "
+                        "(tránh giải ngân hoặc hoàn tiền 2 lần)."
                     ),
                 )
+
+        was_released = bool(apt and apt.payment_status == "RELEASED_TO_EXPERT")
 
         if action == "FORCE_RELEASE_TO_EXPERT" and apt:
             final_release = price_vnd
@@ -1307,13 +1318,19 @@ class EscrowService:
             )
         elif action == "FORCE_REFUND_TO_USER" and apt:
             final_refund = price_vnd
+            if was_released and pro is not None:
+                pro.wallet_available_vnd = max(0, int(pro.wallet_available_vnd or 0) - final_refund)
             EscrowService._refund_escrow_internal(
                 db,
                 apt,
-                pro,
+                None if was_released else pro,
                 amount_vnd=final_refund,
                 idempotency_key=f"admin_dispute_refund:{dispute.id}",
-                note=f"Admin hoàn tiền theo phán quyết tranh chấp: {clean_reason}",
+                note=(
+                    f"Admin thu hồi từ ví chuyên gia & hoàn tiền theo phán quyết tranh chấp: {clean_reason}"
+                    if was_released
+                    else f"Admin hoàn tiền theo phán quyết tranh chấp: {clean_reason}"
+                ),
                 now=now,
             )
         elif action == "PARTIAL_SPLIT" and apt:
@@ -1325,27 +1342,41 @@ class EscrowService:
                     code=ErrorCode.VALIDATION_ERROR,
                     message=f"Tổng hoàn + giải ngân ({final_refund + final_release:,}) phải > 0 và không vượt quá {price_vnd:,} VNĐ.",
                 )
-            if final_release > 0:
-                EscrowService._release_escrow_internal(
-                    db,
-                    apt,
-                    pro,
-                    amount_vnd=final_release,
-                    idempotency_key=f"admin_dispute_split_rel:{dispute.id}",
-                    note=f"Admin chia tỷ lệ (phần chuyên gia): {clean_reason}",
-                    now=now,
-                )
-            if final_refund > 0:
-                EscrowService._refund_escrow_internal(
-                    db,
-                    apt,
-                    pro,
-                    amount_vnd=final_refund,
-                    idempotency_key=f"admin_dispute_split_rfd:{dispute.id}",
-                    note=f"Admin chia tỷ lệ (phần hoàn khách): {clean_reason}",
-                    now=now,
-                    update_payment_status=(final_release == 0),
-                )
+            if was_released:
+                if final_refund > 0 and pro is not None:
+                    pro.wallet_available_vnd = max(0, int(pro.wallet_available_vnd or 0) - final_refund)
+                    EscrowService._refund_escrow_internal(
+                        db,
+                        apt,
+                        None,
+                        amount_vnd=final_refund,
+                        idempotency_key=f"admin_dispute_split_rfd:{dispute.id}",
+                        note=f"Admin thu hồi một phần & hoàn khách theo phán quyết tranh chấp: {clean_reason}",
+                        now=now,
+                        update_payment_status=(final_release == 0),
+                    )
+            else:
+                if final_release > 0:
+                    EscrowService._release_escrow_internal(
+                        db,
+                        apt,
+                        pro,
+                        amount_vnd=final_release,
+                        idempotency_key=f"admin_dispute_split_rel:{dispute.id}",
+                        note=f"Admin chia tỷ lệ (phần chuyên gia): {clean_reason}",
+                        now=now,
+                    )
+                if final_refund > 0:
+                    EscrowService._refund_escrow_internal(
+                        db,
+                        apt,
+                        pro,
+                        amount_vnd=final_refund,
+                        idempotency_key=f"admin_dispute_split_rfd:{dispute.id}",
+                        note=f"Admin chia tỷ lệ (phần hoàn khách): {clean_reason}",
+                        now=now,
+                        update_payment_status=(final_release == 0),
+                    )
         elif action in ("WAIVE_OVERTIME", "ADJUST_OVERTIME"):
             inv = (
                 db.query(OvertimeInvoice)

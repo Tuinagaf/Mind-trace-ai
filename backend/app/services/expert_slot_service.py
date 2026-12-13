@@ -525,8 +525,14 @@ class ExpertSlotService:
         if loc_clean:
             apt.location_text = loc_clean
         if price_total is not None and str(price_total).strip():
+            parsed_vnd = parse_hourly_rate_vnd(str(price_total).strip()[:50])
+            if int(apt.price_vnd or 0) > 0 and parsed_vnd > int(apt.price_vnd or 0):
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Không thể tăng giá cao hơn mức khách hàng đã đặt lịch.",
+                )
             apt.price_total = str(price_total).strip()[:50]
-            parsed_vnd = parse_hourly_rate_vnd(apt.price_total)
             if parsed_vnd > 0:
                 apt.price_vnd = parsed_vnd
 
@@ -584,6 +590,7 @@ class ExpertSlotService:
         apt.proposed_alt_time = _to_utc(proposed_alt_time) if proposed_alt_time is not None else None
         _release_appointment_slots(db, apt)
         EscrowService.handle_cancellation_refund(db, apt, cancelled_by="professional")
+        ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="professional")
 
         create_notification_from_template(
             db,
@@ -1011,9 +1018,11 @@ class ExpertSlotService:
                 message="Không thể gộp khung giờ miễn phí và có phí trong cùng một lịch hẹn.",
             )
         session_type = next(iter(slot_types))
-        # Enforce canonical online format for online-only session types
+        # Enforce canonical format matching slot session_type (Online vs Offline)
         if session_type in ("CHAT_FREE", "CALL_PAID"):
             fmt = "online"
+        elif session_type == "OFFLINE_PAID":
+            fmt = "offline"
 
         # Kiểm tra liên tiếp theo duration slot
         for idx in range(len(slots) - 1):
@@ -1042,6 +1051,29 @@ class ExpertSlotService:
         first_slot = slots[0]
         first_dt = _to_utc(first_slot.starts_at)
         end_dt = first_dt + timedelta(minutes=total_duration_minutes)
+
+        # Prevent user double-booking overlapping time ranges across experts
+        user_active_apts = (
+            db.query(Appointment)
+            .filter(
+                Appointment.user_id == user_id,
+                Appointment.status.in_(["requested", "pending", "accepted", "confirmed", "in_progress"]),
+                Appointment.scheduled_at.isnot(None),
+            )
+            .all()
+        )
+        for ex_apt in user_active_apts:
+            ex_start = _to_utc(ex_apt.scheduled_at)
+            ex_end = _to_utc(ex_apt.scheduled_end_at) or (
+                ex_start + timedelta(minutes=int(ex_apt.duration_minutes_total or SLOT_DURATION_MINUTES))
+            )
+            if ex_start < end_dt and ex_end > first_dt:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Bạn đã có một lịch hẹn khác trùng khung giờ này. Vui lòng chọn khung giờ khác.",
+                )
+
         policy = EscrowService.get_or_create_policy(db)
 
         if session_type == "CHAT_FREE":
@@ -1063,7 +1095,7 @@ class ExpertSlotService:
             scheduled_end_at=end_dt,
             duration_minutes_total=total_duration_minutes,
             scheduled_time=first_dt.isoformat(),
-            format="online" if session_type in ("CHAT_FREE", "CALL_PAID") else fmt,
+            format="online" if session_type in ("CHAT_FREE", "CALL_PAID") else ("offline" if session_type == "OFFLINE_PAID" else fmt),
             session_type=session_type,
             status=apt_status,
             confirmed_at=confirmed_at,
@@ -1203,6 +1235,12 @@ class ExpertSlotService:
         if apt.status in ("requested", "pending"):
             pass
         elif apt.status in ("accepted", "confirmed"):
+            if apt.user_joined_session_at is not None or apt.expert_joined_session_at is not None:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Đã có bên xác nhận tham gia phiên tham vấn, không thể tự hủy lịch lúc này.",
+                )
             if apt.scheduled_at is not None and _to_utc(apt.scheduled_at) <= now:
                 raise AppException(
                     status_code=409,

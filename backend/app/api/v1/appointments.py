@@ -251,6 +251,53 @@ def get_my_billing_status(
     return ok(EscrowService.get_user_billing_status(db, current_user.id))
 
 
+@appointments_router.get("/sessions-overview")
+def get_my_sessions_overview(
+    scope: str = Query(default="auto", max_length=24),
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Tổng quan & chi tiết toàn bộ phiên tham vấn cho Người dùng hoặc Chuyên gia (thời lượng, hình thức, Escrow, tóm tắt)."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(
+        SessionTimerService.get_sessions_overview(
+            db, current_user, scope=scope, limit=limit
+        )
+    )
+
+
+class UpdateLocationRequest(BaseModel):
+    location_text: str = Field(..., min_length=2, max_length=255)
+
+
+@appointments_router.patch("/{appointment_id}/location")
+def update_appointment_location(
+    appointment_id: str,
+    payload: UpdateLocationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Chuyên gia cập nhật địa điểm gặp mặt (Offline) hoặc liên kết phòng (Online) cho lịch hẹn."""
+    from app.models.professional import Appointment, Professional
+    from app.core.exceptions import AppException, ErrorCode
+
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if not pro:
+        raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ chuyên gia mới được cập nhật địa điểm lịch hẹn.")
+    apt = db.query(Appointment).filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id).first()
+    if not apt:
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy lịch hẹn.")
+    if apt.status in ("completed", "cancelled", "declined"):
+        raise AppException(status_code=409, code=ErrorCode.IDEMPOTENCY_CONFLICT, message="Không thể đổi địa điểm của lịch đã đóng.")
+    apt.location_text = payload.location_text.strip()[:255]
+    db.commit()
+    db.refresh(apt)
+    return ok({"appointment_id": apt.id, "location_text": apt.location_text})
+
+
 class PayEscrowRequest(BaseModel):
     payment_method: str = Field(default="DEMO_WALLET", max_length=32)
 

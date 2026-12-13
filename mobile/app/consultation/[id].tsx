@@ -20,17 +20,25 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   BookOpen,
+  CheckCircle2,
   Clock,
   FileText,
   Image as ImageIcon,
   Info,
   Lock,
+  MapPin,
   PauseCircle,
+  PlayCircle,
   Send,
   Share2,
   ShieldCheck,
   Sparkles,
+  StopCircle,
+  Timer,
+  Video,
+  Wallet,
   X,
 } from "lucide-react-native";
 import { api } from "@/api/client";
@@ -263,8 +271,189 @@ export default function ConsultationChatScreen() {
       payload?.read_only
   );
 
+  const targetAptId = roomMeta?.appointment_id || id;
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("");
+  const [offlineLocModalOpen, setOfflineLocModalOpen] = useState(false);
+  const [offlineLocText, setOfflineLocText] = useState("");
+
+  const sessionQ = useQuery({
+    queryKey: ["consultation-session", targetAptId],
+    enabled: Boolean(targetAptId),
+    queryFn: async () => {
+      try {
+        return await api.get<any>(`/appointments/${targetAptId}/session`);
+      } catch {
+        return null;
+      }
+    },
+  });
+
+  const liveSession = sessionQ.data || roomMeta?.session_timer || null;
+
+  // 20s heartbeat ONLY for live ONLINE sessions while chatting (never for Offline in-person meetings)
+  useEffect(() => {
+    if (
+      !targetAptId ||
+      !isAppActive ||
+      !liveSession?.is_started ||
+      liveSession?.is_ended ||
+      liveSession?.delivery_mode === "offline"
+    ) {
+      return;
+    }
+    const timer = setInterval(() => {
+      void api
+        .post<any>(`/appointments/${targetAptId}/session/heartbeat`, {})
+        .then((next) => qc.setQueryData(["consultation-session", targetAptId], next))
+        .catch(() => {});
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [targetAptId, isAppActive, liveSession?.is_started, liveSession?.is_ended, liveSession?.delivery_mode, qc]);
+
+  const refreshAllSessionData = async () => {
+    await Promise.allSettled([
+      qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] }),
+      qc.invalidateQueries({ queryKey: ["consultation-session", targetAptId] }),
+      qc.invalidateQueries({ queryKey: ["consultation-messages", id] }),
+      qc.invalidateQueries({ queryKey: ["my-appointments"] }),
+      qc.invalidateQueries({ queryKey: ["pro-appointments"] }),
+    ]);
+  };
+
+  const handleInChatAccept = async (locOverride?: string) => {
+    if (!targetAptId || sessionBusy) return;
+    const isOffline =
+      liveSession?.delivery_mode === "offline" ||
+      roomMeta?.delivery_mode === "offline" ||
+      roomMeta?.format === "offline";
+    const loc = (locOverride ?? roomMeta?.location_text ?? "").trim();
+    if (isOffline && !loc) {
+      setOfflineLocText("");
+      setOfflineLocModalOpen(true);
+      return;
+    }
+    setSessionBusy(true);
+    try {
+      await api.post(`/professionals/me/appointments/${targetAptId}/accept`, {
+        location_text: loc || "Phòng tham vấn trực tuyến Mind Trace",
+      });
+      setOfflineLocModalOpen(false);
+      await refreshAllSessionData();
+      showToast({ title: "Đã chấp nhận lịch hẹn!", variant: "success" });
+    } catch (e: any) {
+      Alert.alert("Không thể chấp nhận", e?.message || "Vui lòng thử lại.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatDecline = async () => {
+    if (!targetAptId || sessionBusy) return;
+    setSessionBusy(true);
+    try {
+      await api.post(`/professionals/me/appointments/${targetAptId}/decline`, {
+        reason: "Khung giờ này hiện không phù hợp, vui lòng chọn khung giờ khác.",
+      });
+      await refreshAllSessionData();
+      showToast({ title: "Đã từ chối lịch hẹn", variant: "info" });
+    } catch (e: any) {
+      Alert.alert("Không thể từ chối", e?.message || "Vui lòng thử lại.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatPay = async () => {
+    if (!targetAptId || sessionBusy) return;
+    setSessionBusy(true);
+    try {
+      await api.post(`/appointments/${targetAptId}/pay`, { payment_method: "VIETQR_DEMO" });
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await refreshAllSessionData();
+      showToast({
+        title: "Đã tạm giữ Escrow thành công!",
+        body: "Khi đến giờ hẹn, cả hai bấm 'Xác nhận tham gia & Bắt đầu phiên' ngay trong phòng chat.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      Alert.alert("Thanh toán thất bại", e?.message || "Vui lòng thử lại.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatStart = async () => {
+    if (!targetAptId || sessionBusy) return;
+    setSessionBusy(true);
+    try {
+      const next = await api.post<any>(`/appointments/${targetAptId}/session/start`, {});
+      qc.setQueryData(["consultation-session", targetAptId], next);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await refreshAllSessionData();
+      showToast({
+        title: next?.both_joined ? "Phiên tham vấn đã bắt đầu!" : "Đã xác nhận sẵn sàng!",
+        body: next?.both_joined
+          ? "Đồng hồ đang chạy và Escrow đã giải ngân an toàn."
+          : "Đang chờ bên còn lại bấm xác nhận để bắt đầu tính giờ.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      Alert.alert("Chưa thể bắt đầu phiên", e?.message || "Chưa đến giờ mở phiên tham vấn.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatEnd = async () => {
+    if (!targetAptId || sessionBusy) return;
+    setSessionBusy(true);
+    try {
+      const next = await api.post<any>(`/appointments/${targetAptId}/session/end`, {});
+      qc.setQueryData(["consultation-session", targetAptId], next);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      await refreshAllSessionData();
+      showToast({
+        title: next?.ended_early ? "Phiên đã kết thúc sớm" : "Đã kết thúc phiên tham vấn",
+        body: "Toàn bộ thời lượng thực tế đã lưu tại Tổng quan phiên.",
+        variant: "info",
+      });
+    } catch (e: any) {
+      Alert.alert("Không thể kết thúc", e?.message || "Vui lòng thử lại.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
+  const handleInChatDispute = async () => {
+    if (!targetAptId || disputeReason.trim().length < 10) {
+      Alert.alert("Thiếu thông tin", "Vui lòng mô tả lý do tối thiểu 10 ký tự.");
+      return;
+    }
+    setSessionBusy(true);
+    try {
+      await api.post(`/appointments/${targetAptId}/disputes`, {
+        dispute_type: "SESSION_QUALITY",
+        reason: disputeReason.trim(),
+      });
+      setDisputeModalOpen(false);
+      setDisputeReason("");
+      await refreshAllSessionData();
+      showToast({
+        title: "Đã gửi khiếu nại lên Quản trị viên",
+        body: "Hệ thống đã ghi nhận hồ sơ để xem xét bảo vệ quyền lợi của bạn.",
+        variant: "success",
+      });
+    } catch (e: any) {
+      Alert.alert("Không gửi được", e?.message || "Vui lòng thử lại.");
+    } finally {
+      setSessionBusy(false);
+    }
+  };
+
   const timerPill = useMemo(() => {
-    const t = roomMeta?.session_timer;
+    const t = liveSession;
     if (!t || t.is_ended) return null;
     if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
     const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
@@ -277,9 +466,10 @@ export default function ConsultationChatScreen() {
       `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
     return {
       isTimeUp: rem === 0 && (t.is_started || t.is_time_up),
-      label: rem === 0 && (t.is_started || t.is_time_up) ? `Hết giờ +${fmt(ot)}` : `Còn ${fmt(rem)}`,
+      remaining: rem,
+      label: rem === 0 && (t.is_started || t.is_time_up) ? `Quá giờ +${fmt(ot)}` : `Còn ${fmt(rem)}`,
     };
-  }, [roomMeta?.session_timer, nowTickMs]);
+  }, [liveSession, nowTickMs]);
 
   const sharePosts: any[] = shareableQ.data?.posts || [];
   const shareExercises: any[] = shareableQ.data?.exercises || [];
@@ -328,142 +518,355 @@ export default function ConsultationChatScreen() {
         </View>
       ) : null}
 
-      {/* Contextual Session Strip: Timer + Expert Finish (CHAT_FREE) OR Paid Session/Escrow Action */}
+      {/* Embedded In-Chat Session Control Dock */}
       {(() => {
         const isFreeChat = !roomMeta?.session_type || roomMeta.session_type === "CHAT_FREE";
         const isPaid = Boolean(roomMeta?.session_type && roomMeta.session_type !== "CHAT_FREE");
+        const isOffline =
+          liveSession?.delivery_mode === "offline" ||
+          roomMeta?.delivery_mode === "offline" ||
+          roomMeta?.format === "offline";
         const isPendingPay = isPaid && roomMeta?.payment_status === "PENDING_PAYMENT";
+        const canStartNow = liveSession?.can_start_now ?? roomMeta?.can_start_now ?? false;
+        const opensAt = liveSession?.start_window_opens_at ?? roomMeta?.start_window_opens_at;
+        const alreadyJoinedByMe =
+          viewerRole === "professional"
+            ? Boolean(liveSession?.expert_joined_session_at)
+            : Boolean(liveSession?.user_joined_session_at);
+        const isLiveStarted = Boolean(liveSession?.is_started && !liveSession?.is_ended);
+        const isEnded = Boolean(liveSession?.is_ended || roomMeta?.appointment_status === "completed");
+        const endedEarly = Boolean(liveSession?.ended_early || roomMeta?.ended_early);
         const showExpertFinish = viewerRole === "professional" && !readOnly && isFreeChat;
-        const showStrip = Boolean(timerPill || showExpertFinish || isPaid);
-        if (!showStrip) return null;
-        const targetAptId = roomMeta?.appointment_id || id;
+
         return (
           <View
             style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "center",
-              justifyContent: "space-between",
               gap: 8,
               paddingHorizontal: 14,
-              paddingVertical: 8,
+              paddingVertical: 10,
               backgroundColor: isPendingPay ? colors.warmSoft : colors.card,
               borderBottomWidth: 1,
               borderBottomColor: colors.border,
             }}
           >
-            {timerPill ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: timerPill.isTimeUp ? colors.warmSoft : colors.primarySoft,
-                }}
-              >
-                <Clock size={13} color={timerPill.isTimeUp ? colors.warm : colors.primary} />
-                <Text
+            {/* Row 1: Delivery Mode + Live Timer + Overview Link */}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+                <View
                   style={{
-                    fontSize: 12,
-                    fontWeight: "800",
-                    color: timerPill.isTimeUp ? colors.warm : colors.primary,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingHorizontal: 9,
+                    paddingVertical: 4,
+                    borderRadius: 999,
+                    backgroundColor: isFreeChat
+                      ? colors.primarySoft
+                      : isOffline
+                        ? colors.warmSoft
+                        : colors.coolSoft,
                   }}
                 >
-                  {timerPill.label}
-                </Text>
+                  {isOffline && !isFreeChat ? (
+                    <MapPin size={12} color={colors.warm} />
+                  ) : (
+                    <Video size={12} color={isFreeChat ? colors.primary : colors.cool} />
+                  )}
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: "800",
+                      color: isFreeChat ? colors.primary : isOffline ? colors.warm : colors.cool,
+                    }}
+                  >
+                    {isFreeChat
+                      ? "Online • Miễn phí 0đ"
+                      : isOffline
+                        ? "Offline • Gặp trực tiếp"
+                        : "Online • Có phí"}
+                  </Text>
+                </View>
+
+                {timerPill && (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      backgroundColor: timerPill.isTimeUp ? colors.warmSoft : colors.primarySoft,
+                    }}
+                  >
+                    <Timer size={12} color={timerPill.isTimeUp ? colors.warm : colors.primary} />
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "900",
+                        color: timerPill.isTimeUp ? colors.warm : colors.primary,
+                      }}
+                    >
+                      {timerPill.label}
+                    </Text>
+                  </View>
+                )}
               </View>
-            ) : isPaid ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flex: 1 }}>
-                <ShieldCheck size={14} color={isPendingPay ? colors.warm : colors.primary} />
-                <Text
+
+              <BouncyPressable
+                onPress={() => router.push("/features/sessions" as any)}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+              >
+                <ShieldCheck size={13} color={colors.primary} />
+                <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
+                  Tổng quan phiên →
+                </Text>
+              </BouncyPressable>
+            </View>
+
+            {roomMeta?.location_text ? (
+              <Text style={{ fontSize: 11.5, color: colors.inkMuted }} numberOfLines={1}>
+                {isOffline ? "Địa điểm: " : "Phòng: "}
+                {roomMeta.location_text}
+              </Text>
+            ) : null}
+
+            {/* Row 2: Contextual In-Chat Controls */}
+            <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+              {/* Expert Accept / Decline requested appointment directly in chat */}
+              {viewerRole === "professional" && roomMeta?.appointment_status === "requested" && (
+                <>
+                  <BouncyPressable
+                    disabled={sessionBusy}
+                    onPress={() => void handleInChatAccept()}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 5,
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: colors.primary,
+                    }}
+                  >
+                    <CheckCircle2 size={13} color="#FFFFFF" />
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                      Chấp nhận lịch
+                    </Text>
+                  </BouncyPressable>
+                  <BouncyPressable
+                    disabled={sessionBusy}
+                    onPress={() => void handleInChatDecline()}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 5,
+                      paddingHorizontal: 11,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: colors.dangerSoft,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: colors.danger }}>
+                      Từ chối
+                    </Text>
+                  </BouncyPressable>
+                </>
+              )}
+
+              {/* User Pending Payment -> 1-tap Pay Escrow inside chat */}
+              {isPendingPay && viewerRole === "user" && roomMeta?.appointment_status !== "cancelled" && (
+                <BouncyPressable
+                  disabled={sessionBusy}
+                  onPress={() => void handleInChatPay()}
                   style={{
-                    fontSize: 12,
-                    fontWeight: "800",
-                    color: isPendingPay ? colors.warm : colors.ink,
-                    flexShrink: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: colors.primary,
                   }}
                 >
-                  {isPendingPay
-                    ? viewerRole === "user"
-                      ? "Chờ thanh toán tạm giữ Escrow"
-                      : "Khách hàng chưa thanh toán Escrow"
-                    : roomMeta?.appointment_status === "in_progress"
-                      ? "Phiên tham vấn đang diễn ra"
-                      : roomMeta?.format === "offline"
-                        ? "Lịch trực tiếp (Offline)"
-                        : "Lịch trực tuyến (Online)"}
-                </Text>
-              </View>
-            ) : (
-              <View />
-            )}
+                  <Wallet size={13} color="#FFFFFF" />
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                    {sessionBusy ? "Đang xử lý..." : "Thanh toán Escrow ngay"}
+                  </Text>
+                </BouncyPressable>
+              )}
 
-            {showExpertFinish && (
-              <BouncyPressable
-                disabled={finishMut.isPending}
-                onPress={() =>
-                  Alert.alert(
-                    "Kết thúc phiên nhắn tin?",
-                    "Phòng chat sẽ tạm dừng (PAUSED_BETWEEN_SESSIONS) và giữ nguyên 100% lịch sử cho lần đặt lịch tiếp theo.",
-                    [
-                      { text: "Hủy", style: "cancel" },
-                      { text: "Xác nhận", onPress: () => finishMut.mutate() },
-                    ]
-                  )
-                }
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: colors.surfaceAlt,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                }}
-              >
-                <PauseCircle size={14} color={colors.primary} />
-                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
-                  {finishMut.isPending ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
-                </Text>
-              </BouncyPressable>
-            )}
+              {/* Paid Active Session: Inline 2-Way Start (Time-Window Guarded) & End */}
+              {isPaid && !isPendingPay && !isEnded && roomMeta?.appointment_status !== "cancelled" && roomMeta?.appointment_status !== "declined" && (
+                <>
+                  {!isLiveStarted ? (
+                    <BouncyPressable
+                      disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
+                      onPress={() => void handleInChatStart()}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        backgroundColor:
+                          alreadyJoinedByMe || !canStartNow ? colors.surfaceAlt : colors.primary,
+                      }}
+                    >
+                      <PlayCircle
+                        size={13}
+                        color={alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF"}
+                      />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: "800",
+                          color: alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF",
+                        }}
+                      >
+                        {alreadyJoinedByMe
+                          ? "Đã xác nhận — Chờ đối phương"
+                          : !canStartNow
+                            ? opensAt
+                              ? `Mở lúc ${new Date(opensAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+                              : "Chưa đến giờ mở phiên"
+                            : "Xác nhận tham gia & Bắt đầu"}
+                      </Text>
+                    </BouncyPressable>
+                  ) : (
+                    <BouncyPressable
+                      disabled={sessionBusy}
+                      onPress={() =>
+                        Alert.alert(
+                          "Kết thúc phiên tham vấn?",
+                          timerPill && !timerPill.isTimeUp
+                            ? "Phiên vẫn chưa hết thời lượng gói đặt. Nếu kết thúc sớm, hệ thống sẽ ghi nhận 'Kết thúc sớm' và cho phép người dùng phản hồi/khiếu nại."
+                            : "Xác nhận kết thúc phiên và chốt thời lượng thực tế?",
+                          [
+                            { text: "Tiếp tục phiên", style: "cancel" },
+                            { text: "Kết thúc phiên", style: "destructive", onPress: () => void handleInChatEnd() },
+                          ]
+                        )
+                      }
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                        paddingHorizontal: 12,
+                        paddingVertical: 7,
+                        borderRadius: 999,
+                        backgroundColor: colors.dangerSoft,
+                      }}
+                    >
+                      <StopCircle size={13} color={colors.danger} />
+                      <Text style={{ fontSize: 12, fontWeight: "800", color: colors.danger }}>
+                        Kết thúc phiên
+                      </Text>
+                    </BouncyPressable>
+                  )}
 
-            {isPaid && (
-              <BouncyPressable
-                onPress={() =>
-                  router.push(
-                    (isPendingPay
-                      ? `/features/checkout?appointmentId=${targetAptId}`
-                      : `/features/session-live?appointmentId=${targetAptId}`) as any
-                  )
-                }
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  paddingHorizontal: 11,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                  backgroundColor: colors.primary,
-                }}
-              >
-                <Clock size={13} color="#FFFFFF" />
-                <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
-                  {isPendingPay
-                    ? viewerRole === "user"
-                      ? "Thanh toán ngay →"
-                      : "Chi tiết Escrow →"
-                    : roomMeta?.appointment_status === "in_progress"
-                      ? "Đồng hồ phiên →"
-                      : "Vào phiên & Escrow →"}
-                </Text>
-              </BouncyPressable>
-            )}
+                  <BouncyPressable
+                    onPress={() => router.push(`/features/session-live?appointmentId=${targetAptId}` as any)}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 999,
+                      backgroundColor: colors.surfaceAlt,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                    }}
+                  >
+                    <Clock size={12} color={colors.ink} />
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.ink }}>
+                      Đồng hồ lớn
+                    </Text>
+                  </BouncyPressable>
+                </>
+              )}
+
+              {/* Free Chat Expert Finish (Time-Window Guarded) */}
+              {showExpertFinish && (
+                <BouncyPressable
+                  disabled={finishMut.isPending || !canStartNow}
+                  onPress={() =>
+                    Alert.alert(
+                      "Kết thúc phiên nhắn tin?",
+                      "Phòng chat sẽ tạm dừng (PAUSED_BETWEEN_SESSIONS) và giữ nguyên 100% lịch sử cho lần đặt lịch tiếp theo.",
+                      [
+                        { text: "Hủy", style: "cancel" },
+                        { text: "Xác nhận", onPress: () => finishMut.mutate() },
+                      ]
+                    )
+                  }
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 5,
+                    paddingHorizontal: 11,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: colors.surfaceAlt,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    opacity: !canStartNow ? 0.55 : 1,
+                  }}
+                >
+                  <PauseCircle size={14} color={colors.primary} />
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
+                    {finishMut.isPending
+                      ? "Đang chốt..."
+                      : !canStartNow
+                        ? "Chưa đến giờ lịch"
+                        : "Đã nhắn tin xong lịch này"}
+                  </Text>
+                </BouncyPressable>
+              )}
+
+              {/* Post-End / Early-End Fair Recourse for User */}
+              {isPaid && viewerRole === "user" && isEnded && (
+                <>
+                  <BouncyPressable
+                    onPress={() => router.push("/features/sessions" as any)}
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 4,
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 999,
+                      backgroundColor: colors.primary,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>
+                      Chi tiết &amp; Đánh giá
+                    </Text>
+                  </BouncyPressable>
+                  {!roomMeta?.has_open_dispute && (
+                    <BouncyPressable
+                      onPress={() => setDisputeModalOpen(true)}
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 4,
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 999,
+                        backgroundColor: colors.warmSoft,
+                      }}
+                    >
+                      <AlertTriangle size={12} color={colors.warm} />
+                      <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.warm }}>
+                        {endedEarly ? "Khiếu nại kết thúc sớm" : "Khiếu nại"}
+                      </Text>
+                    </BouncyPressable>
+                  )}
+                </>
+              )}
+            </View>
           </View>
         );
       })()}
@@ -951,6 +1354,112 @@ export default function ConsultationChatScreen() {
                 )}
               </ScrollView>
             )}
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-Chat Offline Address Input Modal (when Expert accepts Offline booking) */}
+      <Modal
+        visible={offlineLocModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOfflineLocModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHead}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                Nhập địa điểm gặp mặt (Offline)
+              </Text>
+              <Pressable onPress={() => setOfflineLocModalOpen(false)}>
+                <X size={20} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <TextInput
+              value={offlineLocText}
+              onChangeText={setOfflineLocText}
+              placeholder="Ví dụ: Phòng 201, 123 Nguyễn Huệ, Q.1"
+              placeholderTextColor={colors.inkMuted}
+              style={{
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceAlt,
+                padding: 12,
+                fontSize: 13.5,
+                color: colors.ink,
+              }}
+            />
+            <BouncyPressable
+              disabled={sessionBusy || !offlineLocText.trim()}
+              onPress={() => void handleInChatAccept(offlineLocText)}
+              style={{
+                paddingVertical: 12,
+                borderRadius: 14,
+                alignItems: "center",
+                backgroundColor: colors.primary,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 14 }}>
+                {sessionBusy ? "Đang xác nhận..." : "Xác nhận chấp nhận lịch"}
+              </Text>
+            </BouncyPressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* In-Chat Dispute Modal (Fair User Recourse for Early Termination / Quality Issue) */}
+      <Modal
+        visible={disputeModalOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setDisputeModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHead}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                Khiếu nại phiên tham vấn
+              </Text>
+              <Pressable onPress={() => setDisputeModalOpen(false)}>
+                <X size={20} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <Text style={{ fontSize: 12.5, color: colors.inkMuted }}>
+              Mô tả chi tiết lý do (ví dụ: chuyên gia tự ý kết thúc phiên sớm khi chưa hết giờ) để Quản trị viên xem xét hoàn tiền hoặc phân xử công bằng.
+            </Text>
+            <TextInput
+              value={disputeReason}
+              onChangeText={setDisputeReason}
+              multiline
+              placeholder="Tối thiểu 10 ký tự..."
+              placeholderTextColor={colors.inkMuted}
+              style={{
+                minHeight: 80,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceAlt,
+                padding: 12,
+                fontSize: 13.5,
+                color: colors.ink,
+                textAlignVertical: "top",
+              }}
+            />
+            <BouncyPressable
+              disabled={sessionBusy || disputeReason.trim().length < 10}
+              onPress={() => void handleInChatDispute()}
+              style={{
+                paddingVertical: 12,
+                borderRadius: 14,
+                alignItems: "center",
+                backgroundColor: colors.danger,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: 14 }}>
+                {sessionBusy ? "Đang gửi..." : "Gửi khiếu nại lên Admin"}
+              </Text>
+            </BouncyPressable>
           </View>
         </View>
       </Modal>
