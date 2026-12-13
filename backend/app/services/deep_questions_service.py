@@ -1128,9 +1128,82 @@ def _serialize_deep_result(db: Session, result: ScreeningSessionResult) -> Dict[
     return payload
 
 
-def start_deep_session(db: Session, user_id: str, statement: str) -> Dict[str, Any]:
-    _require_deep_consent(db, user_id)
+def _build_deep_crisis_response(
+    db: Session,
+    *,
+    user_id: str,
+    session: ChatSession,
+    raw_text: str,
+) -> Dict[str, Any]:
+    """Local crisis short-circuit for Deep Questions (never calls Gemini)."""
+    from datetime import datetime, timezone
+    from app.services.crisis_detector import CrisisDetector
+    from app.services.privacy_gateway import CRISIS_FIXED_REPLY_VI
+    from app.repositories.ai_audit_repository import AIAuditRepository
 
+    contacts = CrisisDetector.detect(raw_text).emergency_contacts
+    phone = contacts.get("phone") or contacts.get("hotline") or "115"
+    emergency = contacts.get("emergency_phone") or "115"
+    safe_msg = f"{CRISIS_FIXED_REPLY_VI} Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
+
+    conv = db.query(Conversation).filter(Conversation.id == session.id).first()
+    if conv is None:
+        conv = Conversation(id=session.id, user_id=user_id, title=session.title or "Tâm sự hỏi sâu AI")
+        db.add(conv)
+        db.flush()
+
+    db.add(
+        Message(
+            conversation_id=conv.id,
+            session_id=session.id,
+            sender_type="user",
+            content=encrypt_field(raw_text),
+            is_crisis_flag=True,
+        )
+    )
+    db.add(
+        Message(
+            conversation_id=conv.id,
+            session_id=session.id,
+            sender_type="companion",
+            content=encrypt_field(safe_msg),
+            is_crisis_flag=True,
+        )
+    )
+    session.status = "closed"
+    session.closed_at = datetime.now(timezone.utc)
+    try:
+        AIAuditRepository.record_audit(
+            db,
+            request_id=f"dq_crisis:{session.id}",
+            user_id=user_id,
+            task_type="deep_questions",
+            provider="none",
+            status="crisis_local",
+        )
+    except Exception:
+        pass
+    db.commit()
+    return {
+        "session_id": session.id,
+        "completed": True,
+        "is_crisis_signal": True,
+        "crisis_message": safe_msg,
+        "emergency_contacts": contacts,
+        "disclaimer": SCREENING_DISCLAIMER_VI,
+        "question": None,
+        "result": {
+            "session_id": session.id,
+            "risk_level": "elevated",
+            "is_crisis_signal": True,
+            "summary_vi": safe_msg,
+            "emergency_contacts": contacts,
+            "suggested_professionals": screening_session_service._get_verified_professional_suggestions(db),
+        },
+    }
+
+
+def start_deep_session(db: Session, user_id: str, statement: str) -> Dict[str, Any]:
     raw_statement = (statement or "").strip()
     if not raw_statement or len(raw_statement) > 2000:
         raise AppException(
@@ -1138,6 +1211,18 @@ def start_deep_session(db: Session, user_id: str, statement: str) -> Dict[str, A
             code=ErrorCode.VALIDATION_ERROR,
             message="Nội dung chia sẻ phải có độ dài từ 1 đến 2000 ký tự.",
         )
+
+    # Local crisis short-circuit BEFORE consent gate & LLM calls
+    from app.services.crisis_detector import CrisisDetector
+
+    if CrisisDetector.detect(raw_statement).is_crisis:
+        session = chat_session_service.create_session(db, user_id=user_id, mode="screening")
+        session.title = "Hỗ trợ khẩn cấp"
+        return _build_deep_crisis_response(
+            db, user_id=user_id, session=session, raw_text=raw_statement
+        )
+
+    _require_deep_consent(db, user_id)
 
     identity = IdentityVaultRepository.get_decrypted_identity(db, user_id) or {}
     known_name = identity.get("full_name")
@@ -1222,6 +1307,15 @@ def answer_deep_question(
             code=ErrorCode.IDEMPOTENCY_CONFLICT,
             message="Phiên hỏi sâu đã kết thúc.",
         )
+
+    # Local crisis short-circuit BEFORE any LLM follow-up question or metric scoring
+    if clean_custom:
+        from app.services.crisis_detector import CrisisDetector
+
+        if CrisisDetector.detect(clean_custom).is_crisis:
+            return _build_deep_crisis_response(
+                db, user_id=user_id, session=session, raw_text=clean_custom
+            )
 
     existing_answers = (
         db.query(ScreeningAnswer)

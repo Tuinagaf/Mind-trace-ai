@@ -160,7 +160,7 @@ def test_professional_appointment_confirm_cancel_ownership(pro_portal_client):
     # Own appointment -> 200
     res_ok = client.patch(
         f"/api/v1/professionals/me/appointments/{apt_own_id}",
-        headers=pro_h,
+        headers={**pro_h, "X-Client-Platform": "ios"},
         json={"status": "confirmed"},
     )
     assert res_ok.status_code == 200
@@ -170,7 +170,7 @@ def test_professional_appointment_confirm_cancel_ownership(pro_portal_client):
     # Other professional's appointment -> 404
     res_other = client.patch(
         f"/api/v1/professionals/me/appointments/{apt_other_id}",
-        headers=pro_h,
+        headers={**pro_h, "X-Client-Platform": "ios"},
         json={"status": "cancelled"},
     )
     assert res_other.status_code == 404

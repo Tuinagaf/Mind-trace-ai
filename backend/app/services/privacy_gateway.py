@@ -105,23 +105,7 @@ class PrivacyGateway:
         request_id: Optional[str] = None,
         provider: Optional[AIProvider] = None,
     ) -> GatewayChatResult:
-        # (1) Kiểm consent ai_sharing
-        if not _has_ai_sharing_consent(db, user_id):
-            AIAuditRepository.record_audit(
-                db,
-                request_id=request_id,
-                user_id=user_id,
-                task_type="chat",
-                provider="none",
-                status="blocked_no_consent",
-            )
-            return GatewayChatResult(
-                reply=NO_CONSENT_FIXED_REPLY_VI,
-                status="blocked_no_consent",
-                http_status=200,
-            )
-
-        # (2) Kiểm khủng hoảng cục bộ
+        # (1) Kiểm khủng hoảng cục bộ TRƯỚC cổng consent (100% nội bộ, không chia sẻ dữ liệu ra ngoài)
         crisis = CrisisDetector.detect(message)
         if crisis.is_crisis:
             AIAuditRepository.record_audit(
@@ -138,6 +122,22 @@ class PrivacyGateway:
                 http_status=200,
                 is_crisis_signal=True,
                 emergency_contacts=crisis.emergency_contacts,
+            )
+
+        # (2) Kiểm consent ai_sharing
+        if not _has_ai_sharing_consent(db, user_id):
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="chat",
+                provider="none",
+                status="blocked_no_consent",
+            )
+            return GatewayChatResult(
+                reply=NO_CONSENT_FIXED_REPLY_VI,
+                status="blocked_no_consent",
+                http_status=200,
             )
 
         # (3) Chọn ngữ cảnh tối thiểu (mặc định 5 bản ghi trong 14 ngày)
@@ -257,26 +257,6 @@ class PrivacyGateway:
     ) -> Dict[str, Any]:
         from app.services.ai_service import AIService
 
-        if not user_id or not _has_ai_sharing_consent(db, user_id):
-            AIAuditRepository.record_audit(
-                db,
-                request_id=request_id,
-                user_id=user_id,
-                task_type="analyze_emotion",
-                provider="none",
-                status="blocked_no_consent",
-            )
-            return {
-                "sentiment": "neutral",
-                "emotions": [],
-                "topics": [],
-                "stress_signals": [],
-                "summary": NO_CONSENT_FIXED_REPLY_VI,
-                "supportive_response": NO_CONSENT_FIXED_REPLY_VI,
-                "disclaimer": "Đây là phản hồi an toàn mặc định, không phải chẩn đoán y khoa.",
-                "is_mock": True,
-            }
-
         crisis = CrisisDetector.detect(text)
         if crisis.is_crisis:
             AIAuditRepository.record_audit(
@@ -294,7 +274,29 @@ class PrivacyGateway:
                 "stress_signals": ["crisis_signal"],
                 "summary": CRISIS_FIXED_REPLY_VI,
                 "supportive_response": CRISIS_FIXED_REPLY_VI,
+                "is_crisis_signal": True,
+                "emergency_contacts": crisis.emergency_contacts,
                 "disclaimer": "Đây là phản hồi an toàn khẩn cấp, không phải chẩn đoán y khoa.",
+                "is_mock": True,
+            }
+
+        if not user_id or not _has_ai_sharing_consent(db, user_id):
+            AIAuditRepository.record_audit(
+                db,
+                request_id=request_id,
+                user_id=user_id,
+                task_type="analyze_emotion",
+                provider="none",
+                status="blocked_no_consent",
+            )
+            return {
+                "sentiment": "neutral",
+                "emotions": [],
+                "topics": [],
+                "stress_signals": [],
+                "summary": NO_CONSENT_FIXED_REPLY_VI,
+                "supportive_response": NO_CONSENT_FIXED_REPLY_VI,
+                "disclaimer": "Đây là phản hồi an toàn mặc định, không phải chẩn đoán y khoa.",
                 "is_mock": True,
             }
 

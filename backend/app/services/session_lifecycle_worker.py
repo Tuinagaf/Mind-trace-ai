@@ -65,6 +65,7 @@ def run_lifecycle_tick(
         db.query(Appointment)
         .filter(
             Appointment.status.in_(["accepted", "confirmed", "in_progress"]),
+            Appointment.payment_status != "PENDING_PAYMENT",
             Appointment.scheduled_at.isnot(None),
             Appointment.start_notified_at.is_(None),
         )
@@ -93,6 +94,7 @@ def run_lifecycle_tick(
                 professional_id=apt.professional_id,
                 appointment=apt,
                 policy=policy,
+                reopen_if_paused=True,
             )
             thread.status = "ACTIVE"
             thread.active_appointment_id = apt.id

@@ -156,11 +156,11 @@ def _replay_chat_response(
             code=ErrorCode.INTERNAL_ERROR,
             message="Không thể giải mã nội dung tin nhắn.",
         )
-    emergency_contacts = (
-        AIService.chat_companion(reply_text).get("emergency_contacts")
-        if companion_msg.is_crisis_flag
-        else None
-    )
+    emergency_contacts = None
+    if companion_msg.is_crisis_flag:
+        from app.services.crisis_detector import CrisisDetector
+
+        emergency_contacts = CrisisDetector.detect("").emergency_contacts
     return AIChatResponse(
         reply=reply_text,
         conversation_id=conv_id,

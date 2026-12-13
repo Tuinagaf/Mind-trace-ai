@@ -41,6 +41,7 @@ def _get_pro_name(pro: Professional | None) -> str:
 def list_professionals(db: Session = Depends(get_db)):
     pros = (
         db.query(Professional)
+        .filter(Professional.is_verified.is_(True))
         .options(
             joinedload(Professional.user).joinedload(User.profile),
             joinedload(Professional.user).joinedload(User.identity_vault),
@@ -123,23 +124,9 @@ def cancel_user_appointment(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Hủy lịch hẹn thuộc về người dùng hiện tại."""
-    apt = (
-        db.query(Appointment)
-        .filter(
-            Appointment.id == appointment_id,
-            Appointment.user_id == current_user.id,
-        )
-        .first()
-    )
-    if not apt:
-        raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn")
-    if apt.status in ("completed", "cancelled"):
-        raise HTTPException(status_code=409, detail="Lịch hẹn không thể hủy ở trạng thái hiện tại")
-    apt.status = "cancelled"
-    db.commit()
-    db.refresh(apt)
-    return ok({"id": apt.id, "status": apt.status})
+    """Hủy lịch hẹn thuộc về người dùng hiện tại (ủy quyền đầy đủ qua ExpertSlotService + EscrowService)."""
+    res = ExpertSlotService.cancel_appointment_by_user(db, current_user.id, appointment_id)
+    return ok({"id": res["id"], "status": res["status"], "refund_info": res.get("refund_info")})
 
 
 @router.get("/me/clients/{user_id}")
@@ -264,26 +251,37 @@ def get_my_client_detail(
         .all()
     )
 
+    now_utc = datetime.now(timezone.utc)
+    cutoff_7d = now_utc - timedelta(days=7)
+    cutoff_7d_date = (now_utc + timedelta(hours=7)).date() - timedelta(days=6)
+
     # DailyMood.label nằm trên thang 1..5 (còn DailyMood.score là thang [-1.0, +1.0]).
+    mood_7d = [m for m in mood_rows if m.day is not None and m.day >= cutoff_7d_date]
     avg_mood_7d = (
         round(
             sum(
                 float(m.label) if m.label is not None else max(1.0, min(5.0, (float(m.score) + 1.0) * 2.0 + 1.0))
-                for m in mood_rows[:7]
+                for m in mood_7d
             )
-            / len(mood_rows[:7]),
+            / len(mood_7d),
             2,
         )
-        if mood_rows[:7]
+        if mood_7d
         else None
     )
-    energies = [int(c.energy_level) for c in checkin_rows[:14] if c.energy_level is not None]
-    stresses = [int(c.stress_level) for c in checkin_rows[:14] if c.stress_level is not None]
+    checkins_7d = [
+        c
+        for c in checkin_rows
+        if c.created_at is not None
+        and (c.created_at.replace(tzinfo=timezone.utc) if c.created_at.tzinfo is None else c.created_at.astimezone(timezone.utc))
+        >= cutoff_7d
+    ]
+    energies = [int(c.energy_level) for c in checkins_7d if c.energy_level is not None]
+    stresses = [int(c.stress_level) for c in checkins_7d if c.stress_level is not None]
     completed_act = sum(1 for f in feedback_rows if f.outcome == "completed")
     skipped_act = sum(1 for f in feedback_rows if f.outcome == "skipped")
     total_act = completed_act + skipped_act
 
-    now_utc = datetime.now(timezone.utc)
     upcoming_apts = sorted(
         [
             a
@@ -321,7 +319,7 @@ def get_my_client_detail(
                     "scheduled_time": next_apt.scheduled_time,
                     "status": next_apt.status,
                     "format": next_apt.format,
-                    "reason_topic": getattr(next_apt, "reason_topic", None),
+                    "reason_topic": next_apt.notes,
                 }
                 if next_apt is not None
                 else None
@@ -333,7 +331,7 @@ def get_my_client_detail(
                     "scheduled_time": a.scheduled_time,
                     "status": a.status,
                     "format": a.format,
-                    "reason_topic": getattr(a, "reason_topic", None),
+                    "reason_topic": a.notes,
                 }
                 for a in future_apts
             ],
@@ -585,6 +583,37 @@ def get_my_professional_stats(
         digits = "".join(ch for ch in raw if ch.isdigit())
         return int(digits) if digits else 0
 
+    # Compute authoritative settled revenue from immutable EscrowTransaction ledger
+    # (ESCROW_RELEASE + OVERTIME_PAYMENT), avoiding overcounting refunded/partial/unpaid appointments.
+    from app.models.professional import EscrowTransaction
+
+    ledger_rows = (
+        db.query(EscrowTransaction)
+        .filter(
+            EscrowTransaction.professional_id == pro.id,
+            EscrowTransaction.tx_type.in_(("ESCROW_RELEASE", "OVERTIME_PAYMENT")),
+        )
+        .all()
+    )
+    ledger_by_apt: dict[str, int] = {}
+    for tx in ledger_rows:
+        amt = int(tx.amount_vnd or 0)
+        if amt <= 0:
+            continue
+        total_revenue_vnd += amt
+        if tx.appointment_id:
+            ledger_by_apt[tx.appointment_id] = ledger_by_apt.get(tx.appointment_id, 0) + amt
+        tx_dt = tx.created_at
+        if tx_dt is not None:
+            tx_utc = tx_dt.replace(tzinfo=timezone.utc) if tx_dt.tzinfo is None else tx_dt.astimezone(timezone.utc)
+        else:
+            tx_utc = now
+        if tx_utc.year == now.year and tx_utc.month == now.month:
+            month_revenue_vnd += amt
+        ym_tx = (tx_utc.year, tx_utc.month)
+        if ym_tx in trend_map:
+            trend_map[ym_tx]["revenue_vnd"] += amt
+
     for a in apts:
         status_counts[a.status] = status_counts.get(a.status, 0) + 1
         ref_dt = a.scheduled_at or a.created_at
@@ -601,7 +630,7 @@ def get_my_professional_stats(
         elif a.user_id not in first_seen_by_client:
             first_seen_by_client[a.user_id] = now
 
-        if a.status in ("accepted", "confirmed", "completed"):
+        if a.status in ("accepted", "confirmed", "in_progress", "completed"):
             sessions_per_client[a.user_id] = sessions_per_client.get(a.user_id, 0) + 1
 
         st_type = (getattr(a, "session_type", None) or "OFFLINE_PAID").upper()
@@ -613,25 +642,25 @@ def get_my_professional_stats(
             breakdown_by_type["online_paid"] += 1
 
         apt_vnd = _apt_price_vnd(a)
-        is_settled_revenue = (
-            a.status == "completed"
-            or getattr(a, "payment_status", None) == "RELEASED_TO_EXPERT"
-        )
-        if is_settled_revenue:
+        p_stat = getattr(a, "payment_status", None) or "NOT_REQUIRED"
+        if ledger_by_apt.get(a.id, 0) > 0:
+            paid_completed_count += 1
+        elif a.status == "completed" and p_stat == "NOT_REQUIRED" and apt_vnd > 0:
+            # Legacy pre-Escrow completed appointment (e.g. demo seed)
             total_revenue_vnd += apt_vnd
-            if apt_vnd > 0:
-                paid_completed_count += 1
+            paid_completed_count += 1
             if ref_utc.year == now.year and ref_utc.month == now.month:
                 month_revenue_vnd += apt_vnd
+            ym_leg = (ref_utc.year, ref_utc.month)
+            if ym_leg in trend_map:
+                trend_map[ym_leg]["revenue_vnd"] += apt_vnd
 
         if a.status == "completed":
             total_minutes_completed += int(getattr(a, "duration_minutes_total", None) or 30)
 
         ym = (ref_utc.year, ref_utc.month)
-        if ym in trend_map and a.status in ("accepted", "confirmed", "completed"):
+        if ym in trend_map and a.status in ("accepted", "confirmed", "in_progress", "completed"):
             trend_map[ym]["sessions"] += 1
-            if is_settled_revenue:
-                trend_map[ym]["revenue_vnd"] += apt_vnd
 
     total_clients = len(first_seen_by_client)
     new_clients_30d = sum(1 for dt in first_seen_by_client.values() if dt >= cutoff_30d)
@@ -812,10 +841,22 @@ def update_my_professional_appointment_status(
     payload: AppointmentStatusUpdate,
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     if payload.status not in ("confirmed", "cancelled"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Trạng thái không hợp lệ")
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    if payload.status == "cancelled":
+        res = ExpertSlotService.cancel_appointment_by_pro(db, pro, appointment_id)
+        return ok({
+            "id": res["id"],
+            "user_id": res["user_id"],
+            "scheduled_time": res["scheduled_time"],
+            "format": res["format"],
+            "status": res["status"],
+            "notes": res["notes"],
+            "created_at": res["created_at"],
+        })
     apt = (
         db.query(Appointment)
         .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
@@ -823,7 +864,18 @@ def update_my_professional_appointment_status(
     )
     if not apt:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy lịch hẹn")
-    apt.status = payload.status
+    if apt.status not in ("requested", "pending"):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Chỉ có thể xác nhận lịch hẹn đang chờ duyệt (requested/pending).",
+        )
+    if getattr(apt, "payment_status", None) == "PENDING_PAYMENT":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Lịch hẹn có phí đang chờ người dùng thanh toán Escrow, chưa thể xác nhận.",
+        )
+    apt.status = "confirmed"
+    apt.confirmed_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(apt)
     return ok({

@@ -121,6 +121,7 @@ class SessionTimerService:
         professional_id: str,
         appointment: Optional[Appointment] = None,
         policy: Optional[PlatformBillingPolicy] = None,
+        reopen_if_paused: bool = False,
     ) -> ConsultationThread:
         thread = (
             db.query(ConsultationThread)
@@ -169,11 +170,25 @@ class SessionTimerService:
                     ExpertAppointmentMessage.thread_id.is_(None),
                 ).update({"thread_id": thread.id}, synchronize_session=False)
         else:
-            if appointment and appointment.status in ("requested", "pending", "accepted", "confirmed", "in_progress"):
+            if (
+                reopen_if_paused
+                and appointment
+                and appointment.status in ("requested", "pending", "accepted", "confirmed", "in_progress")
+            ):
                 thread.active_appointment_id = appointment.id
                 thread.status = "ACTIVE"
                 thread.paused_at = None
                 thread.paused_by_role = None
+                if auto_pause_at is not None:
+                    thread.auto_pause_at = auto_pause_at
+                thread.updated_at = now
+            elif (
+                appointment
+                and thread.status == "ACTIVE"
+                and appointment.status in ("requested", "pending", "accepted", "confirmed", "in_progress")
+                and thread.active_appointment_id is None
+            ):
+                thread.active_appointment_id = appointment.id
                 if auto_pause_at is not None:
                     thread.auto_pause_at = auto_pause_at
                 thread.updated_at = now
@@ -306,11 +321,15 @@ class SessionTimerService:
             thread.paused_at = current
             thread.paused_by_role = "professional"
             thread.updated_at = current
-            if apt.status in ("requested", "pending", "accepted", "confirmed", "in_progress"):
+            # Only complete appointment automatically for CHAT_FREE; paid sessions must go through
+            # /session/end + Escrow & overtime workflow so funds are never stranded in HELD_IN_ESCROW.
+            if (
+                apt.session_type == "CHAT_FREE"
+                and apt.status in ("requested", "pending", "accepted", "confirmed", "in_progress")
+            ):
                 apt.status = "completed"
                 apt.session_ended_at = apt.session_ended_at or current
-                if apt.session_type == "CHAT_FREE":
-                    apt.overtime_status = "COMPLETED_NO_OVERTIME"
+                apt.overtime_status = "COMPLETED_NO_OVERTIME"
             SessionTimerService.insert_system_notice(
                 db,
                 appointment=apt,
@@ -499,11 +518,28 @@ class SessionTimerService:
         current = _utc_now(now)
         apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
 
-        if apt.status in ("cancelled", "declined", "expert_no_show", "user_no_show", "expired_no_show"):
+        # Lazy settle expired payment / elapsed no-show window before allowing session start
+        EscrowService.settle_appointment_no_show_if_due(db, apt, now=current)
+        db.refresh(apt)
+
+        if apt.status in (
+            "completed",
+            "cancelled",
+            "declined",
+            "expert_no_show",
+            "user_no_show",
+            "expired_no_show",
+        ):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Lịch hẹn này đã bị hủy hoặc đóng, không thể bắt đầu phiên.",
+                message="Lịch hẹn này đã hoàn tất, bị hủy hoặc đã đóng, không thể bắt đầu phiên.",
+            )
+        if apt.payment_status == "DISPUTED":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Lịch hẹn đang tạm đóng băng để xử lý khiếu nại, không thể bắt đầu phiên.",
             )
         if apt.session_type != "CHAT_FREE" and apt.payment_status == "PENDING_PAYMENT":
             raise AppException(
@@ -649,7 +685,35 @@ class SessionTimerService:
         apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
         policy = EscrowService.get_or_create_policy(db)
 
+        if apt.status in ("cancelled", "declined", "expert_no_show", "user_no_show", "expired_no_show"):
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Lịch hẹn đã bị hủy hoặc đóng, không thể kết thúc phiên.",
+            )
+        if apt.payment_status == "PENDING_PAYMENT":
+            raise AppException(
+                status_code=402,
+                code=ErrorCode.OVERDUE_OVERTIME,
+                message="Lịch hẹn chưa được thanh toán vào Ví tạm giữ (Escrow), không thể hoàn tất phiên.",
+            )
+        if apt.payment_status == "DISPUTED":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Lịch hẹn đang có tranh chấp đóng băng Escrow, không thể tự kết thúc phiên.",
+            )
         if apt.session_ended_at is None:
+            if (
+                apt.session_type != "CHAT_FREE"
+                and apt.session_started_at is None
+                and apt.status != "in_progress"
+            ):
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Phiên tham vấn chưa bắt đầu (cần cả hai bên xác nhận bắt đầu trước khi kết thúc).",
+                )
             # Compute final elapsed/overtime before freezing session_ended_at
             pre_snap = SessionTimerService.build_timer_snapshot(db, apt, now=current, policy=policy, pro=pro)
             apt.overtime_seconds = max(int(apt.overtime_seconds or 0), int(pre_snap["overtime_seconds"] or 0))
@@ -915,6 +979,36 @@ class SessionTimerService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
+        if apt.payment_status == "DISPUTED":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Lịch hẹn đang ở trạng thái tranh chấp (DISPUTED). Vui lòng phân xử qua mục Tranh chấp.",
+            )
+
+        pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
+        # Prevent stranding HELD_IN_ESCROW when force-ending a stuck session
+        if apt.payment_status == "HELD_IN_ESCROW" and int(apt.price_vnd or 0) > 0:
+            if apt.session_started_at is not None or (apt.user_joined_session_at and apt.expert_joined_session_at):
+                EscrowService._release_escrow_internal(
+                    db,
+                    apt,
+                    pro,
+                    amount_vnd=int(apt.price_vnd),
+                    idempotency_key=f"escrow_release:{apt.id}",
+                    note=f"Giải ngân khi Ops Admin buộc kết thúc phiên đã diễn ra: {clean_reason}",
+                    now=current,
+                )
+            else:
+                EscrowService._refund_escrow_internal(
+                    db,
+                    apt,
+                    pro,
+                    amount_vnd=int(apt.price_vnd),
+                    idempotency_key=f"escrow_refund:{apt.id}",
+                    note=f"Hoàn tiền khi Ops Admin buộc kết thúc phiên chưa bắt đầu: {clean_reason}",
+                    now=current,
+                )
 
         apt.session_ended_at = apt.session_ended_at or current
         apt.status = "completed"
@@ -936,7 +1030,6 @@ class SessionTimerService:
         create_notification_from_template(
             db, user_id=apt.user_id, template_key="session_force_ended_admin"
         )
-        pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
         if pro and pro.user_id:
             create_notification_from_template(
                 db, user_id=pro.user_id, template_key="session_force_ended_admin"

@@ -526,6 +526,9 @@ class ExpertSlotService:
             apt.location_text = loc_clean
         if price_total is not None and str(price_total).strip():
             apt.price_total = str(price_total).strip()[:50]
+            parsed_vnd = parse_hourly_rate_vnd(apt.price_total)
+            if parsed_vnd > 0:
+                apt.price_vnd = parsed_vnd
 
         create_notification_from_template(
             db,
@@ -610,6 +613,22 @@ class ExpertSlotService:
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted hoặc in_progress.",
             )
+        p_stat = getattr(apt, "payment_status", None) or "NOT_REQUIRED"
+        if p_stat == "DISPUTED":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Lịch hẹn đang tạm đóng băng để xử lý khiếu nại, không thể hoàn tất thủ công.",
+            )
+        if p_stat == "HELD_IN_ESCROW":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message=(
+                    "Khoản tiền Escrow vẫn đang tạm giữ. Cần cả hai bên bấm 'Tôi đã tham gia' "
+                    "hoặc 'Bắt đầu lịch tham vấn' để giải ngân trước khi hoàn tất."
+                ),
+            )
         apt.status = "completed"
         if getattr(apt, "session_ended_at", None) is None:
             apt.session_ended_at = datetime.now(timezone.utc)
@@ -634,7 +653,7 @@ class ExpertSlotService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
-        if apt.status not in ("requested", "accepted"):
+        if apt.status not in ("requested", "pending", "accepted", "confirmed"):
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
@@ -1071,6 +1090,7 @@ class ExpertSlotService:
             professional_id=pro.id,
             appointment=apt,
             policy=policy,
+            reopen_if_paused=True,
         )
 
         create_notification_from_template(
@@ -1180,9 +1200,9 @@ class ExpertSlotService:
                 message="Không tìm thấy lịch hẹn.",
             )
         now = datetime.now(timezone.utc)
-        if apt.status == "requested":
+        if apt.status in ("requested", "pending"):
             pass
-        elif apt.status == "accepted":
+        elif apt.status in ("accepted", "confirmed"):
             if apt.scheduled_at is not None and _to_utc(apt.scheduled_at) <= now:
                 raise AppException(
                     status_code=409,

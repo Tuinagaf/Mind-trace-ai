@@ -586,22 +586,29 @@ def unfriend_user(
 def list_direct_messages(
     friend_user_id: str,
     limit: int = Query(50, ge=1, le=100),
+    before_id: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     if not _are_friends(db, current_user.id, friend_user_id):
         raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ có thể nhắn tin sau khi kết bạn.")
-    rows = (
-        db.query(DirectMessage)
-        .filter(
-            or_(
-                and_(DirectMessage.sender_id == current_user.id, DirectMessage.receiver_id == friend_user_id),
-                and_(DirectMessage.sender_id == friend_user_id, DirectMessage.receiver_id == current_user.id),
-            )
+    q = db.query(DirectMessage).filter(
+        or_(
+            and_(DirectMessage.sender_id == current_user.id, DirectMessage.receiver_id == friend_user_id),
+            and_(DirectMessage.sender_id == friend_user_id, DirectMessage.receiver_id == current_user.id),
         )
-        .order_by(DirectMessage.created_at.asc())
-        .limit(limit)
-        .all()
+    )
+    if before_id:
+        anchor = db.query(DirectMessage).filter(DirectMessage.id == before_id).first()
+        if anchor and anchor.created_at is not None:
+            q = q.filter(DirectMessage.created_at < anchor.created_at)
+    # Fetch newest `limit` messages then reverse to chronological ASC so new messages are NEVER hidden >50
+    rows = list(
+        reversed(
+            q.order_by(DirectMessage.created_at.desc(), DirectMessage.id.desc())
+            .limit(limit)
+            .all()
+        )
     )
     mark_thread_read(current_user.id, friend_user_id)
     return ok([_serialize_direct_message(m, current_user.id) for m in rows])
