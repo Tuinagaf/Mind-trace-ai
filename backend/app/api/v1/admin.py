@@ -659,6 +659,7 @@ def resolve_community_report(
         post = db.query(CommunityPost).filter(CommunityPost.id == report.post_id).first()
         if post:
             post.is_hidden = True
+            post.is_flagged = True
 
     now = utc_now()
     report.status = "resolved"
@@ -1978,6 +1979,7 @@ def admin_handle_ai_safety_alert(
 
     if payload.action == "hide":
         post.is_hidden = True
+        post.is_flagged = True
         post.ai_safety_status = "dismissed"
     else:
         post.ai_safety_status = "safe"
@@ -2781,7 +2783,7 @@ def admin_list_booking_disputes(
     db: Session = Depends(get_db),
 ):
     """Danh sách khiếu nại Check-in / No-show / Escrow / Quá giờ."""
-    from app.models.professional import BookingDispute
+    from app.models.professional import Appointment, BookingDispute
     from app.services.escrow_service import serialize_dispute
 
     q = db.query(BookingDispute)

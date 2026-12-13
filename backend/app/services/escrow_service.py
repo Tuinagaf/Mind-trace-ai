@@ -882,12 +882,42 @@ class EscrowService:
                 "policy_note": "Đã tự động hoàn 100% tiền tạm giữ Escrow.",
             }
 
+        # Late user cancellation (< free_cancel_hours_before): settle HELD_IN_ESCROW immediately
+        # according to policy so funds are NEVER stranded forever in wallet_held_vnd.
+        share_pct = max(0, min(100, int(policy.user_no_show_expert_share_pct)))
+        expert_amt = (amount * share_pct) // 100
+        refund_amt = amount - expert_amt
+        if expert_amt > 0:
+            EscrowService._release_escrow_internal(
+                db,
+                apt,
+                pro,
+                amount_vnd=expert_amt,
+                idempotency_key=f"escrow_release:{apt.id}",
+                note=(
+                    f"Giải ngân {share_pct}% cho Chuyên gia do người dùng hủy sát giờ "
+                    f"(dưới {policy.free_cancel_hours_before} giờ)."
+                ),
+                now=current,
+            )
+        if refund_amt > 0:
+            EscrowService._refund_escrow_internal(
+                db,
+                apt,
+                pro,
+                amount_vnd=refund_amt,
+                idempotency_key=f"escrow_refund_partial:{apt.id}",
+                note=f"Hoàn phần còn lại ({100 - share_pct}%) sau chính sách hủy sát giờ.",
+                now=current,
+                update_payment_status=(expert_amt == 0),
+            )
         return {
-            "refunded": False,
-            "refund_amount_vnd": 0,
+            "refunded": refund_amt > 0,
+            "refund_amount_vnd": refund_amt,
             "policy_note": (
-                f"Hủy sát giờ hẹn (dưới {policy.free_cancel_hours_before} giờ) không thuộc diện tự động hoàn tiền. "
-                "Bạn có thể gửi khiếu nại nếu có lý do bất khả kháng để Quản trị viên xem xét."
+                f"Hủy sát giờ hẹn (dưới {policy.free_cancel_hours_before} giờ): đã chốt khoản giữ chỗ "
+                f"theo chính sách ({share_pct}% cho chuyên gia, hoàn {100 - share_pct}%). "
+                "Bạn vẫn có thể gửi khiếu nại nếu có lý do bất khả kháng để Quản trị viên xem xét."
             ),
         }
 
@@ -1079,6 +1109,9 @@ class EscrowService:
                 pro.wallet_available_vnd = int(pro.wallet_available_vnd or 0) + int(inv.final_amount_vnd or 0)
             inv.status = "PAID"
             inv.paid_at = _utc_now()
+            parent_apt = db.query(Appointment).filter(Appointment.id == inv.appointment_id).first()
+            if parent_apt is not None:
+                parent_apt.overtime_status = "BILLED_PAID"
             create_notification_from_template(db, user_id=inv.user_id, template_key="overtime_invoice_paid")
             db.commit()
             db.refresh(inv)
@@ -1143,10 +1176,29 @@ class EscrowService:
         if existing_open is not None:
             return serialize_dispute(existing_open)
 
+        # Anti-IDOR: if overtime_invoice_id is provided, it MUST belong to this exact appointment
+        validated_ot_inv_id: Optional[str] = None
+        if overtime_invoice_id:
+            ot_inv = (
+                db.query(OvertimeInvoice)
+                .filter(
+                    OvertimeInvoice.id == overtime_invoice_id,
+                    OvertimeInvoice.appointment_id == apt.id,
+                )
+                .first()
+            )
+            if ot_inv is None:
+                raise AppException(
+                    status_code=404,
+                    code=ErrorCode.RESOURCE_NOT_FOUND,
+                    message="Hóa đơn quá giờ không tồn tại hoặc không thuộc lịch hẹn này.",
+                )
+            validated_ot_inv_id = ot_inv.id
+
         clean_evidence = [str(u).strip() for u in (evidence_urls or []) if str(u).strip()][:5]
         dispute = BookingDispute(
             appointment_id=apt.id,
-            overtime_invoice_id=overtime_invoice_id,
+            overtime_invoice_id=validated_ot_inv_id,
             opened_by_user_id=actor_user.id,
             opened_by_role="professional" if is_expert else "user",
             dispute_type=dtype,
@@ -1221,6 +1273,17 @@ class EscrowService:
         final_refund = 0
         final_release = 0
 
+        if action in ("FORCE_RELEASE_TO_EXPERT", "FORCE_REFUND_TO_USER", "PARTIAL_SPLIT"):
+            if not apt or apt.payment_status not in ("HELD_IN_ESCROW", "DISPUTED"):
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message=(
+                        "Chỉ có thể giải ngân/hoàn tiền/chia tỷ lệ khi khoản tiền đang ở trạng thái "
+                        "HELD_IN_ESCROW hoặc DISPUTED (tránh giải ngân hoặc hoàn tiền 2 lần)."
+                    ),
+                )
+
         if action == "FORCE_RELEASE_TO_EXPERT" and apt:
             final_release = price_vnd
             EscrowService._release_escrow_internal(
@@ -1293,6 +1356,8 @@ class EscrowService:
                 inv.status = "WAIVED"
                 inv.final_amount_vnd = 0
                 inv.admin_note = clean_reason
+                if apt is not None:
+                    apt.overtime_status = "COMPLETED_NO_OVERTIME"
             else:
                 if adjusted_overtime_vnd is None or int(adjusted_overtime_vnd) < 0:
                     raise AppException(
@@ -1303,6 +1368,8 @@ class EscrowService:
                 inv.final_amount_vnd = int(adjusted_overtime_vnd)
                 if inv.final_amount_vnd == 0:
                     inv.status = "WAIVED"
+                    if apt is not None:
+                        apt.overtime_status = "COMPLETED_NO_OVERTIME"
                 inv.admin_note = clean_reason
             create_notification_from_template(db, user_id=inv.user_id, template_key="overtime_invoice_waived")
         elif action == "REJECT_DISPUTE" and apt:
@@ -1385,11 +1452,15 @@ class EscrowService:
         before = serialize_overtime_invoice(inv)
         now = _utc_now()
 
+        parent_apt = db.query(Appointment).filter(Appointment.id == inv.appointment_id).first()
+
         if act == "WAIVE":
             inv.status = "WAIVED"
             inv.final_amount_vnd = 0
             inv.booking_unlock_override = True
             inv.admin_note = clean_reason
+            if parent_apt is not None:
+                parent_apt.overtime_status = "COMPLETED_NO_OVERTIME"
             create_notification_from_template(db, user_id=inv.user_id, template_key="overtime_invoice_waived")
         elif act == "ADJUST":
             if final_amount_vnd is None or int(final_amount_vnd) < 0:
@@ -1402,6 +1473,8 @@ class EscrowService:
             if inv.final_amount_vnd == 0:
                 inv.status = "WAIVED"
                 inv.booking_unlock_override = True
+                if parent_apt is not None:
+                    parent_apt.overtime_status = "COMPLETED_NO_OVERTIME"
             inv.admin_note = clean_reason
         elif act == "MARK_PAID":
             _, created = EscrowService._record_ledger_once(
@@ -1422,6 +1495,8 @@ class EscrowService:
             inv.status = "PAID"
             inv.paid_at = now
             inv.admin_note = clean_reason
+            if parent_apt is not None:
+                parent_apt.overtime_status = "BILLED_PAID"
             create_notification_from_template(db, user_id=inv.user_id, template_key="overtime_invoice_paid")
         elif act == "UNLOCK_BOOKING":
             inv.booking_unlock_override = True

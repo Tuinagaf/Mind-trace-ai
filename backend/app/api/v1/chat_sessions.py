@@ -150,6 +150,11 @@ def post_chat_session_message(
         content=content_clean,
         request_id=req_id,
     )
+    emergency_contacts = None
+    if is_crisis:
+        from app.services.crisis_detector import CrisisDetector
+
+        emergency_contacts = CrisisDetector.detect("").emergency_contacts
     return ok(
         {
             "session_id": session.id,
@@ -157,6 +162,7 @@ def post_chat_session_message(
             "user_message": chat_session_service.serialize_message(user_msg),
             "companion_message": chat_session_service.serialize_message(comp_msg),
             "is_crisis_signal": is_crisis,
+            "emergency_contacts": emergency_contacts,
         }
     )
 

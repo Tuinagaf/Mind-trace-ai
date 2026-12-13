@@ -399,8 +399,31 @@ def send_session_message(
         session.title = auto_title_from_message(content)
 
     if session.mode == "counsel":
-        # (1) Cổng consent ai_sharing: không gọi AI nếu người dùng chưa bật quyền
-        if not _has_ai_sharing_consent(db, user_id):
+        # (1) Kiểm khủng hoảng cục bộ TRƯỚC cổng consent ai_sharing (100% nội bộ, không gửi dữ liệu ra ngoài)
+        crisis_svc_hit, crisis_contacts = CrisisService.detect_crisis_signal(content)
+        crisis_det = CrisisDetector.detect(content)
+        is_crisis = bool(crisis_svc_hit or crisis_det.is_crisis)
+        if is_crisis:
+            contacts = crisis_contacts or crisis_det.emergency_contacts or {}
+            phone = contacts.get("phone") or contacts.get("hotline") or "1900 599 930"
+            emergency = contacts.get("emergency_phone") or "115"
+            reply_text = (
+                f"{CRISIS_FIXED_REPLY_VI} "
+                f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
+            )
+            try:
+                AIAuditRepository.record_audit(
+                    db,
+                    request_id=request_id,
+                    user_id=user_id,
+                    task_type="chat",
+                    provider="none",
+                    status="crisis_local",
+                )
+            except Exception:
+                logger.warning("counsel_audit_record_failed session_id=%s", session.id)
+        elif not _has_ai_sharing_consent(db, user_id):
+            # (2) Cổng consent ai_sharing: không gọi AI nếu người dùng chưa bật quyền
             is_crisis = False
             reply_text = NO_CONSENT_FIXED_REPLY_VI
             try:
@@ -415,18 +438,43 @@ def send_session_message(
             except Exception:
                 logger.warning("counsel_audit_record_failed session_id=%s", session.id)
         else:
-            # (2) Kiểm khủng hoảng cục bộ: ngắt mạch trả phản hồi an toàn cố định, KHÔNG gọi Gemini
-            crisis_svc_hit, crisis_contacts = CrisisService.detect_crisis_signal(content)
-            crisis_det = CrisisDetector.detect(content)
-            is_crisis = bool(crisis_svc_hit or crisis_det.is_crisis)
-            if is_crisis:
-                contacts = crisis_contacts or crisis_det.emergency_contacts or {}
-                phone = contacts.get("phone") or contacts.get("hotline") or "115"
-                emergency = contacts.get("emergency_phone") or "115"
-                reply_text = (
-                    f"{CRISIS_FIXED_REPLY_VI} "
-                    f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
-                )
+            ctx = build_context(
+                db=db,
+                user_id=user_id,
+                session_id=session.id,
+                query_text=content,
+            )
+            vault = db.query(IdentityVault).filter(IdentityVault.user_id == user_id).first()
+            known_names: list[str] = []
+            if vault and vault.full_name_encrypted:
+                try:
+                    plain_name = decrypt_field(vault.full_name_encrypted)
+                    if plain_name and plain_name.strip():
+                        known_names = [plain_name.strip()]
+                except Exception:
+                    known_names = []
+            detected_types = list(scan(content, known_names=known_names))
+            redacted_content = redact(content, known_names=known_names)
+            redacted_background = redact(ctx.get("background_text", ctx["text"]), known_names=known_names)
+            redacted_turns = [
+                {
+                    "role": "user" if t["sender_type"] == "user" else "model",
+                    "text": redact(_split_wellness_share(t["content"])[0], known_names=known_names),
+                }
+                for t in (ctx.get("turns") or [])
+            ]
+
+            residual = list(scan(redacted_content, known_names=known_names))
+            for item_type in scan(redacted_background, known_names=known_names):
+                if item_type not in residual:
+                    residual.append(item_type)
+            for turn in redacted_turns:
+                for item_type in scan(turn["text"], known_names=known_names):
+                    if item_type not in residual:
+                        residual.append(item_type)
+
+            if residual:
+                reply_text = RESIDUAL_PII_SAFE_REPLY_VI
                 try:
                     AIAuditRepository.record_audit(
                         db,
@@ -434,117 +482,68 @@ def send_session_message(
                         user_id=user_id,
                         task_type="chat",
                         provider="none",
-                        status="crisis_local",
+                        status="blocked_residual_pii",
+                        detected_types=residual,
+                        sent_fields=["message"],
                     )
                 except Exception:
                     logger.warning("counsel_audit_record_failed session_id=%s", session.id)
             else:
-                ctx = build_context(
-                    db=db,
-                    user_id=user_id,
+                is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
+                    db,
+                    content,
+                    ctx.get("daily_moods") or [],
                     session_id=session.id,
-                    query_text=content,
                 )
-                vault = db.query(IdentityVault).filter(IdentityVault.user_id == user_id).first()
-                known_names: list[str] = []
-                if vault and vault.full_name_encrypted:
-                    try:
-                        plain_name = decrypt_field(vault.full_name_encrypted)
-                        if plain_name and plain_name.strip():
-                            known_names = [plain_name.strip()]
-                    except Exception:
-                        known_names = []
-                detected_types = list(scan(content, known_names=known_names))
-                redacted_content = redact(content, known_names=known_names)
-                redacted_background = redact(ctx.get("background_text", ctx["text"]), known_names=known_names)
-                redacted_turns = [
-                    {
-                        "role": "user" if t["sender_type"] == "user" else "model",
-                        "text": redact(_split_wellness_share(t["content"])[0], known_names=known_names),
-                    }
-                    for t in (ctx.get("turns") or [])
-                ]
-
-                residual = list(scan(redacted_content, known_names=known_names))
-                for item_type in scan(redacted_background, known_names=known_names):
-                    if item_type not in residual:
-                        residual.append(item_type)
-                for turn in redacted_turns:
-                    for item_type in scan(turn["text"], known_names=known_names):
-                        if item_type not in residual:
-                            residual.append(item_type)
-
-                if residual:
-                    reply_text = RESIDUAL_PII_SAFE_REPLY_VI
-                    try:
-                        AIAuditRepository.record_audit(
-                            db,
-                            request_id=request_id,
-                            user_id=user_id,
-                            task_type="chat",
-                            provider="none",
-                            status="blocked_residual_pii",
-                            detected_types=residual,
-                            sent_fields=["message"],
-                        )
-                    except Exception:
-                        logger.warning("counsel_audit_record_failed session_id=%s", session.id)
-                else:
-                    is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
-                        db,
-                        content,
-                        ctx.get("daily_moods") or [],
-                        session_id=session.id,
+                bg_with_exercises = redacted_background
+                if is_stressed and suggested_exercises:
+                    ex_lines = [
+                        f"- {ex['title']} ({ex['duration_minutes']} phút): {ex['short_description']}"
+                        for ex in suggested_exercises
+                    ]
+                    ex_block = (
+                        "[Bài tập Lộ trình chăm sóc được đính kèm cho lượt này]\n"
+                        + "\n".join(ex_lines)
                     )
-                    bg_with_exercises = redacted_background
-                    if is_stressed and suggested_exercises:
-                        ex_lines = [
-                            f"- {ex['title']} ({ex['duration_minutes']} phút): {ex['short_description']}"
-                            for ex in suggested_exercises
-                        ]
-                        ex_block = (
-                            "[Bài tập Lộ trình chăm sóc được đính kèm cho lượt này]\n"
-                            + "\n".join(ex_lines)
-                        )
-                        bg_with_exercises = (
-                            f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block
-                        )
+                    bg_with_exercises = (
+                        f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block
+                    )
 
-                    provider = ai_provider.get_ai_provider()
-                    provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
-                    sig = inspect.signature(provider.generate)
-                    if "history" in sig.parameters:
-                        raw_reply = provider.generate(
-                            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-                            context=bg_with_exercises,
-                            user_message=redacted_content,
-                            history=redacted_turns,
-                        )
-                    else:
-                        redacted_context = redact(ctx["text"], known_names=known_names)
-                        raw_reply = provider.generate(
-                            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-                            context=redacted_context,
-                            user_message=redacted_content,
-                        )
-                    if ai_provider.is_safe_fallback_reply(raw_reply):
-                        raw_reply = _build_empathetic_local_reply(detected_topics, suggested_exercises)
-                    reply_text = redact(raw_reply, known_names=known_names)
-                    if is_stressed and suggested_exercises:
-                        reply_text = f"{reply_text}{WELLNESS_SHARE_MARKER}{json.dumps(suggested_exercises, ensure_ascii=False)}"
-                    try:
-                        AIAuditRepository.record_audit(
-                            db,
-                            request_id=request_id,
-                            user_id=user_id,
-                            task_type="chat",
-                            provider=provider_name,
-                            status="ok",
-                            detected_types=detected_types or None,
-                            sent_fields=["message"],
-                        )
-                    except Exception:
-                        logger.warning("counsel_audit_record_failed session_id=%s", session.id)
+                provider = ai_provider.get_ai_provider()
+                provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
+                sig = inspect.signature(provider.generate)
+                if "history" in sig.parameters:
+                    raw_reply = provider.generate(
+                        system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                        context=bg_with_exercises,
+                        user_message=redacted_content,
+                        history=redacted_turns,
+                    )
+                else:
+                    redacted_context = redact(ctx["text"], known_names=known_names)
+                    raw_reply = provider.generate(
+                        system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                        context=redacted_context,
+                        user_message=redacted_content,
+                    )
+                if ai_provider.is_safe_fallback_reply(raw_reply):
+                    raw_reply = _build_empathetic_local_reply(detected_topics, suggested_exercises)
+                reply_text = redact(raw_reply, known_names=known_names)
+                if is_stressed and suggested_exercises:
+                    reply_text = f"{reply_text}{WELLNESS_SHARE_MARKER}{json.dumps(suggested_exercises, ensure_ascii=False)}"
+                try:
+                    AIAuditRepository.record_audit(
+                        db,
+                        request_id=request_id,
+                        user_id=user_id,
+                        task_type="chat",
+                        provider=provider_name,
+                        status="ok",
+                        detected_types=detected_types or None,
+                        sent_fields=["message"],
+                    )
+                except Exception:
+                    logger.warning("counsel_audit_record_failed session_id=%s", session.id)
     else:
         gateway_res = PrivacyGateway.process_chat(
             db=db,

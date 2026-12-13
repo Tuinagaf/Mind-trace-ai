@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
+from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.core.security import decode_access_token
 from app.models.community import CommunityComment, CommunityPost
@@ -239,6 +240,12 @@ def toggle_my_post_visibility(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Không tìm thấy bài viết thuộc quyền sở hữu của bạn.",
+        )
+    if not bool(body.is_hidden) and bool(post.is_flagged):
+        raise AppException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Bài viết này đã bị kiểm duyệt viên ẩn và không thể tự hiển thị lại.",
         )
     post.is_hidden = bool(body.is_hidden)
     db.commit()
