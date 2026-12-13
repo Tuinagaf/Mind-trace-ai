@@ -337,7 +337,7 @@ export default function UserPublicProfileScreen() {
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+              <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]} numberOfLines={1}>
                 Quyền xem riêng cho {displayName}
               </Text>
               <Pressable onPress={() => setPermOpen(false)}>

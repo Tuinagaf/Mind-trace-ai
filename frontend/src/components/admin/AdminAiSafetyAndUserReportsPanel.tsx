@@ -420,7 +420,7 @@ export function AdminAiSafetyAndUserReportsPanel() {
               Xử lý tố cáo hành vi quấy rối/vi phạm giữa người dùng kèm ảnh chụp minh chứng hoặc đoạn chat đã được người báo cáo cấp quyền truy cập (có ghi Audit Log).
             </p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 ["pending", "Chờ xử lý"],
@@ -585,19 +585,21 @@ export function AdminAiSafetyAndUserReportsPanel() {
           className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={handleCloseEvidenceImage}
         >
-          <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              onClick={handleCloseEvidenceImage}
-              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"
-              aria-label="Đóng ảnh minh chứng"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="relative max-w-3xl w-full space-y-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={handleCloseEvidenceImage}
+                className="w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25"
+                aria-label="Đóng ảnh minh chứng"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
             <img
               src={previewEvidenceUrl}
               alt="Ảnh minh chứng báo cáo"
-              className="w-full max-h-[80vh] object-contain rounded-2xl border border-white/20 bg-black"
+              className="w-full max-h-[78vh] object-contain rounded-2xl border border-white/20 bg-black"
             />
           </div>
         </div>

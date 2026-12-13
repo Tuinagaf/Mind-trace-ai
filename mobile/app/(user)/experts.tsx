@@ -421,7 +421,15 @@ export default function ExpertsAndAppointmentsScreen() {
                           color: isCompleted ? colors.primary : colors.inkMuted,
                         }}
                       >
-                        {apt.status}
+                        {({
+                          requested: "Chờ xác nhận",
+                          pending: "Chờ xác nhận",
+                          accepted: "Đã xác nhận",
+                          confirmed: "Đã xác nhận",
+                          completed: "Đã hoàn tất",
+                          cancelled: "Đã hủy",
+                          declined: "Từ chối",
+                        } as Record<string, string>)[apt.status] || apt.status}
                       </Text>
                     </View>
                   </View>
@@ -497,7 +505,7 @@ export default function ExpertsAndAppointmentsScreen() {
                     <View style={[styles.shareBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                         {apt.agreed_share && <CheckCircle2 size={15} color={colors.primary} />}
-                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                        <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink, flex: 1 }}>
                           {apt.agreed_share
                             ? "Đã chia sẻ hồ sơ tóm tắt với chuyên gia"
                             : "Chưa chia sẻ hồ sơ tóm tắt"}
@@ -559,6 +567,8 @@ export default function ExpertsAndAppointmentsScreen() {
                           style={{
                             fontSize: 12.5,
                             fontWeight: "800",
+                            flexShrink: 1,
+                            textAlign: "center",
                             color:
                               apt.payment_status === "PENDING_PAYMENT" ? "#FFFFFF" : colors.primary,
                           }}
@@ -573,7 +583,15 @@ export default function ExpertsAndAppointmentsScreen() {
                         style={[styles.chatRoomBtn, { backgroundColor: colors.coolSoft }]}
                       >
                         <MessageSquare size={15} color={colors.cool} />
-                        <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.cool }}>
+                        <Text
+                          style={{
+                            fontSize: 12.5,
+                            fontWeight: "800",
+                            color: colors.cool,
+                            flexShrink: 1,
+                            textAlign: "center",
+                          }}
+                        >
                           Mở phòng nhắn tin 1-1 với chuyên gia
                         </Text>
                       </BouncyPressable>
@@ -642,7 +660,7 @@ const styles = StyleSheet.create({
   segment: { flexDirection: "row", padding: 4, borderRadius: 999, borderWidth: 1 },
   segBtn: { flex: 1, paddingVertical: 9, borderRadius: 999, alignItems: "center" },
   segText: { fontSize: 13, fontWeight: "800" },
-  scroll: { paddingHorizontal: 18, paddingBottom: 112 },
+  scroll: { paddingHorizontal: 18, paddingBottom: 136 },
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
@@ -686,6 +704,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
+    paddingHorizontal: 14,
     paddingVertical: 11,
     borderRadius: 14,
   },

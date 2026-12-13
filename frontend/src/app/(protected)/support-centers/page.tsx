@@ -265,7 +265,7 @@ export default function SupportCentersPage() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[var(--border)] flex items-center justify-between gap-3">
+              <div className="pt-3 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[10px] text-[var(--text-secondary)] flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                   {f.verifiedNote}

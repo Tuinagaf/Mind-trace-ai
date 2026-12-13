@@ -63,6 +63,7 @@ const styles = StyleSheet.create({
   },
   titleCol: {
     flex: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: 18,
@@ -75,5 +76,6 @@ const styles = StyleSheet.create({
   },
   right: {
     alignItems: "flex-end",
+    flexShrink: 0,
   },
 });

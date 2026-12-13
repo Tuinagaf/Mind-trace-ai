@@ -694,13 +694,13 @@ export default function ExploreScreen() {
           <View style={{ gap: 12 }}>
             {/* Dynamic Minimalist Banner with Progress Bar & Adaptive Quick Controls */}
             <DynamicWellnessBanner>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 }}>
-                  <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                <View style={{ backgroundColor: "rgba(255,255,255,0.2)", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, flexShrink: 1 }}>
+                  <Text style={{ color: "#FFFFFF", fontSize: 10.5, fontWeight: "800" }} numberOfLines={1}>
                     {atmosphere.dayTag.toUpperCase()} • {atmosphere.periodLabel.toUpperCase()}
                   </Text>
                 </View>
-                <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "900" }}>
+                <Text style={{ color: "#FFFFFF", fontSize: 12, fontWeight: "900", flexShrink: 0 }}>
                   {doneTodayCount}/{myPlanActivities.length || 0} xong ({todayProgressPct}%)
                 </Text>
               </View>
@@ -1504,12 +1504,13 @@ export default function ExploreScreen() {
                               </Text>
                             </View>
                           )}
-                          <View style={{ flex: 1 }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                               <Text
                                 style={{
                                   fontWeight: "800",
                                   fontSize: 13.5,
+                                  flexShrink: 1,
                                   color: canOpenProfile ? colors.primary : colors.ink,
                                 }}
                                 numberOfLines={1}
@@ -1520,7 +1521,7 @@ export default function ExploreScreen() {
                                 <ShieldCheck size={13} color={colors.primary} />
                               )}
                             </View>
-                            <Text style={{ fontSize: 11, color: colors.inkMuted }}>
+                            <Text style={{ fontSize: 11, color: colors.inkMuted }} numberOfLines={1}>
                               {p.created_at
                                 ? new Date(p.created_at).toLocaleDateString("vi-VN")
                                 : "Vừa xong"}
@@ -1530,8 +1531,8 @@ export default function ExploreScreen() {
                         </Pressable>
 
                         {topicLabel ? (
-                          <View style={[styles.flairChip, { backgroundColor: colors.warmSoft }]}>
-                            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
+                          <View style={[styles.flairChip, { backgroundColor: colors.warmSoft, maxWidth: 126, flexShrink: 0 }]}>
+                            <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }} numberOfLines={1}>
                               {topicLabel}
                             </Text>
                           </View>
@@ -2108,7 +2109,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 118 },
+  scroll: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 136 },
   secHeading: { fontSize: 16, fontWeight: "900" },
   lessonCard: {
     borderRadius: 22,
@@ -2173,7 +2174,7 @@ const styles = StyleSheet.create({
   tagChip: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999 },
   redditCard: { borderRadius: 22, borderWidth: 1, padding: 15, gap: 10 },
   redditHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  authorTapRow: { flexDirection: "row", alignItems: "center", gap: 9, flex: 1 },
+  authorTapRow: { flexDirection: "row", alignItems: "center", gap: 9, flex: 1, minWidth: 0 },
   authorAvatar: {
     width: 34,
     height: 34,
@@ -2232,7 +2233,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   expertAvatarImg: { width: 54, height: 54 },
-  fullDirBtn: { height: 48, borderRadius: 16, alignItems: "center", justifyContent: "center", marginTop: 4 },
+  fullDirBtn: { minHeight: 48, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, alignItems: "center", justifyContent: "center", marginTop: 4 },
   bentoGrid: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -228,7 +228,11 @@ export default function ScreeningScreen() {
           subtitle={`Câu ${step + 1} / ${items.length}`}
         />
 
-        <View style={styles.runnerWrap}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={[styles.runnerWrap, { flexGrow: 1, paddingBottom: 32 }]}
+          showsVerticalScrollIndicator={false}
+        >
           <View style={[styles.progressTrack, { backgroundColor: colors.surfaceAlt }]}>
             <View
               style={[
@@ -289,7 +293,7 @@ export default function ScreeningScreen() {
               </BouncyPressable>
             )}
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -358,16 +362,18 @@ export default function ScreeningScreen() {
                       style={{
                         flexDirection: "row",
                         justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
                         backgroundColor: colors.surface,
                         paddingHorizontal: 12,
                         paddingVertical: 8,
                         borderRadius: 12,
                       }}
                     >
-                      <Text style={{ fontWeight: "800", color: colors.text, fontSize: 13 }}>
+                      <Text style={{ fontWeight: "800", color: colors.text, fontSize: 13, flex: 1 }}>
                         {sub.label_vi || k}
                       </Text>
-                      <Text style={{ fontWeight: "800", color: colors.primary, fontSize: 13 }}>
+                      <Text style={{ fontWeight: "800", color: colors.primary, fontSize: 13, flexShrink: 0 }}>
                         {sub.score}/{sub.max_score || 42} • {sub.severity_label_vi}
                       </Text>
                     </View>
@@ -514,11 +520,11 @@ export default function ScreeningScreen() {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                    <Text style={{ fontWeight: "800", color: colors.text, fontSize: 15 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+                    <Text style={{ fontWeight: "800", color: colors.text, fontSize: 15, flex: 1 }}>
                       {h.questionnaire_code || h.scale_code || "Sàng lọc"}
                     </Text>
-                    <Text style={{ fontWeight: "800", color: colors.primary }}>
+                    <Text style={{ fontWeight: "800", color: colors.primary, flexShrink: 0 }}>
                       {h.total_score ?? h.score ?? 0} điểm
                     </Text>
                   </View>
@@ -560,7 +566,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   resultCard: { padding: 16, borderRadius: 20, borderWidth: 1, gap: 6 },
-  resultTitle: { fontSize: 15, fontWeight: "800" },
+  resultTitle: { fontSize: 15, fontWeight: "800", flex: 1 },
   resultScore: { fontSize: 16, fontWeight: "800" },
   ctaBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   testCard: { padding: 16, borderRadius: 20, borderWidth: 1 },
@@ -584,13 +590,13 @@ const styles = StyleSheet.create({
   },
   histCard: { padding: 14, borderRadius: 18, borderWidth: 1 },
   emptyWrap: { alignItems: "center", paddingTop: 48 },
-  runnerWrap: { flex: 1, padding: 20 },
-  progressTrack: { height: 7, borderRadius: 999, overflow: "hidden", marginBottom: 22 },
+  runnerWrap: { padding: 16 },
+  progressTrack: { height: 7, borderRadius: 999, overflow: "hidden", marginBottom: 18 },
   progressFill: { height: "100%", borderRadius: 999 },
-  qCard: { padding: 22, borderRadius: 24, borderWidth: 1 },
-  qBadge: { fontSize: 12, fontWeight: "700", marginBottom: 8 },
-  qText: { fontSize: 19, fontWeight: "800", lineHeight: 27 },
-  optBtn: { padding: 16, borderRadius: 18, borderWidth: 1.5 },
-  optText: { fontSize: 15, fontWeight: "700" },
-  runnerFoot: { marginTop: "auto", alignItems: "center", paddingBottom: 16 },
+  qCard: { padding: 18, borderRadius: 22, borderWidth: 1 },
+  qBadge: { fontSize: 12, fontWeight: "700", marginBottom: 6 },
+  qText: { fontSize: 17.5, fontWeight: "800", lineHeight: 25 },
+  optBtn: { padding: 14, borderRadius: 16, borderWidth: 1.5 },
+  optText: { fontSize: 14.5, fontWeight: "700", lineHeight: 20 },
+  runnerFoot: { marginTop: 20, alignItems: "center", paddingBottom: 16 },
 });

@@ -71,7 +71,7 @@ export function AdminSubpageLayout({
           <p className="text-xs sm:text-sm text-ink-muted leading-relaxed break-words">{subtitle}</p>
         </div>
       </header>
-      <div className="min-w-0">{children}</div>
+      <div className="min-w-0 space-y-6">{children}</div>
     </div>
   );
 }

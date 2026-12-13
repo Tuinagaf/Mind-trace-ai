@@ -140,9 +140,21 @@ export function FloatingTabBar({
                 <View style={[styles.aiChoiceIcon, { backgroundColor: colors.primarySoft }]}>
                   <MessageCircleHeart size={18} color={colors.primary} />
                 </View>
-                <View>
-                  <Text style={[styles.aiChoiceTitle, { color: colors.ink }]}>AI Tâm sự</Text>
-                  <Text style={[styles.aiChoiceSub, { color: colors.inkMuted }]}>Trò chuyện 1-1</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={[styles.aiChoiceTitle, { color: colors.ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
+                    AI Tâm sự
+                  </Text>
+                  <Text
+                    style={[styles.aiChoiceSub, { color: colors.inkMuted }]}
+                    numberOfLines={1}
+                  >
+                    Trò chuyện 1-1
+                  </Text>
                 </View>
               </BouncyPressable>
 
@@ -164,9 +176,21 @@ export function FloatingTabBar({
                 <View style={[styles.aiChoiceIcon, { backgroundColor: colors.warmSoft }]}>
                   <Brain size={18} color={colors.warm} />
                 </View>
-                <View>
-                  <Text style={[styles.aiChoiceTitle, { color: colors.ink }]}>AI Phân tích</Text>
-                  <Text style={[styles.aiChoiceSub, { color: colors.inkMuted }]}>Hỏi sâu cảm xúc</Text>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={[styles.aiChoiceTitle, { color: colors.ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
+                    AI Phân tích
+                  </Text>
+                  <Text
+                    style={[styles.aiChoiceSub, { color: colors.inkMuted }]}
+                    numberOfLines={1}
+                  >
+                    Hỏi sâu cảm xúc
+                  </Text>
                 </View>
               </BouncyPressable>
             </Animated.View>
@@ -386,17 +410,18 @@ const styles = StyleSheet.create({
   aiPopupRow: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 12,
+    gap: 10,
     width: "100%",
   },
   aiChoicePill: {
     flex: 1,
+    minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    paddingHorizontal: 13,
-    paddingVertical: 12,
-    borderRadius: 22,
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 11,
+    borderRadius: 20,
     borderWidth: 1.5,
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.18,
@@ -404,18 +429,19 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   aiChoiceIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 14,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   aiChoiceTitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: "800",
   },
   aiChoiceSub: {
-    fontSize: 11,
+    fontSize: 10.5,
     marginTop: 1,
   },
 });

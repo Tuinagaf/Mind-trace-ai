@@ -897,15 +897,16 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   slotsBox: { borderRadius: 22, borderWidth: 1, padding: 16, gap: 12 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   slotGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8,
   },
   slotPill: {
-    width: "31.2%",
+    width: "30.8%",
     paddingVertical: 11,
+    paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 1.2,
     alignItems: "center",

@@ -703,10 +703,10 @@ export function AdminFinanceEscrowSection() {
                 key={tx.id}
                 className="rounded-xl border border-border bg-surface px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"
               >
-                <div>
+                <div className="min-w-0 break-all">
                   <span className="font-bold text-ink">{tx.tx_type}</span>
                   <span className="text-ink-muted ml-2">({tx.idempotency_key})</span>
-                  {tx.note && <p className="text-ink-muted mt-0.5">{tx.note}</p>}
+                  {tx.note && <p className="text-ink-muted mt-0.5 break-words">{tx.note}</p>}
                 </div>
                 <div className="text-right">
                   <p className="font-bold text-primary">{formatMoneyVnd(tx.amount_vnd)}</p>

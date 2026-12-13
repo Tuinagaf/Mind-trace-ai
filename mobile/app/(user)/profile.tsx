@@ -3,7 +3,9 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -615,9 +617,9 @@ export default function ProfileScreen() {
         <FadeSlideView delay={165}>
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.row}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 }}>
                 <Smartphone size={17} color={colors.cool} />
-                <Text style={[styles.secTitle, { color: colors.ink }]}>
+                <Text style={[styles.secTitle, { color: colors.ink, flexShrink: 1 }]} numberOfLines={1}>
                   Thiết bị đăng nhập ({sessions.length})
                 </Text>
               </View>
@@ -665,102 +667,112 @@ export default function ProfileScreen() {
 
       {/* Edit Personal Profile Modal */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <View style={styles.row}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Chỉnh sửa thông tin</Text>
-              <Pressable onPress={() => setEditOpen(false)}>
-                <X size={21} color={colors.inkMuted} />
-              </Pressable>
-            </View>
-            <TextInput
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="Họ và tên"
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-            <TextInput
-              value={bio}
-              onChangeText={setBio}
-              placeholder="Giới thiệu ngắn về bạn..."
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              style={[styles.input, { minHeight: 74, textAlignVertical: "top", backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-            <TextInput
-              value={birthDate}
-              onChangeText={setBirthDate}
-              placeholder="Ngày sinh (YYYY-MM-DD, không bắt buộc)"
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {[
-                { k: "male", l: "Nam" },
-                { k: "female", l: "Nữ" },
-                { k: "prefer_not_say", l: "Khác" },
-              ].map((g) => (
-                <BouncyPressable
-                  key={g.k}
-                  onPress={() => setGender(g.k)}
-                  style={[
-                    styles.visBtn,
-                    { backgroundColor: gender === g.k ? colors.primary : colors.surfaceAlt },
-                  ]}
-                >
-                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: gender === g.k ? "#FFFFFF" : colors.inkMuted }}>
-                    {g.l}
-                  </Text>
-                </BouncyPressable>
-              ))}
-            </View>
-            <BouncyPressable
-              disabled={savingProfile}
-              onPress={() => void handleSaveProfile()}
-              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
-            >
-              {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Lưu thay đổi</Text>}
-            </BouncyPressable>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.card, maxHeight: "88%" }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              <View style={styles.row}>
+                <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]}>Chỉnh sửa thông tin</Text>
+                <Pressable onPress={() => setEditOpen(false)}>
+                  <X size={21} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+              <TextInput
+                value={fullName}
+                onChangeText={setFullName}
+                placeholder="Họ và tên"
+                placeholderTextColor={colors.inkMuted}
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <TextInput
+                value={bio}
+                onChangeText={setBio}
+                placeholder="Giới thiệu ngắn về bạn..."
+                placeholderTextColor={colors.inkMuted}
+                multiline
+                style={[styles.input, { minHeight: 74, textAlignVertical: "top", backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <TextInput
+                value={birthDate}
+                onChangeText={setBirthDate}
+                placeholder="Ngày sinh (YYYY-MM-DD, không bắt buộc)"
+                placeholderTextColor={colors.inkMuted}
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <View style={{ flexDirection: "row", gap: 6 }}>
+                {[
+                  { k: "male", l: "Nam" },
+                  { k: "female", l: "Nữ" },
+                  { k: "prefer_not_say", l: "Khác" },
+                ].map((g) => (
+                  <BouncyPressable
+                    key={g.k}
+                    onPress={() => setGender(g.k)}
+                    style={[
+                      styles.visBtn,
+                      { backgroundColor: gender === g.k ? colors.primary : colors.surfaceAlt },
+                    ]}
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: "700", color: gender === g.k ? "#FFFFFF" : colors.inkMuted }}>
+                      {g.l}
+                    </Text>
+                  </BouncyPressable>
+                ))}
+              </View>
+              <BouncyPressable
+                disabled={savingProfile}
+                onPress={() => void handleSaveProfile()}
+                style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+              >
+                {savingProfile ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Lưu thay đổi</Text>}
+              </BouncyPressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Change Password Modal */}
       <Modal visible={pwOpen} transparent animationType="slide" onRequestClose={() => setPwOpen(false)}>
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <View style={styles.row}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Đổi mật khẩu</Text>
-              <Pressable onPress={() => setPwOpen(false)}>
-                <X size={21} color={colors.inkMuted} />
-              </Pressable>
-            </View>
-            <TextInput
-              value={curPw}
-              onChangeText={setCurPw}
-              secureTextEntry
-              placeholder="Mật khẩu hiện tại"
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-            <TextInput
-              value={newPw}
-              onChangeText={setNewPw}
-              secureTextEntry
-              placeholder="Mật khẩu mới (tối thiểu 8 ký tự)"
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-            <BouncyPressable
-              disabled={savingPw}
-              onPress={() => void handleChangePassword()}
-              style={[styles.saveBtn, { backgroundColor: colors.primary }]}
-            >
-              {savingPw ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Cập nhật mật khẩu</Text>}
-            </BouncyPressable>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, { backgroundColor: colors.card, maxHeight: "88%" }]}>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+              <View style={styles.row}>
+                <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]}>Đổi mật khẩu</Text>
+                <Pressable onPress={() => setPwOpen(false)}>
+                  <X size={21} color={colors.inkMuted} />
+                </Pressable>
+              </View>
+              <TextInput
+                value={curPw}
+                onChangeText={setCurPw}
+                secureTextEntry
+                placeholder="Mật khẩu hiện tại"
+                placeholderTextColor={colors.inkMuted}
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <TextInput
+                value={newPw}
+                onChangeText={setNewPw}
+                secureTextEntry
+                placeholder="Mật khẩu mới (tối thiểu 8 ký tự)"
+                placeholderTextColor={colors.inkMuted}
+                style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+              />
+              <BouncyPressable
+                disabled={savingPw}
+                onPress={() => void handleChangePassword()}
+                style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+              >
+                {savingPw ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: "#FFFFFF", fontWeight: "800" }}>Cập nhật mật khẩu</Text>}
+              </BouncyPressable>
+            </ScrollView>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* My Community Activity Modal */}
@@ -789,7 +801,12 @@ export default function ProfileScreen() {
                     { backgroundColor: activityTab === t.k ? colors.primary : colors.surfaceAlt },
                   ]}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: activityTab === t.k ? "#FFFFFF" : colors.inkMuted }}>
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={{ fontSize: 11, fontWeight: "800", color: activityTab === t.k ? "#FFFFFF" : colors.inkMuted }}
+                  >
                     {t.l}
                   </Text>
                 </BouncyPressable>
@@ -830,7 +847,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 116, gap: 13 },
+  scroll: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 136, gap: 13 },
   heroCard: {
     borderRadius: 24,
     padding: 18,

@@ -542,7 +542,7 @@ export default function ScreeningPage() {
             </div>
 
             {/* Severity Pill */}
-            <div className="p-4 rounded-xl bg-canvas border border-border flex items-center justify-between">
+            <div className="p-4 rounded-xl bg-canvas border border-border flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-xs text-ink-muted">{COPY_VI.screening.severityLabel}</span>
                 <p className="text-sm font-bold text-ink mt-0.5">{result.severityLabelVi}</p>

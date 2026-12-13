@@ -1056,7 +1056,7 @@ export default function CommunityPage() {
         </div>
 
         {/* RIGHT REDDIT-STYLE COMMUNITY SIDEBAR */}
-        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-32">
           {/* Community About Banner Card */}
           <Card className="p-0 overflow-hidden">
             <div className="h-14 bg-gradient-to-r from-[var(--primary)] to-[var(--blue-accent)]" />

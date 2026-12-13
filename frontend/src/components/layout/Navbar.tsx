@@ -180,7 +180,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
             href="/profile"
             className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-2 pl-1.5 sm:pl-2 border-l border-border text-left hover:opacity-90 transition-opacity shrink-0"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/60">
+            <div className="w-8 h-8 rounded-full overflow-hidden bg-surface-muted border border-primary/60 shrink-0">
               {user?.avatarUrl ? (
                 <img src={user.avatarUrl} alt={user.fullName} className="w-full h-full object-cover" />
               ) : (
@@ -189,9 +189,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
                 </div>
               )}
             </div>
-            <div className="hidden xl:block">
-              <p className="text-xs font-medium text-ink leading-tight">{user?.fullName || "Người dùng"}</p>
-              <span className="text-[10px] text-primary font-medium">{user?.role || "USER"}</span>
+            <div className="hidden xl:block min-w-0 max-w-[140px]">
+              <p className="text-xs font-medium text-ink leading-tight truncate">{user?.fullName || "Người dùng"}</p>
+              <span className="text-[10px] text-primary font-medium block truncate">{user?.role || "USER"}</span>
             </div>
           </Link>
         </div>

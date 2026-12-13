@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
+import { formatDateVi } from "@/lib/utils";
 import {
   ADMIN_EXPERTS_PAGE_SIZE,
   getExpertEvidenceBlob,
@@ -258,7 +259,10 @@ export function AdminExpertReviewSection() {
                       </span>
                     </div>
                     <span className="text-ink-muted">
-                      {COPY_VI.admin.expertSubmittedLabel} {item.submitted_at || item.created_at || "—"}
+                      {COPY_VI.admin.expertSubmittedLabel}{" "}
+                      {item.submitted_at || item.created_at
+                        ? formatDateVi((item.submitted_at || item.created_at) as string)
+                        : "—"}
                     </span>
                   </div>
 
@@ -428,7 +432,7 @@ export function AdminExpertReviewSection() {
                 <img
                   src={evidenceUrl}
                   alt={COPY_VI.admin.evidencePreviewTitle}
-                  className="max-h-96 rounded-lg border border-border object-contain"
+                  className="max-h-96 max-w-full h-auto rounded-lg border border-border object-contain"
                 />
               ) : isPdf ? (
                 <iframe

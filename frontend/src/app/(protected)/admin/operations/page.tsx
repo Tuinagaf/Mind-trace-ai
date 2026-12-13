@@ -6,6 +6,7 @@ import { AdminSubpageLayout } from "@/components/admin/AdminSubpageLayout";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { formatDateVi } from "@/lib/utils";
 
 const APT_STATUS_VI: Record<string, string> = {
   requested: "Chờ xác nhận",
@@ -314,7 +315,7 @@ export default function AdminOperationsPage() {
                       {APT_STATUS_VI[c.status] || c.status} •{" "}
                       {c.format === "offline" ? "Offline (Trực tiếp)" : "Online (Trực tuyến)"} •{" "}
                       <strong>{c.message_count} tin nhắn</strong>
-                      {c.scheduled_time ? ` • ${c.scheduled_time}` : ""}
+                      {c.scheduled_time ? ` • ${formatDateVi(c.scheduled_time)}` : ""}
                     </p>
                   </div>
                   <button

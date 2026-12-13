@@ -104,13 +104,13 @@ export default function VipDemoScreen() {
             >
               <View style={styles.rowBetween}>
                 <Text style={[styles.planName, { color: colors.text }]}>{p.name}</Text>
-                <Text style={{ fontWeight: "800", color: colors.primary }}>{p.price}</Text>
+                <Text style={{ fontWeight: "800", color: colors.primary, flexShrink: 0 }}>{p.price}</Text>
               </View>
               <View style={{ gap: 6, marginVertical: 6 }}>
                 {p.perks.map((perk) => (
                   <View key={perk} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     <CheckCircle2 size={15} color={colors.primary} />
-                    <Text style={{ color: colors.textSecondary, fontSize: 13.5 }}>{perk}</Text>
+                    <Text style={{ color: colors.textSecondary, fontSize: 13.5, flex: 1 }}>{perk}</Text>
                   </View>
                 ))}
               </View>
@@ -142,8 +142,8 @@ const styles = StyleSheet.create({
   hero: { padding: 20, borderRadius: 24, borderWidth: 1.5, gap: 8 },
   heroTitle: { fontSize: 19, fontWeight: "800" },
   card: { padding: 16, borderRadius: 20, borderWidth: 1, gap: 8 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  planName: { fontSize: 16, fontWeight: "800" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  planName: { fontSize: 16, fontWeight: "800", flex: 1 },
   btn: {
     flexDirection: "row",
     alignItems: "center",

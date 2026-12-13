@@ -28,7 +28,7 @@ import {
   type ExpertApplication,
   type ExpertRegisterPayload,
 } from "@/lib/expertApplicationApi";
-import { cn } from "@/lib/utils";
+import { cn, formatDateVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 interface ExpertApplicationSectionProps {
@@ -382,7 +382,7 @@ export function ExpertApplicationSection({
             </div>
             {application.submitted_at && (
               <p className="text-xs text-ink-muted">
-                {COPY_VI.expertApply.submittedAtLabel} {application.submitted_at}
+                {COPY_VI.expertApply.submittedAtLabel} {formatDateVi(application.submitted_at)}
               </p>
             )}
           </div>
@@ -883,7 +883,7 @@ export function ExpertApplicationSection({
             </Card>
 
             {/* RIGHT: LIVE LINKEDIN-STYLE PROFILE PREVIEW */}
-            <aside className="xl:col-span-4 xl:sticky xl:top-20 space-y-4">
+            <aside className="xl:col-span-4 xl:sticky xl:top-32 space-y-4">
               <Card className="p-0 overflow-hidden border-primary/25">
                 <div className="h-20 bg-gradient-to-r from-[var(--primary)] via-[var(--blue-accent)] to-[var(--primary)]/80 relative">
                   <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-black/25 text-white text-[10px] font-bold">

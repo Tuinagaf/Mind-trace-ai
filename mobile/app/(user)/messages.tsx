@@ -17,7 +17,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
@@ -98,6 +98,7 @@ const FRIEND_ICEBREAKERS = [
 export default function MessagesHubScreen() {
   const { colors, mode } = useTheme();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const qc = useQueryClient();
   const { showToast } = useToast();
@@ -607,7 +608,7 @@ export default function MessagesHubScreen() {
               {
                 backgroundColor: colors.card,
                 borderTopColor: colors.border,
-                paddingBottom: keyboardVisible ? 10 : 96,
+                paddingBottom: keyboardVisible ? 10 : Math.max(insets.bottom, 10) + 92,
               },
             ]}
           >
@@ -763,42 +764,47 @@ export default function MessagesHubScreen() {
 
         {/* Report Friend Modal */}
         <Modal visible={reportOpen} transparent animationType="slide" onRequestClose={() => setReportOpen(false)}>
-          <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-              <View style={styles.rowBetween}>
-                <Text style={[styles.modalTitle, { color: colors.ink }]}>Báo cáo người dùng</Text>
-                <Pressable onPress={() => setReportOpen(false)}>
-                  <X size={21} color={colors.inkMuted} />
-                </Pressable>
-              </View>
-              <Text style={{ fontSize: 13, color: colors.inkMuted, lineHeight: 19 }}>
-                Mô tả hành vi vi phạm để Quản trị viên kiểm tra và bảo vệ an toàn cho bạn.
-              </Text>
-              <TextInput
-                value={reportReason}
-                onChangeText={setReportReason}
-                placeholder="VD: Quấy rối, gửi nội dung không phù hợp..."
-                placeholderTextColor={colors.inkMuted}
-                multiline
-                style={[styles.modalInput, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-              />
-              <View style={styles.rowBetween}>
-                <Text style={{ flex: 1, fontSize: 13, color: colors.ink, fontWeight: "600" }}>
-                  Cho phép Admin xem đoạn chat này làm minh chứng
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            style={styles.modalBackdrop}
+          >
+            <View style={[styles.modalCard, { backgroundColor: colors.card, maxHeight: "88%" }]}>
+              <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.modalTitle, { color: colors.ink, flex: 1 }]}>Báo cáo người dùng</Text>
+                  <Pressable onPress={() => setReportOpen(false)}>
+                    <X size={21} color={colors.inkMuted} />
+                  </Pressable>
+                </View>
+                <Text style={{ fontSize: 13, color: colors.inkMuted, lineHeight: 19 }}>
+                  Mô tả hành vi vi phạm để Quản trị viên kiểm tra và bảo vệ an toàn cho bạn.
                 </Text>
-                <Switch value={allowAdminRead} onValueChange={setAllowAdminRead} />
-              </View>
-              <BouncyPressable
-                disabled={!reportReason.trim() || reportMut.isPending}
-                onPress={() => reportMut.mutate()}
-                style={[styles.submitBtn, { backgroundColor: colors.danger }]}
-              >
-                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14.5 }}>
-                  Gửi báo cáo an toàn
-                </Text>
-              </BouncyPressable>
+                <TextInput
+                  value={reportReason}
+                  onChangeText={setReportReason}
+                  placeholder="VD: Quấy rối, gửi nội dung không phù hợp..."
+                  placeholderTextColor={colors.inkMuted}
+                  multiline
+                  style={[styles.modalInput, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                />
+                <View style={styles.rowBetween}>
+                  <Text style={{ flex: 1, fontSize: 13, color: colors.ink, fontWeight: "600" }}>
+                    Cho phép Admin xem đoạn chat này làm minh chứng
+                  </Text>
+                  <Switch value={allowAdminRead} onValueChange={setAllowAdminRead} />
+                </View>
+                <BouncyPressable
+                  disabled={!reportReason.trim() || reportMut.isPending}
+                  onPress={() => reportMut.mutate()}
+                  style={[styles.submitBtn, { backgroundColor: colors.danger }]}
+                >
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 14.5 }}>
+                    Gửi báo cáo an toàn
+                  </Text>
+                </BouncyPressable>
+              </ScrollView>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
       </SafeAreaView>
     );

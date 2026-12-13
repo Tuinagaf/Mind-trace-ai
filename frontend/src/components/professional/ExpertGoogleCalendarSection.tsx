@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { formatDateVi } from "@/lib/utils";
 import {
   Calendar,
   ChevronLeft,
@@ -722,7 +723,9 @@ export function ExpertGoogleCalendarSection({
                       </span>
                     </div>
                     <p className="text-xs text-ink-muted">
-                      {apt.scheduled_time || apt.scheduled_at}
+                      {apt.scheduled_time || apt.scheduled_at
+                        ? formatDateVi((apt.scheduled_time || apt.scheduled_at) as string)
+                        : "—"}
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">

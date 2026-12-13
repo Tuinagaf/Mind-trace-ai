@@ -158,6 +158,7 @@ export default function ProClientsScreen() {
                         fontSize: 14,
                         fontWeight: "900",
                         color: nextApt ? colors.primary : colors.ink,
+                        flex: 1,
                       }}
                     >
                       {nextApt ? "Lịch hẹn sắp tới với khách hàng này" : "Chưa có lịch hẹn sắp tới"}
@@ -429,13 +430,13 @@ export default function ProClientsScreen() {
                       </View>
                     )}
 
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                       <Text style={{ fontWeight: "900", color: colors.ink, fontSize: 16 }} numberOfLines={1}>
                         {cname}
                       </Text>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                         <ShieldCheck size={13} color={colors.primary} />
-                        <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700" }}>
+                        <Text style={{ color: colors.primary, fontSize: 12, fontWeight: "700", flex: 1 }}>
                           {c.completed_sessions ?? 0} buổi hoàn tất
                           {c.avg_mood_7d != null ? ` • Cảm xúc ${Number(c.avg_mood_7d).toFixed(1)}/5` : ""}
                         </Text>
@@ -534,7 +535,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   card: { padding: 16, borderRadius: 22, borderWidth: 1, gap: 11 },
-  cardTitle: { fontSize: 15.5, fontWeight: "800" },
+  cardTitle: { fontSize: 15.5, fontWeight: "800", flex: 1 },
   kpiGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 8 },
   kpiTile: { width: "48.5%", padding: 13, borderRadius: 16, alignItems: "center", gap: 3 },
   chartRow: {
@@ -555,7 +556,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   chartBar: { width: "100%", borderRadius: 999 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   subCard: { padding: 12, borderRadius: 14 },
   input: { borderRadius: 14, padding: 12, minHeight: 74, textAlignVertical: "top", fontSize: 14 },
   primaryBtn: {

@@ -20,7 +20,7 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
       aria-label="Hỗ trợ khủng hoảng khẩn cấp"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
     >
-      <div className="max-w-md w-full rounded-2xl border border-red-500/60 bg-surface p-6 text-ink shadow-2xl space-y-4">
+      <div className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-red-500/60 bg-surface p-6 text-ink shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
             <ShieldAlert className="w-6 h-6 shrink-0" />
@@ -42,7 +42,7 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
         </p>
 
         <div className="space-y-2 rounded-xl bg-surface-muted border border-red-500/30 p-4 text-sm">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-ink">Tổng đài Hỗ trợ Tâm lý:</span>
             <a
               href={`tel:${CRISIS_HOTLINE_VI.phone.replace(/\s+/g, "")}`}
@@ -52,7 +52,7 @@ export function CrisisAlertModal({ isOpen, onClose, message }: CrisisAlertModalP
               {CRISIS_HOTLINE_VI.phone}
             </a>
           </div>
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-ink">Cấp cứu Y tế:</span>
             <a
               href={`tel:${CRISIS_HOTLINE_VI.emergencyPhone}`}

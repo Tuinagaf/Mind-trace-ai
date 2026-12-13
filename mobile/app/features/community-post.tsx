@@ -112,8 +112,9 @@ export default function CommunityPostDetailScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                <View style={styles.metaRow}>
+                <View style={[styles.metaRow, { gap: 8 }]}>
                   <BouncyPressable
+                    style={{ flex: 1, minWidth: 0 }}
                     disabled={
                       post.is_anonymous ||
                       !(post.author_profile_id || post.author_id || post.user_id)
@@ -126,6 +127,7 @@ export default function CommunityPostDetailScreen() {
                     }}
                   >
                     <Text
+                      numberOfLines={1}
                       style={{
                         fontWeight: "800",
                         color:
@@ -142,12 +144,12 @@ export default function CommunityPostDetailScreen() {
                     </Text>
                     {!post.is_anonymous &&
                     Boolean(post.author_profile_id || post.author_id || post.user_id) ? (
-                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }}>
+                      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 1 }} numberOfLines={1}>
                         Chạm để xem trang cá nhân →
                       </Text>
                     ) : null}
                   </BouncyPressable>
-                  <Text style={{ color: colors.textMuted, fontSize: 12 }}>
+                  <Text style={{ color: colors.textMuted, fontSize: 12, flexShrink: 0 }}>
                     {post.created_at ? new Date(post.created_at).toLocaleDateString("vi-VN") : ""}
                   </Text>
                 </View>

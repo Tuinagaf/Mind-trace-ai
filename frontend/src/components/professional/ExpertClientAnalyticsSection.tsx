@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { formatDateVi } from "@/lib/utils";
 import {
   Activity,
   BarChart3,
@@ -373,9 +374,12 @@ export function ExpertClientAnalyticsSection({
                       key={a.id}
                       className="p-3.5 rounded-xl bg-surface-muted border border-border space-y-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-bold text-ink">
-                          {a.scheduled_time || a.scheduled_at} ({a.format})
+                          {a.scheduled_time || a.scheduled_at
+                            ? formatDateVi((a.scheduled_time || a.scheduled_at) as string)
+                            : "—"}{" "}
+                          ({a.format})
                         </span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface border border-border text-ink-muted">
                           {a.status}

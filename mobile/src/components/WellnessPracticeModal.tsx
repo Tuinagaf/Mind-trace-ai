@@ -276,11 +276,11 @@ export function WellnessPracticeModal({
             {/* Interactive Step-by-Step Checklist */}
             {steps.length > 0 && (
               <View style={{ gap: 8 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                  <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <Text style={{ fontSize: 13.5, fontWeight: "800", color: colors.ink, flex: 1 }}>
                     Hướng dẫn từng bước (chạm để đánh dấu)
                   </Text>
-                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary, flexShrink: 0 }}>
                     {checkedCount}/{steps.length}
                   </Text>
                 </View>

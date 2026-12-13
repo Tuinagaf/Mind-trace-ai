@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { ApiError } from "@/lib/apiClient";
+import { formatDateVi } from "@/lib/utils";
 import { usePaginatedList } from "@/lib/usePaginatedList";
 import {
   ADMIN_APPEALS_PAGE_SIZE,
@@ -122,12 +123,12 @@ export function AdminAppealsSection() {
                 </div>
                 {item.appeal_deadline && (
                   <p className="text-ink-muted">
-                    {COPY_VI.admin.appealDeadlineLabel} {item.appeal_deadline}
+                    {COPY_VI.admin.appealDeadlineLabel} {formatDateVi(item.appeal_deadline)}
                   </p>
                 )}
                 {item.submitted_at && (
                   <p className="text-ink-muted">
-                    {COPY_VI.admin.appealSubmittedLabel} {item.submitted_at}
+                    {COPY_VI.admin.appealSubmittedLabel} {formatDateVi(item.submitted_at)}
                   </p>
                 )}
                 {item.appeal_text && (
