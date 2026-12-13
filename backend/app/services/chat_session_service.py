@@ -405,7 +405,7 @@ def send_session_message(
         is_crisis = bool(crisis_svc_hit or crisis_det.is_crisis)
         if is_crisis:
             contacts = crisis_contacts or crisis_det.emergency_contacts or {}
-            phone = contacts.get("phone") or contacts.get("hotline") or "1900 599 930"
+            phone = contacts.get("phone") or contacts.get("hotline") or "115"
             emergency = contacts.get("emergency_phone") or "115"
             reply_text = (
                 f"{CRISIS_FIXED_REPLY_VI} "

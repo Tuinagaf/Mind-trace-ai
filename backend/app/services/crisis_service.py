@@ -3,6 +3,7 @@ from app.core.config import settings
 
 CRISIS_KEYWORDS = [
     "tự tử",
+    "tự sát",
     "chết",
     "tự hại",
     "muốn chết",

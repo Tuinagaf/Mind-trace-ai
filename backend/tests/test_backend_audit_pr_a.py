@@ -246,12 +246,12 @@ def test_p0_4_p0_5_p0_6_crisis_runs_before_consent_across_all_ai_paths():
 
     # 2. /ai/chat + idempotent replay (P0-4 & P0-6) with ai_sharing=False
     idem_headers = {**h_u, "Idempotency-Key": f"crisis-replay-{uuid.uuid4().hex[:8]}"}
-    r_ai1 = client.post("/api/v1/ai/chat", headers=idem_headers, json={"message": "Tôi muốn tự sát ngay đêm nay"})
+    r_ai1 = client.post("/api/v1/ai/chat", headers=idem_headers, json={"message": "Tôi muốn tự tử ngay đêm nay"})
     assert r_ai1.status_code == 200
     assert r_ai1.json()["data"]["is_crisis_signal"] is True
     assert r_ai1.json()["data"]["emergency_contacts"] is not None
 
-    r_ai2 = client.post("/api/v1/ai/chat", headers=idem_headers, json={"message": "Tôi muốn tự sát ngay đêm nay"})
+    r_ai2 = client.post("/api/v1/ai/chat", headers=idem_headers, json={"message": "Tôi muốn tự tử ngay đêm nay"})
     assert r_ai2.status_code == 200
     assert r_ai2.json()["data"]["is_crisis_signal"] is True
     assert r_ai2.json()["data"]["emergency_contacts"] is not None
@@ -283,7 +283,7 @@ def test_p0_7_dm_returns_newest_messages_beyond_50():
                 DirectMessage(
                     sender_id=u1 if i % 2 == 0 else u2,
                     receiver_id=u2 if i % 2 == 0 else u1,
-                    content=encrypt_field(f"msg_{i:02d}"),
+                    content_encrypted=encrypt_field(f"msg_{i:02d}"),
                     message_type="text",
                     created_at=base + timedelta(minutes=i),
                 )

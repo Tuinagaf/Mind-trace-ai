@@ -614,12 +614,6 @@ class ExpertSlotService:
                 message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted hoặc in_progress.",
             )
         p_stat = getattr(apt, "payment_status", None) or "NOT_REQUIRED"
-        if p_stat == "PENDING_PAYMENT":
-            raise AppException(
-                status_code=409,
-                code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Lịch hẹn chưa được thanh toán vào Ví tạm giữ (Escrow), không thể hoàn tất.",
-            )
         if p_stat == "DISPUTED":
             raise AppException(
                 status_code=409,

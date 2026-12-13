@@ -1141,7 +1141,7 @@ def _build_deep_crisis_response(
     from app.repositories.ai_audit_repository import AIAuditRepository
 
     contacts = CrisisDetector.detect(raw_text).emergency_contacts
-    phone = contacts.get("phone") or contacts.get("hotline") or "1900 599 930"
+    phone = contacts.get("phone") or contacts.get("hotline") or "115"
     emergency = contacts.get("emergency_phone") or "115"
     safe_msg = f"{CRISIS_FIXED_REPLY_VI} Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
 
