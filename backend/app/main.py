@@ -1,7 +1,12 @@
+import asyncio
+from contextlib import asynccontextmanager
 import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.database import SessionLocal
+from app.services.session_lifecycle_worker import lifecycle_worker_loop
 
 from app.api.middleware.envelope import EnvelopeAndRequestIDMiddleware
 from app.api.v1.admin import router as admin_router
@@ -42,6 +47,22 @@ is_production = settings.ENV == "production"
 
 validate_startup(settings)
 
+@asynccontextmanager
+async def _app_lifespan(_app: FastAPI):
+    worker_task = None
+    if (settings.ENV or "").lower() != "test":
+        worker_task = asyncio.create_task(lifecycle_worker_loop(SessionLocal, interval_seconds=30))
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=None if is_production else f"{settings.API_V1_STR}/openapi.json",
@@ -49,6 +70,7 @@ app = FastAPI(
     redoc_url=None if is_production else "/redoc",
     description="MIND TRACE AI - Vietnamese-first AI-powered mental wellness API platform.",
     version="1.0.0",
+    lifespan=_app_lifespan,
 )
 
 # Register global exception handlers & Envelope v1.1 / X-Request-ID middleware

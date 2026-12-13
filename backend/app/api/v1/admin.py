@@ -2926,7 +2926,73 @@ def admin_settle_due_escrow(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Chạy chốt tự động các lịch quá hạn thanh toán hoặc quá hạn check-in No-show."""
-    from app.services.escrow_service import EscrowService
+    """Chạy chốt tự động vòng đời PR 1 + PR 2 (hết hạn thanh toán, No-show, hết giờ, auto-pause 8h)."""
+    from app.services.session_lifecycle_worker import run_lifecycle_tick
 
-    return ok(EscrowService.settle_all_due_appointments(db))
+    return ok(run_lifecycle_tick(db))
+
+
+# ---------------------------------------------------------------------------
+# PR 2: Ops Admin Live Session Monitor & Thread Intervention
+# ---------------------------------------------------------------------------
+@router.get("/sessions/live")
+def admin_list_live_sessions(
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Giám sát phiên tham vấn đang diễn ra & danh sách phòng chat (chỉ metadata, không giải mã tin nhắn)."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(SessionTimerService.admin_list_live_sessions(db))
+
+
+class AdminForceEndSessionRequest(BaseModel):
+    reason: str = Field(..., min_length=10, max_length=500)
+
+
+@router.post("/sessions/{appointment_id}/force-end")
+def admin_force_end_session(
+    appointment_id: str,
+    payload: AdminForceEndSessionRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Buộc kết thúc an toàn phiên bị treo timer (chỉ ops_admin, bắt buộc nhập lý do + AuditLog)."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(
+        SessionTimerService.admin_force_end_session(
+            db,
+            admin_user,
+            appointment_id,
+            reason=payload.reason,
+        )
+    )
+
+
+class AdminThreadStatusRequest(BaseModel):
+    action: Literal["PAUSE", "REOPEN"]
+    reason: str = Field(..., min_length=10, max_length=500)
+
+
+@router.post("/threads/{thread_id}/status")
+def admin_update_consultation_thread_status(
+    thread_id: str,
+    payload: AdminThreadStatusRequest,
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tạm dừng hoặc mở lại phòng trò chuyện chuyên gia thủ công (chỉ ops_admin, ghi AuditLog)."""
+    from app.services.session_timer_service import SessionTimerService
+
+    return ok(
+        SessionTimerService.admin_update_thread_status(
+            db,
+            admin_user,
+            thread_id,
+            action=payload.action,
+            reason=payload.reason,
+        )
+    )

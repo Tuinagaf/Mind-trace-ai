@@ -153,6 +153,31 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Quản trị viên đã cập nhật hoặc miễn khoản công nợ quá giờ của bạn. Quyền đặt lịch đã được mở lại.",
         "info",
     ),
+    "session_starting_now": (
+        "Đã đến giờ tham vấn",
+        "Lịch hẹn tham vấn của bạn đã đến giờ bắt đầu. Hãy mở phòng hoặc xác nhận bắt đầu phiên ngay.",
+        "reminder_1h",
+    ),
+    "session_time_up": (
+        "Đã hết thời gian đặt lịch",
+        "Thời lượng đặt lịch đã kết thúc. Hệ thống bắt đầu ghi nhận thời gian phát sinh nếu phiên vẫn tiếp tục.",
+        "warning",
+    ),
+    "session_chat_paused": (
+        "Phiên trò chuyện đã tạm dừng",
+        "Phiên tư vấn đã kết thúc. Toàn bộ lịch sử trò chuyện được giữ nguyên cho lần đặt lịch tiếp theo.",
+        "info",
+    ),
+    "overtime_billed_user": (
+        "Phát sinh phí quá giờ tham vấn",
+        "Chuyên gia đã chốt phí thời gian quá giờ cho phiên vừa qua. Vui lòng thanh toán để tiếp tục đặt lịch mới.",
+        "warning",
+    ),
+    "session_force_ended_admin": (
+        "Phiên tham vấn đã được quản trị viên chốt",
+        "Phiên tham vấn kéo dài bất thường đã được quản trị viên hỗ trợ đóng an toàn.",
+        "info",
+    ),
     "expert_appeal_upheld": (
         "Kết quả kháng nghị hồ sơ",
         "Đơn kháng nghị của bạn đã được xem xét và quyết định tạm ngưng vẫn được giữ nguyên.",

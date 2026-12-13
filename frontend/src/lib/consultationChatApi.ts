@@ -1,9 +1,15 @@
 import { apiClient, apiRequest } from "@/lib/apiClient";
+import type { SessionTimerSnapshot } from "@/lib/billingApi";
 import type { ChatAttachment } from "@/components/chat/ChatRichMessageContent";
 
 export interface ConsultationRoom {
   room_id: string;
+  thread_id?: string;
+  thread_status?: "ACTIVE" | "PAUSED_BETWEEN_SESSIONS" | string;
   appointment_id: string;
+  active_appointment_id?: string;
+  professional_id?: string;
+  session_type?: string;
   peer_role: "user" | "professional";
   peer_display_name: string;
   peer_is_verified: boolean;
@@ -13,6 +19,11 @@ export interface ConsultationRoom {
   appointment_status: string;
   format: string | null;
   can_send: boolean;
+  paused_at?: string | null;
+  paused_by_role?: string | null;
+  auto_pause_at?: string | null;
+  paused_banner?: string | null;
+  session_timer?: SessionTimerSnapshot | null;
   summary_shareable?: string | null;
   follow_up_plan?: string | null;
   message_count: number;
@@ -23,13 +34,34 @@ export interface ConsultationRoom {
 export interface ConsultationMessage {
   id: string;
   appointment_id: string;
-  sender_role: "user" | "professional";
+  thread_id?: string | null;
+  sender_role: "user" | "professional" | "system";
   sender_display_name: string;
   content: string;
   message_type?: string;
   attachment?: ChatAttachment | null;
   media_url?: string | null;
   created_at: string | null;
+}
+
+export interface FinishConsultationSessionResult {
+  thread_id: string;
+  appointment_id: string;
+  thread_status: string;
+  appointment_status: string;
+  paused_at: string | null;
+  paused_by_role: string | null;
+  already_paused: boolean;
+  banner_message: string;
+}
+
+export async function finishConsultationSession(
+  roomId: string
+): Promise<FinishConsultationSessionResult> {
+  return apiClient.post<FinishConsultationSessionResult>(
+    `/consultation-chat/rooms/${encodeURIComponent(roomId)}/finish-session`,
+    {}
+  );
 }
 
 export async function listConsultationRooms(

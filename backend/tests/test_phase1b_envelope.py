@@ -737,6 +737,21 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             True,
             {"answers": {f"DASS_{i:02d}": 1 for i in range(1, 22)}},
         ),
+        ("POST", "/api/v1/consultation-chat/rooms/{room_id}/finish-session"): (True, {}),
+        ("GET", "/api/v1/appointments/{appointment_id}/session"): (True, None),
+        ("POST", "/api/v1/appointments/{appointment_id}/session/start"): (True, {}),
+        ("POST", "/api/v1/appointments/{appointment_id}/session/heartbeat"): (True, {}),
+        ("POST", "/api/v1/appointments/{appointment_id}/session/end"): (True, {}),
+        ("POST", "/api/v1/appointments/{appointment_id}/overtime/decide"): (True, {"action": "WAIVE"}),
+        ("GET", "/api/v1/admin/sessions/live"): (True, None),
+        ("POST", "/api/v1/admin/sessions/{appointment_id}/force-end"): (
+            True,
+            {"reason": "Buoc ket thuc phien treo de kiem thu envelope"},
+        ),
+        ("POST", "/api/v1/admin/threads/{thread_id}/status"): (
+            True,
+            {"action": "PAUSE", "reason": "Tam dung phong chat de kiem thu envelope"},
+        ),
     }
 
     assert set(discovered) == set(request_specs.keys()), f"Missing routes in test: {set(discovered) - set(request_specs.keys())}"
@@ -791,6 +806,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             .replace("{exercise_id}", "breath_446")
             .replace("{invoice_id}", "inv-test-id")
             .replace("{dispute_id}", "disp-test-id")
+            .replace("{thread_id}", "thread-test-id")
         )
         if raw_path == "/api/v1/chat/mood":
             url = f"{url}?from=2026-11-01&to=2026-11-28"
@@ -867,6 +883,9 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/admin/overtime-invoices/{invoice_id}/override",
             "/api/v1/admin/billing/policies",
             "/api/v1/admin/billing/settle-due",
+            "/api/v1/admin/sessions/live",
+            "/api/v1/admin/sessions/{appointment_id}/force-end",
+            "/api/v1/admin/threads/{thread_id}/status",
             "/api/v1/professionals/me/clients/{user_id}/notes",
             "/api/v1/professionals/me/clients/notes/{note_id}",
             "/api/v1/professionals/me/appointments",
@@ -957,8 +976,14 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             "/api/v1/appointments/{appointment_id}/check-in",
             "/api/v1/appointments/{appointment_id}/disputes",
             "/api/v1/appointments/overtime/{invoice_id}/pay",
+            "/api/v1/appointments/{appointment_id}/session",
+            "/api/v1/appointments/{appointment_id}/session/start",
+            "/api/v1/appointments/{appointment_id}/session/heartbeat",
+            "/api/v1/appointments/{appointment_id}/session/end",
+            "/api/v1/appointments/{appointment_id}/overtime/decide",
             "/api/v1/consultation-chat/rooms/{room_id}/messages",
             "/api/v1/consultation-chat/rooms/{room_id}/messages/media",
+            "/api/v1/consultation-chat/rooms/{room_id}/finish-session",
             "/api/v1/social/messages/media/{message_id}",
             "/api/v1/social/users/{target_user_id}/report",
             "/api/v1/wellness/adjustments/{adjustment_id}/resolve",

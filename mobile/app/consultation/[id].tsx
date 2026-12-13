@@ -21,9 +21,12 @@ import * as Haptics from "expo-haptics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
+  Clock,
   FileText,
   Image as ImageIcon,
+  Info,
   Lock,
+  PauseCircle,
   Send,
   Share2,
   Sparkles,
@@ -84,6 +87,12 @@ export default function ConsultationChatScreen() {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareTab, setShareTab] = useState<"posts" | "exercises">("exercises");
   const [isAppActive, setIsAppActive] = useState(true);
+  const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const idInt = setInterval(() => setNowTickMs(Date.now()), 1000);
+    return () => clearInterval(idInt);
+  }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => setIsAppActive(s === "active"));
@@ -216,17 +225,52 @@ export default function ConsultationChatScreen() {
     }
   };
 
+  const finishMut = useMutation({
+    mutationFn: async () => api.post<any>(`/consultation-chat/rooms/${id}/finish-session`, {}),
+    onSuccess: (res: any) => {
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      void qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] });
+      void qc.invalidateQueries({ queryKey: ["consultation-messages", id] });
+      showToast({
+        title: "Đã tạm dừng phiên nhắn tin",
+        body: res?.banner_message || "Lịch sử trò chuyện được giữ nguyên cho lần đặt lịch tiếp theo.",
+        variant: "success",
+      });
+    },
+    onError: (e: any) => Alert.alert("Không thể kết thúc phiên", e?.message || "Vui lòng thử lại."),
+  });
+
   const payload = msgsQ.data;
   const messages: ChatMsg[] = Array.isArray(payload)
     ? payload
     : payload?.items || payload?.messages || [];
 
+  const isPausedBetween = roomMeta?.thread_status === "PAUSED_BETWEEN_SESSIONS";
   const readOnly = Boolean(
-    roomMeta?.can_send === false ||
+    isPausedBetween ||
+      roomMeta?.can_send === false ||
       roomMeta?.appointment_status === "completed" ||
       roomMeta?.appointment_status === "cancelled" ||
       payload?.read_only
   );
+
+  const timerPill = useMemo(() => {
+    const t = roomMeta?.session_timer;
+    if (!t || t.is_ended) return null;
+    if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
+    const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
+    const delta = Math.max(0, Math.floor((nowTickMs - snapTs) / 1000));
+    const elapsed = Number(t.elapsed_seconds || 0) + (t.is_started || t.is_time_up ? delta : 0);
+    const dur = Number(t.duration_seconds || 1800);
+    const rem = Math.max(0, dur - elapsed);
+    const ot = Math.max(Number(t.overtime_seconds || 0), Math.max(0, elapsed - dur));
+    const fmt = (sec: number) =>
+      `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    return {
+      isTimeUp: rem === 0 && (t.is_started || t.is_time_up),
+      label: rem === 0 && (t.is_started || t.is_time_up) ? `Hết giờ +${fmt(ot)}` : `Còn ${fmt(rem)}`,
+    };
+  }, [roomMeta?.session_timer, nowTickMs]);
 
   const sharePosts: any[] = shareableQ.data?.posts || [];
   const shareExercises: any[] = shareableQ.data?.exercises || [];
@@ -275,6 +319,83 @@ export default function ConsultationChatScreen() {
         </View>
       ) : null}
 
+      {/* PR 2 Timer Strip & Expert "Đã nhắn tin xong lịch này" Action */}
+      {(timerPill || (viewerRole === "professional" && !readOnly)) && (
+        <View
+          style={{
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            backgroundColor: colors.card,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          }}
+        >
+          {timerPill ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                borderRadius: 999,
+                backgroundColor: timerPill.isTimeUp ? colors.warmSoft : colors.primarySoft,
+              }}
+            >
+              <Clock size={13} color={timerPill.isTimeUp ? colors.warm : colors.primary} />
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "800",
+                  color: timerPill.isTimeUp ? colors.warm : colors.primary,
+                }}
+              >
+                {timerPill.label}
+              </Text>
+            </View>
+          ) : (
+            <View />
+          )}
+
+          {viewerRole === "professional" && !readOnly && (
+            <BouncyPressable
+              disabled={finishMut.isPending}
+              onPress={() =>
+                Alert.alert(
+                  "Kết thúc phiên nhắn tin?",
+                  "Phòng chat sẽ tạm dừng (PAUSED_BETWEEN_SESSIONS) và giữ nguyên 100% lịch sử cho lần đặt lịch tiếp theo.",
+                  [
+                    { text: "Hủy", style: "cancel" },
+                    { text: "Xác nhận", onPress: () => finishMut.mutate() },
+                  ]
+                )
+              }
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 5,
+                paddingHorizontal: 11,
+                paddingVertical: 6,
+                borderRadius: 999,
+                backgroundColor: colors.surfaceAlt,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              <PauseCircle size={14} color={colors.primary} />
+              <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
+                {finishMut.isPending ? "Đang chốt..." : "Đã nhắn tin xong lịch này"}
+              </Text>
+            </BouncyPressable>
+          )}
+        </View>
+      )}
+
       <KeyboardAvoidingView
         style={{ flex: 1, backgroundColor: mode === "dark" ? "#0F1815" : "#EEF4F1" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -309,6 +430,41 @@ export default function ConsultationChatScreen() {
               const curDay = formatConsultDay(item.created_at);
               const prevDay = formatConsultDay(prev?.created_at);
               const showDay = Boolean(curDay && curDay !== prevDay);
+              const isSystem =
+                item.sender_role === "system" || item.message_type === "system_notice";
+              if (isSystem) {
+                return (
+                  <View style={{ alignItems: "center", marginVertical: 6 }}>
+                    <View
+                      style={{
+                        maxWidth: "92%",
+                        flexDirection: "row",
+                        alignItems: "flex-start",
+                        gap: 7,
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        borderRadius: 14,
+                        backgroundColor: colors.card,
+                        borderWidth: 1,
+                        borderColor: colors.border,
+                      }}
+                    >
+                      <Info size={14} color={colors.primary} style={{ marginTop: 2 }} />
+                      <Text
+                        style={{
+                          flex: 1,
+                          fontSize: 12.5,
+                          lineHeight: 18,
+                          color: colors.inkMuted,
+                          fontWeight: "600",
+                        }}
+                      >
+                        {item.content}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }
               const mine = item.sender_role
                 ? item.sender_role === viewerRole
                 : item.sender_user_id === user?.id;
@@ -496,13 +652,39 @@ export default function ConsultationChatScreen() {
           <View
             style={[
               styles.readOnlyBar,
-              { backgroundColor: colors.surfaceAlt, borderTopColor: colors.border },
+              {
+                backgroundColor: colors.surfaceAlt,
+                borderTopColor: colors.border,
+                flexDirection: "column",
+                alignItems: "stretch",
+                gap: 8,
+              },
             ]}
           >
-            <Lock size={15} color={colors.inkMuted} />
-            <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
-              Buổi tham vấn đã kết thúc — bạn chỉ có thể xem lại nội dung.
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+              <Lock size={15} color={colors.primary} style={{ marginTop: 2 }} />
+              <Text style={{ flex: 1, color: colors.ink, fontSize: 12.5, lineHeight: 18, fontWeight: "600" }}>
+                {roomMeta?.paused_banner ||
+                  "Phiên tư vấn đã kết thúc. Toàn bộ lịch sử trò chuyện được giữ nguyên cho lần đặt lịch tiếp theo."}
+              </Text>
+            </View>
+            {viewerRole === "user" && (
+              <BouncyPressable
+                onPress={() => router.push("/(user)/experts" as any)}
+                style={{
+                  minHeight: 40,
+                  borderRadius: 12,
+                  backgroundColor: colors.primary,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: 12,
+                }}
+              >
+                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13 }}>
+                  Đặt lịch mới với chuyên gia →
+                </Text>
+              </BouncyPressable>
+            )}
           </View>
         ) : (
           <View
