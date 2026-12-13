@@ -72,18 +72,19 @@ def get_vip_status(
     paid_orders = (
         db.query(VipOrder)
         .filter(VipOrder.user_id == current_user.id, VipOrder.status == "paid")
-        .order_by(VipOrder.created_at.desc())
+        .order_by(VipOrder.expires_at.desc(), VipOrder.created_at.desc())
         .all()
     )
     active_order = None
+    best_exp: datetime | None = None
     for o in paid_orders:
         if o.expires_at is None:
             active_order = o
             break
         exp = o.expires_at if o.expires_at.tzinfo else o.expires_at.replace(tzinfo=timezone.utc)
-        if exp > now:
+        if exp > now and (best_exp is None or exp > best_exp):
+            best_exp = exp
             active_order = o
-            break
 
     return ok(
         {

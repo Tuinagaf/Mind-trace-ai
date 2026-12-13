@@ -494,6 +494,79 @@ _TITLE_META_MAP: dict[str, dict[str, str]] = {
         "category": "account",
         "priority": "high",
     },
+    # PR 1 & PR 2 — Escrow, Khiếu nại, Hẹn giờ & Phí phát sinh (Overtime)
+    "Thanh toán tạm giữ thành công": {
+        "action_url": "/appointments",
+        "action_label": "Xem trạng thái Escrow",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Đã giải ngân học phí tham vấn": {
+        "action_url": "/professional",
+        "action_label": "Xem doanh thu",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Đã hoàn tiền lịch hẹn": {
+        "action_url": "/appointments",
+        "action_label": "Xem lịch hẹn",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Có khiếu nại lịch hẹn mới": {
+        "action_url": "/admin/operations",
+        "action_label": "Xử lý khiếu nại",
+        "category": "admin",
+        "priority": "high",
+    },
+    "Kết quả xử lý khiếu nại": {
+        "action_url": "/appointments",
+        "action_label": "Xem chi tiết thanh toán",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Đã tất toán phí phát sinh": {
+        "action_url": "/appointments",
+        "action_label": "Xem lịch hẹn",
+        "category": "billing",
+        "priority": "normal",
+    },
+    "Cập nhật công nợ quá giờ": {
+        "action_url": "/appointments",
+        "action_label": "Kiểm tra công nợ",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Đã đến giờ tham vấn": {
+        "action_url": "/appointments",
+        "action_label": "Vào phiên ngay",
+        "category": "reminder",
+        "priority": "high",
+    },
+    "Đã hết thời gian đặt lịch": {
+        "action_url": "/consultation-chat",
+        "action_label": "Mở phòng tham vấn",
+        "category": "reminder",
+        "priority": "high",
+    },
+    "Phiên trò chuyện đã tạm dừng": {
+        "action_url": "/consultation-chat",
+        "action_label": "Xem lịch sử trò chuyện",
+        "category": "message",
+        "priority": "normal",
+    },
+    "Phát sinh phí quá giờ tham vấn": {
+        "action_url": "/appointments",
+        "action_label": "Thanh toán phí dư",
+        "category": "billing",
+        "priority": "high",
+    },
+    "Phiên tham vấn đã được quản trị viên chốt": {
+        "action_url": "/appointments",
+        "action_label": "Xem chi tiết phiên",
+        "category": "appointment",
+        "priority": "high",
+    },
 }
 
 
@@ -522,6 +595,7 @@ def notify_users_with_roles(
     *,
     roles: tuple[str, ...],
     template_key: str,
+    exclude_user_id: str | None = None,
 ) -> int:
     """Gửi thông báo mẫu tới toàn bộ quản trị viên đang giữ một trong các vai trò chỉ định."""
     from app.models.admin_role import UserRole
@@ -531,6 +605,7 @@ def notify_users_with_roles(
         for row in db.query(UserRole.user_id)
         .filter(UserRole.role.in_(roles), UserRole.revoked_at.is_(None))
         .all()
+        if not exclude_user_id or row[0] != exclude_user_id
     }
     for uid in user_ids:
         create_notification_from_template(db, user_id=uid, template_key=template_key)

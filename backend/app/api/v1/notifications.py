@@ -79,6 +79,7 @@ def read_notification(
     notification_id: str,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     """Đánh dấu một thông báo của người dùng hiện tại là đã đọc."""
     notif = mark_notification_read(

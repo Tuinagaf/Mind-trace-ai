@@ -239,12 +239,17 @@ class CommunityService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Tham số sort chỉ chấp nhận 'new' hoặc 'popular'.",
             )
-        if topic is not None and topic != "" and topic not in COMMUNITY_TOPICS:
-            raise AppException(
-                status_code=422,
-                code=ErrorCode.VALIDATION_ERROR,
-                message="Mã chủ đề không hợp lệ.",
-            )
+        normalized_topic: Optional[str] = None
+        if topic is not None:
+            t_clean = topic.strip()
+            if t_clean and t_clean.lower() != "all":
+                if t_clean not in COMMUNITY_TOPICS:
+                    raise AppException(
+                        status_code=422,
+                        code=ErrorCode.VALIDATION_ERROR,
+                        message="Mã chủ đề không hợp lệ.",
+                    )
+                normalized_topic = t_clean
         search_clean: Optional[str] = None
         if search is not None:
             if len(search) > MAX_SEARCH_LEN:
@@ -261,7 +266,7 @@ class CommunityService:
             db,
             limit=limit,
             cursor=parsed_cursor,
-            topic=topic or None,
+            topic=normalized_topic,
             sort=sort,
             offset=offset,
             search=search_clean,
@@ -303,6 +308,12 @@ class CommunityService:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        if getattr(post, "approval_status", "approved") != "approved" and post.author_id != current_user_id:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Bài viết đang chờ quản trị viên phê duyệt.",
             )
         reaction_totals = _reaction_totals_for_posts(db, [post.id])
@@ -327,6 +338,12 @@ class CommunityService:
     ) -> List[dict]:
         post = CommunityRepository.get_post(db, post_id)
         if not post or post.is_hidden or post.is_flagged:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        if getattr(post, "approval_status", "approved") != "approved" and post.author_id != current_user_id:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -379,18 +396,14 @@ class CommunityService:
     @staticmethod
     def create_post(db: Session, user_id: str, full_name: str, payload: CommunityPostCreate) -> CommunityPostOut:
         from datetime import datetime, timezone
-        from app.models.admin_role import UserRole
         from app.models.professional import Professional
         from app.services.ai_content_safety_service import scan_post_content
+        from app.services.notification_service import notify_users_with_roles
+        from app.services.role_service import has_role
 
         user_obj = db.query(User).filter(User.id == user_id).first()
         user_role_upper = str(user_obj.role or "USER").upper() if user_obj else "USER"
-        has_admin_role = user_role_upper == "ADMIN" or (
-            db.query(UserRole)
-            .filter(UserRole.user_id == user_id, UserRole.role == "ADMIN")
-            .first()
-            is not None
-        )
+        has_admin_role = user_role_upper == "ADMIN" or has_role(db, user_id, "ops_admin")
         verified_pro = (
             db.query(Professional)
             .filter(Professional.user_id == user_id, Professional.is_verified.is_(True))
@@ -441,16 +454,14 @@ class CommunityService:
         db.commit()
         db.refresh(post)
 
-        # Thông báo Admin nếu bài Kiến thức đang chờ duyệt
+        # Thông báo Admin/Moderator nếu bài Kiến thức đang chờ duyệt
         if post.approval_status == "pending_approval":
-            admin_ids: set[str] = set()
-            for (aid,) in db.query(User.id).filter(User.role.in_(["ADMIN", "MODERATOR"])).all():
-                admin_ids.add(aid)
-            for (aid,) in db.query(UserRole.user_id).filter(UserRole.role.in_(["ADMIN", "MODERATOR"])).all():
-                admin_ids.add(aid)
-            for aid in admin_ids:
-                if aid != user_id:
-                    create_notification_from_template(db, user_id=aid, template_key="knowledge_post_pending")
+            notify_users_with_roles(
+                db,
+                roles=("moderator", "ops_admin"),
+                template_key="knowledge_post_pending",
+                exclude_user_id=user_id,
+            )
             db.commit()
 
         # Quét an toàn nội dung bằng AI (chỉ chạy khi Admin đã BẬT công tắc quét để tiết kiệm quota)
@@ -546,9 +557,20 @@ class CommunityService:
         }
 
     @staticmethod
-    def get_post_image(db: Session, post_id: str, index: int = 0) -> Tuple[bytes, str]:
+    def get_post_image(
+        db: Session,
+        post_id: str,
+        index: int = 0,
+        current_user_id: Optional[str] = None,
+    ) -> Tuple[bytes, str]:
         post = CommunityRepository.get_post(db, post_id)
         if not post or post.is_hidden or post.is_flagged:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy ảnh bài viết.",
+            )
+        if getattr(post, "approval_status", "approved") != "approved" and post.author_id != current_user_id:
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -582,7 +604,12 @@ class CommunityService:
                 message="Loại phản hồi không hợp lệ.",
             )
         post = CommunityRepository.get_post(db, post_id)
-        if not post or post.is_hidden:
+        if (
+            not post
+            or post.is_hidden
+            or post.is_flagged
+            or (getattr(post, "approval_status", "approved") != "approved" and post.author_id != user_id)
+        ):
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -610,18 +637,30 @@ class CommunityService:
                 )
             )
             active = True
+        db.flush()
+        counts = _reaction_counts(db, post.id)
+        post.likes_count = sum(counts.values())
         db.commit()
         return {
             "post_id": post.id,
             "kind": kind,
             "active": active,
-            "counts": _reaction_counts(db, post.id),
+            "counts": counts,
         }
 
     @staticmethod
-    def get_reactions(db: Session, post_id: str) -> dict:
+    def get_reactions(
+        db: Session,
+        post_id: str,
+        current_user_id: Optional[str] = None,
+    ) -> dict:
         post = CommunityRepository.get_post(db, post_id)
-        if not post or post.is_hidden:
+        if (
+            not post
+            or post.is_hidden
+            or post.is_flagged
+            or (getattr(post, "approval_status", "approved") != "approved" and post.author_id != current_user_id)
+        ):
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -635,7 +674,12 @@ class CommunityService:
     @staticmethod
     def save_post(db: Session, post_id: str, user_id: str) -> dict:
         post = CommunityRepository.get_post(db, post_id)
-        if not post or post.is_hidden:
+        if (
+            not post
+            or post.is_hidden
+            or post.is_flagged
+            or (getattr(post, "approval_status", "approved") != "approved" and post.author_id != user_id)
+        ):
             raise AppException(
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -716,6 +760,12 @@ class CommunityService:
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Bài viết đã bị ẩn và không nhận bình luận mới.",
             )
+        if getattr(post, "approval_status", "approved") != "approved" and post.author_id != user_id:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Bài viết đang chờ phê duyệt.",
+            )
 
         depth = 0
         parent_id: Optional[str] = payload.parent_id
@@ -777,12 +827,20 @@ class CommunityService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Bài viết không tồn tại.",
             )
+        from app.services.notification_service import notify_users_with_roles
+
         CommunityRepository.create_report(
             db=db,
             post_id=post_id,
             reporter_id=user_id,
             reason=payload.reason,
             details=payload.details,
+        )
+        notify_users_with_roles(
+            db,
+            roles=("moderator", "ops_admin"),
+            template_key="community_report_created",
+            exclude_user_id=user_id,
         )
         db.commit()
         return {"message": "Báo cáo của bạn đã được ghi nhận. Cảm ơn bạn đã góp phần giữ cộng đồng an toàn."}

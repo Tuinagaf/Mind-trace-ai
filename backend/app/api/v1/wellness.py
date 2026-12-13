@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.csrf import verify_web_csrf
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.services.wellness_library import (
@@ -30,7 +31,7 @@ class BaselineIn(BaseModel):
 
 class DailyCheckinIn(BaseModel):
     mood_score: int = Field(..., ge=1, le=5)
-    mood_label: str = Field(..., min_length=1, max_length=64)
+    mood_label: str = Field(..., min_length=1, max_length=50)
     energy_level: int = Field(..., ge=1, le=5)
     available_minutes: int = Field(default=10, ge=2, le=60)
     note: Optional[str] = Field(default=None, max_length=500)
@@ -107,6 +108,7 @@ def upsert_baseline_plan(
     payload: BaselineIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.create_or_update_baseline(
         db,
@@ -123,6 +125,7 @@ async def daily_checkin(
     payload: DailyCheckinIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return await AdaptiveWellnessService.checkin_and_propose_daily(
         db,
@@ -142,6 +145,7 @@ def resolve_adjustment(
     payload: ResolveAdjustmentIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     res = AdaptiveWellnessService.resolve_adjustment(
         db,
@@ -165,6 +169,7 @@ def record_activity_feedback(
     payload: ActivityFeedbackIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.record_activity_feedback(
         db,
@@ -182,6 +187,7 @@ def add_daily_activity(
     payload: AddDailyActivityIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     try:
         return AdaptiveWellnessService.add_activity_to_today(
@@ -196,6 +202,7 @@ def schedule_wellness_from_analysis(
     payload: ScheduleFromAnalysisIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.schedule_from_analysis(
         db,
@@ -212,6 +219,7 @@ def schedule_wellness_from_analysis(
 def activate_low_energy_mode(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.activate_low_energy_day(db, current_user.id)
 
@@ -220,6 +228,7 @@ def activate_low_energy_mode(
 def pause_wellness_plan(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.set_pause_state(db, current_user.id, paused=True)
 
@@ -228,6 +237,7 @@ def pause_wellness_plan(
 def resume_wellness_plan(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.set_pause_state(db, current_user.id, paused=False)
 
@@ -245,6 +255,7 @@ def propose_weekly_review(
     payload: ReviewProposalIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.propose_weekly_adjustment(
         db, current_user.id, focus_areas=payload.focus_areas
@@ -264,6 +275,7 @@ def propose_monthly_review(
     payload: ReviewProposalIn,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
 ):
     return AdaptiveWellnessService.propose_monthly_adjustment(
         db, current_user.id, focus_areas=payload.focus_areas

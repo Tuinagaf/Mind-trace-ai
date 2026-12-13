@@ -175,7 +175,37 @@ def list_consultation_rooms(
 
         # Privacy-first display name: only show client's real name to expert if client consented to share
         if is_pro_viewer:
-            has_shared = any(bool(x.agreed_share) for x in apt_list)
+            from app.models.privacy import ExpertConsent
+
+            latest_ec = (
+                db.query(ExpertConsent)
+                .filter(
+                    ExpertConsent.professional_id == pid,
+                    ExpertConsent.user_id == uid,
+                )
+                .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+                .first()
+            )
+            active_shared_apts = [
+                x for x in apt_list
+                if bool(x.agreed_share) and x.status not in ("cancelled", "declined")
+            ]
+            if latest_ec is not None and latest_ec.revoked_at is not None:
+                rev_dt = (
+                    latest_ec.revoked_at.replace(tzinfo=timezone.utc)
+                    if latest_ec.revoked_at.tzinfo is None
+                    else latest_ec.revoked_at.astimezone(timezone.utc)
+                )
+                has_shared = any(
+                    (
+                        (x.created_at.replace(tzinfo=timezone.utc) if x.created_at and x.created_at.tzinfo is None else x.created_at)
+                        or datetime.min.replace(tzinfo=timezone.utc)
+                    )
+                    > rev_dt
+                    for x in active_shared_apts
+                )
+            else:
+                has_shared = bool(active_shared_apts) or bool(latest_ec is not None and latest_ec.revoked_at is None)
             peer_name = "Người dùng"
             if has_shared:
                 client_u = clients_by_id.get(uid)
