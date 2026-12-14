@@ -1844,6 +1844,44 @@ class EscrowService:
                     }
                 )
 
+        # Expert unreasonable/repeated cancellation alerts (AI graded)
+        bad_cancel_rows = (
+            db.query(Appointment.professional_id, func.count(Appointment.id))
+            .filter(
+                Appointment.cancelled_by_role == "professional",
+                Appointment.cancel_reason_ai_flag.in_(("unreasonable", "questionable")),
+                Appointment.created_at >= cutoff_30d,
+            )
+            .group_by(Appointment.professional_id)
+            .all()
+        )
+        for pro_id, cnt in bad_cancel_rows:
+            has_unreasonable = (
+                db.query(Appointment.id)
+                .filter(
+                    Appointment.professional_id == pro_id,
+                    Appointment.cancelled_by_role == "professional",
+                    Appointment.cancel_reason_ai_flag == "unreasonable",
+                    Appointment.created_at >= cutoff_30d,
+                )
+                .first()
+                is not None
+            )
+            if has_unreasonable or int(cnt) >= 2:
+                pro = db.query(Professional).filter(Professional.id == pro_id).first()
+                risk_alerts.append(
+                    {
+                        "type": "EXPERT_CANCEL_REASON_RISK",
+                        "professional_id": pro_id,
+                        "professional_title": pro.title if pro else "Chuyên gia",
+                        "count_30d": int(cnt),
+                        "message_vi": (
+                            f"AI cảnh báo chuyên gia hủy lịch {cnt} lần trong 30 ngày qua "
+                            "với lý do bị đánh giá không hợp lý / thiếu thuyết phục."
+                        ),
+                    }
+                )
+
         policy = EscrowService.get_or_create_policy(db)
         return {
             "totals": {

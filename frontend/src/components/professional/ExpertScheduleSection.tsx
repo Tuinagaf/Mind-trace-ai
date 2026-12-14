@@ -79,8 +79,9 @@ export function ExpertScheduleSection({
   const [declineReason, setDeclineReason] = useState("");
   const [declineAltTime, setDeclineAltTime] = useState("");
 
-  // Cancel confirmation state
+  // Cancel confirmation state (12h notice + required AI-graded reason)
   const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   // Notes panel state
   const [notesOpenId, setNotesOpenId] = useState<string | null>(null);
@@ -194,11 +195,18 @@ export function ExpertScheduleSection({
   async function handleConfirmCancel(apt: ProAppointmentItem) {
     setActionError(null);
     setActionNotice(null);
+    const cleaned = cancelReason.trim();
+    if (cleaned.length < 10) {
+      setActionError(COPY_VI.appointmentsFlow.proCancelReasonMinError);
+      return;
+    }
     setBusyId(apt.id);
     try {
-      const updated = await cancelProfessionalAppointment(apt.id);
+      const updated = await cancelProfessionalAppointment(apt.id, cleaned);
       onAppointmentUpdated(updated);
       setCancelConfirmId(null);
+      setCancelReason("");
+      setActionNotice(COPY_VI.appointmentsFlow.cancelSuccess);
     } catch (err) {
       if (err instanceof ApiError && err.message) {
         setActionError(err.message);
@@ -282,6 +290,7 @@ export function ExpertScheduleSection({
             const isAccepted = apt.status === "accepted";
             const isInProgress = apt.status === "in_progress";
             const isCompleted = apt.status === "completed";
+            const isCancelled = apt.status === "cancelled" || apt.status === "declined";
             const isLiveOrAccepted = isAccepted || isInProgress;
             const canCancel = isRequested || isAccepted;
             const isFreeChat = apt.session_type === "CHAT_FREE";
@@ -295,7 +304,11 @@ export function ExpertScheduleSection({
             return (
               <li
                 key={apt.id}
-                className="space-y-3 rounded-xl border border-strong bg-surface p-4"
+                className={`space-y-3 rounded-xl border p-4 ${
+                  isCancelled
+                    ? "border-rose-500/45 bg-rose-500/5"
+                    : "border-strong bg-surface"
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="space-y-0.5">
@@ -316,6 +329,16 @@ export function ExpertScheduleSection({
                     {apt.notes && (
                       <p className="text-xs text-ink-muted">
                         {COPY_VI.appointmentsFlow.reasonLabel} {apt.notes}
+                      </p>
+                    )}
+                    {apt.cancellation_reason && (
+                      <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                        {COPY_VI.appointmentsFlow.cancelReasonLabel} {apt.cancellation_reason}
+                        {apt.cancel_reason_ai_flag && apt.cancel_reason_ai_flag !== "valid" && (
+                          <span className="ml-2 inline-flex rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold">
+                            AI: {apt.cancel_reason_ai_flag} ({apt.cancel_reason_ai_score ?? 0}/100)
+                          </span>
+                        )}
                       </p>
                     )}
                   </div>
@@ -461,7 +484,10 @@ export function ExpertScheduleSection({
                       type="button"
                       variant="secondary"
                       disabled={busyId === apt.id}
-                      onClick={() => setCancelConfirmId(apt.id)}
+                      onClick={() => {
+                        setCancelConfirmId(apt.id);
+                        setCancelReason("");
+                      }}
                       className="min-h-[44px] border border-strong motion-reduce:transition-none"
                     >
                       {COPY_VI.appointmentsFlow.cancelAppointmentBtn}
@@ -590,8 +616,18 @@ export function ExpertScheduleSection({
                 )}
 
                 {cancelConfirmId === apt.id && canCancel && (
-                  <div className="space-y-2 rounded-xl border border-border bg-surface-muted p-4">
-                    <p className="text-xs text-ink">{COPY_VI.appointmentsFlow.cancelConfirmPrompt}</p>
+                  <div className="space-y-3 rounded-xl border border-rose-500/40 bg-rose-500/5 p-4">
+                    <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                      {COPY_VI.appointmentsFlow.proCancelNotice12h}
+                    </p>
+                    <textarea
+                      rows={2}
+                      maxLength={500}
+                      value={cancelReason}
+                      onChange={(e) => setCancelReason(e.target.value)}
+                      placeholder={COPY_VI.appointmentsFlow.proCancelReasonPlaceholder}
+                      className="w-full rounded-xl border border-rose-500/40 bg-surface p-2.5 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-rose-500"
+                    />
                     <div className="flex gap-2">
                       <Button
                         type="button"

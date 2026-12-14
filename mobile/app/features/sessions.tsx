@@ -319,6 +319,12 @@ export function SessionsOverviewContent({
               filtered.map((item) => {
                 const isOffline = item.delivery_mode === "offline";
                 const isFree = item.session_type === "CHAT_FREE";
+                const isCancelled = item.status === "cancelled" || item.status === "declined";
+                const schedTs = Date.parse(item.scheduled_at || "");
+                const isPast =
+                  item.status === "completed" ||
+                  (!isCancelled && item.status !== "in_progress" && !Number.isNaN(schedTs) && schedTs < Date.now());
+                const needsReview = !isPro && item.status === "completed" && !item.my_review;
                 return (
                   <BouncyPressable
                     key={item.appointment_id}
@@ -326,12 +332,27 @@ export function SessionsOverviewContent({
                       setSelected(item);
                       setDisputeOpen(false);
                     }}
-                    style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    style={[
+                      styles.card,
+                      {
+                        backgroundColor: isCancelled ? colors.dangerSoft : colors.card,
+                        borderColor: isCancelled ? colors.danger : colors.border,
+                        borderWidth: isCancelled ? 1.5 : 1,
+                        opacity: isPast && !isCancelled ? 0.78 : 1,
+                      },
+                    ]}
                   >
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: r.fs(15), fontWeight: "900", color: colors.ink }} numberOfLines={1}>
-                          {item.peer_name}
+                        <Text
+                          style={{
+                            fontSize: r.fs(15),
+                            fontWeight: "900",
+                            color: isCancelled ? colors.danger : colors.ink,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {isCancelled ? `Đã hủy • ${item.peer_name}` : item.peer_name}
                         </Text>
                         <Text style={{ fontSize: 12, color: colors.inkMuted, marginTop: 2 }}>
                           {fmtDt(item.scheduled_at)} •{" "}
@@ -345,8 +366,9 @@ export function SessionsOverviewContent({
                           paddingHorizontal: 9,
                           paddingVertical: 4,
                           borderRadius: 999,
-                          backgroundColor:
-                            item.status === "in_progress"
+                          backgroundColor: isCancelled
+                            ? colors.danger
+                            : item.status === "in_progress"
                               ? colors.primarySoft
                               : colors.surfaceAlt,
                         }}
@@ -355,13 +377,37 @@ export function SessionsOverviewContent({
                           style={{
                             fontSize: 11,
                             fontWeight: "800",
-                            color: item.status === "in_progress" ? colors.primary : colors.inkMuted,
+                            color: isCancelled
+                              ? "#FFFFFF"
+                              : item.status === "in_progress"
+                                ? colors.primary
+                                : colors.inkMuted,
                           }}
                         >
                           {STATUS_VI[item.status] || item.status}
                         </Text>
                       </View>
                     </View>
+
+                    {needsReview && (
+                      <View
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 5,
+                          marginTop: 6,
+                          paddingHorizontal: 9,
+                          paddingVertical: 5,
+                          borderRadius: 10,
+                          backgroundColor: colors.warmSoft,
+                        }}
+                      >
+                        <Star size={12.5} color="#D97706" fill="#D97706" />
+                        <Text style={{ fontSize: 11, fontWeight: "800", color: colors.warm }}>
+                          Chưa đánh giá — Nhấn xem chi tiết &amp; đánh giá chuyên gia
+                        </Text>
+                      </View>
+                    )}
 
                     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                       <View

@@ -760,15 +760,17 @@ export default function ExploreScreen() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 5,
-                    backgroundColor: "rgba(255,255,255,0.22)",
-                    paddingHorizontal: 10,
+                    backgroundColor: isLowEnergyDay ? "#0284C7" : "rgba(255,255,255,0.22)",
+                    borderWidth: 1.5,
+                    borderColor: isLowEnergyDay ? "#FFFFFF" : "rgba(255,255,255,0.35)",
+                    paddingHorizontal: 11,
                     paddingVertical: 7,
                     borderRadius: 999,
                   }}
                 >
                   <BatteryLow size={13} color="#FFFFFF" />
-                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>
-                    Hôm nay mệt
+                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: "#FFFFFF" }}>
+                    {isLowEnergyDay ? "Hôm nay mệt ✓" : "Hôm nay mệt"}
                   </Text>
                 </BouncyPressable>
 
@@ -779,8 +781,10 @@ export default function ExploreScreen() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 5,
-                    backgroundColor: "rgba(255,255,255,0.22)",
-                    paddingHorizontal: 10,
+                    backgroundColor: isPlanPaused ? "#D97706" : "rgba(255,255,255,0.22)",
+                    borderWidth: 1.5,
+                    borderColor: isPlanPaused ? "#FFFFFF" : "rgba(255,255,255,0.35)",
+                    paddingHorizontal: 11,
                     paddingVertical: 7,
                     borderRadius: 999,
                   }}
@@ -790,8 +794,8 @@ export default function ExploreScreen() {
                   ) : (
                     <PauseCircle size={13} color="#FFFFFF" />
                   )}
-                  <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#FFFFFF" }}>
-                    {isPlanPaused ? "Tiếp tục" : "Tạm nghỉ"}
+                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: "#FFFFFF" }}>
+                    {isPlanPaused ? "Đang tạm nghỉ ✓" : "Tạm nghỉ"}
                   </Text>
                 </BouncyPressable>
               </View>

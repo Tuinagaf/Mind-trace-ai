@@ -27,6 +27,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
 import { ApiError } from "@/lib/apiClient";
 import {
+  cancelProfessionalAppointment,
   upsertAppointmentNotes,
   type ProAppointmentItem,
 } from "@/lib/appointmentsApi";
@@ -38,6 +39,7 @@ import {
   updateExpertSlotStatus,
   updateExpertSlotType,
   type ExpertSlotItem,
+  type RecurringRepeatMode,
 } from "@/lib/expertPortalApi";
 
 export interface CalendarAppointmentItem extends ProAppointmentItem {
@@ -128,10 +130,22 @@ export function ExpertGoogleCalendarSection({
   const [createStartHour, setCreateStartHour] = useState(9);
   const [createEndHour, setCreateEndHour] = useState(11);
   const [createWeekdays, setCreateWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
-  const [createWeeks, setCreateWeeks] = useState(2);
+  const [createRepeatMode, setCreateRepeatMode] = useState<RecurringRepeatMode>("until_changed");
+  const [createWeeks, setCreateWeeks] = useState(4);
+  const [createStartDate, setCreateStartDate] = useState(() => toLocalDateInput(new Date()));
+  const [createEndDate, setCreateEndDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 28);
+    return toLocalDateInput(d);
+  });
   const [createSessionType, setCreateSessionType] = useState<SlotSessionType>("OFFLINE_PAID");
   const [createDuration, setCreateDuration] = useState(30);
   const [creatingSlot, setCreatingSlot] = useState(false);
+
+  // Inline Expert Cancel (12h + AI-graded reason)
+  const [cancelFormOpen, setCancelFormOpen] = useState(false);
+  const [cancelReasonDraft, setCancelReasonDraft] = useState("");
+  const [cancellingApt, setCancellingApt] = useState(false);
 
   const today = useMemo(() => new Date(), []);
   const nowHour = today.getHours();
@@ -206,16 +220,30 @@ export function ExpertGoogleCalendarSection({
           setCreatingSlot(false);
           return;
         }
+        if (createRepeatMode === "date_range" && createEndDate < createStartDate) {
+          setError("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
+          setCreatingSlot(false);
+          return;
+        }
         const created = await createRecurringExpertSlots({
           weekdays: createWeekdays,
           start_hour: createStartHour,
           end_hour: Math.max(createStartHour + 1, createEndHour),
-          weeks: createWeeks,
+          repeat_mode: createRepeatMode,
+          weeks: createRepeatMode === "count_weeks" ? createWeeks : undefined,
+          start_date: createRepeatMode === "date_range" ? createStartDate : undefined,
+          end_date: createRepeatMode === "date_range" ? createEndDate : undefined,
           status: "open",
           session_type: createSessionType,
           duration_minutes: createDuration,
         });
-        setNotice(`Đã tạo ${created.length} khung giờ lặp lại theo tuần.`);
+        const modeDesc =
+          createRepeatMode === "until_changed"
+            ? "lặp lại liên tục đến khi thay đổi"
+            : createRepeatMode === "date_range"
+              ? `từ ${createStartDate} đến ${createEndDate}`
+              : `trong ${createWeeks} tuần`;
+        setNotice(`Đã tạo ${created.length} khung giờ (${modeDesc}).`);
       }
       const fresh = await listMyExpertSlots().catch(() => null);
       if (fresh) onSlotsChanged(fresh);
@@ -235,8 +263,40 @@ export function ExpertGoogleCalendarSection({
     setSummaryDraft(apt.summary_shareable || "");
     setPrivateDraft(apt.private_notes || "");
     setFollowupDraft(apt.follow_up_plan || "");
+    setCancelFormOpen(false);
+    setCancelReasonDraft("");
     setNotice(null);
     setError(null);
+  };
+
+  const handleCancelSelectedApt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedApt || cancellingApt) return;
+    const reason = cancelReasonDraft.trim();
+    if (reason.length < 10) {
+      setError("Vui lòng nhập lý do hủy rõ ràng (tối thiểu 10 ký tự) để thông báo tới khách hàng.");
+      return;
+    }
+    setCancellingApt(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await cancelProfessionalAppointment(selectedApt.id, reason);
+      const merged: CalendarAppointmentItem = { ...selectedApt, ...updated };
+      setSelectedApt(merged);
+      onAppointmentUpdated(merged);
+      setCancelFormOpen(false);
+      setCancelReasonDraft("");
+      setNotice("Đã hủy lịch hẹn và gửi thông báo kèm lý do cho khách hàng.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Không thể hủy lịch hẹn lúc này (lưu ý cần hủy trước giờ hẹn tối thiểu 12 giờ)."
+      );
+    } finally {
+      setCancellingApt(false);
+    }
   };
 
   const handleSaveInlineNotes = async (e: React.FormEvent) => {
@@ -603,29 +663,83 @@ export function ExpertGoogleCalendarSection({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-wrap gap-1.5">
-                {DAY_LABELS.map((lbl, idx) => {
-                  const active = createWeekdays.includes(idx);
-                  return (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() =>
-                        setCreateWeekdays((prev) =>
-                          prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx].sort()
-                        )
-                      }
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border ${
-                        active
-                          ? "bg-primary text-[var(--primary-foreground)] border-primary"
-                          : "bg-surface text-ink-muted border-border"
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  );
-                })}
+              <div>
+                <p className="text-[11px] font-semibold text-ink-muted mb-1.5">Chọn các thứ lặp lại:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {DAY_LABELS.map((lbl, idx) => {
+                    const active = createWeekdays.includes(idx);
+                    const activeColor =
+                      createSessionType === "CHAT_FREE"
+                        ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                        : createSessionType === "CALL_PAID"
+                          ? "bg-sky-600 text-white border-sky-600 shadow-sm"
+                          : "bg-amber-600 text-white border-amber-600 shadow-sm";
+                    return (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() =>
+                          setCreateWeekdays((prev) =>
+                            prev.includes(idx) ? prev.filter((x) => x !== idx) : [...prev, idx].sort()
+                          )
+                        }
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                          active
+                            ? activeColor
+                            : "bg-surface text-ink-muted border-border hover:text-ink"
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+
+              <div>
+                <p className="text-[11px] font-semibold text-ink-muted mb-1.5">
+                  Kiểu lặp lại (giống Google Calendar):
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {(
+                    [
+                      {
+                        k: "until_changed",
+                        label: "Lặp lại đến khi thay đổi",
+                        sub: "Tự động mở liên tục 12 tuần tới",
+                      },
+                      {
+                        k: "count_weeks",
+                        label: "Lặp lại theo số tuần",
+                        sub: "Tùy chỉnh từ 1 đến 12 tuần",
+                      },
+                      {
+                        k: "date_range",
+                        label: "Lặp lại theo khoảng ngày",
+                        sub: "Chọn rõ từ ngày đến ngày",
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = createRepeatMode === opt.k;
+                    return (
+                      <button
+                        key={opt.k}
+                        type="button"
+                        onClick={() => setCreateRepeatMode(opt.k)}
+                        className={`px-3 py-2 rounded-xl border text-left transition-all ${
+                          selected
+                            ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
+                            : "border-border bg-surface text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        <p className="text-xs font-bold">{opt.label}</p>
+                        <p className="text-[10px] opacity-80">{opt.sub}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-ink-muted mb-1">Từ giờ</label>
@@ -650,17 +764,58 @@ export function ExpertGoogleCalendarSection({
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">Số tuần lặp lại</label>
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">Thời lượng / slot</label>
+                  <select
+                    value={createDuration}
+                    onChange={(e) => setCreateDuration(Number(e.target.value))}
+                    className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                  >
+                    <option value={30}>30 phút</option>
+                    <option value={45}>45 phút</option>
+                    <option value={60}>60 phút</option>
+                  </select>
+                </div>
+              </div>
+
+              {createRepeatMode === "count_weeks" && (
+                <div className="max-w-xs">
+                  <label className="block text-[11px] font-semibold text-ink-muted mb-1">
+                    Số tuần lặp lại (1–12 tuần)
+                  </label>
                   <input
                     type="number"
                     min={1}
-                    max={4}
+                    max={12}
                     value={createWeeks}
-                    onChange={(e) => setCreateWeeks(Number(e.target.value))}
+                    onChange={(e) => setCreateWeeks(Math.min(12, Math.max(1, Number(e.target.value) || 1)))}
                     className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
                   />
                 </div>
-              </div>
+              )}
+
+              {createRepeatMode === "date_range" && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">Từ ngày</label>
+                    <input
+                      type="date"
+                      value={createStartDate}
+                      onChange={(e) => setCreateStartDate(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink-muted mb-1">Đến ngày</label>
+                    <input
+                      type="date"
+                      value={createEndDate}
+                      min={createStartDate}
+                      onChange={(e) => setCreateEndDate(e.target.value)}
+                      className="w-full min-h-[38px] rounded-xl border border-border bg-surface px-3 text-xs text-ink"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -744,15 +899,15 @@ export function ExpertGoogleCalendarSection({
         </div>
       ) : (
         /* SMOOTH TIME-AXIS GOOGLE CALENDAR GRID (Week or Day) */
-        <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
+        <div className="overflow-x-auto rounded-2xl border border-strong/70 bg-surface shadow-xs">
           <div className={viewMode === "week" ? "min-w-[780px]" : "min-w-[320px]"}>
-            {/* Sticky Day Header Row */}
+            {/* Sticky Day Header Row with Rounded Weekday+Date Blocks */}
             <div
-              className={`grid border-b border-border bg-surface-muted/70 sticky top-0 z-10 ${
-                viewMode === "week" ? "grid-cols-[64px_repeat(7,minmax(0,1fr))]" : "grid-cols-[64px_1fr]"
+              className={`grid border-b border-strong/70 bg-surface-muted/85 sticky top-0 z-10 ${
+                viewMode === "week" ? "grid-cols-[68px_repeat(7,minmax(0,1fr))]" : "grid-cols-[68px_1fr]"
               }`}
             >
-              <div className="p-2.5 text-[10px] font-bold text-ink-muted text-center border-r border-border">
+              <div className="p-2.5 flex items-center justify-center text-[10px] font-extrabold text-ink-muted border-r border-strong/60">
                 GIỜ
               </div>
               {activeDays.map((day) => {
@@ -761,37 +916,43 @@ export function ExpertGoogleCalendarSection({
                 return (
                   <div
                     key={day.toISOString()}
-                    className={`p-2.5 text-center border-r last:border-r-0 border-border ${
-                      isToday ? "bg-primary/10" : ""
-                    }`}
+                    className="p-2 border-r last:border-r-0 border-strong/60 flex items-center justify-center"
                   >
-                    <p className="text-[10px] font-bold text-ink-muted uppercase">
-                      {DAY_LABELS[dayIdx]}
-                    </p>
-                    <span
-                      className={`mt-1 inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-extrabold ${
-                        isToday ? "bg-primary text-[var(--primary-foreground)] shadow-sm" : "text-ink"
+                    <div
+                      className={`w-full rounded-xl border px-2 py-1.5 text-center transition-colors ${
+                        isToday
+                          ? "border-primary bg-primary text-[var(--primary-foreground)] shadow-sm"
+                          : "border-strong/60 bg-surface text-ink"
                       }`}
                     >
-                      {day.getDate()}
-                    </span>
+                      <p
+                        className={`text-[10px] font-bold uppercase tracking-wide ${
+                          isToday ? "text-white/90" : "text-ink-muted"
+                        }`}
+                      >
+                        {DAY_LABELS[dayIdx]}
+                      </p>
+                      <p className="text-sm font-extrabold leading-tight mt-0.5">
+                        {String(day.getDate()).padStart(2, "0")}/{String(day.getMonth() + 1).padStart(2, "0")}
+                      </p>
+                    </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Hourly Rows (08:00 -> 20:00) */}
-            <div className="max-h-[540px] overflow-y-auto divide-y divide-border/60">
+            {/* Hourly Rows (08:00 -> 20:00) with Crisp Grid Lines */}
+            <div className="max-h-[540px] overflow-y-auto divide-y divide-strong/50">
               {HOURS.map((hour) => {
                 const isCurrentHour = hour === nowHour;
                 return (
                   <div
                     key={hour}
-                    className={`grid min-h-[62px] relative ${
-                      viewMode === "week" ? "grid-cols-[64px_repeat(7,minmax(0,1fr))]" : "grid-cols-[64px_1fr]"
+                    className={`grid min-h-[66px] relative ${
+                      viewMode === "week" ? "grid-cols-[68px_repeat(7,minmax(0,1fr))]" : "grid-cols-[68px_1fr]"
                     } ${isCurrentHour ? "bg-primary/5" : ""}`}
                   >
-                    <div className="px-2 py-2 text-[11px] font-semibold text-ink-muted text-right border-r border-border/70 select-none">
+                    <div className="px-2 py-2 text-[11px] font-bold text-ink-muted text-right border-r border-strong/60 bg-surface-muted/30 select-none">
                       {String(hour).padStart(2, "0")}:00
                     </div>
 
@@ -815,26 +976,38 @@ export function ExpertGoogleCalendarSection({
                       return (
                         <div
                           key={`${day.toISOString()}-${hour}`}
-                          className="group relative p-1 border-r last:border-r-0 border-border/50 space-y-1 transition-colors hover:bg-surface-muted/40"
+                          className="group relative p-1.5 border-r last:border-r-0 border-strong/45 space-y-1 transition-colors hover:bg-surface-muted/45"
                         >
                           {cellApts.map((apt) => {
                             const hasNote = Boolean(
                               apt.summary_shareable || apt.private_notes || apt.follow_up_plan
                             );
+                            const isCancelled = apt.status === "cancelled" || apt.status === "declined";
+                            const isFree = apt.session_type === "CHAT_FREE";
+                            const isOffline = apt.format === "offline" && !isFree;
+                            const aptColorCls = isCancelled
+                              ? "bg-rose-600/90 text-white border border-rose-700/60 line-through opacity-85"
+                              : isFree
+                                ? "bg-emerald-600 text-white border border-emerald-700/40"
+                                : isOffline
+                                  ? "bg-amber-600 text-white border border-amber-700/40"
+                                  : "bg-sky-600 text-white border border-sky-700/40";
                             return (
                               <button
                                 key={apt.id}
                                 type="button"
                                 onClick={() => openEventDetail(apt)}
-                                className="w-full text-left px-2 py-1.5 rounded-xl bg-primary text-[var(--primary-foreground)] shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5"
+                                className={`w-full text-left px-2 py-1.5 rounded-xl shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 motion-reduce:transition-none space-y-0.5 ${aptColorCls}`}
                               >
                                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
                                   <span className="truncate">
                                     {formatTimeHHMM(apt.scheduled_at)} •{" "}
-                                    {apt.format === "offline" && apt.session_type !== "CHAT_FREE"
-                                      ? "Offline"
-                                      : "Online"}{" "}
-                                    • {apt.session_type === "CHAT_FREE" ? "0đ" : "Phí"}
+                                    {isCancelled
+                                      ? "Đã hủy"
+                                      : isOffline
+                                        ? "Offline"
+                                        : "Online"}{" "}
+                                    {!isCancelled && (isFree ? "• 0đ" : "• Phí")}
                                   </span>
                                   {hasNote && <FileText className="w-3 h-3 shrink-0" />}
                                 </div>
@@ -1056,7 +1229,60 @@ export function ExpertGoogleCalendarSection({
               <UserCheck className="w-3.5 h-3.5 text-primary" />
               <span>Xem chỉ số & phân tích khách hàng</span>
             </Link>
+            {(selectedApt.status === "requested" || selectedApt.status === "accepted") && (
+              <button
+                type="button"
+                onClick={() => setCancelFormOpen((prev) => !prev)}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/40 hover:bg-rose-500/20 inline-flex items-center gap-1.5 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{cancelFormOpen ? "Đóng form hủy" : "Hủy lịch hẹn (trước 12h)"}</span>
+              </button>
+            )}
           </div>
+
+          {selectedApt.cancellation_reason && (
+            <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs space-y-1">
+              <p className="font-bold text-rose-700 dark:text-rose-300">
+                Lịch hẹn đã bị hủy — Lý do:
+              </p>
+              <p className="text-ink">{selectedApt.cancellation_reason}</p>
+            </div>
+          )}
+
+          {cancelFormOpen && (selectedApt.status === "requested" || selectedApt.status === "accepted") && (
+            <form
+              onSubmit={handleCancelSelectedApt}
+              className="rounded-xl border border-rose-500/40 bg-rose-500/5 p-3.5 space-y-2.5"
+            >
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Lưu ý: Chuyên gia cần hủy trước giờ hẹn tối thiểu 12 giờ và nêu rõ lý do (AI sẽ kiểm định chất lượng lý do).
+              </p>
+              <textarea
+                rows={2}
+                value={cancelReasonDraft}
+                onChange={(e) => setCancelReasonDraft(e.target.value)}
+                placeholder="Nhập lý do hủy lịch rõ ràng (tối thiểu 10 ký tự) để thông báo tới khách hàng..."
+                className="w-full bg-surface border border-rose-500/40 rounded-xl p-2.5 text-xs text-ink focus:outline-none focus:border-rose-500"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancelFormOpen(false)}
+                  className="min-h-[34px] px-3 rounded-lg text-xs font-semibold border border-border bg-surface text-ink-muted"
+                >
+                  Giữ lịch
+                </button>
+                <button
+                  type="submit"
+                  disabled={cancellingApt}
+                  className="min-h-[34px] px-3.5 rounded-lg text-xs font-bold bg-rose-600 text-white disabled:opacity-60"
+                >
+                  {cancellingApt ? "Đang hủy..." : "Xác nhận hủy lịch"}
+                </button>
+              </div>
+            </form>
+          )}
 
           <form onSubmit={handleSaveInlineNotes} className="space-y-3">
             <div>

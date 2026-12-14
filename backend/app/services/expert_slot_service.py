@@ -139,6 +139,9 @@ def _serialize_appointment_for_user(
         "decline_reason": apt.decline_reason,
         "cancellation_reason": getattr(apt, "cancellation_reason", None),
         "cancelled_by_role": getattr(apt, "cancelled_by_role", None),
+        "cancel_reason_ai_score": getattr(apt, "cancel_reason_ai_score", None),
+        "cancel_reason_ai_flag": getattr(apt, "cancel_reason_ai_flag", None),
+        "cancel_reason_ai_note": getattr(apt, "cancel_reason_ai_note", None),
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
         "agreed_share": bool(apt.agreed_share),
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
@@ -182,6 +185,9 @@ def _serialize_appointment_for_pro(apt: Appointment) -> dict:
         "decline_reason": apt.decline_reason,
         "cancellation_reason": getattr(apt, "cancellation_reason", None),
         "cancelled_by_role": getattr(apt, "cancelled_by_role", None),
+        "cancel_reason_ai_score": getattr(apt, "cancel_reason_ai_score", None),
+        "cancel_reason_ai_flag": getattr(apt, "cancel_reason_ai_flag", None),
+        "cancel_reason_ai_note": getattr(apt, "cancel_reason_ai_note", None),
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
         "agreed_share": bool(apt.agreed_share),
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
@@ -290,13 +296,22 @@ class ExpertSlotService:
         start_hour: int,
         end_hour: int,
         weeks: int = 2,
+        repeat_mode: str = "count_weeks",
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
         slot_status: str = "open",
         tz_offset_hours: int = 7,
         session_type: str = "OFFLINE_PAID",
         duration_minutes: int = SLOT_DURATION_MINUTES,
         price_override_vnd: Optional[int] = None,
     ) -> List[dict]:
-        """Tạo lịch cố định (rảnh hoặc bận, phân loại CHAT_FREE / CALL_PAID / OFFLINE_PAID) theo thứ trong tuần."""
+        """Tạo lịch cố định (rảnh/bận, CHAT_FREE/CALL_PAID/OFFLINE_PAID) theo kiểu Google Calendar:
+        - until_changed: lặp lại cho đến khi chuyên gia tự thay đổi (mở trước 12 tuần)
+        - count_weeks: lặp lại theo số tuần (1..12)
+        - date_range: lặp lại từ start_date đến end_date (YYYY-MM-DD, tối đa 120 ngày)
+        """
+        from datetime import date as _date
+
         s_type = (session_type or "OFFLINE_PAID").strip().upper()
         if s_type not in VALID_SESSION_TYPES:
             raise AppException(
@@ -324,16 +339,65 @@ class ExpertSlotService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Vui lòng chọn ít nhất một thứ trong tuần (0=Thứ 2 .. 6=Chủ nhật).",
             )
-        if not (0 <= start_hour < end_hour <= 24) or weeks < 1 or weeks > 4:
+        mode = (repeat_mode or "count_weeks").strip().lower()
+        if mode not in ("count_weeks", "until_changed", "date_range"):
             raise AppException(
                 status_code=422,
                 code=ErrorCode.VALIDATION_ERROR,
-                message="Khoảng giờ (0..24) hoặc số tuần (1..4) không hợp lệ.",
+                message="Chế độ lặp lại chỉ chấp nhận until_changed, count_weeks hoặc date_range.",
+            )
+        if not (0 <= start_hour < end_hour <= 24):
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Khoảng giờ (0..24) không hợp lệ.",
             )
 
         now_utc = datetime.now(timezone.utc)
         tz_delta = timedelta(hours=tz_offset_hours)
         local_today = (now_utc + tz_delta).date()
+
+        def _parse_iso_date(raw: Optional[str], field_name: str) -> Optional[_date]:
+            if not raw or not raw.strip():
+                return None
+            try:
+                return _date.fromisoformat(raw.strip()[:10])
+            except ValueError as exc:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message=f"{field_name} phải có định dạng YYYY-MM-DD hợp lệ.",
+                ) from exc
+
+        range_start = _parse_iso_date(start_date, "start_date") or local_today
+        if range_start < local_today:
+            range_start = local_today
+
+        if mode == "until_changed":
+            total_days = 12 * 7  # 12 tuần cuốn chiếu cho tới khi chuyên gia chỉnh sửa
+        elif mode == "date_range":
+            range_end = _parse_iso_date(end_date, "end_date")
+            if range_end is None or range_end < range_start:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Ngày kết thúc (end_date) phải lớn hơn hoặc bằng ngày bắt đầu (start_date).",
+                )
+            total_days = (range_end - range_start).days + 1
+            if total_days > 120:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Khoảng lặp lại theo ngày tối đa 120 ngày mỗi lần tạo.",
+                )
+        else:
+            if weeks < 1 or weeks > 12:
+                raise AppException(
+                    status_code=422,
+                    code=ErrorCode.VALIDATION_ERROR,
+                    message="Số tuần lặp lại phải từ 1 đến 12 tuần.",
+                )
+            total_days = weeks * 7
 
         existing_slots = (
             db.query(ExpertSlot)
@@ -343,35 +407,38 @@ class ExpertSlotService:
         existing_times = {_to_utc(s.starts_at) for s in existing_slots}
 
         created: List[ExpertSlot] = []
-        total_days = weeks * 7
+        max_slots_cap = 500
+        step_minutes = dur if dur in (15, 30, 45, 60) else 30
         for day_offset in range(total_days):
-            day_date = local_today + timedelta(days=day_offset)
+            day_date = range_start + timedelta(days=day_offset)
             if day_date.weekday() not in valid_days:
                 continue
-            for hour in range(start_hour, end_hour):
-                for minute in (0, 30):
-                    local_dt = datetime(
-                        day_date.year, day_date.month, day_date.day, hour, minute, 0, tzinfo=timezone.utc
-                    )
-                    utc_dt = local_dt - tz_delta
-                    if utc_dt <= now_utc or utc_dt in existing_times:
-                        continue
-                    slot = ExpertSlot(
-                        professional_id=pro.id,
-                        starts_at=utc_dt,
-                        duration_minutes=dur,
-                        session_type=s_type,
-                        price_override_vnd=0 if s_type == "CHAT_FREE" else price_override_vnd,
-                        status=slot_status,
-                    )
-                    db.add(slot)
-                    existing_times.add(utc_dt)
-                    created.append(slot)
-                    if len(created) >= 200:
-                        break
-                if len(created) >= 200:
+            cur_min = start_hour * 60
+            end_min = end_hour * 60
+            while cur_min + step_minutes <= end_min:
+                hour = cur_min // 60
+                minute = cur_min % 60
+                cur_min += step_minutes
+                local_dt = datetime(
+                    day_date.year, day_date.month, day_date.day, hour, minute, 0, tzinfo=timezone.utc
+                )
+                utc_dt = local_dt - tz_delta
+                if utc_dt <= now_utc or utc_dt in existing_times:
+                    continue
+                slot = ExpertSlot(
+                    professional_id=pro.id,
+                    starts_at=utc_dt,
+                    duration_minutes=dur,
+                    session_type=s_type,
+                    price_override_vnd=0 if s_type == "CHAT_FREE" else price_override_vnd,
+                    status=slot_status,
+                )
+                db.add(slot)
+                existing_times.add(utc_dt)
+                created.append(slot)
+                if len(created) >= max_slots_cap:
                     break
-            if len(created) >= 200:
+            if len(created) >= max_slots_cap:
                 break
 
         db.commit()
@@ -654,7 +721,19 @@ class ExpertSlotService:
         return _serialize_appointment_for_pro(apt)
 
     @staticmethod
-    def cancel_appointment_by_pro(db: Session, pro: Professional, appointment_id: str) -> dict:
+    def cancel_appointment_by_pro(
+        db: Session,
+        pro: Professional,
+        appointment_id: str,
+        *,
+        reason: Optional[str] = None,
+        require_reason: bool = False,
+    ) -> dict:
+        from app.models.system import Notification
+        from app.services.cancel_reason_grader import grade_cancel_reason
+        from app.services.notification_service import notify_users_with_roles
+        from app.services.realtime_chat import realtime_chat_hub
+
         apt = (
             db.query(Appointment)
             .filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id)
@@ -672,13 +751,108 @@ class ExpertSlotService:
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Không thể hủy lịch hẹn ở trạng thái hiện tại.",
             )
+
+        now_utc = datetime.now(timezone.utc)
+        if apt.scheduled_at is not None:
+            sched_utc = _to_utc(apt.scheduled_at)
+            hours_left = (sched_utc - now_utc).total_seconds() / 3600.0
+            if hours_left < 12.0:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message=(
+                        "Chuyên gia phải hủy lịch hẹn trước giờ hẹn tối thiểu 12 giờ. "
+                        "Trường hợp khẩn cấp sát giờ vui lòng liên hệ Quản trị viên để được hỗ trợ."
+                    ),
+                )
+
+        clean_reason = (reason or "").strip()
+        if require_reason and len(clean_reason) < 10:
+            raise AppException(
+                status_code=422,
+                code=ErrorCode.VALIDATION_ERROR,
+                message="Vui lòng nhập lý do hủy lịch rõ ràng (tối thiểu 10 ký tự) để thông báo cho khách hàng.",
+            )
+
+        grade = (
+            grade_cancel_reason(clean_reason)
+            if clean_reason
+            else {"score": 50, "flag": "questionable", "note": "Không cung cấp lý do cụ thể."}
+        )
+
         apt.status = "cancelled"
+        apt.cancellation_reason = clean_reason[:1000] if clean_reason else None
+        apt.cancelled_by_role = "professional"
+        apt.cancel_reason_ai_score = int(grade["score"])
+        apt.cancel_reason_ai_flag = str(grade["flag"])
+        apt.cancel_reason_ai_note = str(grade["note"])[:500]
+
         _release_appointment_slots(db, apt)
         EscrowService.handle_cancellation_refund(db, apt, cancelled_by="professional")
         ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="professional")
-        create_notification_from_template(
-            db, user_id=apt.user_id, template_key="appointment_cancelled"
+
+        # Format appointment date/time in VN UTC+7 for clear user notification
+        pro_name = pro.title or "Chuyên gia"
+        if pro.user and pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+            plain = decrypt_field(pro.user.identity_vault.full_name_encrypted)
+            if plain and plain.strip():
+                pro_name = plain.strip()
+
+        when_str = apt.scheduled_time or ""
+        if apt.scheduled_at is not None:
+            vn_dt = _to_utc(apt.scheduled_at) + timedelta(hours=7)
+            when_str = vn_dt.strftime("%H:%M ngày %d/%m/%Y")
+
+        notif_body = (
+            f"Chuyên gia {pro_name} đã hủy lịch hẹn lúc {when_str}. "
+            f"Lý do: {clean_reason or 'Chuyên gia có việc đột xuất'}. "
+            "Nếu bạn đã thanh toán tạm giữ Escrow, tiền sẽ được hoàn 100%."
         )
+        user_notif = Notification(
+            user_id=apt.user_id,
+            title="Chuyên gia đã hủy lịch hẹn",
+            message=notif_body[:500],
+            notification_type="warning",
+            is_read=False,
+            created_at=now_utc,
+        )
+        db.add(user_notif)
+        db.flush()
+        realtime_chat_hub.publish_to_users(
+            [apt.user_id],
+            "notification_created",
+            {
+                "id": user_notif.id,
+                "title": user_notif.title,
+                "message": user_notif.message,
+                "type": user_notif.notification_type,
+                "action_url": "/appointments",
+                "action_label": "Xem lý do & đặt lịch mới",
+                "category": "appointment",
+                "priority": "high",
+                "created_at": now_utc.isoformat(),
+            },
+        )
+
+        # Alert Ops Admin if AI flagged unreasonable OR >= 2 questionable/unreasonable cancels in last 30 days
+        cutoff_30d = now_utc - timedelta(days=30)
+        weak_count_30d = (
+            db.query(Appointment.id)
+            .filter(
+                Appointment.professional_id == pro.id,
+                Appointment.cancelled_by_role == "professional",
+                Appointment.cancel_reason_ai_flag.in_(("unreasonable", "questionable")),
+                Appointment.created_at >= cutoff_30d,
+            )
+            .count()
+        )
+        if apt.cancel_reason_ai_flag == "unreasonable" or weak_count_30d >= 2:
+            notify_users_with_roles(
+                db,
+                roles=("ops_admin",),
+                template_key="expert_cancel_reason_alert",
+            )
+
         db.commit()
         db.refresh(apt)
         return _serialize_appointment_for_pro(apt)

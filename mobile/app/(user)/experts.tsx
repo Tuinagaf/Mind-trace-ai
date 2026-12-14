@@ -418,32 +418,103 @@ export default function ExpertsAndAppointmentsScreen() {
             {shownAppointments.map((apt) => {
               const isFreeChat = apt.session_type === "CHAT_FREE";
               const isInProgress = apt.status === "in_progress";
+              const isCancelled = apt.status === "cancelled" || apt.status === "declined";
               const isPendingPayment = !isFreeChat && apt.payment_status === "PENDING_PAYMENT";
               const canShare = ["requested", "accepted", "in_progress", "completed"].includes(apt.status);
               const isCompleted = apt.status === "completed";
+              const schedTs = Date.parse(apt.scheduled_at || apt.scheduled_time || "");
+              const isPast =
+                isCompleted || (!isCancelled && !isInProgress && !Number.isNaN(schedTs) && schedTs < Date.now());
               const chosenStars = ratingMap[apt.id] ?? apt.my_review?.rating ?? 5;
               const chosenComment = commentMap[apt.id] ?? apt.my_review?.comment ?? "";
 
               return (
                 <View
                   key={apt.id}
-                  style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: isCancelled ? colors.dangerSoft : colors.card,
+                      borderColor: isCancelled ? colors.danger : colors.border,
+                      borderWidth: isCancelled ? 1.5 : 1,
+                      opacity: isPast && !isCancelled ? 0.8 : 1,
+                    },
+                  ]}
                 >
+                  {isCancelled && (
+                    <View
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        borderRadius: 12,
+                        backgroundColor: "rgba(220,38,38,0.12)",
+                        gap: 3,
+                      }}
+                    >
+                      <Text style={{ fontSize: 12, fontWeight: "900", color: colors.danger }}>
+                        {apt.cancelled_by_role === "professional"
+                          ? "Chuyên gia đã hủy lịch hẹn này"
+                          : "Lịch hẹn đã bị hủy"}
+                      </Text>
+                      {(apt.cancellation_reason || apt.decline_reason) ? (
+                        <Text style={{ fontSize: 12, color: colors.ink, lineHeight: 17 }}>
+                          Lý do: {apt.cancellation_reason || apt.decline_reason}
+                        </Text>
+                      ) : null}
+                    </View>
+                  )}
+
+                  {isCompleted && !apt.my_review && (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 6,
+                        paddingHorizontal: 10,
+                        paddingVertical: 7,
+                        borderRadius: 12,
+                        backgroundColor: colors.warmSoft,
+                      }}
+                    >
+                      <Star size={14} color="#D97706" fill="#D97706" />
+                      <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.warm, flex: 1 }}>
+                        Buổi hẹn đã hoàn tất — Hãy đánh giá chuyên gia bên dưới nhé!
+                      </Text>
+                    </View>
+                  )}
+
                   <View style={styles.expertFooter}>
-                    <Text style={{ fontSize: 15, fontWeight: "800", color: colors.ink, flex: 1 }}>
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        fontWeight: "800",
+                        color: isCancelled ? colors.danger : colors.ink,
+                        flex: 1,
+                      }}
+                    >
                       {apt.professional_title}
                     </Text>
                     <View
                       style={[
                         styles.statusChip,
-                        { backgroundColor: isCompleted ? colors.primarySoft : colors.surfaceAlt },
+                        {
+                          backgroundColor: isCancelled
+                            ? colors.danger
+                            : isCompleted
+                              ? colors.primarySoft
+                              : colors.surfaceAlt,
+                        },
                       ]}
                     >
                       <Text
                         style={{
                           fontSize: 11,
                           fontWeight: "800",
-                          color: isCompleted ? colors.primary : colors.inkMuted,
+                          color: isCancelled
+                            ? "#FFFFFF"
+                            : isCompleted
+                              ? colors.primary
+                              : colors.inkMuted,
                         }}
                       >
                         {({

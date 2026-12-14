@@ -25,6 +25,7 @@ import {
   updateExpertSlotStatus,
   updateExpertSlotType,
   type ExpertSlotItem,
+  type RecurringRepeatMode,
 } from "@/lib/expertPortalApi";
 
 const WEEKDAY_BTNS = [
@@ -57,11 +58,18 @@ export function ExpertAvailabilitySection() {
   // Compact creator tab: default "recurring" so existing tests find "Áp dụng lịch cố định" immediately
   const [creatorTab, setCreatorTab] = useState<"recurring" | "single">("recurring");
 
-  // Recurring weekly form
+  // Recurring weekly form (Google Calendar repeat options)
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(11);
-  const [weeks, setWeeks] = useState(2);
+  const [repeatMode, setRepeatMode] = useState<RecurringRepeatMode>("until_changed");
+  const [weeks, setWeeks] = useState(4);
+  const [startDate, setStartDate] = useState(() => toLocalDateKey(new Date()));
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 28);
+    return toLocalDateKey(d);
+  });
   const [recurringMode, setRecurringMode] = useState<"open" | "blocked">("open");
   const [sessionType, setSessionType] = useState<SlotSessionType>("OFFLINE_PAID");
   const [slotDuration, setSlotDuration] = useState<number>(30);
@@ -200,6 +208,10 @@ export function ExpertAvailabilitySection() {
       setError("Vui lòng chọn ít nhất một thứ trong tuần.");
       return;
     }
+    if (repeatMode === "date_range" && endDate < startDate) {
+      setError("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
+      return;
+    }
     setCreatingRecurring(true);
     setError(null);
     setNotice(null);
@@ -208,7 +220,10 @@ export function ExpertAvailabilitySection() {
         weekdays,
         start_hour: startHour,
         end_hour: endHour,
-        weeks,
+        repeat_mode: repeatMode,
+        weeks: repeatMode === "count_weeks" ? weeks : undefined,
+        start_date: repeatMode === "date_range" ? startDate : undefined,
+        end_date: repeatMode === "date_range" ? endDate : undefined,
         status: recurringMode,
         session_type: sessionType,
         duration_minutes: slotDuration,
@@ -373,14 +388,20 @@ export function ExpertAvailabilitySection() {
             <div className="flex flex-wrap gap-1.5">
               {WEEKDAY_BTNS.map((d) => {
                 const selected = weekdays.includes(d.value);
+                const selectedColor =
+                  sessionType === "CHAT_FREE"
+                    ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
+                    : sessionType === "CALL_PAID"
+                      ? "bg-sky-600 text-white border-sky-600 shadow-sm"
+                      : "bg-amber-600 text-white border-amber-600 shadow-sm";
                 return (
                   <button
                     key={d.value}
                     type="button"
                     onClick={() => toggleWeekday(d.value)}
-                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-colors ${
+                    className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-all ${
                       selected
-                        ? "bg-primary text-white border-primary"
+                        ? selectedColor
                         : "bg-surface-muted text-ink-muted border-border hover:text-ink"
                     }`}
                   >
@@ -390,7 +411,48 @@ export function ExpertAvailabilitySection() {
               })}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-ink-muted">
+                Kiểu lặp lại (giống Google Calendar):
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {(
+                  [
+                    {
+                      k: "until_changed",
+                      label: "Lặp lại đến khi thay đổi",
+                      sub: "Tự động mở liên tục 12 tuần tới",
+                    },
+                    {
+                      k: "count_weeks",
+                      label: "Lặp lại theo số tuần",
+                      sub: "Chọn số tuần (1–12 tuần)",
+                    },
+                    {
+                      k: "date_range",
+                      label: "Lặp lại theo khoảng ngày",
+                      sub: "Chọn rõ từ ngày đến ngày",
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.k}
+                    type="button"
+                    onClick={() => setRepeatMode(opt.k)}
+                    className={`px-3 py-2 rounded-xl border text-left transition-all ${
+                      repeatMode === opt.k
+                        ? "border-primary bg-primary/15 text-primary ring-2 ring-primary/20"
+                        : "border-border bg-surface-muted text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    <p className="text-xs font-bold">{opt.label}</p>
+                    <p className="text-[10px] opacity-80">{opt.sub}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
               <div>
                 <label className="text-xs font-semibold text-ink-muted block mb-1">Từ giờ</label>
                 <input
@@ -410,17 +472,6 @@ export function ExpertAvailabilitySection() {
                   max={24}
                   value={endHour}
                   onChange={(e) => setEndHour(Number(e.target.value))}
-                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-ink-muted block mb-1">Số tuần</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={4}
-                  value={weeks}
-                  onChange={(e) => setWeeks(Number(e.target.value))}
                   className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
                 />
               </div>
@@ -448,6 +499,46 @@ export function ExpertAvailabilitySection() {
                 </select>
               </div>
             </div>
+
+            {repeatMode === "count_weeks" && (
+              <div className="max-w-xs">
+                <label className="text-xs font-semibold text-ink-muted block mb-1">
+                  Số tuần lặp lại (1–12 tuần)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={weeks}
+                  onChange={(e) => setWeeks(Math.min(12, Math.max(1, Number(e.target.value) || 1)))}
+                  className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                />
+              </div>
+            )}
+
+            {repeatMode === "date_range" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-ink-muted block mb-1">Từ ngày</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-ink-muted block mb-1">Đến ngày</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    min={startDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full min-h-[40px] bg-surface-muted border border-border rounded-xl px-3 text-xs text-ink"
+                  />
+                </div>
+              </div>
+            )}
 
             <button
               type="submit"

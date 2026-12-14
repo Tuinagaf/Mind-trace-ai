@@ -79,7 +79,14 @@ export default function ProAvailabilityScreen() {
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [startHour, setStartHour] = useState("9");
   const [endHour, setEndHour] = useState("17");
-  const [weeks, setWeeks] = useState("2");
+  const [repeatMode, setRepeatMode] = useState<"until_changed" | "count_weeks" | "date_range">("until_changed");
+  const [weeks, setWeeks] = useState("4");
+  const [startDate, setStartDate] = useState(() => toLocalDateKey(new Date()));
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 28);
+    return toLocalDateKey(d);
+  });
   const [slotMode, setSlotMode] = useState<"open" | "blocked">("open");
   const [sessionType, setSessionType] = useState<"CHAT_FREE" | "OFFLINE_PAID" | "CALL_PAID">("OFFLINE_PAID");
   const [slotDuration, setSlotDuration] = useState<number>(30);
@@ -110,7 +117,10 @@ export default function ProAvailabilityScreen() {
         weekdays,
         start_hour: Number(startHour) || 9,
         end_hour: Number(endHour) || 17,
-        weeks: Math.min(4, Math.max(1, Number(weeks) || 2)),
+        repeat_mode: repeatMode,
+        weeks: repeatMode === "count_weeks" ? Math.min(12, Math.max(1, Number(weeks) || 4)) : undefined,
+        start_date: repeatMode === "date_range" ? startDate.trim() : undefined,
+        end_date: repeatMode === "date_range" ? endDate.trim() : undefined,
         status: slotMode,
         session_type: sessionType,
         duration_minutes: slotDuration,
@@ -316,28 +326,31 @@ export default function ProAvailabilityScreen() {
                     style={[
                       styles.dayCard,
                       {
-                        backgroundColor: active ? colors.primary : colors.surfaceAlt,
+                        backgroundColor: active ? colors.primary : colors.card,
+                        borderWidth: 1.5,
+                        borderColor: active ? colors.primary : colors.border,
+                        borderRadius: 14,
                       },
                     ]}
                   >
                     <Text
                       style={{
                         fontSize: 11,
-                        fontWeight: "700",
-                        color: active ? "rgba(255,255,255,0.85)" : colors.inkMuted,
+                        fontWeight: "800",
+                        color: active ? "rgba(255,255,255,0.9)" : colors.inkMuted,
                       }}
                     >
                       {day.dow}
                     </Text>
                     <Text
                       style={{
-                        fontSize: 17,
+                        fontSize: 15.5,
                         fontWeight: "900",
                         color: active ? "#FFFFFF" : colors.ink,
                         marginVertical: 2,
                       }}
                     >
-                      {day.dayNum}
+                      {String(day.dayNum).padStart(2, "0")}/{String(day.month).padStart(2, "0")}
                     </Text>
                     <View style={{ flexDirection: "row", gap: 3, height: 6 }}>
                       {hasOpen && (
@@ -469,7 +482,15 @@ export default function ProAvailabilityScreen() {
             ) : (
               <View style={{ gap: 12 }}>
                 {dayPeriodGroups.map((grp) => (
-                  <View key={grp.key} style={{ gap: 6 }}>
+                  <View
+                    key={grp.key}
+                    style={{
+                      gap: 8,
+                      paddingTop: 10,
+                      borderTopWidth: 1,
+                      borderTopColor: colors.border,
+                    }}
+                  >
                     <Text style={{ fontSize: fs(11.5), fontWeight: "800", color: colors.inkMuted }}>
                       {grp.label}
                     </Text>
@@ -644,9 +665,13 @@ export default function ProAvailabilityScreen() {
       {/* Recurring Schedule Modal */}
       <Modal visible={recurringOpen} transparent animationType="slide" onRequestClose={() => setRecurringOpen(false)}>
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+          <ScrollView
+            style={{ maxHeight: "88%" }}
+            contentContainerStyle={[styles.modalCard, { backgroundColor: colors.card }]}
+            showsVerticalScrollIndicator={false}
+          >
             <View style={styles.rowBetween}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Tạo lịch lặp lại 30 phút</Text>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>Tạo lịch lặp lại</Text>
               <Pressable onPress={() => setRecurringOpen(false)}>
                 <X size={21} color={colors.inkMuted} />
               </Pressable>
@@ -656,32 +681,37 @@ export default function ProAvailabilityScreen() {
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
               {(
                 [
-                  { k: "CHAT_FREE", l: "Hỗ trợ nhắn tin (0đ)" },
-                  { k: "OFFLINE_PAID", l: "Trực tiếp (Có phí)" },
-                  { k: "CALL_PAID", l: "Gọi điện (Có phí)" },
+                  { k: "CHAT_FREE", l: "Online • Hỗ trợ 0đ", color: colors.primary },
+                  { k: "CALL_PAID", l: "Online • Gọi có phí", color: colors.cool },
+                  { k: "OFFLINE_PAID", l: "Offline • Trực tiếp", color: colors.warm },
                 ] as const
-              ).map((opt) => (
-                <BouncyPressable
-                  key={opt.k}
-                  onPress={() => setSessionType(opt.k)}
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 7,
-                    borderRadius: 11,
-                    backgroundColor: sessionType === opt.k ? colors.primary : colors.surfaceAlt,
-                  }}
-                >
-                  <Text
+              ).map((opt) => {
+                const picked = sessionType === opt.k;
+                return (
+                  <BouncyPressable
+                    key={opt.k}
+                    onPress={() => setSessionType(opt.k)}
                     style={{
-                      fontSize: 11.5,
-                      fontWeight: "800",
-                      color: sessionType === opt.k ? "#FFFFFF" : colors.inkMuted,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 11,
+                      borderWidth: 1.5,
+                      borderColor: picked ? opt.color : colors.border,
+                      backgroundColor: picked ? opt.color : colors.surfaceAlt,
                     }}
                   >
-                    {opt.l}
-                  </Text>
-                </BouncyPressable>
-              ))}
+                    <Text
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: "800",
+                        color: picked ? "#FFFFFF" : colors.inkMuted,
+                      }}
+                    >
+                      {opt.l}
+                    </Text>
+                  </BouncyPressable>
+                );
+              })}
             </View>
             <View style={{ flexDirection: "row", gap: 6 }}>
               {[15, 30, 45, 60].map((m) => (
@@ -715,6 +745,12 @@ export default function ProAvailabilityScreen() {
             <View style={styles.daysRow}>
               {WEEKDAYS.map((w) => {
                 const picked = weekdays.includes(w.id);
+                const activeTone =
+                  sessionType === "CHAT_FREE"
+                    ? colors.primary
+                    : sessionType === "CALL_PAID"
+                      ? colors.cool
+                      : colors.warm;
                 return (
                   <BouncyPressable
                     key={w.id}
@@ -722,7 +758,9 @@ export default function ProAvailabilityScreen() {
                     style={[
                       styles.weekdayBtn,
                       {
-                        backgroundColor: picked ? colors.primary : colors.surfaceAlt,
+                        borderWidth: 1.5,
+                        borderColor: picked ? activeTone : colors.border,
+                        backgroundColor: picked ? activeTone : colors.surfaceAlt,
                       },
                     ]}
                   >
@@ -734,6 +772,43 @@ export default function ProAvailabilityScreen() {
                       }}
                     >
                       {w.label}
+                    </Text>
+                  </BouncyPressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.lbl, { color: colors.inkMuted }]}>Kiểu lặp lại (Google Calendar)</Text>
+            <View style={{ gap: 6 }}>
+              {(
+                [
+                  { k: "until_changed", l: "Lặp lại đến khi thay đổi (12 tuần liên tục)" },
+                  { k: "count_weeks", l: "Lặp lại theo số tuần (1–12 tuần)" },
+                  { k: "date_range", l: "Lặp lại từ ngày đến ngày" },
+                ] as const
+              ).map((opt) => {
+                const active = repeatMode === opt.k;
+                return (
+                  <BouncyPressable
+                    key={opt.k}
+                    onPress={() => setRepeatMode(opt.k)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 9,
+                      borderRadius: 12,
+                      borderWidth: 1.5,
+                      borderColor: active ? colors.primary : colors.border,
+                      backgroundColor: active ? colors.primarySoft : colors.surfaceAlt,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "800",
+                        color: active ? colors.primary : colors.inkMuted,
+                      }}
+                    >
+                      {opt.l}
                     </Text>
                   </BouncyPressable>
                 );
@@ -759,8 +834,11 @@ export default function ProAvailabilityScreen() {
                   style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                 />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.lbl, { color: colors.inkMuted }]}>Số tuần</Text>
+            </View>
+
+            {repeatMode === "count_weeks" && (
+              <View>
+                <Text style={[styles.lbl, { color: colors.inkMuted }]}>Số tuần lặp lại (1–12)</Text>
                 <TextInput
                   value={weeks}
                   onChangeText={setWeeks}
@@ -768,7 +846,32 @@ export default function ProAvailabilityScreen() {
                   style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                 />
               </View>
-            </View>
+            )}
+
+            {repeatMode === "date_range" && (
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.lbl, { color: colors.inkMuted }]}>Từ ngày (YYYY-MM-DD)</Text>
+                  <TextInput
+                    value={startDate}
+                    onChangeText={setStartDate}
+                    placeholder="2026-12-15"
+                    placeholderTextColor={colors.inkMuted}
+                    style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.lbl, { color: colors.inkMuted }]}>Đến ngày (YYYY-MM-DD)</Text>
+                  <TextInput
+                    value={endDate}
+                    onChangeText={setEndDate}
+                    placeholder="2027-01-15"
+                    placeholderTextColor={colors.inkMuted}
+                    style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                  />
+                </View>
+              </View>
+            )}
 
             <View style={{ flexDirection: "row", gap: 8 }}>
               {(
@@ -818,7 +921,7 @@ export default function ProAvailabilityScreen() {
                 </>
               )}
             </BouncyPressable>
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 

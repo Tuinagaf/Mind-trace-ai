@@ -13,6 +13,8 @@ import * as Haptics from "expo-haptics";
 import {
   CheckCircle2,
   Circle,
+  Maximize2,
+  Minimize2,
   Pause,
   Play,
   RefreshCw,
@@ -64,12 +66,14 @@ export function WellnessPracticeModal({
   const totalSeconds = Math.max(1, Number(exercise?.duration_minutes || 5)) * 60;
   const [remainingSec, setRemainingSec] = useState(totalSeconds);
   const [running, setRunning] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     setRemainingSec(Math.max(1, Number(exercise?.duration_minutes || 5)) * 60);
     setRunning(false);
+    setExpanded(false);
     setCheckedSteps({});
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
@@ -129,13 +133,46 @@ export function WellnessPracticeModal({
               backgroundColor: colors.card,
               padding: r.isCompact ? 16 : 20,
               gap: r.isShort ? 10 : 14,
-              maxHeight: r.isShort ? "93%" : "90%",
+              height: expanded ? "94%" : "58%",
+              maxHeight: expanded ? "95%" : "60%",
             },
           ]}
         >
+          {/* Tap-to-Expand Handle Bar (1st tap opens half-screen, 2nd tap expands full-screen) */}
+          <Pressable
+            onPress={() => {
+              void Haptics.selectionAsync();
+              setExpanded((prev) => !prev);
+            }}
+            style={{
+              alignItems: "center",
+              paddingTop: 2,
+              paddingBottom: 6,
+              gap: 4,
+            }}
+          >
+            <View
+              style={{
+                width: 44,
+                height: 4.5,
+                borderRadius: 999,
+                backgroundColor: colors.border,
+              }}
+            />
+            <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.inkMuted }}>
+              {expanded ? "Chạm để thu gọn nửa màn hình" : "Chạm để mở rộng toàn màn hình"}
+            </Text>
+          </Pressable>
+
           {/* Header */}
           <View style={styles.headerRow}>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Pressable
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setExpanded((prev) => !prev);
+              }}
+              style={{ flex: 1, minWidth: 0, gap: 4 }}
+            >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                 <View style={[styles.pill, { backgroundColor: colors.primarySoft }]}>
                   <Text style={{ fontSize: r.fs(11), fontWeight: "800", color: colors.primary }}>
@@ -158,18 +195,34 @@ export function WellnessPracticeModal({
               <Text style={[styles.title, { color: colors.ink, fontSize: r.fs(17.5) }]} numberOfLines={2}>
                 {exercise.title}
               </Text>
-            </View>
-            <Pressable
-              onPress={onClose}
-              hitSlop={10}
-              style={[styles.closeBtn, { backgroundColor: colors.surfaceAlt }]}
-            >
-              <X size={19} color={colors.inkMuted} />
             </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              <Pressable
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setExpanded((prev) => !prev);
+                }}
+                hitSlop={10}
+                style={[styles.closeBtn, { backgroundColor: colors.primarySoft }]}
+              >
+                {expanded ? (
+                  <Minimize2 size={16} color={colors.primary} />
+                ) : (
+                  <Maximize2 size={16} color={colors.primary} />
+                )}
+              </Pressable>
+              <Pressable
+                onPress={onClose}
+                hitSlop={10}
+                style={[styles.closeBtn, { backgroundColor: colors.surfaceAlt }]}
+              >
+                <X size={19} color={colors.inkMuted} />
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView
-            style={{ maxHeight: r.modalScrollMaxH }}
+            style={{ flex: 1 }}
             contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
             showsVerticalScrollIndicator={false}
           >

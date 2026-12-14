@@ -12,11 +12,16 @@ export interface ExpertSlotItem {
   created_at: string | null;
 }
 
+export type RecurringRepeatMode = "until_changed" | "count_weeks" | "date_range";
+
 export interface RecurringSlotsPayload {
   weekdays: number[];
   start_hour: number;
   end_hour: number;
-  weeks: number;
+  repeat_mode?: RecurringRepeatMode;
+  weeks?: number;
+  start_date?: string | null;
+  end_date?: string | null;
   status: "open" | "blocked";
   tz_offset_hours?: number;
   session_type?: "CHAT_FREE" | "CALL_PAID" | "OFFLINE_PAID";

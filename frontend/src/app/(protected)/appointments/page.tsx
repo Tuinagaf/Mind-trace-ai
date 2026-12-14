@@ -306,6 +306,11 @@ export default function AppointmentsPage() {
             const isFreeChat = apt.session_type === "CHAT_FREE";
             const isInProgress = apt.status === "in_progress";
             const isCompleted = apt.status === "completed";
+            const isCancelled = apt.status === "cancelled" || apt.status === "declined";
+            const scheduledTs = apt.scheduled_at ? Date.parse(apt.scheduled_at) : NaN;
+            const isPast =
+              isCompleted ||
+              (!isCancelled && !isInProgress && !Number.isNaN(scheduledTs) && scheduledTs < Date.now());
             const isPendingPayment = !isFreeChat && apt.payment_status === "PENDING_PAYMENT";
             const canCancel = apt.status === "requested" || apt.status === "accepted";
             const canOpenChat =
@@ -326,12 +331,50 @@ export default function AppointmentsPage() {
             const showReviewForm = isCompleted && (!apt.my_review || editingReviewId === apt.id);
 
             return (
-              <Card key={apt.id} className="space-y-4 p-5 sm:p-6">
+              <Card
+                key={apt.id}
+                className={cn(
+                  "space-y-4 p-5 sm:p-6 transition-opacity",
+                  isCancelled
+                    ? "border-rose-500/50 bg-rose-500/5"
+                    : isPast
+                      ? "opacity-80 hover:opacity-100"
+                      : ""
+                )}
+              >
+                {isCancelled && (
+                  <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs space-y-1">
+                    <p className="font-extrabold text-rose-700 dark:text-rose-300">
+                      {apt.cancelled_by_role === "professional"
+                        ? COPY_VI.appointmentsFlow.cancelledByProBadge
+                        : COPY_VI.appointmentsFlow.cancelledHeaderTitle}
+                    </p>
+                    {(apt.cancellation_reason || apt.decline_reason) && (
+                      <p className="text-ink break-words">
+                        <strong>{COPY_VI.appointmentsFlow.cancelReasonLabel}</strong>{" "}
+                        {apt.cancellation_reason || apt.decline_reason}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {isCompleted && !apt.my_review && (
+                  <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                    <Star className="h-4 w-4 text-amber-500 fill-amber-500 shrink-0" />
+                    <span>{COPY_VI.appointmentsFlow.reviewReminderBadge}</span>
+                  </div>
+                )}
+
                 <div className="flex flex-col justify-between gap-2 border-b border-border pb-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 space-y-1.5">
                     <Link
                       href={`/experts/${apt.professional_id}`}
-                      className="text-sm font-bold text-ink hover:text-primary transition-colors break-words"
+                      className={cn(
+                        "text-sm font-bold transition-colors break-words",
+                        isCancelled
+                          ? "text-rose-700 dark:text-rose-300 hover:underline"
+                          : "text-ink hover:text-primary"
+                      )}
                     >
                       {apt.professional_title}
                     </Link>
@@ -378,11 +421,13 @@ export default function AppointmentsPage() {
                     <span
                       className={cn(
                         "w-fit rounded-full border px-3 py-1 text-xs font-semibold shrink-0",
-                        isInProgress
-                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                          : isCompleted
-                            ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
-                            : "border-border bg-surface-muted text-ink"
+                        isCancelled
+                          ? "border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                          : isInProgress
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            : isCompleted
+                              ? "border-primary/35 bg-[var(--sage-soft)] text-primary"
+                              : "border-border bg-surface-muted text-ink"
                       )}
                     >
                       {getStatusLabel(apt.status)}
