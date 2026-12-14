@@ -151,9 +151,9 @@ FEATURE_CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "feat-support",
-        "title": "Hỗ trợ khẩn cấp & Cơ sở y tế (1900 599 930)",
-        "subtitle": "Đường dây nóng 24/7 và danh sách trung tâm hỗ trợ tâm lý",
-        "keywords": "khan cap 1900 599 930 115 hotline co so y te ho tro khung hoang",
+        "title": "Hỗ trợ khẩn cấp & Cơ sở y tế 24/7",
+        "subtitle": "Đường dây nóng hỗ trợ 24/7 và danh sách trung tâm hỗ trợ tâm lý",
+        "keywords": "khan cap 115 hotline co so y te ho tro khung hoang cap cuu",
         "badge": "Khẩn cấp",
         "web_route": "/support-centers",
         "mobile_route": "/features/support",
