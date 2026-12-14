@@ -852,7 +852,6 @@ def get_my_professional_profile(
         .first()
     )
     fields = _serialize_pro_profile_fields(pro)
-    latest_ver = _get_latest_verification(db, pro.id)
     return ok({
         "id": pro.id,
         "full_name": _get_pro_name(pro),
@@ -860,16 +859,6 @@ def get_my_professional_profile(
         "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
         "is_verified": pro.is_verified,
         "bank_account": _serialize_pro_bank_account(pro),
-        "latest_verification": (
-            {
-                "status": latest_ver.verification_status,
-                "license_number": latest_ver.license_number,
-                "issuing_authority": latest_ver.issuing_authority,
-                "has_evidence": bool(latest_ver.evidence_path),
-            }
-            if latest_ver
-            else None
-        ),
         "pending_change_request": _serialize_profile_change_request(pending_req),
         "latest_change_request": _serialize_profile_change_request(latest_req),
     })
@@ -2020,8 +2009,8 @@ def get_my_pro_bank_account(
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
 ):
-    """Đọc thông tin tài khoản ngân hàng & mã QR nhận giải ngân của chuyên gia."""
-    pro = _get_current_professional(db, pro_user)
+    """Đọc thông tin tài khoản ngân hàng & mã QR nhận giải ngân của chuyên gia đã xác minh."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     return ok(_serialize_pro_bank_account(pro))
 
 
@@ -2036,7 +2025,7 @@ def update_my_pro_bank_account(
     import re
     from urllib.parse import urlparse
 
-    pro = _get_current_professional(db, pro_user)
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     if payload.bank_name is not None:
         pro.bank_name = payload.bank_name.strip()[:120] or None
     if payload.bank_bin is not None:
@@ -2074,7 +2063,7 @@ async def upload_my_pro_bank_qr(
     from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
     from app.services.image_storage import get_image_storage
 
-    pro = _get_current_professional(db, pro_user)
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
     raw = await file.read(MAX_AVATAR_BYTES + 1)
     if not raw:
         raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")

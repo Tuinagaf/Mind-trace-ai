@@ -387,8 +387,8 @@ def test_legacy_chat_cleanup_and_latest_tail_messages():
     finally:
         db.close()
 
-    # Fetching with offset=0, limit=50 returns latest 50 (msg-10 .. msg-59), NOT oldest 50!
-    msgs_res = client.get(f"/api/v1/consultation-chat/rooms/{new_id}/messages?limit=50&offset=0", headers=user_h)
+    # Fetching with tail=true, limit=50 returns latest 50 (msg-10 .. msg-59), NOT oldest 50!
+    msgs_res = client.get(f"/api/v1/consultation-chat/rooms/{new_id}/messages?limit=50&offset=0&tail=true", headers=user_h)
     assert msgs_res.status_code == 200, msgs_res.text
     msgs = msgs_res.json()["data"]
     assert len(msgs) == 50

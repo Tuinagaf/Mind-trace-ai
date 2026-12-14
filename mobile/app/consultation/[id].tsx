@@ -158,7 +158,7 @@ export default function ConsultationChatScreen() {
     staleTime: 2500,
     placeholderData: (prev) => prev,
     refetchInterval: isAppActive && Boolean(resolvedAptId) ? 3500 : false,
-    queryFn: async () => api.get<any>(`/consultation-chat/rooms/${resolvedAptId}/messages?limit=100&offset=0`),
+    queryFn: async () => api.get<any>(`/consultation-chat/rooms/${resolvedAptId}/messages?limit=100&offset=0&tail=true`),
   });
 
   const summaryQ = useQuery({
