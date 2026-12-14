@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -1909,128 +1911,299 @@ export default function ExploreScreen() {
         }}
       />
 
-      {/* Community Post Composer Modal */}
+      {/* Community Post Composer Modal (Full-Height Keyboard-Aware Scrollable Sheet) */}
       <Modal
         visible={composerOpen}
         animationType="slide"
-        transparent
+        presentationStyle={Platform.OS === "ios" ? "pageSheet" : "fullScreen"}
         onRequestClose={() => setComposerOpen(false)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
-            <View style={styles.modalHead}>
-              <Text style={[styles.modalTitle, { color: colors.ink }]}>Tạo bài chia sẻ mới</Text>
-              <Pressable onPress={() => setComposerOpen(false)}>
-                <X size={22} color={colors.inkMuted} />
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.card }} edges={["top", "bottom"]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+            keyboardVerticalOffset={Platform.OS === "ios" ? 12 : 0}
+          >
+            {/* Fixed Top Header */}
+            <View
+              style={[
+                styles.composerHeader,
+                { borderBottomColor: colors.border, backgroundColor: colors.card },
+              ]}
+            >
+              <Pressable
+                onPress={() => setComposerOpen(false)}
+                hitSlop={10}
+                style={{ paddingVertical: 6, paddingHorizontal: 4 }}
+              >
+                <Text style={{ fontSize: 15, fontWeight: "700", color: colors.inkMuted }}>Hủy</Text>
               </Pressable>
+
+              <Text style={[styles.modalTitle, { color: colors.ink, fontSize: 16.5 }]}>
+                Tạo bài chia sẻ mới
+              </Text>
+
+              <BouncyPressable
+                disabled={posting || !postContent.trim()}
+                onPress={() => void handleCreatePost()}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  backgroundColor:
+                    posting || !postContent.trim() ? colors.surfaceAlt : colors.primary,
+                }}
+              >
+                {posting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: "800",
+                      color: !postContent.trim() ? colors.inkMuted : "#FFFFFF",
+                    }}
+                  >
+                    Đăng
+                  </Text>
+                )}
+              </BouncyPressable>
             </View>
 
-            <TextInput
-              value={postTitle}
-              onChangeText={setPostTitle}
-              placeholder="Tiêu đề bài viết..."
-              placeholderTextColor={colors.inkMuted}
-              style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
-            />
-
-            <TextInput
-              value={postContent}
-              onChangeText={setPostContent}
-              placeholder="Chia sẻ câu chuyện, góc nhìn hoặc kiến thức của bạn..."
-              placeholderTextColor={colors.inkMuted}
-              multiline
-              style={[
-                styles.input,
-                { minHeight: 110, textAlignVertical: "top", backgroundColor: colors.surfaceAlt, color: colors.ink },
-              ]}
-            />
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-              {HASHTAGS.filter((h) => h.key !== "all").map((h) => (
-                <BouncyPressable
-                  key={h.key}
-                  onPress={() => setPostTag(h.key)}
-                  style={[
-                    styles.tagChip,
-                    { backgroundColor: postTag === h.key ? colors.primary : colors.surfaceAlt },
-                  ]}
+            {/* Smooth Scrollable Composer Body */}
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              showsVerticalScrollIndicator={false}
+            >
+              {/* Topic Hashtags */}
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.inkMuted }}>
+                  CHỦ ĐỀ BÀI VIẾT
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  contentContainerStyle={{ gap: 6, paddingVertical: 2 }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: postTag === h.key ? "#FFFFFF" : colors.inkMuted }}>
-                    {h.label}
+                  {HASHTAGS.filter((h) => h.key !== "all").map((h) => (
+                    <BouncyPressable
+                      key={h.key}
+                      onPress={() => setPostTag(h.key)}
+                      style={[
+                        styles.tagChip,
+                        { backgroundColor: postTag === h.key ? colors.primary : colors.surfaceAlt },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12.5,
+                          fontWeight: "700",
+                          color: postTag === h.key ? "#FFFFFF" : colors.inkMuted,
+                        }}
+                      >
+                        {h.label}
+                      </Text>
+                    </BouncyPressable>
+                  ))}
+                </ScrollView>
+                {postTag === "kien_thuc" && (
+                  <View
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      backgroundColor: colors.primarySoft,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, color: colors.primary, fontWeight: "700", lineHeight: 16 }}>
+                      Bài gắn thẻ #Kiến thức sẽ được Quản trị viên duyệt trước khi hiển thị công khai kèm huy hiệu tác giả.
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Title Input */}
+              <View style={{ gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: "800", color: colors.inkMuted }}>
+                  TIÊU ĐỀ (KHÔNG BẮT BUỘC)
+                </Text>
+                <TextInput
+                  value={postTitle}
+                  onChangeText={setPostTitle}
+                  placeholder="Đặt một tiêu đề ngắn gọn, dễ đồng cảm..."
+                  placeholderTextColor={colors.inkMuted}
+                  maxLength={120}
+                  returnKeyType="next"
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: colors.surfaceAlt,
+                      color: colors.ink,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      fontWeight: "700",
+                      fontSize: 15,
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Main Content Input (auto-grows inside outer ScrollView so user always sees every line) */}
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.inkMuted }}>
+                    NỘI DUNG CHIA SẺ
                   </Text>
-                </BouncyPressable>
-              ))}
+                  <Text style={{ fontSize: 11.5, fontWeight: "600", color: colors.inkMuted }}>
+                    {postContent.length}/3000
+                  </Text>
+                </View>
+                <TextInput
+                  value={postContent}
+                  onChangeText={setPostContent}
+                  placeholder="Chia sẻ câu chuyện, góc nhìn hoặc kiến thức của bạn... (Hỗ trợ xuống dòng thoải mái)"
+                  placeholderTextColor={colors.inkMuted}
+                  multiline
+                  scrollEnabled={false}
+                  maxLength={3000}
+                  style={[
+                    styles.input,
+                    {
+                      minHeight: 160,
+                      textAlignVertical: "top",
+                      backgroundColor: colors.surfaceAlt,
+                      color: colors.ink,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      fontSize: 14.5,
+                      lineHeight: 22,
+                      paddingTop: 12,
+                      paddingBottom: 14,
+                    },
+                  ]}
+                />
+              </View>
+
+              {/* Live Preview Thumbnails for Attached Post Photos */}
+              {pickedImages.length > 0 && (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.inkMuted }}>
+                    ẢNH ĐÍNH KÈM ({pickedImages.length}/4)
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ gap: 10 }}
+                  >
+                    {pickedImages.map((img, i) => (
+                      <View key={`picked-${i}`} style={{ position: "relative" }}>
+                        <Image
+                          source={{ uri: img.uri }}
+                          style={{
+                            width: 96,
+                            height: 96,
+                            borderRadius: 16,
+                            borderWidth: 1,
+                            borderColor: colors.border,
+                          }}
+                        />
+                        <Pressable
+                          onPress={() =>
+                            setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
+                          }
+                          style={{
+                            position: "absolute",
+                            top: 5,
+                            right: 5,
+                            width: 24,
+                            height: 24,
+                            borderRadius: 12,
+                            backgroundColor: "rgba(15,23,21,0.78)",
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <X size={13} color="#FFFFFF" />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
             </ScrollView>
 
-            {/* Live Preview Thumbnails for Attached Post Photos */}
-            {pickedImages.length > 0 && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {pickedImages.map((img, i) => (
-                  <View key={`picked-${i}`} style={{ position: "relative" }}>
-                    <Image
-                      source={{ uri: img.uri }}
-                      style={{ width: 84, height: 84, borderRadius: 14 }}
-                    />
-                    <Pressable
-                      onPress={() =>
-                        setPickedImages((prev) => prev.filter((_, idx) => idx !== i))
-                      }
-                      style={{
-                        position: "absolute",
-                        top: 4,
-                        right: 4,
-                        width: 22,
-                        height: 22,
-                        borderRadius: 11,
-                        backgroundColor: "rgba(15,23,21,0.75)",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <X size={13} color="#FFFFFF" />
-                    </Pressable>
-                  </View>
-                ))}
-              </ScrollView>
-            )}
+            {/* Sticky Bottom Toolbar Sitting Directly Above Keyboard */}
+            <View
+              style={[
+                styles.composerToolbar,
+                { borderTopColor: colors.border, backgroundColor: colors.card },
+              ]}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+                <BouncyPressable
+                  onPress={() => void pickPostImages()}
+                  style={[styles.actionPill, { backgroundColor: colors.primarySoft }]}
+                >
+                  <ImageIcon size={16} color={colors.primary} />
+                  <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primary }}>
+                    Ảnh ({pickedImages.length}/4)
+                  </Text>
+                </BouncyPressable>
 
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <BouncyPressable
-                onPress={() => void pickPostImages()}
-                style={[styles.actionPill, { backgroundColor: colors.primarySoft }]}
-              >
-                <ImageIcon size={16} color={colors.primary} />
-                <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.primary }}>
-                  Ảnh ({pickedImages.length}/4)
-                </Text>
-              </BouncyPressable>
+                <BouncyPressable
+                  onPress={() => setPostAnon((v) => !v)}
+                  style={[
+                    styles.actionPill,
+                    { backgroundColor: postAnon ? colors.warmSoft : colors.surfaceAlt },
+                  ]}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: "700",
+                      color: postAnon ? colors.warm : colors.inkMuted,
+                    }}
+                  >
+                    {postAnon ? "✓ Ẩn danh" : "Công khai"}
+                  </Text>
+                </BouncyPressable>
+              </View>
 
               <BouncyPressable
-                onPress={() => setPostAnon((v) => !v)}
-                style={[
-                  styles.actionPill,
-                  { backgroundColor: postAnon ? colors.warmSoft : colors.surfaceAlt },
-                ]}
+                disabled={posting || !postContent.trim()}
+                onPress={() => void handleCreatePost()}
+                style={{
+                  paddingHorizontal: 16,
+                  height: 40,
+                  borderRadius: 20,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor:
+                    posting || !postContent.trim() ? colors.surfaceAlt : colors.primary,
+                }}
               >
-                <Text style={{ fontSize: 12.5, fontWeight: "700", color: postAnon ? colors.warm : colors.inkMuted }}>
-                  {postAnon ? "✓ Đăng ẩn danh" : "Đăng công khai"}
-                </Text>
+                {posting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text
+                    style={{
+                      color: !postContent.trim() ? colors.inkMuted : "#FFFFFF",
+                      fontWeight: "800",
+                      fontSize: 13.5,
+                    }}
+                  >
+                    Đăng bài ngay
+                  </Text>
+                )}
               </BouncyPressable>
             </View>
-
-            <BouncyPressable
-              disabled={posting || !postContent.trim()}
-              onPress={() => void handleCreatePost()}
-              style={[styles.completeBtn, { backgroundColor: colors.primary }]}
-            >
-              {posting ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 15 }}>Đăng bài ngay</Text>
-              )}
-            </BouncyPressable>
-          </View>
-        </View>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
       </Modal>
 
       {/* Share Community Post to Friend Modal */}
@@ -2274,6 +2447,23 @@ const styles = StyleSheet.create({
   },
   modalHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   modalTitle: { fontSize: 17.5, fontWeight: "900" },
+  composerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  composerToolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   videoBox: { borderRadius: 16, overflow: "hidden" },
   completeBtn: {
     flexDirection: "row",

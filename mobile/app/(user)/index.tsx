@@ -32,6 +32,7 @@ import {
   Moon,
   PhoneCall,
   Play,
+  Search,
   Sparkles,
   Sun,
   Sunrise,
@@ -44,6 +45,7 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 import { AppBackground } from "@/components/AppBackground";
+import { GlobalSearchModal } from "@/components/GlobalSearchModal";
 import { useResponsive } from "@/utils/responsive";
 
 const MOOD_CHOICES = [
@@ -105,6 +107,7 @@ export default function UserHomeScreen() {
   // Weekly / First-time screening reminder modal state
   const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
   const [skipOptionsOpen, setSkipOptionsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const popupTheme = useMemo(
     () => SCREENING_POPUP_THEMES[new Date().getDate() % SCREENING_POPUP_THEMES.length],
@@ -430,6 +433,30 @@ export default function UserHomeScreen() {
               )}
             </BouncyPressable>
           </View>
+        </FadeSlideView>
+
+        {/* Global Search Trigger Bar */}
+        <FadeSlideView delay={15}>
+          <BouncyPressable
+            onPress={() => setSearchOpen(true)}
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              paddingHorizontal: 14,
+              height: 46,
+              borderRadius: 23,
+              backgroundColor: colors.card,
+              borderWidth: 1,
+              borderColor: colors.border,
+              marginBottom: 14,
+            }}
+          >
+            <Search size={17} color={colors.primary} />
+            <Text style={{ flex: 1, fontSize: r.fs(13), color: colors.inkMuted, fontWeight: "600" }} numberOfLines={1}>
+              Tìm chuyên gia, bài tập, nhật ký, kiến thức...
+            </Text>
+          </BouncyPressable>
         </FadeSlideView>
 
         {/* KPI Overview Strip (matching Web Overview) */}
@@ -1150,6 +1177,8 @@ export default function UserHomeScreen() {
           </View>
         </View>
       </Modal>
+
+      <GlobalSearchModal visible={searchOpen} onClose={() => setSearchOpen(false)} />
     </SafeAreaView>
     </AppBackground>
   );

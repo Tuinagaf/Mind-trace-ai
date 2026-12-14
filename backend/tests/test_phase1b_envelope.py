@@ -563,6 +563,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("POST", "/api/v1/admin/conversations/{conversation_id}/emergency-access"): (True, {"reason": "Kiểm tra an toàn khẩn cấp hệ thống"}),
         ("POST", "/api/v1/admin/experts/{expert_id}/review"): (True, {"decision": "approved", "reason": ""}),
         ("GET", "/api/v1/knowledge"): (False, None),
+        ("GET", "/api/v1/search"): (True, None),
         ("POST", "/api/v1/admin/knowledge/{slug}/publish"): (True, None),
         ("GET", "/api/v1/admin/reports"): (True, None),
         ("POST", "/api/v1/admin/reports/{report_id}/resolve"): (True, {"action": "dismiss"}),
