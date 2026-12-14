@@ -1,12 +1,14 @@
-# Environment & secrets
+# Environment & secrets (chỉ commit các file *.example)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+backend/.env
+frontend/.env.local
+mobile/.env
 *.pem
 *.key
 PASS.md
-.env.demo
-.env.prod
 
 # Databases
 *.db
