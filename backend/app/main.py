@@ -32,6 +32,7 @@ from app.api.v1.appointments import appointments_router, experts_router
 from app.api.v1.questionnaires import router as questionnaires_router
 from app.api.v1.social_messenger import router as social_messenger_router
 from app.api.v1.realtime import router as realtime_router
+from app.api.v1.search import router as search_router
 from app.api.v1.tarot import router as tarot_router
 from app.api.v1.vip import router as vip_router
 from app.api.v1.wellness import router as wellness_router
@@ -115,6 +116,7 @@ app.include_router(numerology_router, prefix=settings.API_V1_STR)
 app.include_router(notifications_router, prefix=settings.API_V1_STR)
 app.include_router(knowledge_router, prefix=settings.API_V1_STR)
 app.include_router(wellness_router, prefix=settings.API_V1_STR)
+app.include_router(search_router, prefix=settings.API_V1_STR)
 app.include_router(admin_router, prefix=settings.API_V1_STR)
 
 

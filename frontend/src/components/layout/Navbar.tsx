@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Search,
   Sparkles,
   PhoneCall,
   Menu,
@@ -14,6 +13,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { NotificationBell } from "./NotificationBell";
+import { GlobalSearchBar } from "./GlobalSearchBar";
 import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -134,16 +134,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           </div>
         </div>
 
-        {/* Center: Search input (desktop xl+ to avoid crowding tablet viewports) */}
-        <div className="hidden xl:flex items-center flex-1 max-w-md mx-4">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm nhật ký, chuyên gia, trắc nghiệm tâm lý..."
-              className="w-full bg-[var(--surface-secondary)] border border-[var(--border)] text-ink placeholder:text-ink-muted text-xs rounded-full pl-10 pr-4 py-2 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-all duration-200 motion-reduce:transition-none"
-            />
-          </div>
+        {/* Center: Live Global Search Bar (Backend-powered across project) */}
+        <div className="flex items-center justify-center lg:flex-1 lg:max-w-md lg:mx-3">
+          <GlobalSearchBar />
         </div>
 
         {/* Right Action Icons */}
