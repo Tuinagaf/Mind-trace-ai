@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   BookOpen,
   Clock,
   ExternalLink,
@@ -92,46 +93,46 @@ export function KnowledgeLibraryTab() {
       return {
         label: "Việt Nam",
         Icon: MapPin,
-        cls: "bg-[var(--sage-soft)] text-primary border-primary/25",
+        cls: "bg-primary text-[var(--primary-foreground)] border-primary/40",
       };
     }
     if (origin === "international") {
       return {
         label: "Quốc tế",
         Icon: Globe2,
-        cls: "bg-[var(--surface-secondary)] text-ink border-border",
+        cls: "bg-surface/95 text-ink border-border",
       };
     }
     return {
       label: "Mind Trace",
       Icon: ShieldCheck,
-      cls: "bg-surface-muted text-primary border-border",
+      cls: "bg-surface/95 text-primary border-border",
     };
   };
 
   return (
     <div className="space-y-5 tab-panel-enter">
-      {/* Banner */}
+      {/* Editorial Intro Banner */}
       <Card className="p-5 sm:p-6 bg-[var(--sage-soft)]/45 border-primary/25">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface border border-primary/25 text-primary text-[11px] font-bold">
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Kho tri thức chuẩn hóa • Đồng bộ trực tiếp với AI RAG</span>
+              <span>Kho tri thức chuyên sâu • Đồng bộ trực tiếp với AI RAG</span>
             </div>
             <h2 className="text-lg sm:text-xl font-extrabold text-ink">
               Thư viện Tài liệu &amp; Kiến thức Sức khỏe Tinh thần
             </h2>
             <p className="text-xs sm:text-sm text-ink-muted max-w-2xl leading-relaxed">
-              Tuyển chọn các bài báo, hướng dẫn tự chăm sóc uy tín từ cơ sở y tế Việt Nam (Bạch Mai, Bộ Y tế,
-              Vinmec, UNICEF VN…) và tổ chức Quốc tế (WHO, Stanford, Harvard, APA, NHS) — biên soạn tiếng Việt
-              dễ hiểu, hoàn toàn phi chẩn đoán.
+              50 chuyên đề bài bản từ cơ sở y tế &amp; tổ chức uy tín Việt Nam (Vinmec, Tâm Anh, UNICEF VN,
+              WHO VN, Hello Bacsi…) và Quốc tế (WHO, Stanford, Harvard, NIMH, Cleveland Clinic, Gottman) —
+              100% nguồn tham khảo đã kiểm chứng hoạt động, hoàn toàn phi chẩn đoán.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/knowledge"
-              className="min-h-[40px] px-3.5 py-2 rounded-full bg-surface border border-border hover:border-primary/40 text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-4 py-2 rounded-full bg-surface border border-border hover:border-primary/40 text-xs font-semibold text-ink inline-flex items-center gap-1.5 transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5 text-primary" />
               <span>Xem trang Thư viện đầy đủ</span>
@@ -143,7 +144,6 @@ export function KnowledgeLibraryTab() {
       {/* Filter & Search Bar */}
       <Card className="p-4 space-y-3.5">
         <div className="flex flex-col md:flex-row md:items-center gap-3">
-          {/* Origin Pills */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {(
               [
@@ -168,20 +168,18 @@ export function KnowledgeLibraryTab() {
             ))}
           </div>
 
-          {/* Search */}
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm theo chủ đề, nguồn (WHO, Bạch Mai, giấc ngủ, lo âu, burnout...)"
+              placeholder="Tìm theo chủ đề, nguồn (WHO, Stanford, Vinmec, giấc ngủ, burnout...)"
               className="w-full bg-[var(--surface-secondary)] border border-border rounded-full pl-10 pr-4 py-2 text-xs text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
             />
           </div>
         </div>
 
-        {/* Category Chips */}
         {categories.length > 0 && (
           <div className="flex items-center gap-1.5 overflow-x-auto pt-2 border-t border-border/70 pb-0.5">
             <button
@@ -217,14 +215,16 @@ export function KnowledgeLibraryTab() {
 
       {error && <Alert variant="warning">{error}</Alert>}
 
-      {/* Articles Grid */}
+      {/* Editorial Cards Grid with Cover Images */}
       {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <Card key={n} className="p-5 animate-pulse space-y-3">
-              <div className="h-4 w-36 rounded-full bg-surface-muted" />
-              <div className="h-5 w-11/12 rounded-lg bg-surface-muted" />
-              <div className="h-14 w-full rounded-xl bg-surface-muted" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {[1, 2, 3, 4].map((n) => (
+            <Card key={n} className="overflow-hidden animate-pulse">
+              <div className="h-44 w-full bg-surface-muted" />
+              <div className="p-5 space-y-3">
+                <div className="h-5 w-11/12 rounded-lg bg-surface-muted" />
+                <div className="h-14 w-full rounded-xl bg-surface-muted" />
+              </div>
             </Card>
           ))}
         </div>
@@ -234,7 +234,7 @@ export function KnowledgeLibraryTab() {
           description="Thử xóa bộ lọc hoặc nhập từ khóa khác như giấc ngủ, thở, lo âu, burnout."
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {filtered.map((art) => {
             const badge = originBadge(art.origin);
             const BadgeIcon = badge.Icon;
@@ -242,15 +242,29 @@ export function KnowledgeLibraryTab() {
             return (
               <Card
                 key={art.id}
-                className="p-5 flex flex-col justify-between gap-3.5 hover:border-primary/45 transition-all duration-200 cursor-pointer group"
+                className="overflow-hidden flex flex-col justify-between hover:border-primary/45 hover:shadow-md transition-all duration-200 cursor-pointer group"
                 onClick={() => setActiveArticle(art)}
               >
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                <div>
+                  {/* Cover Image Header */}
+                  <div className="relative h-44 w-full bg-surface-muted overflow-hidden">
+                    {art.cover_image_url ? (
+                      <img
+                        src={art.cover_image_url}
+                        alt={art.title}
+                        loading="lazy"
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-[var(--sage-soft)] flex items-center justify-center">
+                        <BookOpen className="w-10 h-10 text-primary/60" />
+                      </div>
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border",
+                          "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-xs",
                           badge.cls
                         )}
                       >
@@ -258,31 +272,36 @@ export function KnowledgeLibraryTab() {
                         <span>{badge.label}</span>
                       </span>
                       {art.category && (
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[var(--surface-secondary)] text-ink-muted">
+                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/55 text-white backdrop-blur-sm">
                           {art.category}
                         </span>
                       )}
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                    <div className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-medium backdrop-blur-sm">
                       <Clock className="w-3 h-3" />
                       <span>{mins} phút đọc</span>
-                    </span>
+                    </div>
                   </div>
 
-                  <h3 className="text-base font-bold text-ink group-hover:text-primary transition-colors leading-snug">
-                    {art.title}
-                  </h3>
-
-                  <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed line-clamp-3">
-                    {art.summary || art.body}
-                  </p>
+                  {/* Card Body */}
+                  <div className="p-5 space-y-2.5">
+                    <h3 className="text-base font-bold text-ink group-hover:text-primary transition-colors leading-snug line-clamp-2">
+                      {art.title}
+                    </h3>
+                    <p className="text-xs sm:text-[13px] text-ink-muted leading-relaxed line-clamp-3">
+                      {art.summary || art.body}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="pt-3 border-t border-border/70 flex items-center justify-between gap-2 text-xs">
+                <div className="px-5 py-3.5 border-t border-border/70 bg-[var(--surface-secondary)]/35 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-ink-muted truncate">
                     {art.source_name || "Thư viện Mind Trace"}
                   </span>
-                  <span className="font-bold text-primary shrink-0">Đọc chi tiết →</span>
+                  <span className="font-bold text-primary inline-flex items-center gap-1 shrink-0">
+                    <span>Đọc bài</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               </Card>
             );
@@ -290,10 +309,10 @@ export function KnowledgeLibraryTab() {
         </div>
       )}
 
-      {/* Full Article Reader Modal */}
+      {/* Magazine-Style Full Article Reader Modal */}
       {activeArticle && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
           role="dialog"
           aria-modal="true"
           aria-label={activeArticle.title}
@@ -301,9 +320,30 @@ export function KnowledgeLibraryTab() {
             if (e.target === e.currentTarget) setActiveArticle(null);
           }}
         >
-          <div className="w-full max-w-2xl max-h-[88vh] rounded-3xl bg-[var(--card)] border border-border shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="p-5 sm:p-6 border-b border-border flex items-start justify-between gap-4">
-              <div className="space-y-2 min-w-0">
+          <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-[var(--card)] border border-border shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {/* Hero Cover Image inside Reader */}
+            <div className="relative h-44 sm:h-52 w-full bg-surface-muted shrink-0 overflow-hidden">
+              {activeArticle.cover_image_url ? (
+                <img
+                  src={activeArticle.cover_image_url}
+                  alt={activeArticle.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full bg-[var(--sage-soft)]" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15" />
+
+              <button
+                type="button"
+                onClick={() => setActiveArticle(null)}
+                aria-label="Đóng bài viết"
+                className="absolute top-3.5 right-3.5 min-h-[38px] min-w-[38px] rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md flex items-center justify-center transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="absolute bottom-4 left-5 right-5 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {(() => {
                     const badge = originBadge(activeArticle.origin);
@@ -321,35 +361,50 @@ export function KnowledgeLibraryTab() {
                     );
                   })()}
                   {activeArticle.category && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--surface-secondary)] text-ink-muted">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-sm">
                       {activeArticle.category}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted">
+                  <span className="inline-flex items-center gap-1 text-[11px] text-white/90 font-medium">
                     <Clock className="w-3 h-3" />
                     <span>
                       {activeArticle.reading_minutes || estimateReadingMinutes(activeArticle.body)} phút đọc
                     </span>
                   </span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-extrabold text-ink leading-snug">
+                <h2 className="text-lg sm:text-2xl font-extrabold text-white leading-snug line-clamp-2">
                   {activeArticle.title}
                 </h2>
-                <p className="text-xs font-semibold text-primary">
-                  Nguồn: {activeArticle.source_name || "Thư viện Kiến thức Mind Trace"}
-                </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveArticle(null)}
-                aria-label="Đóng bài viết"
-                className="min-h-[38px] min-w-[38px] rounded-full hover:bg-surface-muted flex items-center justify-center text-ink-muted hover:text-ink shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+            {/* Scrollable Article Content */}
+            <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
+              {/* Source & Lead Summary */}
+              <div className="p-4 rounded-2xl bg-[var(--sage-soft)]/45 border border-primary/20 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-primary">
+                    Nguồn tham khảo: {activeArticle.source_name || "Thư viện Kiến thức Mind Trace"}
+                  </span>
+                  {activeArticle.source_url && (
+                    <a
+                      href={activeArticle.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      <span>Mở bài nguồn gốc</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+                {activeArticle.summary && (
+                  <p className="text-xs sm:text-sm text-ink/90 leading-relaxed font-medium">
+                    {activeArticle.summary}
+                  </p>
+                )}
+              </div>
+
               <FormattedArticleBody content={activeArticle.body} />
 
               <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-border text-xs text-ink-muted leading-relaxed">
@@ -358,26 +413,22 @@ export function KnowledgeLibraryTab() {
               </div>
             </div>
 
+            {/* Footer Actions */}
             <div className="p-4 sm:px-6 border-t border-border bg-[var(--surface-secondary)]/50 flex flex-wrap items-center justify-between gap-3">
-              {activeArticle.source_url ? (
-                <a
-                  href={activeArticle.source_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1.5"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Trang nguồn tham khảo gốc</span>
-                </a>
-              ) : (
-                <span className="text-xs text-ink-muted">Đã kiểm duyệt • Mind Trace AI</span>
-              )}
+              <Link
+                href={`/knowledge/${encodeURIComponent(activeArticle.slug)}`}
+                onClick={() => setActiveArticle(null)}
+                className="text-xs font-semibold text-ink-muted hover:text-primary inline-flex items-center gap-1"
+              >
+                <span>Mở trang đọc toàn màn hình</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
 
               <div className="flex items-center gap-2">
                 <Link
                   href="/companion"
                   onClick={() => setActiveArticle(null)}
-                  className="px-3.5 py-2 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold hover:opacity-90"
+                  className="px-4 py-2 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold hover:opacity-90"
                 >
                   Hỏi thêm Trợ lý AI
                 </Link>

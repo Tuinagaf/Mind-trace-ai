@@ -222,57 +222,73 @@ export default function KnowledgePage() {
               return (
                 <Card
                   key={article.id}
-                  className="p-6 flex flex-col justify-between gap-4 hover:border-primary/50 transition-colors motion-reduce:transition-none"
+                  className="overflow-hidden flex flex-col justify-between hover:border-primary/50 hover:shadow-md transition-all motion-reduce:transition-none group"
                 >
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
-                      {article.origin === "vietnam" && (
-                        <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
-                          Việt Nam
-                        </span>
-                      )}
-                      {article.origin === "international" && (
-                        <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink font-semibold border border-border">
-                          Quốc tế
-                        </span>
-                      )}
-                      {article.category && (
-                        <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink-muted">
-                          {article.category}
-                        </span>
-                      )}
-                      {published && (
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-primary" />
-                          <span>{published}</span>
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-primary" />
-                        <span>
-                          {article.reading_minutes || minutes} {k.readingTimeSuffix}
-                        </span>
-                      </span>
-                    </div>
-
-                    <h2 className="text-base font-bold text-ink leading-snug">
-                      <Link
-                        href={`/knowledge/${encodeURIComponent(article.slug)}`}
-                        className="hover:text-primary transition-colors motion-reduce:transition-none"
-                      >
-                        {article.title}
+                  <div>
+                    {article.cover_image_url && (
+                      <Link href={`/knowledge/${encodeURIComponent(article.slug)}`} className="block relative h-44 w-full bg-surface-muted overflow-hidden">
+                        <img
+                          src={article.cover_image_url}
+                          alt={article.title}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                       </Link>
-                    </h2>
+                    )}
+                    <div className="p-6 space-y-3">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+                        {article.origin === "vietnam" && (
+                          <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                            Việt Nam
+                          </span>
+                        )}
+                        {article.origin === "international" && (
+                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink font-semibold border border-border">
+                            Quốc tế
+                          </span>
+                        )}
+                        {article.category && (
+                          <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink-muted">
+                            {article.category}
+                          </span>
+                        )}
+                        {published && (
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-primary" />
+                            <span>{published}</span>
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="w-3.5 h-3.5 text-primary" />
+                          <span>
+                            {article.reading_minutes || minutes} {k.readingTimeSuffix}
+                          </span>
+                        </span>
+                      </div>
 
-                    <p className="text-xs text-ink-muted leading-relaxed">
-                      {buildExcerpt(article.body)}
-                    </p>
+                      <h2 className="text-base font-bold text-ink leading-snug">
+                        <Link
+                          href={`/knowledge/${encodeURIComponent(article.slug)}`}
+                          className="hover:text-primary transition-colors motion-reduce:transition-none"
+                        >
+                          {article.title}
+                        </Link>
+                      </h2>
+
+                      <p className="text-xs text-ink-muted leading-relaxed line-clamp-3">
+                        {article.summary || buildExcerpt(article.body)}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="pt-2 border-t border-border">
+                  <div className="px-6 py-3.5 border-t border-border flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium text-ink-muted truncate">
+                      {article.source_name || "Mind Trace AI"}
+                    </span>
                     <Link
                       href={`/knowledge/${encodeURIComponent(article.slug)}`}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline shrink-0"
                     >
                       <span>{k.readMore}</span>
                       <ArrowRight className="w-3.5 h-3.5" />

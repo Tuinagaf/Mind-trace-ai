@@ -8,6 +8,7 @@ import {
   BookOpen,
   Calendar,
   Clock,
+  ExternalLink,
   LayoutDashboard,
   LogIn,
 } from "lucide-react";
@@ -135,31 +136,77 @@ export default function KnowledgeDetailPage() {
             </div>
           </Card>
         ) : (
-          <article className="astra-card p-6 md:p-10 space-y-6">
-            <header className="space-y-3 pb-5 border-b border-border">
-              <div className="flex flex-wrap items-center gap-3 text-xs text-ink-muted">
-                {article.published_at && (
+          <article className="astra-card overflow-hidden">
+            {article.cover_image_url && (
+              <div className="relative h-56 sm:h-64 w-full bg-surface-muted overflow-hidden">
+                <img
+                  src={article.cover_image_url}
+                  alt={article.title}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+              </div>
+            )}
+            <div className="p-6 md:p-10 space-y-6">
+              <header className="space-y-3 pb-5 border-b border-border">
+                <div className="flex flex-wrap items-center gap-2.5 text-xs text-ink-muted">
+                  {article.origin === "vietnam" && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-bold">
+                      Việt Nam
+                    </span>
+                  )}
+                  {article.origin === "international" && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-muted text-ink font-bold border border-border">
+                      Quốc tế
+                    </span>
+                  )}
+                  {article.category && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-muted text-ink-muted font-medium">
+                      {article.category}
+                    </span>
+                  )}
+                  {article.published_at && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-primary" />
+                      <span>
+                        {k.publishedAtLabel} {formatDate(article.published_at)}
+                      </span>
+                    </span>
+                  )}
                   <span className="inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-primary" />
+                    <Clock className="w-3.5 h-3.5 text-primary" />
                     <span>
-                      {k.publishedAtLabel} {formatDate(article.published_at)}
+                      {article.reading_minutes || estimateReadingMinutes(article.body)} {k.readingTimeSuffix}
                     </span>
                   </span>
+                </div>
+
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-ink leading-tight">
+                  {article.title}
+                </h1>
+
+                {(article.source_name || article.source_url) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="font-semibold text-primary">
+                      Nguồn tham khảo: {article.source_name || "Mind Trace AI"}
+                    </span>
+                    {article.source_url && (
+                      <a
+                        href={article.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
+                        <span>Xem nguồn gốc</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
                 )}
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-primary" />
-                  <span>
-                    {estimateReadingMinutes(article.body)} {k.readingTimeSuffix}
-                  </span>
-                </span>
-              </div>
+              </header>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink leading-tight">
-                {article.title}
-              </h1>
-            </header>
-
-            <FormattedArticleBody content={article.body} />
+              <FormattedArticleBody content={article.body} />
+            </div>
           </article>
         )}
       </main>
