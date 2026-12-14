@@ -48,6 +48,20 @@ class Settings(BaseSettings):
     REDIS_URL: str = ""
     TRUSTED_PROXY_IPS: Annotated[List[str], NoDecode] = []
 
+    @field_validator("TRUSTED_PROXY_IPS", mode="before")
+    @classmethod
+    def parse_trusted_proxy_ips(cls, v: Any) -> List[str]:
+        if isinstance(v, str):
+            stripped = v.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                return [str(x).strip() for x in json.loads(stripped) if str(x).strip()]
+            return [ip.strip() for ip in stripped.split(",") if ip.strip()]
+        if isinstance(v, list):
+            return [str(ip).strip() for ip in v if str(ip).strip()]
+        return []
+
     # CORS (comma-separated in env, e.g. "http://localhost:3000,https://app.example.com")
     BACKEND_CORS_ORIGINS: Annotated[List[str], NoDecode] = [
         "http://localhost:3000",
