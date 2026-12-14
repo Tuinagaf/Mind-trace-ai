@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckCircle2,
   Clock,
@@ -106,6 +107,15 @@ export function ExercisePracticeModal({
     return () => window.clearInterval(id);
   }, [timerRunning]);
 
+  useEffect(() => {
+    if (!activity || typeof document === "undefined") return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [activity]);
+
   const embedUrl = useMemo(() => getYoutubeEmbedUrl(activity?.video_url), [activity?.video_url]);
 
   if (!activity) return null;
@@ -116,7 +126,7 @@ export function ExercisePracticeModal({
   const secs = secondsLeft % 60;
   const formattedTimer = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
-  return (
+  const modalNode = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
       role="dialog"
@@ -295,4 +305,9 @@ export function ExercisePracticeModal({
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined") {
+    return createPortal(modalNode, document.body);
+  }
+  return modalNode;
 }

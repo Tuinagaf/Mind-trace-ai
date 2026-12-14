@@ -119,6 +119,11 @@ export interface UserAppointmentItem {
   escrow_settled_at?: string | null;
   location_text: string | null;
   decline_reason: string | null;
+  cancellation_reason?: string | null;
+  cancelled_by_role?: string | null;
+  cancel_reason_ai_score?: number | null;
+  cancel_reason_ai_flag?: string | null;
+  cancel_reason_ai_note?: string | null;
   proposed_alt_time: string | null;
   agreed_share: boolean;
   confirmed_at: string | null;
@@ -159,6 +164,11 @@ export interface ProAppointmentItem {
   escrow_settled_at?: string | null;
   location_text: string | null;
   decline_reason: string | null;
+  cancellation_reason?: string | null;
+  cancelled_by_role?: string | null;
+  cancel_reason_ai_score?: number | null;
+  cancel_reason_ai_flag?: string | null;
+  cancel_reason_ai_note?: string | null;
   proposed_alt_time: string | null;
   agreed_share: boolean;
   confirmed_at: string | null;
@@ -488,10 +498,12 @@ export async function completeProfessionalAppointment(
 }
 
 export async function cancelProfessionalAppointment(
-  appointmentId: string
+  appointmentId: string,
+  reason?: string
 ): Promise<ProAppointmentItem> {
   const res = await apiClient.post<ProAppointmentItem | { data: ProAppointmentItem }>(
-    `/api/v1/professionals/me/appointments/${appointmentId}/cancel`
+    `/api/v1/professionals/me/appointments/${appointmentId}/cancel`,
+    reason !== undefined ? { reason } : undefined
   );
   return unwrapData(res);
 }

@@ -98,6 +98,11 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Một lịch hẹn tư vấn của bạn vừa được hủy và khung giờ liên quan đã được giải phóng.",
         "warning",
     ),
+    "expert_cancel_reason_alert": (
+        "Cảnh báo chuyên gia hủy lịch bất thường",
+        "AI phát hiện chuyên gia hủy lịch với lý do không hợp lý hoặc lặp lại nhiều lần. Vui lòng kiểm tra mục Vận hành & Tài chính.",
+        "warning",
+    ),
     "expert_application_approved": (
         "Hồ sơ chuyên gia đã được duyệt",
         "Chúc mừng! Hồ sơ chuyên gia của bạn đã được phê duyệt. Bạn có thể chuyển sang không gian Chuyên gia để quản lý lịch hẹn.",
@@ -366,6 +371,18 @@ _TITLE_META_MAP: dict[str, dict[str, str]] = {
         "action_url": "/appointments",
         "action_label": "Xem lịch hẹn",
         "category": "appointment",
+        "priority": "high",
+    },
+    "Chuyên gia đã hủy lịch hẹn": {
+        "action_url": "/appointments",
+        "action_label": "Xem lý do & đặt lịch mới",
+        "category": "appointment",
+        "priority": "high",
+    },
+    "Cảnh báo chuyên gia hủy lịch bất thường": {
+        "action_url": "/admin/operations",
+        "action_label": "Kiểm tra cảnh báo",
+        "category": "admin",
         "priority": "high",
     },
     "Hoàn tất buổi tư vấn": {

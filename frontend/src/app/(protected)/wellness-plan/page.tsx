@@ -397,10 +397,15 @@ export default function WellnessPlanPage() {
             variant="secondary"
             disabled={busy}
             onClick={handleLowEnergy}
-            className="min-h-[44px] flex items-center gap-2 rounded-xl bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 hover:bg-sky-500/20 text-sm motion-reduce:transition-none"
+            aria-pressed={isLowEnergy}
+            className={`min-h-[44px] flex items-center gap-2 rounded-xl text-sm transition-all motion-reduce:transition-none ${
+              isLowEnergy
+                ? "bg-sky-600 text-white border border-sky-600 shadow-md ring-2 ring-sky-400/40 hover:bg-sky-700"
+                : "bg-sky-500/15 text-sky-800 dark:text-sky-200 border border-sky-500/25 hover:bg-sky-500/25"
+            }`}
           >
             <BatteryLow className="w-4 h-4" />
-            <span>{c.lowEnergyBtn}</span>
+            <span>{isLowEnergy ? `${c.lowEnergyBtn} (Đang bật)` : c.lowEnergyBtn}</span>
           </Button>
           <Button
             type="button"
@@ -417,10 +422,15 @@ export default function WellnessPlanPage() {
             variant="ghost"
             disabled={busy}
             onClick={handleTogglePause}
-            className="min-h-[44px] flex items-center gap-2 rounded-xl bg-[var(--sage-soft)]/70 border border-primary/25 text-primary text-sm motion-reduce:transition-none"
+            aria-pressed={isPaused}
+            className={`min-h-[44px] flex items-center gap-2 rounded-xl text-sm transition-all motion-reduce:transition-none ${
+              isPaused
+                ? "bg-amber-600 text-white border border-amber-600 shadow-md ring-2 ring-amber-400/40 hover:bg-amber-700"
+                : "bg-[var(--sage-soft)]/70 border border-primary/25 text-primary hover:bg-[var(--sage-soft)]"
+            }`}
           >
             {isPaused ? (
-              <PlayCircle className="w-4 h-4 text-primary" />
+              <PlayCircle className="w-4 h-4 text-white" />
             ) : (
               <PauseCircle className="w-4 h-4 text-primary" />
             )}

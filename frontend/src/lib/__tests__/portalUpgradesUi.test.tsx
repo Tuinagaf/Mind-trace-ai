@@ -58,6 +58,7 @@ vi.mock("@/lib/expertPortalApi", () => ({
 vi.mock("@/lib/appointmentsApi", () => ({
   listProfessionalClients: (...args: unknown[]) => mockListClients(...args),
   upsertAppointmentNotes: vi.fn().mockResolvedValue({}),
+  cancelProfessionalAppointment: vi.fn().mockResolvedValue({ status: "cancelled" }),
 }));
 
 import { AdminRoleManagementSection } from "@/components/admin/AdminRoleManagementSection";

@@ -66,7 +66,7 @@ export default function ExpertDetailScreen() {
   const { showToast } = useToast();
 
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
-  const [slotFilter, setSlotFilter] = useState<"all" | "online_free" | "online_paid" | "offline">("all");
+  const [slotFilter, setSlotFilter] = useState<"online" | "online_free" | "online_paid" | "offline">("online");
   const [slotCountPreset, setSlotCountPreset] = useState<1 | 2 | 3 | 0>(2);
   const [format, setFormat] = useState<"online" | "offline">("online");
   const [reason, setReason] = useState("");
@@ -232,9 +232,9 @@ export default function ExpertDetailScreen() {
   };
 
   const groupedOnlineSlots = useMemo(() => {
+    if (slotFilter === "offline") return [];
     if (slotFilter === "online_free") return groupSlotList(onlineFreeSlots);
     if (slotFilter === "online_paid") return groupSlotList(onlinePaidSlots);
-    if (slotFilter === "offline") return [];
     const combined = [...onlineFreeSlots, ...onlinePaidSlots].sort(
       (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime()
     );
@@ -242,7 +242,7 @@ export default function ExpertDetailScreen() {
   }, [slotFilter, onlineFreeSlots, onlinePaidSlots]);
 
   const groupedOfflineSlots = useMemo(() => {
-    if (slotFilter === "online_free" || slotFilter === "online_paid") return [];
+    if (slotFilter !== "offline") return [];
     return groupSlotList(offlineSlots);
   }, [slotFilter, offlineSlots]);
 
@@ -653,13 +653,18 @@ export default function ExpertDetailScreen() {
                   return (
                     <BouncyPressable
                       key={f}
-                      onPress={() => setFormat(f)}
+                      onPress={() => {
+                        setFormat(f);
+                        setSlotFilter(f === "offline" ? "offline" : "online");
+                        setSelectedSlotIds([]);
+                      }}
                       style={[
                         styles.formatPill,
                         {
                           flexDirection: "row",
                           justifyContent: "center",
-                          gap: 6,
+                          paddingHorizontal: 8,
+                          gap: 5,
                           backgroundColor: active
                             ? isOffline
                               ? colors.warm
@@ -679,9 +684,13 @@ export default function ExpertDetailScreen() {
                         <Video size={14} color={active ? "#FFFFFF" : colors.cool} />
                       )}
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
                         style={{
                           fontWeight: "800",
-                          fontSize: fs(12.5),
+                          fontSize: fs(12),
+                          flexShrink: 1,
                           color: active ? "#FFFFFF" : colors.textSecondary,
                         }}
                       >
@@ -765,50 +774,42 @@ export default function ExpertDetailScreen() {
                 </View>
               </View>
 
-              {/* Filter Pills: All / Online Free / Online Paid / Offline */}
-              {openSlots.length > 0 && (
+              {/* Sub-Filter Pills when in Online mode */}
+              {openSlots.length > 0 && format === "online" && (
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
                   {(
                     [
-                      { k: "all", label: `Tất cả (${openSlots.length})` },
+                      { k: "online", label: `Tất cả Online (${onlineFreeSlots.length + onlinePaidSlots.length})` },
                       { k: "online_free", label: `Online 0đ (${onlineFreeSlots.length})` },
                       { k: "online_paid", label: `Online Phí (${onlinePaidSlots.length})` },
-                      { k: "offline", label: `Offline (${offlineSlots.length})` },
                     ] as const
                   ).map((tab) => {
                     const active = slotFilter === tab.k;
-                    const tintBg =
-                      tab.k === "offline"
-                        ? colors.warmSoft
-                        : tab.k === "online_paid"
-                          ? colors.coolSoft
-                          : colors.primarySoft;
-                    const tintFg =
-                      tab.k === "offline"
-                        ? colors.warm
-                        : tab.k === "online_paid"
-                          ? colors.cool
-                          : colors.primary;
+                    const tintBg = tab.k === "online_free" ? colors.primarySoft : colors.coolSoft;
+                    const tintFg = tab.k === "online_free" ? colors.primary : colors.cool;
                     return (
                       <BouncyPressable
                         key={tab.k}
                         onPress={() => {
                           setSlotFilter(tab.k);
-                          if (tab.k === "offline") setFormat("offline");
-                          else if (tab.k === "online_free" || tab.k === "online_paid") setFormat("online");
+                          setFormat("online");
                         }}
                         style={{
-                          paddingHorizontal: isCompact ? 9 : 11,
+                          paddingHorizontal: isCompact ? 8 : 10,
                           paddingVertical: 6.5,
                           borderRadius: 999,
                           borderWidth: 1,
                           backgroundColor: active ? tintBg : colors.surfaceAlt,
                           borderColor: active ? tintFg : colors.border,
+                          maxWidth: "100%",
                         }}
                       >
                         <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.8}
                           style={{
-                            fontSize: fs(11.5),
+                            fontSize: fs(11),
                             fontWeight: "800",
                             color: active ? tintFg : colors.textSecondary,
                           }}

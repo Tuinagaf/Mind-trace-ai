@@ -331,6 +331,15 @@ export default function SessionsOverviewPage() {
                   const isSelected = selectedItem?.appointment_id === item.appointment_id;
                   const isOffline = item.delivery_mode === "offline";
                   const isFree = item.session_type === "CHAT_FREE";
+                  const isCancelled = item.status === "cancelled" || item.status === "declined";
+                  const scheduledTs = item.scheduled_at ? Date.parse(item.scheduled_at) : NaN;
+                  const isPast =
+                    item.status === "completed" ||
+                    (!isCancelled &&
+                      item.status !== "in_progress" &&
+                      !Number.isNaN(scheduledTs) &&
+                      scheduledTs < Date.now());
+                  const needsReview = !isProScope && item.status === "completed" && !item.my_review;
                   return (
                     <button
                       key={item.appointment_id}
@@ -341,14 +350,27 @@ export default function SessionsOverviewPage() {
                       }}
                       className={cn(
                         "w-full text-left rounded-2xl border p-4 transition-all space-y-2.5",
-                        isSelected
-                          ? "bg-primary/10 border-primary shadow-sm"
-                          : "bg-surface border-border hover:border-primary/40"
+                        isCancelled
+                          ? isSelected
+                            ? "bg-rose-500/12 border-rose-500 shadow-sm"
+                            : "bg-rose-500/6 border-rose-500/45 hover:border-rose-500"
+                          : isSelected
+                            ? "bg-primary/10 border-primary shadow-sm"
+                            : isPast
+                              ? "bg-surface border-border opacity-75 hover:opacity-100 hover:border-primary/40"
+                              : "bg-surface border-border hover:border-primary/40"
                       )}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-ink truncate">{item.peer_name}</p>
+                          <p
+                            className={cn(
+                              "text-sm font-bold truncate",
+                              isCancelled ? "text-rose-700 dark:text-rose-300" : "text-ink"
+                            )}
+                          >
+                            {isCancelled ? `Đã hủy • ${item.peer_name}` : item.peer_name}
+                          </p>
                           <p className="text-xs text-ink-muted mt-0.5">
                             {item.scheduled_at ? formatDateTimeVi(item.scheduled_at) : "—"}
                           </p>
@@ -356,16 +378,25 @@ export default function SessionsOverviewPage() {
                         <span
                           className={cn(
                             "text-[11px] font-bold px-2.5 py-0.5 rounded-full border shrink-0 whitespace-nowrap",
-                            item.status === "in_progress"
-                              ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
-                              : item.status === "completed"
-                                ? "bg-[var(--sage-soft)] border-primary/30 text-primary"
-                                : "bg-surface-muted border-border text-ink-muted"
+                            isCancelled
+                              ? "bg-rose-500/15 border-rose-500/45 text-rose-700 dark:text-rose-300"
+                              : item.status === "in_progress"
+                                ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300"
+                                : item.status === "completed"
+                                  ? "bg-[var(--sage-soft)] border-primary/30 text-primary"
+                                  : "bg-surface-muted border-border text-ink-muted"
                           )}
                         >
                           {STATUS_LABELS[item.status] || item.status}
                         </span>
                       </div>
+
+                      {needsReview && (
+                        <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1">
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
+                          <span>Chưa đánh giá — Nhấn để xem chi tiết &amp; đánh giá chuyên gia</span>
+                        </p>
+                      )}
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span

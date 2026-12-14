@@ -995,12 +995,19 @@ class CreateRecurringSlotsRequest(BaseModel):
     weekdays: List[int] = Field(..., min_length=1, max_length=7)
     start_hour: int = Field(..., ge=0, le=23)
     end_hour: int = Field(..., ge=1, le=24)
-    weeks: int = Field(2, ge=1, le=4)
+    weeks: int = Field(2, ge=1, le=12)
+    repeat_mode: str = Field(default="count_weeks", max_length=24)  # until_changed | count_weeks | date_range
+    start_date: Optional[str] = Field(default=None, max_length=20)
+    end_date: Optional[str] = Field(default=None, max_length=20)
     status: str = Field("open")
     tz_offset_hours: int = Field(7, ge=-12, le=14)
     session_type: str = Field(default="OFFLINE_PAID", max_length=24)
     duration_minutes: int = Field(default=30, ge=15, le=60)
     price_override_vnd: Optional[int] = Field(default=None, ge=0)
+
+
+class CancelProAppointmentRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=1000)
 
 
 class UpdateSlotStatusRequest(BaseModel):
@@ -1026,6 +1033,9 @@ def create_my_recurring_slots(
             start_hour=payload.start_hour,
             end_hour=payload.end_hour,
             weeks=payload.weeks,
+            repeat_mode=payload.repeat_mode,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
             slot_status=payload.status,
             tz_offset_hours=payload.tz_offset_hours,
             session_type=payload.session_type,
@@ -1175,12 +1185,21 @@ def complete_my_appointment(
 @router.post("/me/appointments/{appointment_id}/cancel")
 def cancel_my_professional_appointment(
     appointment_id: str,
+    payload: Optional[CancelProAppointmentRequest] = None,
     pro_user: User = Depends(require_role("professional")),
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
-    return ok(ExpertSlotService.cancel_appointment_by_pro(db, pro, appointment_id))
+    return ok(
+        ExpertSlotService.cancel_appointment_by_pro(
+            db,
+            pro,
+            appointment_id,
+            reason=payload.reason if payload is not None else None,
+            require_reason=payload is not None,
+        )
+    )
 
 
 @router.get("/me/clients")

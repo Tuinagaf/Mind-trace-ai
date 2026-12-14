@@ -327,15 +327,15 @@
 /* Smooth Route, Tab & Card Transitions */
 @media (prefers-reduced-motion: no-preference) {
   .soft-fade-in {
-    animation: softFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: softFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .page-transition-enter {
-    animation: pageTransitionEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pageTransitionEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .tab-panel-enter {
-    animation: tabPanelEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: tabPanelEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   @keyframes softFadeIn {
@@ -345,7 +345,7 @@
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
   }
 
@@ -356,7 +356,7 @@
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
   }
 
@@ -367,7 +367,7 @@
     }
     to {
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: none;
     }
   }
 }

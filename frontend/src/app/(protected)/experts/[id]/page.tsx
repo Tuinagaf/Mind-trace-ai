@@ -89,7 +89,7 @@ export default function ExpertDetailPage() {
 
   // Booking panel state
   const [bookingFormat, setBookingFormat] = useState<AppointmentFormat>("online");
-  const [slotFilter, setSlotFilter] = useState<"all" | "online_free" | "online_paid" | "offline">("all");
+  const [slotFilter, setSlotFilter] = useState<"online" | "online_free" | "online_paid" | "offline">("online");
   const [selectedSlotIds, setSelectedSlotIds] = useState<string[]>([]);
   const [reasonTopic, setReasonTopic] = useState("");
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -108,7 +108,9 @@ export default function ExpertDetailPage() {
       ]);
       setExpert(data);
       setBillingStatus(bStatus);
-      setBookingFormat(data.formats.includes("online") ? "online" : "offline");
+      const defaultFmt: AppointmentFormat = data.formats.includes("online") ? "online" : "offline";
+      setBookingFormat(defaultFmt);
+      setSlotFilter(defaultFmt === "offline" ? "offline" : "online");
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         setLoadError("Không tìm thấy hồ sơ chuyên gia hoặc chuyên gia chưa được xác minh.");
@@ -198,14 +200,14 @@ export default function ExpertDetailPage() {
   );
 
   const groupedOnlineSlots = useMemo(() => {
+    if (slotFilter === "offline") return [];
     if (slotFilter === "online_free") return groupSlotsByDate(onlineFreeSlots);
     if (slotFilter === "online_paid") return groupSlotsByDate(onlinePaidSlots);
-    if (slotFilter === "offline") return [];
     return groupSlotsByDate(onlineCombinedSlots);
   }, [slotFilter, onlineFreeSlots, onlinePaidSlots, onlineCombinedSlots]);
 
   const groupedOfflineSlots = useMemo(() => {
-    if (slotFilter === "online_free" || slotFilter === "online_paid") return [];
+    if (slotFilter !== "offline") return [];
     return groupSlotsByDate(offlineSlots);
   }, [slotFilter, offlineSlots]);
 
@@ -863,13 +865,18 @@ export default function ExpertDetailPage() {
                             <button
                               key={fmt}
                               type="button"
-                              onClick={() => setBookingFormat(fmt)}
+                              onClick={() => {
+                                setBookingFormat(fmt);
+                                setSlotFilter(fmt === "offline" ? "offline" : "online");
+                                setSelectedSlotIds([]);
+                                setBookingError(null);
+                              }}
                               className={cn(
                                 "flex flex-col items-center justify-center gap-0.5 rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors",
                                 active
                                   ? isOffline
-                                    ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200"
-                                    : "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                                    ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-200 ring-2 ring-amber-500/25"
+                                    : "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200 ring-2 ring-sky-500/25"
                                   : "border-border bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
                               )}
                             >
@@ -923,34 +930,34 @@ export default function ExpertDetailPage() {
 
                     {/* Split Online vs Offline slot sections */}
                     <div className="space-y-3">
-                      <div className="flex flex-wrap gap-1.5">
-                        {(
-                          [
-                            { key: "all", label: `${COPY_VI.appointmentsFlow.slotFilterAll} (${expert.open_slots.length})` },
-                            { key: "online_free", label: `${COPY_VI.appointmentsFlow.slotFilterOnlineFree} (${onlineFreeSlots.length})` },
-                            { key: "online_paid", label: `${COPY_VI.appointmentsFlow.slotFilterOnlinePaid} (${onlinePaidSlots.length})` },
-                            { key: "offline", label: `${COPY_VI.appointmentsFlow.slotFilterOfflinePaid} (${offlineSlots.length})` },
-                          ] as const
-                        ).map((tab) => (
-                          <button
-                            key={tab.key}
-                            type="button"
-                            onClick={() => {
-                              setSlotFilter(tab.key);
-                              if (tab.key === "offline") setBookingFormat("offline");
-                              else if (tab.key === "online_free" || tab.key === "online_paid") setBookingFormat("online");
-                            }}
-                            className={cn(
-                              "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors",
-                              slotFilter === tab.key
-                                ? "border-primary bg-[var(--sage-soft)] text-primary"
-                                : "border-border bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
-                            )}
-                          >
-                            {tab.label}
-                          </button>
-                        ))}
-                      </div>
+                      {bookingFormat === "online" && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { key: "online", label: `Tất cả Online (${onlineCombinedSlots.length})` },
+                              { key: "online_free", label: `${COPY_VI.appointmentsFlow.slotFilterOnlineFree} (${onlineFreeSlots.length})` },
+                              { key: "online_paid", label: `${COPY_VI.appointmentsFlow.slotFilterOnlinePaid} (${onlinePaidSlots.length})` },
+                            ] as const
+                          ).map((tab) => (
+                            <button
+                              key={tab.key}
+                              type="button"
+                              onClick={() => {
+                                setSlotFilter(tab.key);
+                                setBookingFormat("online");
+                              }}
+                              className={cn(
+                                "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors",
+                                slotFilter === tab.key
+                                  ? "border-sky-500 bg-sky-500/15 text-sky-800 dark:text-sky-200"
+                                  : "border-border bg-[var(--surface-secondary)] text-ink-muted hover:text-ink"
+                              )}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       {groupedOnlineSlots.length === 0 && groupedOfflineSlots.length === 0 ? (
                         <p className="text-xs text-ink-muted py-3 text-center rounded-xl border border-dashed border-border">

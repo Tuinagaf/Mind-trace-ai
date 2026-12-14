@@ -59,6 +59,8 @@ export default function ProAgendaScreen() {
   const [summaryShareable, setSummaryShareable] = useState("");
   const [privateNotes, setPrivateNotes] = useState("");
   const [followUp, setFollowUp] = useState("");
+  const [cancelAppt, setCancelAppt] = useState<any>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   const apptsQ = useQuery({
     queryKey: ["pro-appointments"],
@@ -88,27 +90,37 @@ export default function ProAgendaScreen() {
     mutationFn: async ({
       id,
       action,
+      reason,
     }: {
       id: string;
       action: "accept" | "decline" | "complete" | "cancel";
+      reason?: string;
     }) => {
       const body =
         action === "accept"
           ? { location_text: "Phòng tham vấn trực tuyến Mind Trace" }
           : action === "decline"
           ? { reason: "Khung giờ này hiện không phù hợp, vui lòng chọn khung giờ khác." }
+          : action === "cancel"
+          ? { reason: (reason || "").trim() }
           : {};
       return api.post(`/professionals/me/appointments/${id}/${action}`, body);
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["pro-appointments"] });
       qc.invalidateQueries({ queryKey: ["pro-stats"] });
+      if (vars.action === "cancel") {
+        setCancelAppt(null);
+        setCancelReason("");
+      }
       showToast({
         title:
           vars.action === "accept"
             ? "Đã xác nhận lịch hẹn"
             : vars.action === "complete"
             ? "Đã hoàn tất buổi tham vấn"
+            : vars.action === "cancel"
+            ? "Đã hủy lịch & thông báo tới khách hàng"
             : "Đã cập nhật trạng thái lịch",
         variant: "success",
       });
@@ -705,6 +717,21 @@ export default function ProAgendaScreen() {
                             </BouncyPressable>
                           </>
                         )}
+
+                        {["requested", "pending", "accepted", "confirmed"].includes(a.status) && (
+                          <BouncyPressable
+                            onPress={() => {
+                              setCancelAppt(a);
+                              setCancelReason("");
+                            }}
+                            style={[styles.actBtn, { backgroundColor: colors.dangerSoft }]}
+                          >
+                            <X size={15} color={colors.danger} />
+                            <Text style={{ color: colors.danger, fontWeight: "800", fontSize: 12.5 }}>
+                              Hủy lịch (12h)
+                            </Text>
+                          </BouncyPressable>
+                        )}
                       </View>
                     );
                   })()}
@@ -714,6 +741,80 @@ export default function ProAgendaScreen() {
           })
         )}
       </ScrollView>
+
+      {/* Appointment Cancel Modal (12h notice + AI-graded reason) */}
+      <Modal visible={Boolean(cancelAppt)} animationType="slide" transparent onRequestClose={() => setCancelAppt(null)}>
+        <KeyboardAvoidingView
+          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <View
+            style={{
+              backgroundColor: colors.card,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 20,
+              gap: 12,
+            }}
+          >
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={{ fontSize: 16, fontWeight: "900", color: colors.danger }}>
+                Hủy lịch hẹn với khách hàng
+              </Text>
+              <Pressable onPress={() => setCancelAppt(null)}>
+                <X size={20} color={colors.inkMuted} />
+              </Pressable>
+            </View>
+            <Text style={{ fontSize: 12.5, color: colors.inkMuted, lineHeight: 18 }}>
+              Lưu ý: Chuyên gia cần hủy trước giờ hẹn tối thiểu 12 giờ và nêu rõ lý do (tối thiểu 10 ký tự). AI sẽ kiểm định chất lượng lý do hủy để đảm bảo quyền lợi khách hàng.
+            </Text>
+            <TextInput
+              value={cancelReason}
+              onChangeText={setCancelReason}
+              multiline
+              numberOfLines={3}
+              placeholder="Nhập lý do hủy lịch rõ ràng để thông báo tới khách hàng..."
+              placeholderTextColor={colors.inkMuted}
+              style={{
+                minHeight: 84,
+                borderRadius: 14,
+                borderWidth: 1.5,
+                borderColor: colors.danger,
+                backgroundColor: colors.surfaceAlt,
+                padding: 12,
+                color: colors.ink,
+                fontSize: 13.5,
+                textAlignVertical: "top",
+              }}
+            />
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <BouncyPressable
+                onPress={() => setCancelAppt(null)}
+                style={[styles.actBtn, { flex: 1, backgroundColor: colors.surfaceAlt, justifyContent: "center" }]}
+              >
+                <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 13.5 }}>Giữ lịch</Text>
+              </BouncyPressable>
+              <BouncyPressable
+                disabled={actionMut.isPending}
+                onPress={() => {
+                  if (cancelReason.trim().length < 10) {
+                    Alert.alert("Thiếu lý do", "Vui lòng nhập lý do hủy rõ ràng (tối thiểu 10 ký tự).");
+                    return;
+                  }
+                  actionMut.mutate({ id: cancelAppt.id, action: "cancel", reason: cancelReason.trim() });
+                }}
+                style={[styles.actBtn, { flex: 1, backgroundColor: colors.danger, justifyContent: "center" }]}
+              >
+                {actionMut.isPending ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={{ color: "#FFFFFF", fontWeight: "800", fontSize: 13.5 }}>Xác nhận hủy</Text>
+                )}
+              </BouncyPressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Appointment Notes Modal */}
       <Modal visible={Boolean(noteAppt)} animationType="slide" transparent onRequestClose={() => setNoteAppt(null)}>
