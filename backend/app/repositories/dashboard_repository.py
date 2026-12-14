@@ -1,12 +1,15 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import List, Optional, Tuple
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.models.companion import DailyMood, SessionInsight
 from app.models.models import (
+    AIAnalysis,
     ConversationStressSignal,
     EmotionCheckin,
     IdempotencyKey,
+    JournalEntry,
     ScreeningResult,
 )
 
@@ -152,8 +155,111 @@ class DashboardRepository:
                 EmotionCheckin.user_id == user_id,
                 EmotionCheckin.created_at >= start_utc_naive,
                 EmotionCheckin.created_at < end_utc_naive,
+                or_(
+                    EmotionCheckin.tags_json.is_(None),
+                    EmotionCheckin.tags_json != '["wellness_checkin"]',
+                ),
             )
             .order_by(EmotionCheckin.created_at.asc(), EmotionCheckin.id.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_checkins_for_composite(
+        db: Session,
+        user_id: str,
+        since_utc: datetime,
+    ) -> List[EmotionCheckin]:
+        return (
+            db.query(EmotionCheckin)
+            .filter(
+                EmotionCheckin.user_id == user_id,
+                EmotionCheckin.created_at >= since_utc,
+                EmotionCheckin.tz_source != "backfilled_default",
+            )
+            .order_by(EmotionCheckin.created_at.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_session_insights_since(
+        db: Session,
+        user_id: str,
+        since_utc: datetime,
+    ) -> List[SessionInsight]:
+        return (
+            db.query(SessionInsight)
+            .filter(
+                SessionInsight.user_id == user_id,
+                SessionInsight.created_at >= since_utc,
+            )
+            .order_by(SessionInsight.created_at.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_daily_moods_in_range(
+        db: Session,
+        user_id: str,
+        start_date: date,
+        end_date: date,
+    ) -> List[DailyMood]:
+        return (
+            db.query(DailyMood)
+            .filter(
+                DailyMood.user_id == user_id,
+                DailyMood.day >= start_date,
+                DailyMood.day <= end_date,
+            )
+            .order_by(DailyMood.day.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_ai_analyses_since(
+        db: Session,
+        user_id: str,
+        since_utc: datetime,
+    ) -> List[AIAnalysis]:
+        return (
+            db.query(AIAnalysis)
+            .filter(
+                AIAnalysis.user_id == user_id,
+                AIAnalysis.created_at >= since_utc,
+            )
+            .order_by(AIAnalysis.created_at.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_journals_since(
+        db: Session,
+        user_id: str,
+        since_utc: datetime,
+    ) -> List[JournalEntry]:
+        return (
+            db.query(JournalEntry)
+            .filter(
+                JournalEntry.user_id == user_id,
+                JournalEntry.created_at >= since_utc,
+            )
+            .order_by(JournalEntry.created_at.asc())
+            .all()
+        )
+
+    @staticmethod
+    def list_screenings_since(
+        db: Session,
+        user_id: str,
+        since_utc: datetime,
+    ) -> List[ScreeningResult]:
+        return (
+            db.query(ScreeningResult)
+            .filter(
+                ScreeningResult.user_id == user_id,
+                ScreeningResult.created_at >= since_utc,
+            )
+            .order_by(ScreeningResult.created_at.asc())
             .all()
         )
 

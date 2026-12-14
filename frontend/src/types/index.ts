@@ -252,9 +252,36 @@ export interface DashboardStressSummaryApi {
   relieved_stressors: StressTopicItemApi[];
 }
 
+export interface CompositeTrendApiItem {
+  date: string;
+  mood: number | null;
+  stress: number | null;
+  wellbeing?: number | null;
+  sources_count: number;
+  sources_used: string[];
+  is_estimated: boolean;
+}
+
+export interface CompositeSummaryApi {
+  avg_mood: number | null;
+  avg_stress: number | null;
+  wellbeing_index: number | null;
+  sources_available: string[];
+  active_source_labels: string[];
+  missing_source_labels: string[];
+  sources_count: number;
+  total_sources: number;
+  data_points_count: number;
+  is_estimated: boolean;
+  mode_label_vi: string;
+  estimation_note_vi: string;
+}
+
 export interface DashboardOverviewApi {
+  days?: number;
   weekly_mood_average: number | null;
   checkins_count: number;
+  streak_days?: number;
   last_screening: {
     id: string;
     questionnaire_code: string;
@@ -266,6 +293,9 @@ export interface DashboardOverviewApi {
   } | null;
   mood_trends: MoodTrendApiItem[];
   emotion_distribution: EmotionDistributionApiItem[];
+  composite_trends?: CompositeTrendApiItem[];
+  composite_emotion_distribution?: EmotionDistributionApiItem[];
+  composite_summary?: CompositeSummaryApi | null;
   conversation_stress: ConversationStressApi | null;
   stress_summary?: DashboardStressSummaryApi | null;
   timezone_data_incomplete: boolean;

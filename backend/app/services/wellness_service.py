@@ -422,6 +422,8 @@ class AdaptiveWellnessService:
         today = _today_vn()
 
         # 1. Record check-in (preserving existing emotion_checkins table for Dashboard compatibility)
+        vn_hour = now.astimezone(VN_TZ).hour
+        slot_lbl = "morning" if vn_hour < 12 else ("evening" if vn_hour >= 17 else "other")
         checkin = EmotionCheckin(
             id=generate_uuid(),
             user_id=user_id,
@@ -431,9 +433,10 @@ class AdaptiveWellnessService:
             tz_name="Asia/Ho_Chi_Minh",
             local_day=today,
             tz_source="recorded",
+            slot_label=slot_lbl,
             note=(note or "").strip() or None,
             tags_json=json.dumps(["wellness_checkin"]),
-            created_at=now,
+            created_at=now.replace(tzinfo=None),
         )
         db.add(checkin)
         db.commit()

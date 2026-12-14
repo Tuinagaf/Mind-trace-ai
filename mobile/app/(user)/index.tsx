@@ -200,6 +200,7 @@ export default function UserHomeScreen() {
       void wellnessQuery.refetch();
       void stressSummaryQuery.refetch();
       void overviewQuery.refetch();
+      void todayCheckinQuery.refetch();
       void refreshUnread();
     }, [])
   );
@@ -221,7 +222,7 @@ export default function UserHomeScreen() {
   };
 
   const todayCheckin = todayCheckinQuery.data;
-  const todayCheckinItems: any[] = todayCheckin?.items || [];
+  const todayCheckinItems: any[] = todayCheckin?.checkins_today || todayCheckin?.items || [];
   const canCheckinNow = todayCheckin ? Boolean(todayCheckin.can_checkin) : true;
   const nextAllowedLabel = useMemo(() => {
     if (!todayCheckin?.next_allowed_at) return null;
@@ -258,7 +259,9 @@ export default function UserHomeScreen() {
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["mobile", "analytics"] }),
         todayCheckinQuery.refetch(),
+        overviewQuery.refetch(),
       ]);
     } catch (err: any) {
       await todayCheckinQuery.refetch();

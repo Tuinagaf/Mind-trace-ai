@@ -136,7 +136,10 @@ export function EmotionalCheckinCard() {
       idempotencyKeyRef.current = null;
       setIsSaved(true);
       setNote("");
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "overview"] }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard", "stress-summary"] }),
+      ]);
       void loadTodayStatus();
       setTimeout(() => {
         setIsSaved(false);
@@ -144,6 +147,7 @@ export function EmotionalCheckinCard() {
     } catch {
       setIsSaved(false);
       setErrorMsg(COPY_VI.dashboard.checkinError);
+      void loadTodayStatus();
     } finally {
       inFlightRef.current = false;
       setIsSaving(false);
