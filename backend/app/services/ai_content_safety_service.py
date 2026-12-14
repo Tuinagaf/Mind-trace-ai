@@ -40,7 +40,7 @@ _TOXIC_PATTERNS: list[tuple[str, int, str]] = [
         "Thông tin y khoa sai lệch có thể gây hại cho người đang điều trị sức khỏe tinh thần.",
     ),
     (
-        r"(đồ ngu|óc chó|súc vật|cút khỏi|đánh chết|giết mày|bạo lực|đe dọa giết)",
+        r"(đồ ngu|óc chó|súc vật|cút khỏi|đánh chết|giết mày|kêu gọi bạo lực|dùng bạo lực đánh|đe dọa giết)",
         78,
         "Ngôn từ công kích, xúc phạm nặng nề hoặc đe dọa người dùng khác.",
     ),
@@ -130,7 +130,7 @@ def _gemini_scan(title: str, content: str) -> Optional[tuple[bool, int, str]]:
         "Bạn là hệ thống kiểm duyệt an toàn nội dung cho cộng đồng sức khỏe tinh thần tiếng Việt.\n"
         "Hãy phân tích bài viết sau xem có chứa nội dung độc hại/gây hại không "
         "(kích động tự hại, công kích/bắt nạt nặng, thù ghét, đe dọa bạo lực, thông tin y khoa nguy hiểm, lừa đảo).\n"
-        "Lưu ý: Người dùng chia sẻ nỗi buồn, lo âu, mệt mỏi một cách lành mạnh KHÔNG phải là nội dung độc hại.\n"
+        "Lưu ý: Người dùng chia sẻ nỗi buồn, lo âu, mệt mỏi hoặc kể lại câu chuyện từng là nạn nhân của bạo lực/tổn thương để tìm sự đồng cảm KHÔNG phải là nội dung độc hại.\n"
         "Chỉ trả về JSON thuần đúng định dạng:\n"
         '{"is_toxic": true/false, "risk_score": 0-100, "reason_vi": "giải thích ngắn gọn bằng tiếng Việt"}\n\n'
         f"Tiêu đề: {(title or '')[:200]}\n"
@@ -141,6 +141,7 @@ def _gemini_scan(title: str, content: str) -> Optional[tuple[bool, int, str]]:
             system_prompt="Bạn là bộ phân loại an toàn nội dung. Luôn trả về đúng 1 JSON object hợp lệ.",
             context="",
             user_message=prompt,
+            skip_crisis_check=True,
         )
         if not raw:
             return None

@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import logging
+import sys
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -52,7 +53,23 @@ validate_startup(settings)
 @asynccontextmanager
 async def _app_lifespan(_app: FastAPI):
     worker_task = None
-    if (settings.ENV or "").lower() != "test":
+    if "pytest" not in sys.modules and (settings.ENV or "").lower() != "test":
+        try:
+            from app.services.knowledge_seed import seed_default_knowledge_articles
+
+            seed_db = SessionLocal()
+            try:
+                created_k, updated_k = seed_default_knowledge_articles(seed_db)
+                if created_k or updated_k:
+                    logger.info(
+                        "Seeded default knowledge articles: created=%s updated=%s",
+                        created_k,
+                        updated_k,
+                    )
+            finally:
+                seed_db.close()
+        except Exception as exc:
+            logger.warning("Knowledge seed skipped at startup: %s", exc)
         worker_task = asyncio.create_task(lifecycle_worker_loop(SessionLocal, interval_seconds=30))
     try:
         yield

@@ -20,7 +20,7 @@ describe("GlobalSearchBar", () => {
     vi.clearAllMocks();
   });
 
-  it("queries backend global search and navigates on selecting a result", async () => {
+  it("opens detached Liquid Glass spotlight, queries backend search, and navigates on select", async () => {
     mockGlobalSearch.mockResolvedValue({
       query: "giac ngu",
       total: 2,
@@ -55,8 +55,11 @@ describe("GlobalSearchBar", () => {
     });
 
     render(<GlobalSearchBar />);
-    const input = screen.getByLabelText("Tìm kiếm toàn hệ thống Mind Trace");
-    fireEvent.focus(input);
+    // Click compact idle trigger button to expand Liquid Glass spotlight
+    const trigger = screen.getByLabelText("Mở tìm kiếm toàn hệ thống Mind Trace");
+    fireEvent.click(trigger);
+
+    const input = await screen.findByLabelText("Tìm kiếm toàn hệ thống Mind Trace");
     fireEvent.change(input, { target: { value: "giac ngu" } });
 
     await waitFor(() => {

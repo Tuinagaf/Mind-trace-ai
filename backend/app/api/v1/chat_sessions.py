@@ -20,7 +20,7 @@ mood_router = APIRouter(prefix="/chat", tags=["Chat Mood"])
 
 
 class ChatSessionCreateRequest(BaseModel):
-    mode: Literal["counsel", "screening"]
+    mode: Literal["counsel", "vent", "screening"]
 
 
 class ChatSessionUpdateRequest(BaseModel):

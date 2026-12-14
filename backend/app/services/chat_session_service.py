@@ -31,7 +31,7 @@ from app.services.session_analysis_service import analyze_session
 
 logger = logging.getLogger(__name__)
 
-VALID_MODES: frozenset[str] = frozenset({"counsel", "screening"})
+VALID_MODES: frozenset[str] = frozenset({"counsel", "vent", "screening"})
 
 WELLNESS_SHARE_MARKER = "\n\n__WELLNESS_SHARE__:"
 
@@ -398,19 +398,23 @@ def send_session_message(
     if not (session.title or "").strip():
         session.title = auto_title_from_message(content)
 
-    if session.mode == "counsel":
+    if session.mode in ("counsel", "vent"):
+        is_vent_mode = session.mode == "vent"
         # (1) Kiểm khủng hoảng cục bộ TRƯỚC cổng consent ai_sharing (100% nội bộ, không gửi dữ liệu ra ngoài)
-        crisis_svc_hit, crisis_contacts = CrisisService.detect_crisis_signal(content)
-        crisis_det = CrisisDetector.detect(content)
+        crisis_svc_hit, crisis_contacts = CrisisService.detect_crisis_signal(content, db=db)
+        crisis_det = CrisisDetector.detect(content, db=db)
         is_crisis = bool(crisis_svc_hit or crisis_det.is_crisis)
         if is_crisis:
             contacts = crisis_contacts or crisis_det.emergency_contacts or {}
             phone = contacts.get("phone") or contacts.get("hotline") or "115"
             emergency = contacts.get("emergency_phone") or "115"
-            reply_text = (
-                f"{CRISIS_FIXED_REPLY_VI} "
-                f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
-            )
+            if phone == emergency:
+                reply_text = f"{CRISIS_FIXED_REPLY_VI} Đường dây hỗ trợ khẩn cấp: {phone}."
+            else:
+                reply_text = (
+                    f"{CRISIS_FIXED_REPLY_VI} "
+                    f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
+                )
             try:
                 AIAuditRepository.record_audit(
                     db,
@@ -489,12 +493,18 @@ def send_session_message(
                 except Exception:
                     logger.warning("counsel_audit_record_failed session_id=%s", session.id)
             else:
-                is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
-                    db,
-                    content,
-                    ctx.get("daily_moods") or [],
-                    session_id=session.id,
-                )
+                if is_vent_mode:
+                    # Chế độ Xả cảm xúc (Vent): chỉ lắng nghe & công nhận cảm xúc, không gợi ý bài tập/lời khuyên
+                    is_stressed = False
+                    suggested_exercises = []
+                    detected_topics: list[str] = []
+                else:
+                    is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
+                        db,
+                        content,
+                        ctx.get("daily_moods") or [],
+                        session_id=session.id,
+                    )
                 bg_with_exercises = redacted_background
                 if is_stressed and suggested_exercises:
                     ex_lines = [
@@ -509,12 +519,15 @@ def send_session_message(
                         f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block
                     )
 
+                active_system_prompt = (
+                    ai_provider.VENT_SYSTEM_PROMPT if is_vent_mode else ai_provider.COUNSEL_SYSTEM_PROMPT
+                )
                 provider = ai_provider.get_ai_provider()
                 provider_name = "mock" if isinstance(provider, ai_provider.MockProvider) else "gemini"
                 sig = inspect.signature(provider.generate)
                 if "history" in sig.parameters:
                     raw_reply = provider.generate(
-                        system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                        system_prompt=active_system_prompt,
                         context=bg_with_exercises,
                         user_message=redacted_content,
                         history=redacted_turns,
@@ -522,12 +535,19 @@ def send_session_message(
                 else:
                     redacted_context = redact(ctx["text"], known_names=known_names)
                     raw_reply = provider.generate(
-                        system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
+                        system_prompt=active_system_prompt,
                         context=redacted_context,
                         user_message=redacted_content,
                     )
-                if ai_provider.is_safe_fallback_reply(raw_reply):
-                    raw_reply = _build_empathetic_local_reply(detected_topics, suggested_exercises)
+                used_fallback = ai_provider.is_safe_fallback_reply(raw_reply)
+                if used_fallback:
+                    if is_vent_mode:
+                        raw_reply = (
+                            "Mình đang ở đây lắng nghe bạn thật chậm và trọn vẹn. "
+                            "Cảm xúc lúc này của bạn hoàn toàn xứng đáng được tôn trọng — bạn cứ trút ra bất cứ điều gì đang đè nặng trong lòng nhé."
+                        )
+                    else:
+                        raw_reply = _build_empathetic_local_reply(detected_topics, suggested_exercises)
                 reply_text = redact(raw_reply, known_names=known_names)
                 if is_stressed and suggested_exercises:
                     reply_text = f"{reply_text}{WELLNESS_SHARE_MARKER}{json.dumps(suggested_exercises, ensure_ascii=False)}"
@@ -538,7 +558,7 @@ def send_session_message(
                         user_id=user_id,
                         task_type="chat",
                         provider=provider_name,
-                        status="ok",
+                        status="fallback_provider_error" if used_fallback else "ok",
                         detected_types=detected_types or None,
                         sent_fields=["message"],
                     )

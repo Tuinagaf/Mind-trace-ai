@@ -1,9 +1,11 @@
 """Bộ phát hiện tín hiệu khủng hoảng tự hại chạy cục bộ (không lưu nội dung)."""
 
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Dict, List, Optional
 
-from app.services.crisis_service import CRISIS_KEYWORDS, CrisisService
+from sqlalchemy.orm import Session
+
+from app.services.crisis_service import CrisisService
 
 
 @dataclass(frozen=True)
@@ -14,17 +16,12 @@ class CrisisDetectionResult:
 
 
 class CrisisDetector:
-    """Phát hiện từ khóa tự hại cục bộ bằng cách tái sử dụng CrisisService."""
+    """Phát hiện từ khóa tự hại cục bộ (có dấu & không dấu) bằng cách tái sử dụng CrisisService."""
 
     @staticmethod
-    def detect(text: str) -> CrisisDetectionResult:
-        has_signal, contacts = CrisisService.detect_crisis_signal(text or "")
-        detected_types: List[str] = []
-        if has_signal:
-            # Chỉ ghi nhận loại tín hiệu, tuyệt đối không lưu nội dung hay từ khóa cụ thể.
-            text_lower = (text or "").lower()
-            if any(kw in text_lower for kw in CRISIS_KEYWORDS):
-                detected_types.append("self_harm_crisis")
+    def detect(text: str, db: Optional[Session] = None) -> CrisisDetectionResult:
+        has_signal, contacts = CrisisService.detect_crisis_signal(text or "", db=db)
+        detected_types: List[str] = ["self_harm_crisis"] if has_signal else []
         return CrisisDetectionResult(
             is_crisis=has_signal,
             detected_types=detected_types,

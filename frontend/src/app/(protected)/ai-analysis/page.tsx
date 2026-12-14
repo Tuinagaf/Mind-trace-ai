@@ -93,6 +93,13 @@ function sentimentMeta(sentiment?: string | null): { label: string; badgeClass: 
 }
 
 function levelBadge(level?: string | null): { label: string; cls: string; barCls: string } {
+  if (level === "unmeasured") {
+    return {
+      label: "Chưa đo",
+      cls: "bg-surface-muted text-ink-muted border-border",
+      barCls: "bg-border",
+    };
+  }
   if (level === "elevated") {
     return {
       label: "Mức cao • Cần chú ý",
@@ -867,6 +874,10 @@ export default function AIAnalysisPage() {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                     {deepResult.dimensions.map((dim) => {
+                      const isUnmeasured =
+                        dim.level === "unmeasured" ||
+                        dim.score_pct === null ||
+                        dim.score_pct === undefined;
                       const badge = levelBadge(dim.level);
                       return (
                         <div
@@ -875,16 +886,22 @@ export default function AIAnalysisPage() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-sm font-bold text-ink">{dim.label_vi}</span>
-                            <span className="text-xs font-bold text-primary">
-                              {dim.score_pct}%
+                            <span
+                              className={`text-xs font-bold ${
+                                isUnmeasured ? "text-ink-muted" : "text-primary"
+                              }`}
+                            >
+                              {isUnmeasured ? "Chưa đo" : `${dim.score_pct}%`}
                             </span>
                           </div>
-                          <div className="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${badge.barCls}`}
-                              style={{ width: `${dim.score_pct}%` }}
-                            />
-                          </div>
+                          {!isUnmeasured && (
+                            <div className="w-full h-2 rounded-full bg-surface-muted overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${badge.barCls}`}
+                                style={{ width: `${dim.score_pct}%` }}
+                              />
+                            </div>
+                          )}
                           <p className="text-xs text-ink-muted leading-relaxed">{dim.insight_vi}</p>
                         </div>
                       );

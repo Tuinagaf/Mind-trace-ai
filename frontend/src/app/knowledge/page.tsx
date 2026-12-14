@@ -54,12 +54,13 @@ export default function KnowledgePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [originFilter, setOriginFilter] = useState<"all" | "vietnam" | "international">("all");
 
   const loadArticles = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const items = await listKnowledgeArticles({ limit: 50, offset: 0 });
+      const items = await listKnowledgeArticles({ limit: 100, offset: 0 });
       setArticles(items);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : k.loadError);
@@ -74,13 +75,17 @@ export default function KnowledgePage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return articles;
-    return articles.filter(
-      (item) =>
+    return articles.filter((item) => {
+      if (originFilter !== "all" && item.origin !== originFilter) return false;
+      if (!q) return true;
+      return (
         item.title.toLowerCase().includes(q) ||
-        item.body.toLowerCase().includes(q)
-    );
-  }, [articles, query]);
+        item.body.toLowerCase().includes(q) ||
+        (item.source_name || "").toLowerCase().includes(q) ||
+        (item.category || "").toLowerCase().includes(q)
+      );
+    });
+  }, [articles, query, originFilter]);
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
@@ -138,6 +143,35 @@ export default function KnowledgePage() {
             </p>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "all", label: `Tất cả (${articles.length})` },
+                {
+                  id: "vietnam",
+                  label: `Việt Nam (${articles.filter((a) => a.origin === "vietnam").length})`,
+                },
+                {
+                  id: "international",
+                  label: `Quốc tế (${articles.filter((a) => a.origin === "international").length})`,
+                },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOriginFilter(opt.id)}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                  originFilter === opt.id
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface text-ink-muted border-border hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           <div className="relative max-w-xl">
             <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -191,7 +225,22 @@ export default function KnowledgePage() {
                   className="p-6 flex flex-col justify-between gap-4 hover:border-primary/50 transition-colors motion-reduce:transition-none"
                 >
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-ink-muted">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+                      {article.origin === "vietnam" && (
+                        <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
+                          Việt Nam
+                        </span>
+                      )}
+                      {article.origin === "international" && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink font-semibold border border-border">
+                          Quốc tế
+                        </span>
+                      )}
+                      {article.category && (
+                        <span className="px-2 py-0.5 rounded-full bg-surface-muted text-ink-muted">
+                          {article.category}
+                        </span>
+                      )}
                       {published && (
                         <span className="inline-flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5 text-primary" />
@@ -201,7 +250,7 @@ export default function KnowledgePage() {
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-primary" />
                         <span>
-                          {minutes} {k.readingTimeSuffix}
+                          {article.reading_minutes || minutes} {k.readingTimeSuffix}
                         </span>
                       </span>
                     </div>

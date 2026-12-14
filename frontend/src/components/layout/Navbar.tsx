@@ -108,7 +108,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
     <>
       <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 transition-colors duration-200 motion-reduce:transition-none">
         {/* Left: Mobile Toggle & Breadcrumb */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 xl:flex-none">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleMobileMenu}
@@ -134,13 +134,9 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           </div>
         </div>
 
-        {/* Center: Live Global Search Bar (Backend-powered across project) */}
-        <div className="flex items-center justify-center lg:flex-1 lg:max-w-md lg:mx-3">
-          <GlobalSearchBar />
-        </div>
-
-        {/* Right Action Icons */}
+        {/* Right Action Cluster (Compact fixed-width Search trigger so buttons never spread out) */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <GlobalSearchBar />
           {/* Crisis Hotline Button */}
           <button
             type="button"

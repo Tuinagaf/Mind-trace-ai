@@ -185,25 +185,39 @@ export default function AiAnalysisScreen() {
               {Array.isArray(finalResult.dimensions) && finalResult.dimensions.length > 0 && (
                 <View style={{ gap: 8, marginTop: 12 }}>
                   {finalResult.dimensions.map((dim: any, idx: number) => {
-                    const pct = Math.min(100, Math.max(8, Number(dim.score_pct ?? dim.score ?? 0)));
+                    const isUnmeasured =
+                      dim.level === "unmeasured" ||
+                      (dim.score_pct === null && dim.score === undefined);
+                    const pct = isUnmeasured
+                      ? 0
+                      : Math.min(100, Math.max(8, Number(dim.score_pct ?? dim.score ?? 0)));
                     return (
                       <View key={`dim-${dim.key || dim.code || idx}`} style={{ gap: 4 }}>
                         <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
                           <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, flex: 1 }}>
                             {dim.label_vi || dim.label || dim.name}
                           </Text>
-                          <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary, flexShrink: 0 }}>
-                            {pct}%
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: "800",
+                              color: isUnmeasured ? colors.inkMuted : colors.primary,
+                              flexShrink: 0,
+                            }}
+                          >
+                            {isUnmeasured ? "Chưa đo" : `${pct}%`}
                           </Text>
                         </View>
-                        <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
-                          <View
-                            style={[
-                              styles.barFill,
-                              { width: `${pct}%`, backgroundColor: colors.primary },
-                            ]}
-                          />
-                        </View>
+                        {!isUnmeasured && (
+                          <View style={[styles.barTrack, { backgroundColor: colors.surfaceAlt }]}>
+                            <View
+                              style={[
+                                styles.barFill,
+                                { width: `${pct}%`, backgroundColor: colors.primary },
+                              ]}
+                            />
+                          </View>
+                        )}
                       </View>
                     );
                   })}

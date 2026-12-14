@@ -25,6 +25,16 @@ COUNSEL_SYSTEM_PROMPT = (
     "Khi người dùng có dấu hiệu nguy hiểm hoặc tự làm hại, hãy ưu tiên phản hồi an toàn và cung cấp đường dây hỗ trợ khẩn cấp."
 )
 
+VENT_SYSTEM_PROMPT = (
+    "Bạn là người bạn lắng nghe ở chế độ XẢ CẢM XÚC (Vent Mode) bằng tiếng Việt, ấm áp, chân thành và không phán xét. "
+    "Nguyên tắc bắt buộc: không chẩn đoán, không gọi tên bệnh lý, không kê đơn hay tư vấn dùng thuốc. "
+    "QUAN TRỌNG Ở CHẾ ĐỘ XẢ CẢM XÚC: "
+    "1) Chỉ lắng nghe, công nhận và phản chiếu cảm xúc của người dùng thật dịu dàng (validation) để họ cảm thấy được thấu hiểu trọn vẹn. "
+    "2) TUYỆT ĐỐI KHÔNG đưa lời khuyên, KHÔNG liệt kê giải pháp, KHÔNG gợi ý bài tập hay yêu cầu người dùng làm gì. "
+    "3) KHÔNG hỏi dồn hay tra hỏi; giữ câu trả lời ngắn gọn, tự nhiên (2-4 câu), có thể kết nhẹ bằng một lời ở bên như 'Mình vẫn đang nghe bạn đây, cứ nói tiếp bất cứ điều gì bạn muốn nhé.' "
+    "Khi người dùng có dấu hiệu nguy hiểm hoặc tự làm hại, hãy ưu tiên phản hồi an toàn và cung cấp đường dây hỗ trợ khẩn cấp."
+)
+
 _SAFE_FALLBACK_REPLY = (
     "Mình đang ở đây lắng nghe bạn. Hiện tại hệ thống đang phản hồi ở chế độ an toàn, "
     "bạn có thể thử hít thở chậm vài nhịp hoặc nghỉ ngơi một chút nhé."
@@ -41,6 +51,8 @@ def _crisis_reply_text(user_message: str) -> str | None:
         return None
     phone = contacts.get("phone") or settings.EMERGENCY_AMBULANCE_PHONE
     emergency = contacts.get("emergency_phone") or settings.EMERGENCY_AMBULANCE_PHONE
+    if phone == emergency:
+        return f"{contacts['message']} Đường dây hỗ trợ khẩn cấp: {phone}."
     return (
         f"{contacts['message']} "
         f"Đường dây hỗ trợ: {phone} (Cấp cứu: {emergency})."
@@ -56,6 +68,7 @@ class AIProvider(ABC):
         user_message: str,
         *,
         history: Optional[Sequence[Dict[str, str]]] = None,
+        skip_crisis_check: bool = False,
     ) -> str:
         """Sinh phản hồi văn bản từ system_prompt, ngữ cảnh, lịch sử multi-turn (tùy chọn) và tin nhắn mới."""
 
@@ -70,10 +83,12 @@ class MockProvider(AIProvider):
         user_message: str,
         *,
         history: Optional[Sequence[Dict[str, str]]] = None,
+        skip_crisis_check: bool = False,
     ) -> str:
-        crisis_text = _crisis_reply_text(user_message)
-        if crisis_text is not None:
-            return crisis_text
+        if not skip_crisis_check:
+            crisis_text = _crisis_reply_text(user_message)
+            if crisis_text is not None:
+                return crisis_text
         return (
             "Cảm ơn bạn đã chia sẻ. Mình đang lắng nghe và đồng hành cùng bạn — "
             "bạn có thể thử hít thở chậm vài nhịp hoặc kể thêm điều khiến bạn bận tâm lúc này nhé."
@@ -247,10 +262,12 @@ class GeminiProvider(AIProvider):
         user_message: str,
         *,
         history: Optional[Sequence[Dict[str, str]]] = None,
+        skip_crisis_check: bool = False,
     ) -> str:
-        crisis_text = _crisis_reply_text(user_message)
-        if crisis_text is not None:
-            return crisis_text
+        if not skip_crisis_check:
+            crisis_text = _crisis_reply_text(user_message)
+            if crisis_text is not None:
+                return crisis_text
 
         candidates = self._pool.available_candidates()
         if not candidates:
@@ -260,7 +277,11 @@ class GeminiProvider(AIProvider):
             )
             return _SAFE_FALLBACK_REPLY
 
-        url = f"{self._base_url}/models/{self._model}:generateContent"
+        # Model fallback chain for transient 503/500 overload on flash-lite
+        models_to_try: List[str] = [self._model]
+        if self._model != "gemini-2.5-flash" and "lite" in self._model.lower():
+            models_to_try.append("gemini-2.5-flash")
+
         body = build_gemini_request_body(
             system_prompt=system_prompt,
             context=context,
@@ -276,54 +297,71 @@ class GeminiProvider(AIProvider):
         )
 
         with httpx.Client(timeout=timeout) as http_client:
-            for idx, key in candidates:
-                try:
-                    resp = http_client.post(
-                        url,
-                        headers={
-                            "Content-Type": "application/json",
-                            "x-goog-api-key": key,
-                        },
-                        json=body,
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "GeminiProvider request failed on key_index=%d exc_type=%s; returning safe fallback.",
-                        idx,
-                        type(exc).__name__,
-                    )
+            for model_idx, active_model in enumerate(models_to_try):
+                url = f"{self._base_url}/models/{active_model}:generateContent"
+                for idx, key in candidates:
+                    try:
+                        resp = http_client.post(
+                            url,
+                            headers={
+                                "Content-Type": "application/json",
+                                "x-goog-api-key": key,
+                            },
+                            json=body,
+                        )
+                    except Exception as exc:
+                        logger.warning(
+                            "GeminiProvider request failed on model=%s key_index=%d exc_type=%s; retrying next candidate.",
+                            active_model,
+                            idx,
+                            type(exc).__name__,
+                        )
+                        continue
+
+                    if resp.status_code in (401, 403, 429):
+                        self._pool.mark_rate_limited(idx)
+                        logger.warning(
+                            "GeminiProvider model=%s key_index=%d hit status=%d; rotating to next key.",
+                            active_model,
+                            idx,
+                            resp.status_code,
+                        )
+                        continue
+
+                    if resp.status_code in (500, 502, 503, 504):
+                        logger.warning(
+                            "GeminiProvider transient status=%d on model=%s key_index=%d; trying next key/fallback model.",
+                            resp.status_code,
+                            active_model,
+                            idx,
+                        )
+                        time.sleep(0.35)
+                        continue
+
+                    if resp.status_code != 200:
+                        logger.warning(
+                            "GeminiProvider non-200 status=%s on model=%s key_index=%d; returning safe fallback.",
+                            resp.status_code,
+                            active_model,
+                            idx,
+                        )
+                        return _SAFE_FALLBACK_REPLY
+
+                    self._pool.mark_success(idx)
+                    logger.info("provider=gemini model=%s key_index=%d status=200", active_model, idx + 1)
+                    data = resp.json()
+                    candidates_out = data.get("candidates") or []
+                    if candidates_out:
+                        parts = (candidates_out[0].get("content") or {}).get("parts") or []
+                        text = "".join(str(p.get("text", "")) for p in parts).strip()
+                        if text:
+                            return text
                     return _SAFE_FALLBACK_REPLY
-
-                if resp.status_code in (401, 403, 429):
-                    self._pool.mark_rate_limited(idx)
-                    logger.warning(
-                        "GeminiProvider key_index=%d hit status=%d; rotating to next key.",
-                        idx,
-                        resp.status_code,
-                    )
-                    continue
-
-                if resp.status_code != 200:
-                    logger.warning(
-                        "GeminiProvider non-200 status=%s on key_index=%d; returning safe fallback.",
-                        resp.status_code,
-                        idx,
-                    )
-                    return _SAFE_FALLBACK_REPLY
-
-                self._pool.mark_success(idx)
-                logger.info("provider=gemini key_index=%d status=200", idx + 1)
-                data = resp.json()
-                candidates_out = data.get("candidates") or []
-                if candidates_out:
-                    parts = (candidates_out[0].get("content") or {}).get("parts") or []
-                    text = "".join(str(p.get("text", "")) for p in parts).strip()
-                    if text:
-                        return text
-                return _SAFE_FALLBACK_REPLY
+                if model_idx == 0 and len(models_to_try) > 1:
+                    candidates = self._pool.available_candidates() or candidates
 
         logger.warning(
-            "All %d Gemini API keys exhausted with 429; returning safe fallback.",
+            "All %d Gemini API keys/models failed or rate-limited; returning safe fallback.",
             self._pool.size,
         )
         return _SAFE_FALLBACK_REPLY

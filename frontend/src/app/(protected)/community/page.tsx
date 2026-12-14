@@ -25,6 +25,7 @@ import {
   Send,
   Share2,
   Check,
+  BookOpen,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Card } from "@/components/ui/Card";
@@ -32,6 +33,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { RichArticleEditor } from "@/components/ui/RichArticleEditor";
 import { CommunityImageGallery } from "@/components/community/CommunityImageGallery";
+import { KnowledgeLibraryTab } from "@/components/community/KnowledgeLibraryTab";
 import {
   COMMUNITY_TOPIC_OPTIONS,
   MAX_COMMUNITY_IMAGES_PER_POST,
@@ -53,7 +55,16 @@ import { COPY_VI } from "../../../../../shared/copy/vi";
 const PAGE_SIZE = 15;
 
 export default function CommunityPage() {
+  const [sectionTab, setSectionTab] = useState<"community" | "knowledge">("community");
   const [activeTab, setActiveTab] = useState<"feed" | "saved">("feed");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("tab") === "knowledge") {
+      setSectionTab("knowledge");
+    }
+  }, []);
   const [sortBy, setSortBy] = useState<"new" | "popular">("new");
   const [selectedTopic, setSelectedTopic] = useState<CommunityTopicCode | "">("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -397,20 +408,63 @@ export default function CommunityPage() {
           <p className="text-sm text-ink-muted mt-1">{COPY_VI.community.s7}</p>
         </div>
 
+        {sectionTab === "community" && (
+          <button
+            type="button"
+            onClick={() => {
+              setFormError(null);
+              setIsPosting((v) => !v);
+            }}
+            className="min-h-[44px] px-5 py-2.5 rounded-full gradient-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-2 self-start sm:self-auto shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{COPY_VI.community.createPostBtn}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Primary Section Tabs: Community Feed vs Knowledge & Reference Library */}
+      <div
+        role="tablist"
+        aria-label={COPY_VI.community.s6}
+        className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-secondary)] border border-border"
+      >
         <button
           type="button"
-          onClick={() => {
-            setFormError(null);
-            setIsPosting((v) => !v);
-          }}
-          className="min-h-[44px] px-5 py-2.5 rounded-full gradient-btn-primary text-sm font-semibold inline-flex items-center justify-center gap-2 self-start sm:self-auto shrink-0"
+          role="tab"
+          aria-selected={sectionTab === "community"}
+          onClick={() => setSectionTab("community")}
+          className={cn(
+            "min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
+            sectionTab === "community"
+              ? "bg-[var(--card)] text-primary shadow-sm border border-primary/25"
+              : "text-ink-muted hover:text-ink"
+          )}
         >
-          <Plus className="w-4 h-4" />
-          <span>{COPY_VI.community.createPostBtn}</span>
+          <Users className="w-4 h-4" />
+          <span>{COPY_VI.community.tabCommunityFeed}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sectionTab === "knowledge"}
+          onClick={() => setSectionTab("knowledge")}
+          className={cn(
+            "min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
+            sectionTab === "knowledge"
+              ? "bg-[var(--card)] text-primary shadow-sm border border-primary/25"
+              : "text-ink-muted hover:text-ink"
+          )}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>{COPY_VI.community.tabKnowledge}</span>
         </button>
       </div>
 
-      {/* 2-Column Reddit-Inspired Workspace */}
+      {sectionTab === "knowledge" ? (
+        <KnowledgeLibraryTab />
+      ) : (
+      /* 2-Column Reddit-Inspired Workspace */
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* MAIN FEED COLUMN */}
         <div className="lg:col-span-8 space-y-5 min-w-0">
@@ -1151,6 +1205,7 @@ export default function CommunityPage() {
           </Card>
         </aside>
       </div>
+      )}
 
       {/* Report Modal */}
       {reportingPostId && (

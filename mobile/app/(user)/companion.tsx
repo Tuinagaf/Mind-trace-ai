@@ -87,6 +87,7 @@ export default function CompanionScreen() {
   const queryClient = useQueryClient();
 
   const [tab, setTab] = useState<"chat" | "memory">("chat");
+  const [chatMode, setChatMode] = useState<"counsel" | "vent">("counsel");
   const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
   const [activeSession, setActiveSession] = useState<ChatSessionItem | null>(null);
   const [messages, setMessages] = useState<ChatMsg[]>([]);
@@ -154,9 +155,14 @@ export default function CompanionScreen() {
 
   const loadSessionDetail = useCallback(async (sid: string) => {
     const detail = await api.get<any>(`/chat/sessions/${sid}`);
-    setActiveSession(
-      detail?.session || { id: sid, title: "Phiên tâm sự", mode: "counsel", status: "open" }
-    );
+    const sessObj = detail?.session || {
+      id: detail?.id || sid,
+      title: detail?.title || "Phiên tâm sự",
+      mode: detail?.mode || "counsel",
+      status: detail?.status || "open",
+    };
+    setActiveSession(sessObj);
+    setChatMode(sessObj.mode === "vent" ? "vent" : "counsel");
     setMessages(Array.isArray(detail?.messages) ? detail.messages : []);
   }, []);
 
@@ -165,8 +171,11 @@ export default function CompanionScreen() {
     try {
       const list = await api.get<any>("/chat/sessions?limit=30&offset=0");
       const rawItems: ChatSessionItem[] = Array.isArray(list) ? list : list?.items || [];
-      // Strictly keep ONLY counsel chat sessions (never mix screening/deep_questions JSON rows!)
-      const counselItems = rawItems.filter((s) => (s.mode || "counsel") === "counsel");
+      // Strictly keep ONLY counsel & vent chat sessions (never mix screening/deep_questions JSON rows!)
+      const counselItems = rawItems.filter((s) => {
+        const m = s.mode || "counsel";
+        return m === "counsel" || m === "vent";
+      });
       setSessions(counselItems);
       const openSession = counselItems.find((s) => s.status === "open") || counselItems[0];
       if (openSession) {
@@ -175,6 +184,7 @@ export default function CompanionScreen() {
         const created = await api.post<ChatSessionItem>("/chat/sessions", { mode: "counsel" });
         setSessions([created]);
         setActiveSession(created);
+        setChatMode("counsel");
         setMessages([]);
       }
     } catch {
@@ -199,9 +209,11 @@ export default function CompanionScreen() {
     void loadMemories();
   }, [checkAiConsent, initSessions, loadMemories]);
 
-  const handleNewSession = async () => {
+  const handleNewSession = async (targetMode?: "counsel" | "vent") => {
+    const modeToUse = targetMode ?? chatMode;
     try {
-      const created = await api.post<ChatSessionItem>("/chat/sessions", { mode: "counsel" });
+      const created = await api.post<ChatSessionItem>("/chat/sessions", { mode: modeToUse });
+      setChatMode(modeToUse);
       setSessions((prev) => [created, ...prev]);
       setActiveSession(created);
       setMessages([]);
@@ -221,7 +233,7 @@ export default function CompanionScreen() {
 
     let sid = activeSession?.id;
     if (!sid || activeSession?.status === "closed") {
-      const created = await api.post<ChatSessionItem>("/chat/sessions", { mode: "counsel" });
+      const created = await api.post<ChatSessionItem>("/chat/sessions", { mode: chatMode });
       setActiveSession(created);
       setSessions((prev) => [created, ...prev]);
       sid = created.id;
@@ -360,6 +372,74 @@ export default function CompanionScreen() {
           </BouncyPressable>
         </View>
       </View>
+
+      {/* Dual Mode Switcher: Counsel vs Vent */}
+      {tab === "chat" && (
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 8,
+            paddingHorizontal: 14,
+            paddingVertical: 8,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <BouncyPressable
+            onPress={() => {
+              if (chatMode !== "counsel") void handleNewSession("counsel");
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              borderRadius: 12,
+              alignItems: "center",
+              backgroundColor: chatMode === "counsel" ? colors.primary : colors.card,
+              borderWidth: 1,
+              borderColor: chatMode === "counsel" ? colors.primary : colors.border,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: "800",
+                color: chatMode === "counsel" ? "#FFFFFF" : colors.ink,
+              }}
+              numberOfLines={1}
+            >
+              Đồng hành & Gợi mở
+            </Text>
+          </BouncyPressable>
+          <BouncyPressable
+            onPress={() => {
+              if (chatMode !== "vent") void handleNewSession("vent");
+            }}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              paddingHorizontal: 10,
+              borderRadius: 12,
+              alignItems: "center",
+              backgroundColor: chatMode === "vent" ? colors.primary : colors.card,
+              borderWidth: 1,
+              borderColor: chatMode === "vent" ? colors.primary : colors.border,
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: "800",
+                color: chatMode === "vent" ? "#FFFFFF" : colors.ink,
+              }}
+              numberOfLines={1}
+            >
+              Xả cảm xúc (Chỉ lắng nghe)
+            </Text>
+          </BouncyPressable>
+        </View>
+      )}
 
       {/* One-tap AI consent banner when disabled */}
       {!aiConsentGranted && (

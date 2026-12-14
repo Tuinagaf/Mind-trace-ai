@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/apiClient";
 
-export type ChatSessionMode = "counsel" | "screening";
+export type ChatSessionMode = "counsel" | "vent" | "screening";
 export type ChatSessionStatus = "open" | "closed";
 
 export interface ChatSessionItem {
@@ -127,8 +127,10 @@ export function listCounselSessions(limit = 20, offset = 0): Promise<ChatSession
   );
 }
 
-export function createCounselSession(): Promise<ChatSessionItem> {
-  return apiClient.post<ChatSessionItem>("/chat/sessions", { mode: "counsel" });
+export function createCounselSession(
+  mode: "counsel" | "vent" = "counsel"
+): Promise<ChatSessionItem> {
+  return apiClient.post<ChatSessionItem>("/chat/sessions", { mode });
 }
 
 export function getChatSessionDetail(sessionId: string): Promise<ChatSessionDetail> {
@@ -241,9 +243,9 @@ export interface DeepQuestionItem extends ScreeningQuestion {
 export interface DeepDimensionMetric {
   code: string;
   label_vi: string;
-  score_pct: number;
-  wellbeing_pct: number;
-  level: "low" | "moderate" | "elevated" | string;
+  score_pct: number | null;
+  wellbeing_pct: number | null;
+  level: "low" | "moderate" | "elevated" | "unmeasured" | string;
   measured_rounds?: number;
   insight_vi: string;
 }

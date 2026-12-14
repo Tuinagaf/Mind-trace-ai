@@ -63,6 +63,7 @@ import {
   WellnessCelebrationModal,
   WellnessGoalsPanel,
 } from "@/components/WellnessAdaptiveModals";
+import { CommunityKnowledgeTab } from "@/components/CommunityKnowledgeTab";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -106,6 +107,7 @@ export default function ExploreScreen() {
   const handledDeepLinkRef = React.useRef<string | null>(null);
 
   const [selectedTag, setSelectedTag] = useState("all");
+  const [communitySubTab, setCommunitySubTab] = useState<"feed" | "knowledge">("feed");
   const [searchQ, setSearchQ] = useState("");
   const [composerOpen, setComposerOpen] = useState(false);
   const [postTitle, setPostTitle] = useState("");
@@ -1393,9 +1395,65 @@ export default function ExploreScreen() {
           </View>
         )}
 
-        {/* 2. REDDIT-STYLE COMMUNITY FEED */}
+        {/* 2. REDDIT-STYLE COMMUNITY FEED + KNOWLEDGE LIBRARY SUB-TABS */}
         {segment === "community" && (
           <View style={{ gap: 12 }}>
+            {/* Sub-tab Switcher: Bảng tin Cộng đồng | Tài liệu & Kiến thức */}
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 8,
+                padding: 4,
+                borderRadius: 16,
+                backgroundColor: colors.surfaceAlt,
+              }}
+            >
+              <BouncyPressable
+                onPress={() => setCommunitySubTab("feed")}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  backgroundColor: communitySubTab === "feed" ? colors.card : "transparent",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "800",
+                    color: communitySubTab === "feed" ? colors.primary : colors.inkMuted,
+                  }}
+                >
+                  Bảng tin Cộng đồng
+                </Text>
+              </BouncyPressable>
+              <BouncyPressable
+                onPress={() => setCommunitySubTab("knowledge")}
+                style={{
+                  flex: 1,
+                  paddingVertical: 9,
+                  borderRadius: 12,
+                  alignItems: "center",
+                  backgroundColor: communitySubTab === "knowledge" ? colors.card : "transparent",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: "800",
+                    color: communitySubTab === "knowledge" ? colors.primary : colors.inkMuted,
+                  }}
+                >
+                  Tài liệu & Kiến thức
+                </Text>
+              </BouncyPressable>
+            </View>
+
+            {communitySubTab === "knowledge" ? (
+              <CommunityKnowledgeTab />
+            ) : (
+            <>
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <View
                 style={[
@@ -1644,6 +1702,8 @@ export default function ExploreScreen() {
                   </FadeSlideView>
                 );
               })
+            )}
+            </>
             )}
           </View>
         )}
