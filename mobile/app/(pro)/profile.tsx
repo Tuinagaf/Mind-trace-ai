@@ -19,10 +19,12 @@ import {
   FileText,
   GraduationCap,
   Languages,
+  Lock,
   MapPin,
   Save,
   ShieldCheck,
   Star,
+  Upload,
 } from "lucide-react-native";
 import { api } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
@@ -34,6 +36,8 @@ import {
   FormattedArticleText,
 } from "@/components/MotionPrimitives";
 import { AuthImage } from "@/components/AuthImage";
+import { BankAccountSettingsCard } from "@/components/BankAccountSettingsCard";
+import { pickMediaFromLibrary } from "@/utils/mediaPicker";
 
 export default function ProProfileScreen() {
   const { colors } = useTheme();
@@ -53,30 +57,75 @@ export default function ProProfileScreen() {
   const [targetClients, setTargetClients] = useState("");
   const [bio, setBio] = useState("");
   const [introduction, setIntroduction] = useState("");
+  const [degreeName, setDegreeName] = useState("");
+  const [degreeInstitution, setDegreeInstitution] = useState("");
+  const [degreeYear, setDegreeYear] = useState("");
+  const [degreeNumber, setDegreeNumber] = useState("");
+  const [degreeEvidenceUrl, setDegreeEvidenceUrl] = useState("");
+  const [uploadingDegree, setUploadingDegree] = useState(false);
 
   const profileQ = useQuery({
-    queryKey: ["pro-my-profile"],
+    queryKey: ["pro-my-profile", user?.id],
     queryFn: async () => api.get<any>("/professionals/me/profile"),
   });
 
   useEffect(() => {
     const p = profileQ.data;
     if (!p) return;
-    setTitle(p.title || "");
-    setHourlyRate(p.hourly_rate || "");
-    setExperienceYears(String(p.experience_years ?? 1));
-    setEducation(p.education || "");
-    setWorkplace(p.workplace || "");
-    setApproach(p.approach || "");
-    setLanguages(p.languages || "");
-    setTargetClients(p.target_clients || "");
-    setBio(p.bio || "");
-    setIntroduction(p.introduction || "");
+    const src =
+      p.pending_change_request?.proposed_data &&
+      Object.keys(p.pending_change_request.proposed_data).length > 0
+        ? p.pending_change_request.proposed_data
+        : p;
+    setTitle(src.title || "");
+    setHourlyRate(src.hourly_rate || "");
+    setExperienceYears(String(src.experience_years ?? 1));
+    setEducation(src.education || "");
+    setWorkplace(src.workplace || "");
+    setApproach(src.approach || "");
+    setLanguages(src.languages || "");
+    setTargetClients(src.target_clients || "");
+    setBio(src.bio || "");
+    setIntroduction(src.introduction || "");
+    setDegreeName(src.degree_name || "");
+    setDegreeInstitution(src.degree_institution || "");
+    setDegreeYear(src.degree_year ? String(src.degree_year) : "");
+    setDegreeNumber(src.degree_number || "");
+    setDegreeEvidenceUrl(src.degree_evidence_url || "");
   }, [profileQ.data]);
 
+  const handleUploadDegreeEvidence = async () => {
+    if (uploadingDegree) return;
+    const picked = await pickMediaFromLibrary();
+    if (!picked) return;
+    setUploadingDegree(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", {
+        uri: picked.uri,
+        name: picked.name || "degree.jpg",
+        type: picked.type || "image/jpeg",
+      } as any);
+      const res = await api.postForm<any>("/professionals/me/degree-evidence", fd);
+      if (res?.degree_evidence_url) {
+        setDegreeEvidenceUrl(res.degree_evidence_url);
+        showToast({
+          title: "Đã tải ảnh bằng cấp chuyên ngành!",
+          body: "Nhấn 'Gửi Quản trị viên duyệt hồ sơ' để gửi đối chiếu.",
+          variant: "success",
+        });
+      }
+    } catch (e: any) {
+      Alert.alert("Không tải được ảnh bằng cấp", e?.message || "Vui lòng chọn ảnh JPG/PNG ≤ 8MB.");
+    } finally {
+      setUploadingDegree(false);
+    }
+  };
+
   const updateMut = useMutation({
-    mutationFn: async () =>
-      api.put("/professionals/me/profile", {
+    mutationFn: async () => {
+      const parsedDegYear = degreeYear.trim() ? Number(degreeYear.trim()) : undefined;
+      return api.put("/professionals/me/profile", {
         title: title.trim() || undefined,
         hourly_rate: hourlyRate.trim() || undefined,
         experience_years: Number(experienceYears) || 0,
@@ -87,7 +136,13 @@ export default function ProProfileScreen() {
         target_clients: targetClients.trim() || undefined,
         bio: bio.trim() || undefined,
         introduction: introduction.trim() || undefined,
-      }),
+        degree_name: degreeName.trim() || undefined,
+        degree_institution: degreeInstitution.trim() || undefined,
+        degree_year: parsedDegYear && !Number.isNaN(parsedDegYear) ? parsedDegYear : undefined,
+        degree_number: degreeNumber.trim() || undefined,
+        degree_evidence_url: degreeEvidenceUrl.trim() || undefined,
+      });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["pro-my-profile"] });
       showToast({
@@ -99,7 +154,7 @@ export default function ProProfileScreen() {
     onError: (e: any) => Alert.alert("Lỗi", e?.message || "Không thể gửi cập nhật hồ sơ."),
   });
 
-  const hasPending = Boolean(profileQ.data?.pending_profile_update);
+  const hasPending = Boolean(profileQ.data?.pending_change_request);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.canvas }]} edges={["top"]}>
@@ -503,6 +558,95 @@ export default function ProProfileScreen() {
               </View>
             </FadeSlideView>
 
+            {/* Private Degree Credentials (Admin Only — hidden from public) */}
+            <FadeSlideView delay={140}>
+              <View style={[styles.groupCard, { backgroundColor: colors.card, borderColor: colors.primary }]}>
+                <View style={styles.groupHead}>
+                  <Lock size={17} color={colors.primary} />
+                  <Text style={[styles.groupTitle, { color: colors.ink, flex: 1 }]}>
+                    Bằng cấp chuyên ngành (Nội bộ Admin)
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, color: colors.inkMuted, lineHeight: 17 }}>
+                  Bắt buộc điền để Quản trị viên đối chiếu xác minh. Thông tin &amp; ảnh chụp bằng cấp tuyệt đối không hiển thị công khai.
+                </Text>
+
+                <View>
+                  <Text style={[styles.lbl, { color: colors.inkMuted }]}>Tên bằng cấp chuyên ngành</Text>
+                  <TextInput
+                    value={degreeName}
+                    onChangeText={setDegreeName}
+                    placeholder="VD: Bằng Thạc sĩ Tâm lý học Lâm sàng"
+                    placeholderTextColor={colors.inkMuted}
+                    style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                  />
+                </View>
+                <View>
+                  <Text style={[styles.lbl, { color: colors.inkMuted }]}>Trường / Cơ sở đào tạo cấp bằng</Text>
+                  <TextInput
+                    value={degreeInstitution}
+                    onChangeText={setDegreeInstitution}
+                    placeholder="VD: ĐH KHXH&NV TP.HCM"
+                    placeholderTextColor={colors.inkMuted}
+                    style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                  />
+                </View>
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.lbl, { color: colors.inkMuted }]}>Năm cấp bằng</Text>
+                    <TextInput
+                      value={degreeYear}
+                      onChangeText={setDegreeYear}
+                      keyboardType="number-pad"
+                      placeholder="2020"
+                      placeholderTextColor={colors.inkMuted}
+                      style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                    />
+                  </View>
+                  <View style={{ flex: 1.5 }}>
+                    <Text style={[styles.lbl, { color: colors.inkMuted }]}>Số hiệu văn bằng</Text>
+                    <TextInput
+                      value={degreeNumber}
+                      onChangeText={setDegreeNumber}
+                      placeholder="QH-2020-001234"
+                      placeholderTextColor={colors.inkMuted}
+                      style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
+                    />
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  {degreeEvidenceUrl ? (
+                    <AuthImage
+                      uri={degreeEvidenceUrl}
+                      style={{ width: 64, height: 48, borderRadius: 10, backgroundColor: colors.surfaceAlt }}
+                      resizeMode="cover"
+                    />
+                  ) : null}
+                  <BouncyPressable
+                    disabled={uploadingDegree}
+                    onPress={() => void handleUploadDegreeEvidence()}
+                    style={{
+                      flex: 1,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 6,
+                      borderWidth: 1,
+                      borderColor: colors.primary,
+                      borderRadius: 12,
+                      paddingVertical: 10,
+                    }}
+                  >
+                    <Upload size={15} color={colors.primary} />
+                    <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                      {uploadingDegree ? "Đang tải..." : degreeEvidenceUrl ? "Đổi ảnh bằng cấp" : "Tải ảnh bằng cấp"}
+                    </Text>
+                  </BouncyPressable>
+                </View>
+              </View>
+            </FadeSlideView>
+
             <BouncyPressable
               disabled={updateMut.isPending}
               onPress={() => updateMut.mutate()}
@@ -517,6 +661,9 @@ export default function ProProfileScreen() {
                 </>
               )}
             </BouncyPressable>
+
+            {/* Expert Payout Bank Account & QR Settings */}
+            <BankAccountSettingsCard mode="professional" />
           </View>
         )}
       </ScrollView>

@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
+import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/lib/apiClient";
 import {
   areSlotsConsecutive,
@@ -78,6 +79,7 @@ function formatTimeOnlyVi(iso: string): string {
 export default function ExpertDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const { user } = useAuth();
   const expertId = typeof params?.id === "string" ? params.id : "";
 
   const [expert, setExpert] = useState<ExpertDetailProfile | null>(null);
@@ -208,14 +210,34 @@ export default function ExpertDetailPage() {
   }, [slotFilter, offlineSlots]);
 
   const handleShareProfile = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    if (!shareUrl) return;
+    let copied = false;
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(window.location.href);
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
       }
+    } catch {
+      copied = false;
+    }
+    if (!copied && typeof document !== "undefined") {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = shareUrl;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
-    } catch {
-      // Ignore clipboard error
     }
   };
 
@@ -768,7 +790,22 @@ export default function ExpertDetailPage() {
                   </div>
                 </div>
 
-                {bookingSuccess ? (
+                {user?.id && expert.user_id === user.id ? (
+                  <div className="space-y-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 text-center">
+                    <p className="text-xs font-semibold text-ink">
+                      Đây là trang hồ sơ chuyên gia công khai của chính bạn.
+                    </p>
+                    <p className="text-xs text-ink-muted">
+                      Bạn không thể tự đặt lịch với chính mình. Hãy quản lý lịch làm việc và hồ sơ tại Cổng Chuyên gia.
+                    </p>
+                    <Link
+                      href="/professional"
+                      className="w-full inline-flex items-center justify-center rounded-xl bg-primary text-[var(--primary-foreground)] px-4 py-2.5 text-xs font-bold"
+                    >
+                      Đi tới Cổng Chuyên gia →
+                    </Link>
+                  </div>
+                ) : bookingSuccess ? (
                   <div className="space-y-3">
                     <Alert variant="info" className="space-y-1">
                       <p className="font-semibold">{COPY_VI.appointmentsFlow.bookingSuccessTitle}</p>

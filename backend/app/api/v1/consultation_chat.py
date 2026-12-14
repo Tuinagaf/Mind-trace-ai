@@ -317,8 +317,10 @@ def list_consultation_room_messages(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Lấy danh sách tin nhắn đã giải mã của phòng 1-1 với phân trang ổn định."""
+    """Lấy danh sách tin nhắn đã giải mã của phòng 1-1 (offset=0 trả limit tin nhắn mới nhất theo thứ tự tăng dần)."""
     messages = ExpertSlotService.list_messages(db, room_id, current_user)
+    if offset == 0 and len(messages) > limit:
+        return ok(messages[-limit:])
     return ok(messages[offset : offset + limit])
 
 

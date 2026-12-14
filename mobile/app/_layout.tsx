@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { appQueryClient } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
 import { ThemeProvider, useTheme } from "@/theme/ThemeContext";
 import { ToastProvider } from "@/components/ToastContext";
@@ -11,14 +12,7 @@ import { AnimatedBrandLogo } from "@/components/AnimatedBrandLogo";
 import { NewUserTourModal } from "@/components/NewUserTourModal";
 import { AppBackground } from "@/components/AppBackground";
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 15_000,
-    },
-  },
-});
+const queryClient = appQueryClient;
 
 function RootNavigator() {
   const { colors, mode } = useTheme();

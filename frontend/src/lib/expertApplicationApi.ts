@@ -18,6 +18,11 @@ export interface ExpertApplication {
   experience_years: number | null;
   workplace: string | null;
   introduction: string | null;
+  degree_name?: string | null;
+  degree_institution?: string | null;
+  degree_year?: number | null;
+  degree_number?: string | null;
+  degree_evidence_url?: string | null;
 }
 
 export interface ExpertRegisterPayload {
@@ -32,6 +37,11 @@ export interface ExpertRegisterPayload {
   experience_years: number;
   workplace: string | null;
   introduction: string;
+  degree_name?: string | null;
+  degree_institution?: string | null;
+  degree_year?: number | null;
+  degree_number?: string | null;
+  degree_evidence_url?: string | null;
 }
 
 export interface ExpertRegisterResponse {
@@ -120,6 +130,15 @@ export async function uploadExpertEvidence(file: File): Promise<ExpertEvidenceRe
   const formData = new FormData();
   formData.append("file", file);
   return apiClient.post<ExpertEvidenceResponse>("/api/v1/professionals/me/evidence", formData);
+}
+
+export async function uploadDegreeEvidence(file: File): Promise<{ degree_evidence_url: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  return apiClient.post<{ degree_evidence_url: string }>(
+    "/api/v1/professionals/me/degree-evidence",
+    formData
+  );
 }
 
 export async function cancelExpertApplication(): Promise<ExpertCancelResponse> {

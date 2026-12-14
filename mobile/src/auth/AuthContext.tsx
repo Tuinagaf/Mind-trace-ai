@@ -9,6 +9,7 @@ import {
   getRefreshToken,
   saveTokens,
 } from "@/api/client";
+import { appQueryClient } from "@/api/queryClient";
 
 export type MobileSpace = "user" | "expert";
 
@@ -131,6 +132,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!res?.access_token) {
         throw new Error("Không nhận được token xác thực từ máy chủ.");
       }
+      appQueryClient.clear();
       await saveTokens(res.access_token, res.refresh_token);
       const rawMe = await api.get<any>("/auth/me");
       const normalized = normalizeUser(rawMe);
@@ -160,8 +162,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         { email: email.trim().toLowerCase(), password },
         { skipAuth: true }
       );
+      appQueryClient.clear();
       await saveTokens(loginRes.access_token, loginRes.refresh_token);
     } else {
+      appQueryClient.clear();
       await saveTokens(res.access_token, res.refresh_token);
     }
     const rawMe = await api.get<any>("/auth/me");
@@ -218,6 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     } finally {
+      appQueryClient.clear();
       await clearTokens();
       setUser(null);
       setActiveSpace("user");

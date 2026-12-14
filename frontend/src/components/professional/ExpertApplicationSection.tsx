@@ -23,6 +23,7 @@ import {
   cancelExpertApplication,
   EXPERT_FIELD_LIMITS,
   registerExpertApplication,
+  uploadDegreeEvidence,
   uploadExpertEvidence,
   validateEvidenceFile,
   type ExpertApplication,
@@ -93,6 +94,12 @@ export function ExpertApplicationSection({
   const [experienceYears, setExperienceYears] = useState("0");
   const [workplace, setWorkplace] = useState("");
   const [introduction, setIntroduction] = useState("");
+  const [degreeName, setDegreeName] = useState("");
+  const [degreeInstitution, setDegreeInstitution] = useState("");
+  const [degreeYear, setDegreeYear] = useState("");
+  const [degreeNumber, setDegreeNumber] = useState("");
+  const [uploadingDegree, setUploadingDegree] = useState(false);
+  const [degreeUploadMsg, setDegreeUploadMsg] = useState<string | null>(null);
 
   const [showReapplyForm, setShowReapplyForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -125,6 +132,10 @@ export function ExpertApplicationSection({
       );
       setWorkplace(application.workplace || "");
       setIntroduction(application.introduction || "");
+      setDegreeName(application.degree_name || "");
+      setDegreeInstitution(application.degree_institution || "");
+      setDegreeYear(application.degree_year ? String(application.degree_year) : "");
+      setDegreeNumber(application.degree_number || "");
     }
     if (application.status !== "rejected") {
       setShowReapplyForm(false);
@@ -245,6 +256,7 @@ export function ExpertApplicationSection({
       return;
     }
 
+    const parsedDegYear = degreeYear.trim() ? Number(degreeYear.trim()) : undefined;
     const payload: ExpertRegisterPayload = {
       title: title.trim(),
       bio: bio.trim(),
@@ -257,6 +269,10 @@ export function ExpertApplicationSection({
       experience_years: parsedYears,
       workplace: workplace.trim() ? workplace.trim() : null,
       introduction: introduction.trim(),
+      degree_name: degreeName.trim() || education.trim(),
+      degree_institution: degreeInstitution.trim() || issuingAuthority.trim(),
+      degree_year: parsedDegYear && Number.isInteger(parsedDegYear) ? parsedDegYear : null,
+      degree_number: degreeNumber.trim() || null,
     };
 
     setSubmitting(true);
@@ -427,6 +443,56 @@ export function ExpertApplicationSection({
               >
                 {uploading ? COPY_VI.expertApply.uploadingEvidenceBtn : COPY_VI.expertApply.uploadEvidenceBtn}
               </Button>
+            </div>
+
+            {/* Degree evidence image upload (private, visible only to Admin) */}
+            <div className="mt-3 rounded-xl border border-border bg-[var(--surface-secondary)] p-3.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-bold text-ink">Ảnh chụp bằng cấp chuyên ngành (Chỉ Admin xem)</p>
+                  <p className="text-[11px] text-ink-muted">
+                    Đính kèm ảnh chụp rõ nét bằng cấp chuyên ngành để Quản trị viên đối chiếu nhanh hơn. Không hiển thị công khai.
+                  </p>
+                </div>
+                {application.degree_evidence_url && (
+                  <span className="text-[11px] font-bold text-primary">✓ Đã tải ảnh bằng cấp</span>
+                )}
+              </div>
+              {degreeUploadMsg && <Alert variant="info">{degreeUploadMsg}</Alert>}
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-primary hover:text-[var(--primary-foreground)] cursor-pointer transition-colors">
+                  <span>{uploadingDegree ? "Đang tải..." : application.degree_evidence_url ? "Đổi ảnh bằng cấp" : "Tải ảnh chụp bằng cấp"}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    disabled={uploadingDegree}
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      setUploadingDegree(true);
+                      setDegreeUploadMsg(null);
+                      try {
+                        await uploadDegreeEvidence(file);
+                        setDegreeUploadMsg("Đã tải lên ảnh bằng cấp chuyên ngành thành công!");
+                        await onRefresh();
+                      } catch (err) {
+                        setEvidenceError(err instanceof ApiError ? err.message : "Không thể tải ảnh bằng cấp.");
+                      } finally {
+                        setUploadingDegree(false);
+                        e.target.value = "";
+                      }
+                    }}
+                    className="sr-only"
+                  />
+                </label>
+                {application.degree_evidence_url && (
+                  <img
+                    src={application.degree_evidence_url}
+                    alt="Minh chứng bằng cấp"
+                    className="w-16 h-12 rounded-lg object-cover border border-border"
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -666,6 +732,48 @@ export function ExpertApplicationSection({
                       maxLength={EXPERT_FIELD_LIMITS.issuing_authority}
                       required
                     />
+                  </div>
+
+                  <div className="pt-2 border-t border-border/60 space-y-3">
+                    <p className="text-xs font-bold text-ink">
+                      Thông tin bằng cấp chuyên ngành (Bắt buộc để Admin đối chiếu • Ẩn khỏi trang công khai)
+                    </p>
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <Input
+                        id="expert-degree-name"
+                        label="Tên bằng cấp chuyên ngành"
+                        placeholder="VD: Bằng Thạc sĩ Tâm lý học Lâm sàng"
+                        value={degreeName}
+                        onChange={(e) => setDegreeName(e.target.value)}
+                        maxLength={255}
+                      />
+                      <Input
+                        id="expert-degree-institution"
+                        label="Trường / Cơ sở đào tạo cấp bằng"
+                        placeholder="VD: ĐH KHXH&NV — ĐHQG TP.HCM"
+                        value={degreeInstitution}
+                        onChange={(e) => setDegreeInstitution(e.target.value)}
+                        maxLength={255}
+                      />
+                      <Input
+                        id="expert-degree-year"
+                        type="number"
+                        min={1950}
+                        max={2035}
+                        label="Năm tốt nghiệp / cấp bằng"
+                        placeholder="VD: 2020"
+                        value={degreeYear}
+                        onChange={(e) => setDegreeYear(e.target.value)}
+                      />
+                      <Input
+                        id="expert-degree-number"
+                        label="Số hiệu văn bằng (Nội bộ Admin)"
+                        placeholder="VD: QH-2020-001234"
+                        value={degreeNumber}
+                        onChange={(e) => setDegreeNumber(e.target.value)}
+                        maxLength={120}
+                      />
+                    </div>
                   </div>
                 </section>
 

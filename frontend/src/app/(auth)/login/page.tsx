@@ -50,6 +50,16 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const resolvePostLoginTarget = (defaultTarget: string) => {
+    if (typeof window !== "undefined") {
+      const nextParam = new URLSearchParams(window.location.search).get("next");
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/login")) {
+        return nextParam;
+      }
+    }
+    return defaultTarget;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -62,7 +72,7 @@ export default function LoginPage() {
     try {
       const res = await login(email.trim(), password);
       if (res.ok) {
-        router.replace(res.redirectTo || "/dashboard");
+        router.replace(resolvePostLoginTarget(res.redirectTo || "/dashboard"));
       } else {
         setError(res.message || COPY_VI.auth.loginFailed);
       }
@@ -80,7 +90,7 @@ export default function LoginPage() {
     try {
       const res = await login(account.email, account.password);
       if (res.ok) {
-        router.replace(res.redirectTo || account.fallbackRoute);
+        router.replace(resolvePostLoginTarget(res.redirectTo || account.fallbackRoute));
       } else {
         setError(res.message || COPY_VI.auth.loginFailed);
       }

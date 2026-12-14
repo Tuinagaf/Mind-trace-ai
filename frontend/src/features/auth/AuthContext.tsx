@@ -8,6 +8,7 @@ import {
   AUTH_LOGOUT_EVENT,
   setInMemoryAccessToken,
 } from "@/lib/apiClient";
+import { clearAppQueryCache } from "@/components/providers/QueryProvider";
 import { COPY_VI } from "../../../../shared/copy/vi";
 import {
   canShowApplyExpertButton,
@@ -71,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleForcedLogout = () => {
+      clearAppQueryCache();
       setInMemoryAccessToken(null);
       setUser(null);
       setAccessToken(null);
@@ -178,6 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password,
       });
+      clearAppQueryCache();
       setInMemoryAccessToken(res.access_token);
 
       const [rolesRes, appRes] = await Promise.allSettled([
@@ -254,6 +257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Bỏ qua lỗi mạng/token hết hạn khi đăng xuất, vẫn xóa state phía client
     } finally {
+      clearAppQueryCache();
       setInMemoryAccessToken(null);
       setUser(null);
       setAccessToken(null);
