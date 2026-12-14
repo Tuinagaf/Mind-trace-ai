@@ -15,9 +15,10 @@ COPY alembic ./alembic
 COPY app ./app
 COPY scripts ./scripts
 
-RUN chown -R appuser:appuser /app
+RUN mkdir -p /app/uploads/community /app/uploads/expert_evidence /app/data && \
+    chown -R appuser:appuser /app
 USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && if [ \"${AUTO_SEED_DEMO:-false}\" = \"true\" ]; then PYTHONPATH=. python scripts/seed_demo_e2e.py; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && if [ \"${AUTO_SEED_DEMO:-false}\" = \"true\" ]; then PYTHONPATH=. python scripts/seed_demo_e2e.py; fi && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers"]

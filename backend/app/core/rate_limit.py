@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
 import math
 import time
-from typing import Protocol
+from typing import Iterable, Protocol
 
 from fastapi import Request
 
@@ -25,15 +26,37 @@ def hash_identifier(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:32]
 
 
+def _is_trusted_proxy(socket_ip: str, trusted_entries: Iterable[str]) -> bool:
+    """Kiểm tra socket_ip có khớp exact IP/host hoặc nằm trong dải CIDR đáng tin cậy hay không."""
+    entries = [str(item).strip() for item in trusted_entries if str(item).strip()]
+    if not entries:
+        return False
+    if socket_ip in entries:
+        return True
+    try:
+        addr = ipaddress.ip_address(socket_ip)
+    except ValueError:
+        return False
+    for entry in entries:
+        if "/" not in entry:
+            continue
+        try:
+            if addr in ipaddress.ip_network(entry, strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def get_client_ip(request: Request) -> str:
-    """Lấy IP client theo quy tắc TRUSTED_PROXY_IPS.
+    """Lấy IP client theo quy tắc TRUSTED_PROXY_IPS (hỗ trợ cả IP lẻ và dải CIDR Docker/Proxy).
 
     Mặc định dùng IP socket (request.client.host).
     Chỉ lấy IP đầu tiên từ X-Forwarded-For khi IP socket thuộc TRUSTED_PROXY_IPS.
     """
     socket_ip = request.client.host if request.client else "unknown"
-    trusted = set(getattr(settings, "TRUSTED_PROXY_IPS", []) or [])
-    if socket_ip in trusted:
+    trusted = getattr(settings, "TRUSTED_PROXY_IPS", []) or []
+    if _is_trusted_proxy(socket_ip, trusted):
         xff = request.headers.get("X-Forwarded-For") or ""
         first_ip = xff.split(",")[0].strip()
         if first_ip:

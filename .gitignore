@@ -6,6 +6,7 @@
 *.key
 PASS.md
 .env.demo
+.env.prod
 
 # Databases
 *.db
