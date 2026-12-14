@@ -1,7 +1,7 @@
 """Add private structured credentials, Bank/QR payout & escrow config, SePay reference codes,
 AI cancellation reason columns, and normalize stale legacy consultation threads.
 
-Revision ID: 0039_credentials_bank_qr_sepay_cancel
+Revision ID: 0039_credentials_bank_sepay
 Revises: 0038_session_timer_overtime
 Create Date: 2026-12-14
 """
@@ -12,7 +12,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0039_credentials_bank_qr_sepay_cancel"
+revision = "0039_credentials_bank_sepay"
 down_revision = "0038_session_timer_overtime"
 branch_labels = None
 depends_on = None
