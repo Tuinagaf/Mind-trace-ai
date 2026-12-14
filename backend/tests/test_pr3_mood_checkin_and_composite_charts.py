@@ -117,7 +117,7 @@ def test_composite_adapts_when_only_ai_chat_exists(pr3_client):
     )
     db.commit()
 
-    res = client.get("/api/v1/dashboard/overview")
+    res = client.get("/api/v1/dashboard/overview?days=7&include_composite=true")
     assert res.status_code == 200
     data = res.json()["data"]
 
@@ -285,7 +285,7 @@ def test_checkin_only_estimates_missing_stress_in_composite(pr3_client):
     )
     assert r_ck.status_code == 201
 
-    res = client.get("/api/v1/dashboard/overview")
+    res = client.get("/api/v1/dashboard/overview?days=7&include_composite=true")
     assert res.status_code == 200
     data = res.json()["data"]
     assert data["mood_trends"][-1]["stress"] is None

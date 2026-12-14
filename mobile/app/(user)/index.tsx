@@ -175,7 +175,7 @@ export default function UserHomeScreen() {
 
   const overviewQuery = useQuery({
     queryKey: ["mobile", "dashboard", "overview"],
-    queryFn: () => api.get<any>("/dashboard/overview"),
+    queryFn: () => api.get<any>("/dashboard/overview?days=7&include_composite=true"),
   });
 
   const todayCheckinQuery = useQuery({

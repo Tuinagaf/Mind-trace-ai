@@ -592,6 +592,7 @@ class DashboardService:
         user_id: str,
         x_timezone: Optional[str] = None,
         days: int = 7,
+        include_composite: bool = False,
     ) -> Dict[str, Any]:
         tz = _resolve_timezone(x_timezone)
         window_len = 30 if int(days or 7) >= 30 else 7
@@ -708,18 +709,7 @@ class DashboardService:
                 "is_estimate": True,
             }
 
-        composite = DashboardService._build_composite_analytics(
-            db=db,
-            user_id=user_id,
-            tz=tz,
-            window_days=window_days,
-            since_utc=since_utc,
-            conv_rows=conv_rows,
-            last_screening=last_screening,
-        )
-
-        return {
-            "days": window_len,
+        payload: Dict[str, Any] = {
             "weekly_mood_average": weekly_mood_average,
             "checkins_count": checkins_count,
             "last_screening": last_screening_data,
@@ -727,11 +717,25 @@ class DashboardService:
             "emotion_distribution": emotion_distribution,
             "conversation_stress": conversation_stress,
             "timezone_data_incomplete": timezone_data_incomplete,
-            "streak_days": composite["streak_days"],
-            "composite_trends": composite["composite_trends"],
-            "composite_emotion_distribution": composite["composite_emotion_distribution"],
-            "composite_summary": composite["composite_summary"],
         }
+
+        if include_composite:
+            composite = DashboardService._build_composite_analytics(
+                db=db,
+                user_id=user_id,
+                tz=tz,
+                window_days=window_days,
+                since_utc=since_utc,
+                conv_rows=conv_rows,
+                last_screening=last_screening,
+            )
+            payload["days"] = window_len
+            payload["streak_days"] = composite["streak_days"]
+            payload["composite_trends"] = composite["composite_trends"]
+            payload["composite_emotion_distribution"] = composite["composite_emotion_distribution"]
+            payload["composite_summary"] = composite["composite_summary"]
+
+        return payload
 
     @staticmethod
     def get_today_checkins(db: Session, user_id: str) -> dict:

@@ -39,14 +39,20 @@ def _validate_idempotency_key(raw_key: Optional[str]) -> str:
 
 @router.get("/overview")
 def get_overview(
-    days: int = Query(default=7, ge=7, le=30),
+    days: Optional[int] = Query(default=None, ge=7, le=30),
+    include_composite: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     x_timezone: Optional[str] = Header(default=None, alias="X-Timezone"),
 ):
-    resolved_days = 30 if days >= 30 else 7
+    wants_composite = include_composite or (days is not None)
+    resolved_days = 30 if (days is not None and days >= 30) else 7
     return DashboardService.get_overview(
-        db, current_user.id, x_timezone=x_timezone, days=resolved_days
+        db,
+        current_user.id,
+        x_timezone=x_timezone,
+        days=resolved_days,
+        include_composite=wants_composite,
     )
 
 
