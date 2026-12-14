@@ -11,6 +11,7 @@ export interface KnowledgeArticle {
   origin?: KnowledgeOrigin;
   source_name?: string;
   source_url?: string | null;
+  cover_image_url?: string | null;
   category?: string;
   reading_minutes?: number;
   summary?: string;

@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -10,7 +12,17 @@ import {
   View,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Clock, Globe2, MapPin, Search, ShieldCheck, Sparkles, X } from "lucide-react-native";
+import {
+  BookOpen,
+  Clock,
+  ExternalLink,
+  Globe2,
+  MapPin,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from "lucide-react-native";
 import { api } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
 import {
@@ -79,15 +91,15 @@ export function CommunityKnowledgeTab() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
           <Sparkles size={14} color={colors.primary} />
           <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
-            Kho tri thức chuẩn hóa • Đồng bộ AI RAG
+            Kho tri thức chuyên sâu • Đồng bộ AI RAG
           </Text>
         </View>
         <Text style={{ fontSize: 14.5, fontWeight: "900", color: colors.ink }}>
-          Tài liệu & Bài báo Sức khỏe Tinh thần
+          Tài liệu &amp; Bài báo Sức khỏe Tinh thần
         </Text>
         <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 17 }}>
-          Tuyển chọn {counts.vn} tài liệu uy tín Việt Nam (Bạch Mai, Bộ Y tế, Vinmec, UNICEF VN…) và{" "}
-          {counts.intl} tài liệu Quốc tế (WHO, Stanford, Harvard, APA, NHS) biên soạn tiếng Việt.
+          {counts.vn} chuyên đề Việt Nam (Vinmec, Tâm Anh, UNICEF VN, WHO VN…) và {counts.intl} chuyên đề
+          Quốc tế (WHO, Stanford, Harvard, NIMH, Gottman) — 100% nguồn tham khảo đã kiểm chứng sống.
         </Text>
       </View>
 
@@ -102,7 +114,7 @@ export function CommunityKnowledgeTab() {
         <TextInput
           value={searchQ}
           onChangeText={setSearchQ}
-          placeholder="Tìm theo chủ đề, nguồn (WHO, Bạch Mai, mất ngủ...)"
+          placeholder="Tìm theo chủ đề, nguồn (WHO, Stanford, Vinmec...)"
           placeholderTextColor={colors.inkMuted}
           style={{ flex: 1, color: colors.ink, fontSize: 13 }}
         />
@@ -193,7 +205,7 @@ export function CommunityKnowledgeTab() {
         </ScrollView>
       )}
 
-      {/* Articles List */}
+      {/* Articles List with Cover Images */}
       {knowledgeQ.isLoading ? (
         <ActivityIndicator color={colors.primary} style={{ marginTop: 28 }} />
       ) : articles.length === 0 ? (
@@ -224,65 +236,68 @@ export function CommunityKnowledgeTab() {
                   { backgroundColor: colors.card, borderColor: colors.border },
                 ]}
               >
-                <View style={styles.metaRow}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap", flex: 1 }}>
-                    <View
-                      style={[
-                        styles.badge,
-                        { backgroundColor: isVn ? colors.primarySoft : colors.surfaceAlt },
-                      ]}
-                    >
-                      {isVn ? (
-                        <MapPin size={11} color={colors.primary} />
-                      ) : isIntl ? (
-                        <Globe2 size={11} color={colors.ink} />
-                      ) : (
-                        <ShieldCheck size={11} color={colors.primary} />
-                      )}
-                      <Text
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: "800",
-                          color: isVn ? colors.primary : colors.ink,
-                        }}
+                {art.cover_image_url ? (
+                  <View style={styles.coverWrap}>
+                    <Image
+                      source={{ uri: art.cover_image_url }}
+                      style={styles.coverImg}
+                      resizeMode="cover"
+                    />
+                    <View style={styles.coverBadges}>
+                      <View
+                        style={[
+                          styles.badge,
+                          { backgroundColor: isVn ? colors.primary : "rgba(18,22,20,0.78)" },
+                        ]}
                       >
-                        {isVn ? "Việt Nam" : isIntl ? "Quốc tế" : "Mind Trace"}
-                      </Text>
-                    </View>
-                    {art.category ? (
-                      <View style={[styles.badge, { backgroundColor: colors.warmSoft }]}>
-                        <Text style={{ fontSize: 10.5, fontWeight: "700", color: colors.warm }}>
-                          {art.category}
+                        {isVn ? (
+                          <MapPin size={11} color="#FFFFFF" />
+                        ) : isIntl ? (
+                          <Globe2 size={11} color="#FFFFFF" />
+                        ) : (
+                          <ShieldCheck size={11} color="#FFFFFF" />
+                        )}
+                        <Text style={{ fontSize: 10.5, fontWeight: "800", color: "#FFFFFF" }}>
+                          {isVn ? "Việt Nam" : isIntl ? "Quốc tế" : "Mind Trace"}
                         </Text>
                       </View>
-                    ) : null}
+                      {art.category ? (
+                        <View style={[styles.badge, { backgroundColor: "rgba(18,22,20,0.68)" }]}>
+                          <Text style={{ fontSize: 10.5, fontWeight: "700", color: "#FFFFFF" }}>
+                            {art.category}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.readingBadge}>
+                      <Clock size={10.5} color="#FFFFFF" />
+                      <Text style={{ fontSize: 10.5, fontWeight: "700", color: "#FFFFFF" }}>
+                        {art.reading_minutes || 7} phút
+                      </Text>
+                    </View>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                    <Clock size={11} color={colors.inkMuted} />
-                    <Text style={{ fontSize: 11, color: colors.inkMuted }}>
-                      {art.reading_minutes || 5}p
+                ) : null}
+
+                <View style={styles.cardBody}>
+                  <Text style={[styles.title, { color: colors.ink }]}>{art.title}</Text>
+                  <Text
+                    style={[styles.excerpt, { color: colors.textSecondary }]}
+                    numberOfLines={3}
+                  >
+                    {art.summary || art.body}
+                  </Text>
+
+                  <View style={styles.footerRow}>
+                    <Text
+                      style={{ fontSize: 11.5, fontWeight: "700", color: colors.inkMuted, flex: 1 }}
+                      numberOfLines={1}
+                    >
+                      {art.source_name || "Thư viện Mind Trace"}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                      Đọc bài →
                     </Text>
                   </View>
-                </View>
-
-                <Text style={[styles.title, { color: colors.ink }]}>{art.title}</Text>
-                <Text
-                  style={[styles.excerpt, { color: colors.textSecondary }]}
-                  numberOfLines={3}
-                >
-                  {art.summary || art.body}
-                </Text>
-
-                <View style={styles.footerRow}>
-                  <Text
-                    style={{ fontSize: 11.5, fontWeight: "700", color: colors.inkMuted, flex: 1 }}
-                    numberOfLines={1}
-                  >
-                    {art.source_name || "Thư viện Mind Trace"}
-                  </Text>
-                  <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
-                    Đọc ngay →
-                  </Text>
                 </View>
               </BouncyPressable>
             </FadeSlideView>
@@ -290,7 +305,7 @@ export function CommunityKnowledgeTab() {
         })
       )}
 
-      {/* Full Reader Modal */}
+      {/* Full Magazine Reader Modal */}
       <Modal
         visible={Boolean(activeArticle)}
         animationType="slide"
@@ -299,6 +314,23 @@ export function CommunityKnowledgeTab() {
       >
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+            {activeArticle?.cover_image_url ? (
+              <View style={styles.modalHeroWrap}>
+                <Image
+                  source={{ uri: activeArticle.cover_image_url }}
+                  style={styles.modalHeroImg}
+                  resizeMode="cover"
+                />
+                <Pressable
+                  onPress={() => setActiveArticle(null)}
+                  style={styles.modalCloseFloating}
+                  hitSlop={10}
+                >
+                  <X size={20} color="#FFFFFF" />
+                </Pressable>
+              </View>
+            ) : null}
+
             <View style={styles.modalHead}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
@@ -308,6 +340,7 @@ export function CommunityKnowledgeTab() {
                     ? "Tài liệu Quốc tế (Biên soạn tiếng Việt)"
                     : "Thư viện Kiến thức"}
                   {activeArticle?.category ? ` • ${activeArticle.category}` : ""}
+                  {activeArticle?.reading_minutes ? ` • ${activeArticle.reading_minutes} phút đọc` : ""}
                 </Text>
                 <Text style={[styles.modalTitle, { color: colors.ink }]}>
                   {activeArticle?.title}
@@ -318,13 +351,28 @@ export function CommunityKnowledgeTab() {
                   </Text>
                 ) : null}
               </View>
-              <Pressable onPress={() => setActiveArticle(null)} hitSlop={10}>
-                <X size={22} color={colors.inkMuted} />
-              </Pressable>
+              {!activeArticle?.cover_image_url && (
+                <Pressable onPress={() => setActiveArticle(null)} hitSlop={10}>
+                  <X size={22} color={colors.inkMuted} />
+                </Pressable>
+              )}
             </View>
 
-            <ScrollView style={{ maxHeight: 500 }} showsVerticalScrollIndicator={false}>
+            <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
+              {activeArticle?.source_url ? (
+                <BouncyPressable
+                  onPress={() => void Linking.openURL(activeArticle.source_url)}
+                  style={[styles.sourceBtn, { backgroundColor: colors.primarySoft }]}
+                >
+                  <ExternalLink size={14} color={colors.primary} />
+                  <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary }}>
+                    Mở trang nguồn tham khảo gốc
+                  </Text>
+                </BouncyPressable>
+              ) : null}
+
               <FormattedArticleText content={activeArticle?.body || ""} />
+
               <View
                 style={{
                   marginTop: 14,
@@ -385,14 +433,38 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 20,
     borderWidth: 1,
-    padding: 15,
-    gap: 8,
+    overflow: "hidden",
   },
-  metaRow: {
+  coverWrap: {
+    width: "100%",
+    height: 148,
+    position: "relative",
+    backgroundColor: "#E5EBE6",
+  },
+  coverImg: {
+    width: "100%",
+    height: "100%",
+  },
+  coverBadges: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    right: 10,
     flexDirection: "row",
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  readingBadge: {
+    position: "absolute",
+    bottom: 8,
+    right: 10,
+    flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(18,22,20,0.68)",
   },
   badge: {
     flexDirection: "row",
@@ -401,6 +473,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 999,
+  },
+  cardBody: {
+    padding: 14,
+    gap: 7,
   },
   title: { fontSize: 15, fontWeight: "800", lineHeight: 21 },
   excerpt: { fontSize: 13, lineHeight: 19 },
@@ -416,21 +492,54 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.48)",
+    backgroundColor: "rgba(0,0,0,0.52)",
     justifyContent: "flex-end",
   },
   modalCard: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    padding: 20,
-    paddingBottom: 34,
-    gap: 12,
+    overflow: "hidden",
+    paddingBottom: 28,
+  },
+  modalHeroWrap: {
+    width: "100%",
+    height: 170,
+    position: "relative",
+    backgroundColor: "#E5EBE6",
+  },
+  modalHeroImg: {
+    width: "100%",
+    height: "100%",
+  },
+  modalCloseFloating: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   modalHead: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 10,
   },
   modalTitle: { fontSize: 17.5, fontWeight: "900", lineHeight: 23 },
+  sourceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
 });

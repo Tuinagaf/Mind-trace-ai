@@ -315,6 +315,10 @@ def test_seed_50_knowledge_articles_api_filters_and_rag_retrieval():
         assert detail["origin"] == "international"
         assert "WHO" in detail["source_name"]
         assert detail["reading_minutes"] >= 4
+        assert (detail.get("cover_image_url") or "").startswith("https://")
+        assert (detail.get("source_url") or "").startswith("https://")
+        assert len(detail.get("body") or "") >= 700
+        assert all((it.get("cover_image_url") or "").startswith("https://") for it in all_items)
     finally:
         db.query(KnowledgeArticle).filter(
             (KnowledgeArticle.slug.like("vn-%")) | (KnowledgeArticle.slug.like("intl-%"))
