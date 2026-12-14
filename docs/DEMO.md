@@ -1,69 +1,58 @@
-# Hướng dẫn chạy Demo nội bộ — Mind Trace AI
+# Hướng dẫn chạy cục bộ bằng Docker — Mind Trace AI
 
-> **Cảnh báo quan trọng:**
-> - Bản demo này **chỉ sử dụng dữ liệu tổng hợp (synthetic)**, tuyệt đối **không nhập thông tin cá nhân thật (PII)** hoặc dữ liệu lâm sàng thật.
-> - Hệ thống đang chạy ở chế độ `ENV=development`.
-> - Trợ lý AI sử dụng **AI mock** (không kết nối mô hình sản xuất).
-> - Số hotline hiển thị trong cấu hình chưa được xác minh chính thức (chỉ dùng số khẩn cấp mặc định `115` làm fallback).
-> - Các thang điểm sàng lọc chưa được hội đồng chuyên môn phê duyệt cho mục đích chẩn đoán y khoa.
+> **Lưu ý:** Toàn bộ biến môi trường chạy cục bộ đã được hợp nhất vào **1 file duy nhất `.env`** ở thư mục gốc (không cần file `.env.demo` riêng).
 
 ## 1. Yêu cầu hệ thống
 
-- **Docker Desktop** (đã cài đặt và đang chạy, hỗ trợ `docker compose`).
-- **Python 3** (để sinh các khóa ngẫu nhiên).
+- **Docker Desktop** (hỗ trợ `docker compose`).
+- **Python 3** hoặc **OpenSSL** (để sinh khóa bí mật ngẫu nhiên).
 
-## 2. Chuẩn bị file môi trường `.env.demo`
+## 2. Chuẩn bị file môi trường `.env`
 
-Sao chép file mẫu `.env.demo.example` thành `.env.demo` (tuyệt đối **không commit** `.env.demo` lên Git):
-
-```bash
-cp .env.demo.example .env.demo
-```
-
-Sinh khóa ngẫu nhiên cho **từng biến** trong `.env.demo` bằng lệnh:
+Sao chép file mẫu `.env.example` thành `.env` (tuyệt đối **không commit** `.env` lên Git):
 
 ```bash
-python3 -c "import secrets;print(secrets.token_urlsafe(48))"
+cp .env.example .env
 ```
 
-Chạy lệnh trên nhiều lần để lấy giá trị riêng biệt cho từng biến (`DEMO_PG_PASSWORD`, `JWT_SECRET_KEY`, `FIELD_ENCRYPTION_KEY`, `BLIND_INDEX_KEY`, `CURSOR_SIGNING_KEY`, `ANALYTICS_SECRET`, `AUDIT_HASH_KEY`, `IDEMPOTENCY_SECRET`). Không dùng lại cùng một khóa giữa các biến hoặc các môi trường.
+Sinh khóa ngẫu nhiên cho từng khóa mật (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SECRET_KEY`, `BLIND_INDEX_KEY`, `CURSOR_SIGNING_KEY`, `ANALYTICS_SECRET`, `AUDIT_HASH_KEY`, `COMMUNITY_HMAC_KEY`) và `FIELD_ENCRYPTION_KEY`:
+
+```bash
+openssl rand -hex 32
+python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
 
 ## 3. Khởi chạy và quản lý bằng Docker Compose
 
-Luôn truyền cờ `--env-file .env.demo` cho mọi lệnh `docker compose`:
+Docker Compose tự động nạp file `.env` ở thư mục gốc:
 
-- **Khởi chạy (build & up):**
+- **Khởi chạy đầy đủ stack (PostgreSQL + Redis + Backend + Frontend):**
   ```bash
-  docker compose -f docker-compose.demo.yml --env-file .env.demo up -d --build
+  docker compose up -d --build
   ```
-- **Kiểm tra trạng thái container:**
+- **Hoặc giữ nguyên volume dữ liệu local cũ (`demo_pg_data`):**
   ```bash
-  docker compose -f docker-compose.demo.yml --env-file .env.demo ps
+  docker compose -f docker-compose.demo.yml up -d
   ```
-- **Xem logs:**
+- **Kiểm tra trạng thái & logs:**
   ```bash
-  docker compose -f docker-compose.demo.yml --env-file .env.demo logs -f backend
+  docker compose ps
+  docker compose logs -f backend
   ```
-- **Dừng và dọn dẹp:**
+- **Dừng dịch vụ:**
   ```bash
-  docker compose -f docker-compose.demo.yml --env-file .env.demo down
+  docker compose down
   ```
 
 ## 4. Kiểm tra dịch vụ
 
-- **Kiểm tra health backend:**
-  ```bash
-  curl -s http://localhost:8000/health
-  ```
-  Kỳ vọng trả về `status: "healthy"`.
+- **Health Backend:** `curl -s http://localhost:8000/health` (kỳ vọng `status: "healthy"`).
+- **Web App:** `http://localhost:3000/login`
 
-- **Kiểm tra cấu hình ứng dụng:**
-  ```bash
-  curl -s http://localhost:8000/api/v1/app/config
-  ```
-  Kỳ vọng `crisis_hotlines` có số `"115"`, `is_fallback: true`, `hotlines_verified: false`.
+## 5. Tài khoản Demo tự động seed (`AUTO_SEED_DEMO=true`)
 
-## 5. Đăng nhập giao diện Demo
-
-- Mở trình duyệt tại: `http://localhost:3000/login`
-- Đăng nhập bằng tài khoản demo được seed sẵn: `demo@mindtrace.ai` (sử dụng mật khẩu seed nội bộ).
+| Vai trò | Email | Mật khẩu |
+|---|---|---|
+| **Người dùng** | `demo.user@mindtrace.app` | `DemoPass123!` |
+| **Chuyên gia** | `demo.expert@mindtrace.app` | `DemoPass123!` |
+| **Quản trị viên (`ops_admin`)** | `demo.admin@mindtrace.app` | `DemoPass123!` |
