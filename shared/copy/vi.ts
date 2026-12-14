@@ -525,6 +525,8 @@ export const COPY_VI = {
     sortPopular: "Nổi bật",
     tabFeed: "Bảng tin",
     tabSaved: "Đã lưu",
+    tabCommunityFeed: "Bảng tin Cộng đồng",
+    tabKnowledge: "Tài liệu & Kiến thức",
     topicAll: "Tất cả chủ đề",
     topicTalk: "Tâm sự",
     topicStudyWork: "Học tập & Công việc",

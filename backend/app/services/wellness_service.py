@@ -16,6 +16,7 @@ import asyncio
 import copy
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Sequence
 from zoneinfo import ZoneInfo
@@ -104,7 +105,7 @@ class AdaptiveWellnessService:
         return {
             "service": by_type.get("service", True),
             "analytics": by_type.get("analytics", True),
-            "ai_sharing": by_type.get("ai_sharing", True),
+            "ai_sharing": by_type.get("ai_sharing", False),
         }
 
     @staticmethod
@@ -356,12 +357,15 @@ class AdaptiveWellnessService:
         )
         default_reflection = "Điều nhỏ nào có thể giúp bạn thấy dễ thở hơn một chút trong khung giờ này?"
 
-        if not ai_sharing_allowed or not (settings.GEMINI_API_KEY or "").strip():
+        if not ai_sharing_allowed:
             return default_reason, default_reflection, False
 
         try:
-            from google import genai
-            from google.genai import types as genai_types
+            from app.services.ai_provider import GeminiProvider, get_ai_provider
+
+            provider = get_ai_provider()
+            if not isinstance(provider, GeminiProvider):
+                return default_reason, default_reflection, False
 
             safe_mood = redact_pii(mood_label)
             prompt = (
@@ -375,26 +379,18 @@ class AdaptiveWellnessService:
                 '{"reason_vi": "1-2 câu giải thích nhẹ nhàng vì sao gợi ý này phù hợp với cảm xúc và thời điểm trong ngày", '
                 '"reflection_prompt_vi": "1 câu hỏi phản tư ngắn gọn, dịu dàng"}'
             )
-            client = genai.Client(
-                api_key=settings.GEMINI_API_KEY.strip(),
-                http_options=genai_types.HttpOptions(api_version="v1beta"),
+            raw = await asyncio.to_thread(
+                provider.generate,
+                "Bạn là Trợ lý Tự chăm sóc Mind Trace AI. Luôn trả về đúng 1 JSON object hợp lệ.",
+                "",
+                prompt,
+                skip_crisis_check=True,
             )
-            resp = await asyncio.wait_for(
-                client.aio.models.generate_content(
-                    model=(settings.GEMINI_MODEL or "gemini-2.5-flash").strip(),
-                    contents=prompt,
-                    config=genai_types.GenerateContentConfig(
-                        temperature=0.5,
-                        max_output_tokens=512,
-                        thinking_config=genai_types.ThinkingConfig(thinking_budget=0),
-                    ),
-                ),
-                timeout=8.0,
-            )
-            raw = (resp.text or "").strip()
+            raw = (raw or "").strip()
             if raw.startswith("```"):
                 raw = raw.strip("`").replace("json", "", 1).strip()
-            parsed = json.loads(raw)
+            m_json = re.search(r"\{[\s\S]*\}", raw)
+            parsed = json.loads(m_json.group(0) if m_json else raw)
             reason = str(parsed.get("reason_vi") or "").strip() or default_reason
             refl = str(parsed.get("reflection_prompt_vi") or "").strip() or default_reflection
             return reason, refl, True

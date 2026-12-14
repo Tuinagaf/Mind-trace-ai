@@ -915,27 +915,39 @@ def _compute_detailed_metrics(
         vals = dim_scores[code]
         if vals:
             avg_dim = sum(vals) / len(vals)
-            measured = True
+            stress_pct = int(round(min(100.0, max(0.0, (avg_dim / 3.0) * 100.0))))
+            lvl = "elevated" if stress_pct >= 65 else "moderate" if stress_pct >= 35 else "low"
+            dimensions_out.append(
+                {
+                    "code": code,
+                    "label_vi": label_vi,
+                    "score_pct": stress_pct,
+                    "wellbeing_pct": 100 - stress_pct,
+                    "level": lvl,
+                    "measured_rounds": len(vals),
+                    "insight_vi": _dimension_insight(code, lvl),
+                }
+            )
         else:
-            avg_dim = avg_all
-            measured = False
-        stress_pct = int(round(min(100.0, max(0.0, (avg_dim / 3.0) * 100.0))))
-        lvl = "elevated" if stress_pct >= 65 else "moderate" if stress_pct >= 35 else "low"
-        dimensions_out.append(
-            {
-                "code": code,
-                "label_vi": label_vi,
-                "score_pct": stress_pct,
-                "wellbeing_pct": 100 - stress_pct,
-                "level": lvl,
-                "measured_rounds": len(vals) if measured else 0,
-                "insight_vi": _dimension_insight(code, lvl),
-            }
-        )
+            # Never fabricate 100% stress for unmeasured dimensions when user finishes early
+            dimensions_out.append(
+                {
+                    "code": code,
+                    "label_vi": label_vi,
+                    "score_pct": None,
+                    "wellbeing_pct": None,
+                    "level": "unmeasured",
+                    "measured_rounds": 0,
+                    "insight_vi": "Chưa đo ở phiên ngắn này — bạn có thể chia sẻ thêm ở lần hỏi sâu sau.",
+                }
+            )
 
     # Try Gemini synthesis for rich personalized emotions/summary/supportive_response
     transcript, _, _ = _build_conversation_context(turns, known_name=known_name)
-    dim_summary = ", ".join(f"{d['label_vi']}: {d['score_pct']}% ({d['level']})" for d in dimensions_out)
+    measured_dims = [d for d in dimensions_out if d["score_pct"] is not None]
+    dim_summary = ", ".join(
+        f"{d['label_vi']}: {d['score_pct']}% ({d['level']})" for d in measured_dims
+    )
     provider = ai_provider.get_ai_provider()
 
     synthesis: Optional[Dict[str, Any]] = None
@@ -991,7 +1003,12 @@ def _compute_detailed_metrics(
             logger.warning("deep_questions_synthesis_fallback exc_type=%s", type(exc).__name__)
 
     if synthesis is None:
-        sorted_dims = sorted(dimensions_out, key=lambda d: d["score_pct"], reverse=True)
+        measured_dims = [d for d in dimensions_out if d.get("score_pct") is not None]
+        sorted_dims = sorted(
+            measured_dims or dimensions_out,
+            key=lambda d: int(d["score_pct"]) if d.get("score_pct") is not None else -1,
+            reverse=True,
+        )
         top_dim = sorted_dims[0]
         if overall_stress_index >= 60:
             sent = "negative"
@@ -1000,7 +1017,11 @@ def _compute_detailed_metrics(
                 {"name": "Mệt mỏi tinh thần", "confidence": round(min(0.9, 0.48 + overall_stress_index / 260), 2)},
                 {"name": "Cần được lắng nghe", "confidence": 0.68},
             ]
-            signals = [f"{d['label_vi']} ở mức cần chú ý ({d['score_pct']}%)" for d in sorted_dims[:2] if d["score_pct"] >= 50]
+            signals = [
+                f"{d['label_vi']} ở mức cần chú ý ({d['score_pct']}%)"
+                for d in sorted_dims[:2]
+                if d.get("score_pct") is not None and int(d["score_pct"]) >= 50
+            ]
             summary_txt = (
                 f"Qua {len(all_answers)} vòng tâm sự sâu, chỉ số áp lực tổng hợp ở mức {overall_stress_index}/100, "
                 f"tập trung rõ nhất ở khía cạnh {top_dim['label_vi'].lower()}."
@@ -1015,7 +1036,11 @@ def _compute_detailed_metrics(
                 {"name": "Băn khoăn & Áp lực nhẹ", "confidence": 0.72},
                 {"name": "Nỗ lực tự cân bằng", "confidence": 0.64},
             ]
-            signals = [f"{top_dim['label_vi']} có dấu hiệu cần chăm sóc ({top_dim['score_pct']}%)"]
+            signals = (
+                [f"{top_dim['label_vi']} có dấu hiệu cần chăm sóc ({top_dim['score_pct']}%)"]
+                if top_dim.get("score_pct") is not None
+                else []
+            )
             summary_txt = (
                 f"Buổi tâm sự ghi nhận trạng thái đan xen với chỉ số cân bằng {overall_wellbeing_index}/100; "
                 f"khía cạnh đáng lưu ý nhất là {top_dim['label_vi'].lower()}."

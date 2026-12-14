@@ -9,6 +9,7 @@ chuyện công việc nữa", "hết lo thi cử rồi").
 from __future__ import annotations
 
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -166,32 +167,54 @@ def _to_utc(dt: Optional[datetime]) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def _norm_vi_stress(text: str) -> str:
+    s = (text or "").replace("đ", "d").replace("Đ", "d")
+    decomposed = unicodedata.normalize("NFD", s)
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return " ".join(stripped.lower().split())
+
+
+_NORMALIZED_TOPIC_KWS: Dict[str, Tuple[str, ...]] = {
+    k: tuple(_norm_vi_stress(kw) for kw in v["keywords"])
+    for k, v in STRESS_TOPIC_CATALOG.items()
+}
+_NORMALIZED_RELIEF: Tuple[str, ...] = tuple(_norm_vi_stress(p) for p in RELIEF_PATTERNS)
+_NORMALIZED_STRESS_CUES: Tuple[str, ...] = tuple(_norm_vi_stress(p) for p in STRESS_CUE_PATTERNS)
+_WORK_ONLY_CUES: Tuple[str, ...] = (
+    "cong viec", "sep", "dong nghiep", "tang ca", "kpi", "di lam", "van phong", "cong ty", "overtime",
+)
+
+
 def _split_clauses(text: str) -> List[str]:
-    raw = (text or "").strip().lower()
+    raw = _norm_vi_stress(text)
     if not raw:
         return []
-    parts = re.split(r"[.!?;,\n]+|\b(?:nhưng mà|nhưng|tuy nhiên)\b", raw)
+    parts = re.split(r"[.!?;,\n]+|\b(?:nhung ma|nhung|tuy nhien)\b", raw)
     return [p.strip() for p in parts if p and p.strip()]
 
 
 def _match_topics_in_clause(clause: str) -> List[str]:
     matched: List[str] = []
     for key in SPECIFIC_TOPICS:
-        kws = STRESS_TOPIC_CATALOG[key]["keywords"]
+        kws = _NORMALIZED_TOPIC_KWS[key]
         if any(kw in clause for kw in kws):
             matched.append(key)
+    # Disambiguate student project deadlines ("deadline đồ án") from office work
+    if "study" in matched and "work" in matched:
+        if not any(w in clause for w in _WORK_ONLY_CUES):
+            matched.remove("work")
     if not matched:
-        if any(kw in clause for kw in STRESS_TOPIC_CATALOG["self_pressure"]["keywords"]):
+        if any(kw in clause for kw in _NORMALIZED_TOPIC_KWS["self_pressure"]):
             matched.append("self_pressure")
     return matched
 
 
 def _clause_has_relief(clause: str) -> bool:
-    return any(pat in clause for pat in RELIEF_PATTERNS)
+    return any(pat in clause for pat in _NORMALIZED_RELIEF)
 
 
 def _clause_has_stress(clause: str) -> bool:
-    return any(pat in clause for pat in STRESS_CUE_PATTERNS)
+    return any(pat in clause for pat in _NORMALIZED_STRESS_CUES)
 
 
 def extract_topic_signals_from_text(

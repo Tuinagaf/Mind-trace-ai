@@ -35,8 +35,15 @@ def _render_background(
     sections: List[str] = []
 
     if daily_moods:
+        def _fmt_mood_day(raw_day: Any) -> str:
+            s = str(raw_day or "").strip()
+            # Format YYYY-MM-DD as "Ngày DD/MM" so PII _DOB_RE never mangles system dates into [DOB]
+            if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+                return f"Ngày {s[8:10]}/{s[5:7]}"
+            return s or "Gần đây"
+
         mood_lines = [
-            f"- {m['day']}: mức {m['label']}/5 (điểm {m['score']}, {m['session_count']} phiên)"
+            f"- {_fmt_mood_day(m['day'])}: mức {m['label']}/5 (điểm {m['score']}, {m['session_count']} phiên)"
             for m in daily_moods
         ]
         sections.append("[Điểm cảm xúc gần đây]\n" + "\n".join(mood_lines))

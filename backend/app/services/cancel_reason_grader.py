@@ -156,47 +156,25 @@ def grade_cancel_reason(reason: str) -> Dict[str, Any]:
         return baseline
 
     try:
-        from app.services.ai_provider import GeminiKeyPool
-        import urllib.request
+        from app.services.ai_provider import GeminiProvider, get_ai_provider
 
-        pool = GeminiKeyPool.from_settings()
-        api_key = pool.get_next_key()
-        if not api_key:
+        provider = get_ai_provider()
+        if not isinstance(provider, GeminiProvider):
             return baseline
 
         prompt = (
-            "Bạn là bộ phận kiểm soát chất lượng nền tảng tham vấn tâm lý Mind Trace AI.\n"
             "Hãy chấm điểm lý do hủy lịch hẹn của Chuyên gia trên thang 0-100 về tính chính đáng, rõ ràng và chuyên nghiệp.\n"
             "Chỉ trả về đúng 1 JSON hợp lệ: "
             '{"score": <int 0..100>, "flag": "<valid|questionable|unreasonable>", "note": "<nhận xét ngắn tiếng Việt <= 160 ký tự>"}.\n'
             f"Lý do chuyên gia nhập: {json.dumps(reason.strip(), ensure_ascii=False)}"
         )
-        url = (
-            f"{settings.GEMINI_API_BASE_URL.rstrip('/')}/models/"
-            f"{settings.GEMINI_MODEL}:generateContent?key={api_key}"
+        text_out = provider.generate(
+            system_prompt="Bạn là bộ phận kiểm soát chất lượng nền tảng tham vấn tâm lý Mind Trace AI. Luôn trả về đúng 1 JSON object hợp lệ.",
+            context="",
+            user_message=prompt,
+            skip_crisis_check=True,
         )
-        req_body = json.dumps(
-            {
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 180},
-            }
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=req_body,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
-        text_out = (
-            raw.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-            .strip()
-        )
-        m = re.search(r"\{[\s\S]*\}", text_out)
+        m = re.search(r"\{[\s\S]*\}", text_out or "")
         if not m:
             return baseline
         parsed = json.loads(m.group(0))

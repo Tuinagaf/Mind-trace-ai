@@ -67,6 +67,7 @@ export default function CompanionPage() {
   const copy = COPY_VI.companion;
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
+  const [chatMode, setChatMode] = useState<"counsel" | "vent">("counsel");
 
   const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
   const [sessionsTotal, setSessionsTotal] = useState(0);
@@ -142,13 +143,14 @@ export default function CompanionPage() {
       try {
         const res = await listCounselSessions(SESSION_PAGE_SIZE, offset);
         const counselOnly = (Array.isArray(res.items) ? res.items : []).filter(
-          (item) => item.mode === "counsel"
+          (item) => item.mode === "counsel" || item.mode === "vent"
         );
         setSessionsTotal(typeof res.total === "number" ? res.total : counselOnly.length);
         setSessions((prev) => (append ? [...prev, ...counselOnly] : counselOnly));
         if (!append && counselOnly.length > 0) {
           const firstId = counselOnly[0].id;
           setActiveSessionId(firstId);
+          setChatMode(counselOnly[0].mode === "vent" ? "vent" : "counsel");
           void loadSessionDetail(firstId);
         }
       } catch (err) {
@@ -185,7 +187,7 @@ export default function CompanionPage() {
     setEnablingAiSharing(true);
     setErrorMsg(null);
     try {
-      await apiClient.patch("/me/consents", { ai_sharing: { accepted: true } });
+      await apiClient.put("/me/consents", { ai_sharing: { accepted: true } });
       setErrorMsg(null);
     } catch {
       setErrorMsg("Không thể bật quyền chia sẻ AI lúc này. Bạn có thể bật trong Cài đặt.");
@@ -196,6 +198,10 @@ export default function CompanionPage() {
 
   const handleSelectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
+    const found = sessions.find((s) => s.id === sessionId);
+    if (found) {
+      setChatMode(found.mode === "vent" ? "vent" : "counsel");
+    }
     setActiveTab("chat");
     setConfirmDeleteId(null);
     void loadSessionDetail(sessionId);
@@ -206,7 +212,7 @@ export default function CompanionPage() {
       const limit = Math.max(SESSION_PAGE_SIZE, sessions.length);
       const res = await listCounselSessions(limit, 0);
       const counselOnly = (Array.isArray(res.items) ? res.items : []).filter(
-        (item) => item.mode === "counsel"
+        (item) => item.mode === "counsel" || item.mode === "vent"
       );
       setSessionsTotal(typeof res.total === "number" ? res.total : counselOnly.length);
       setSessions(counselOnly);
@@ -228,12 +234,16 @@ export default function CompanionPage() {
     [sessions.length]
   );
 
-  const handleCreateSession = async (): Promise<ChatSessionItem | null> => {
+  const handleCreateSession = async (
+    targetMode?: "counsel" | "vent"
+  ): Promise<ChatSessionItem | null> => {
     if (creatingSession) return null;
+    const resolvedMode = targetMode ?? chatMode;
+    setChatMode(resolvedMode);
     setCreatingSession(true);
     setErrorMsg(null);
     try {
-      const created = await createCounselSession();
+      const created = await createCounselSession(resolvedMode);
       setActiveSessionId(created.id);
       setMessages([]);
       setActiveTab("chat");
@@ -319,7 +329,7 @@ export default function CompanionPage() {
     try {
       let targetSessionId = activeSessionId;
       if (!targetSessionId) {
-        const created = await createCounselSession();
+        const created = await createCounselSession(chatMode);
         setActiveSessionId(created.id);
         targetSessionId = created.id;
         await syncSessionsList(created.id);
@@ -458,6 +468,38 @@ export default function CompanionPage() {
               </button>
             </div>
 
+            {/* Dual Mode Switcher: Counsel vs Vent */}
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-canvas border border-border">
+              <button
+                type="button"
+                onClick={() => {
+                  if (chatMode !== "counsel") void handleCreateSession("counsel");
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                  chatMode === "counsel"
+                    ? "bg-primary text-white"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+                title="AI lắng nghe, gợi mở nhẹ và đề xuất bài tập khi phù hợp"
+              >
+                Đồng hành &amp; Gợi mở
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (chatMode !== "vent") void handleCreateSession("vent");
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
+                  chatMode === "vent"
+                    ? "bg-primary text-white"
+                    : "text-ink-muted hover:text-ink"
+                }`}
+                title="AI chỉ lắng nghe và đồng cảm, không đưa bài tập hay lời khuyên"
+              >
+                Xả cảm xúc (Lắng nghe)
+              </button>
+            </div>
+
             <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
               {sessionsLoading ? (
                 <LoadingSkeleton lines={4} />
@@ -519,9 +561,16 @@ export default function CompanionPage() {
                           className="w-full text-left space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-ink truncate">
-                              {sess.title || copy.sessions.untitled}
-                            </span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="text-xs font-semibold text-ink truncate">
+                                {sess.title || copy.sessions.untitled}
+                              </span>
+                              {sess.mode === "vent" && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-surface-muted border border-border text-[9px] font-bold text-primary">
+                                  Xả
+                                </span>
+                              )}
+                            </div>
                             <span
                               className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                                 sess.status === "open"
