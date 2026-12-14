@@ -60,6 +60,12 @@ function getStatusLabel(status: string): string {
       return COPY_VI.appointmentsFlow.statusCompleted;
     case "cancelled":
       return COPY_VI.appointmentsFlow.statusCancelled;
+    case "expired_no_show":
+      return COPY_VI.appointmentsFlow.statusExpiredNoShow;
+    case "user_no_show":
+      return COPY_VI.appointmentsFlow.statusUserNoShow;
+    case "expert_no_show":
+      return COPY_VI.appointmentsFlow.statusExpertNoShow;
     default:
       return status;
   }
@@ -307,12 +313,22 @@ export default function AppointmentsPage() {
             const isInProgress = apt.status === "in_progress";
             const isCompleted = apt.status === "completed";
             const isCancelled = apt.status === "cancelled" || apt.status === "declined";
+            const isNoShow =
+              apt.status === "expired_no_show" ||
+              apt.status === "user_no_show" ||
+              apt.status === "expert_no_show";
             const scheduledTs = apt.scheduled_at ? Date.parse(apt.scheduled_at) : NaN;
             const isPast =
               isCompleted ||
+              isNoShow ||
               (!isCancelled && !isInProgress && !Number.isNaN(scheduledTs) && scheduledTs < Date.now());
             const isPendingPayment = !isFreeChat && apt.payment_status === "PENDING_PAYMENT";
-            const canCancel = apt.status === "requested" || apt.status === "accepted";
+            const canCancel =
+              apt.status === "requested" ||
+              (apt.status === "accepted" &&
+                !isPast &&
+                !apt.user_checked_in_at &&
+                !apt.expert_checked_in_at);
             const canOpenChat =
               apt.status === "requested" ||
               apt.status === "accepted" ||

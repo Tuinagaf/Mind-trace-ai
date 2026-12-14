@@ -890,7 +890,18 @@ export function ExpertGoogleCalendarSection({
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-primary/15 text-primary self-start sm:self-center">
-                    {apt.status}
+                    {({
+                      requested: "Chờ xác nhận",
+                      accepted: "Đã xác nhận",
+                      confirmed: "Đã xác nhận",
+                      in_progress: "Đang diễn ra",
+                      completed: "Đã hoàn tất",
+                      cancelled: "Đã hủy",
+                      declined: "Đã từ chối",
+                      expired_no_show: "Hết hạn không tham gia",
+                      user_no_show: "Khách vắng mặt",
+                      expert_no_show: "Chuyên gia vắng mặt",
+                    } as Record<string, string>)[apt.status] || apt.status}
                   </span>
                 </button>
               );
@@ -1190,7 +1201,18 @@ export function ExpertGoogleCalendarSection({
                   </span>
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface text-ink border border-border">
-                  {selectedApt.status}
+                  {({
+                    requested: "Chờ xác nhận",
+                    accepted: "Đã xác nhận",
+                    confirmed: "Đã xác nhận",
+                    in_progress: "Đang diễn ra",
+                    completed: "Đã hoàn tất",
+                    cancelled: "Đã hủy",
+                    declined: "Đã từ chối",
+                    expired_no_show: "Hết hạn không tham gia",
+                    user_no_show: "Khách vắng mặt",
+                    expert_no_show: "Chuyên gia vắng mặt",
+                  } as Record<string, string>)[selectedApt.status] || selectedApt.status}
                 </span>
               </div>
               {selectedApt.notes && (
@@ -1215,8 +1237,17 @@ export function ExpertGoogleCalendarSection({
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {selectedApt.session_type !== "CHAT_FREE" && (
+              <Link
+                href={`/appointments/${encodeURIComponent(selectedApt.id)}/checkout`}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-primary text-[var(--primary-foreground)] hover:opacity-90 inline-flex items-center gap-1.5 transition-opacity"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>Vào phiên &amp; Escrow</span>
+              </Link>
+            )}
             <Link
-              href="/professional/messages"
+              href={`/consultation-chat?room=${encodeURIComponent(selectedApt.id)}`}
               className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface text-primary border border-primary/40 hover:bg-primary hover:text-white inline-flex items-center gap-1.5 transition-colors"
             >
               <MessageSquare className="w-3.5 h-3.5" />

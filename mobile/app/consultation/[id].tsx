@@ -283,6 +283,7 @@ export default function ConsultationChatScreen() {
   const sessionQ = useQuery({
     queryKey: ["consultation-session", targetAptId],
     enabled: Boolean(targetAptId),
+    refetchInterval: isAppActive && Boolean(targetAptId) ? 6000 : false,
     queryFn: async () => {
       try {
         return await api.get<any>(`/appointments/${targetAptId}/session`);
@@ -293,6 +294,7 @@ export default function ConsultationChatScreen() {
   });
 
   const liveSession = sessionQ.data || roomMeta?.session_timer || null;
+  const sessionReceivedAtMs = sessionQ.dataUpdatedAt || roomsQ.dataUpdatedAt || Date.now();
 
   // 20s heartbeat ONLY for live ONLINE sessions while chatting (never for Offline in-person meetings)
   useEffect(() => {
@@ -371,7 +373,7 @@ export default function ConsultationChatScreen() {
     if (!targetAptId || sessionBusy) return;
     setSessionBusy(true);
     try {
-      await api.post(`/appointments/${targetAptId}/pay`, { payment_method: "VIETQR_DEMO" });
+      await api.post(`/appointments/${targetAptId}/pay`, { payment_method: "BANK_QR_ADMIN" });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await refreshAllSessionData();
       showToast({
@@ -458,8 +460,7 @@ export default function ConsultationChatScreen() {
     const t = liveSession;
     if (!t || t.is_ended) return null;
     if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
-    const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
-    const delta = Math.max(0, Math.floor((nowTickMs - snapTs) / 1000));
+    const delta = Math.max(0, Math.floor((nowTickMs - sessionReceivedAtMs) / 1000));
     const elapsed = Number(t.elapsed_seconds || 0) + (t.is_started || t.is_time_up ? delta : 0);
     const dur = Number(t.duration_seconds || 1800);
     const rem = Math.max(0, dur - elapsed);
@@ -471,7 +472,7 @@ export default function ConsultationChatScreen() {
       remaining: rem,
       label: rem === 0 && (t.is_started || t.is_time_up) ? `Quá giờ +${fmt(ot)}` : `Còn ${fmt(rem)}`,
     };
-  }, [liveSession, nowTickMs]);
+  }, [liveSession, nowTickMs, sessionReceivedAtMs]);
 
   const sharePosts: any[] = shareableQ.data?.posts || [];
   const shareExercises: any[] = shareableQ.data?.exercises || [];
@@ -493,7 +494,7 @@ export default function ConsultationChatScreen() {
             : "Phòng Tham vấn 1-1 • Mã hóa riêng tư"
         }
         right={
-          summaryQ.data?.shareable_summary ? (
+          summaryQ.data?.summary_shareable ? (
             <BouncyPressable
               onPress={() => setShowSummary((v) => !v)}
               style={[styles.sumBtn, { backgroundColor: colors.primarySoft }]}
@@ -504,7 +505,7 @@ export default function ConsultationChatScreen() {
         }
       />
 
-      {showSummary && summaryQ.data?.shareable_summary ? (
+      {showSummary && summaryQ.data?.summary_shareable ? (
         <View
           style={[
             styles.summaryBanner,
@@ -515,28 +516,40 @@ export default function ConsultationChatScreen() {
             Tóm tắt buổi tham vấn từ Chuyên gia
           </Text>
           <Text style={[styles.summaryBody, { color: colors.ink }]}>
-            {summaryQ.data.shareable_summary}
+            {summaryQ.data.summary_shareable}
           </Text>
         </View>
       ) : null}
 
       {/* Embedded In-Chat Session Control Dock */}
-      {(() => {
-        const isFreeChat = !roomMeta?.session_type || roomMeta.session_type === "CHAT_FREE";
-        const isPaid = Boolean(roomMeta?.session_type && roomMeta.session_type !== "CHAT_FREE");
+      {(roomMeta || liveSession) && (() => {
+        const resolvedSessionType = liveSession?.session_type || roomMeta?.session_type || "";
+        const isFreeChat = resolvedSessionType === "CHAT_FREE";
+        const isPaid = Boolean(resolvedSessionType && resolvedSessionType !== "CHAT_FREE");
         const isOffline =
           liveSession?.delivery_mode === "offline" ||
           roomMeta?.delivery_mode === "offline" ||
           roomMeta?.format === "offline";
         const isPendingPay = isPaid && roomMeta?.payment_status === "PENDING_PAYMENT";
         const canStartNow = liveSession?.can_start_now ?? roomMeta?.can_start_now ?? false;
+        const canFinishChatNow =
+          liveSession?.can_finish_chat_now ?? roomMeta?.can_finish_chat_now ?? canStartNow;
+        const startBlockCode = liveSession?.start_block_code ?? roomMeta?.start_block_code ?? null;
+        const startBlockedReason =
+          liveSession?.start_blocked_reason ?? roomMeta?.start_blocked_reason ?? null;
         const opensAt = liveSession?.start_window_opens_at ?? roomMeta?.start_window_opens_at;
         const alreadyJoinedByMe =
           viewerRole === "professional"
             ? Boolean(liveSession?.expert_joined_session_at)
             : Boolean(liveSession?.user_joined_session_at);
         const isLiveStarted = Boolean(liveSession?.is_started && !liveSession?.is_ended);
-        const isEnded = Boolean(liveSession?.is_ended || roomMeta?.appointment_status === "completed");
+        const isTerminalNoShow =
+          roomMeta?.appointment_status === "expired_no_show" ||
+          roomMeta?.appointment_status === "user_no_show" ||
+          roomMeta?.appointment_status === "expert_no_show";
+        const isEnded = Boolean(
+          liveSession?.is_ended || roomMeta?.appointment_status === "completed" || isTerminalNoShow
+        );
         const endedEarly = Boolean(liveSession?.ended_early || roomMeta?.ended_early);
         const showExpertFinish = viewerRole === "professional" && !readOnly && isFreeChat;
 
@@ -633,6 +646,28 @@ export default function ConsultationChatScreen() {
               </Text>
             ) : null}
 
+            {startBlockedReason &&
+              (startBlockCode === "WINDOW_EXPIRED" || startBlockCode === "NO_SHOW") ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "flex-start",
+                  gap: 6,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  backgroundColor: colors.warmSoft,
+                  borderWidth: 1,
+                  borderColor: colors.warm,
+                }}
+              >
+                <AlertTriangle size={14} color={colors.warm} style={{ marginTop: 1 }} />
+                <Text style={{ flex: 1, fontSize: 11.5, fontWeight: "700", color: colors.ink, lineHeight: 16 }}>
+                  {startBlockedReason}
+                </Text>
+              </View>
+            ) : null}
+
             {/* Row 2: Contextual In-Chat Controls */}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
               {/* Expert Accept / Decline requested appointment directly in chat */}
@@ -702,40 +737,42 @@ export default function ConsultationChatScreen() {
               {isPaid && !isPendingPay && !isEnded && roomMeta?.appointment_status !== "cancelled" && roomMeta?.appointment_status !== "declined" && (
                 <>
                   {!isLiveStarted ? (
-                    <BouncyPressable
-                      disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
-                      onPress={() => void handleInChatStart()}
-                      style={{
-                        flexDirection: "row",
-                        alignItems: "center",
-                        gap: 5,
-                        paddingHorizontal: 12,
-                        paddingVertical: 7,
-                        borderRadius: 999,
-                        backgroundColor:
-                          alreadyJoinedByMe || !canStartNow ? colors.surfaceAlt : colors.primary,
-                      }}
-                    >
-                      <PlayCircle
-                        size={13}
-                        color={alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF"}
-                      />
-                      <Text
+                    startBlockCode === "WINDOW_EXPIRED" || startBlockCode === "NO_SHOW" ? null : (
+                      <BouncyPressable
+                        disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
+                        onPress={() => void handleInChatStart()}
                         style={{
-                          fontSize: 12,
-                          fontWeight: "800",
-                          color: alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF",
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 5,
+                          paddingHorizontal: 12,
+                          paddingVertical: 7,
+                          borderRadius: 999,
+                          backgroundColor:
+                            alreadyJoinedByMe || !canStartNow ? colors.surfaceAlt : colors.primary,
                         }}
                       >
-                        {alreadyJoinedByMe
-                          ? "Đã xác nhận — Chờ đối phương"
-                          : !canStartNow
-                            ? opensAt
-                              ? `Mở lúc ${new Date(opensAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-                              : "Chưa đến giờ mở phiên"
-                            : "Xác nhận tham gia & Bắt đầu"}
-                      </Text>
-                    </BouncyPressable>
+                        <PlayCircle
+                          size={13}
+                          color={alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF"}
+                        />
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: "800",
+                            color: alreadyJoinedByMe || !canStartNow ? colors.inkMuted : "#FFFFFF",
+                          }}
+                        >
+                          {alreadyJoinedByMe
+                            ? "Đã xác nhận — Chờ đối phương"
+                            : !canStartNow
+                              ? startBlockCode === "TOO_EARLY" && opensAt
+                                ? `Mở lúc ${new Date(opensAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
+                                : startBlockedReason || "Chưa thể mở phiên"
+                              : "Xác nhận tham gia & Bắt đầu"}
+                        </Text>
+                      </BouncyPressable>
+                    )
                   ) : (
                     <BouncyPressable
                       disabled={sessionBusy}
@@ -790,10 +827,10 @@ export default function ConsultationChatScreen() {
                 </>
               )}
 
-              {/* Free Chat Expert Finish (Time-Window Guarded) */}
+              {/* Free Chat Expert Finish (Time-Window Guarded ONLY against TOO_EARLY) */}
               {showExpertFinish && (
                 <BouncyPressable
-                  disabled={finishMut.isPending || !canStartNow}
+                  disabled={finishMut.isPending || !canFinishChatNow}
                   onPress={() =>
                     Alert.alert(
                       "Kết thúc phiên nhắn tin?",
@@ -814,14 +851,14 @@ export default function ConsultationChatScreen() {
                     backgroundColor: colors.surfaceAlt,
                     borderWidth: 1,
                     borderColor: colors.border,
-                    opacity: !canStartNow ? 0.55 : 1,
+                    opacity: !canFinishChatNow ? 0.55 : 1,
                   }}
                 >
                   <PauseCircle size={14} color={colors.primary} />
                   <Text style={{ fontSize: 12, fontWeight: "800", color: colors.ink }}>
                     {finishMut.isPending
                       ? "Đang chốt..."
-                      : !canStartNow
+                      : !canFinishChatNow
                         ? "Chưa đến giờ lịch"
                         : "Đã nhắn tin xong lịch này"}
                   </Text>

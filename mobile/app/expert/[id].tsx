@@ -43,6 +43,7 @@ type SlotItem = {
   id: string;
   starts_at: string;
   ends_at: string;
+  duration_minutes?: number;
   status: string;
   session_type?: string;
   price_vnd?: number;
@@ -259,9 +260,10 @@ export default function ExpertDetailScreen() {
       .filter((s): s is SlotItem => Boolean(s))
       .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
     for (let i = 0; i < list.length - 1; i += 1) {
+      const stepMin = Number(list[i].duration_minutes || 30);
       const diffMs =
         new Date(list[i + 1].starts_at).getTime() - new Date(list[i].starts_at).getTime();
-      if (diffMs !== 30 * 60 * 1000) return false;
+      if (diffMs !== stepMin * 60 * 1000) return false;
     }
     return true;
   };
@@ -281,8 +283,9 @@ export default function ExpertDetailScreen() {
     if (slotCountPreset > 0) {
       const chain: SlotItem[] = [slot];
       let cursorMs = new Date(slot.starts_at).getTime();
+      let cursorStepMin = Number(slot.duration_minutes || 30);
       for (let i = 1; i < slotCountPreset; i += 1) {
-        const nextMs = cursorMs + 30 * 60 * 1000;
+        const nextMs = cursorMs + cursorStepMin * 60 * 1000;
         const nextSlot = openSlots.find(
           (s) =>
             new Date(s.starts_at).getTime() === nextMs &&
@@ -291,7 +294,9 @@ export default function ExpertDetailScreen() {
         if (!nextSlot) break;
         chain.push(nextSlot);
         cursorMs = nextMs;
+        cursorStepMin = Number(nextSlot.duration_minutes || 30);
       }
+      const chainDurationMin = chain.reduce((acc, s) => acc + Number(s.duration_minutes || 30), 0);
       if (chain.length < slotCountPreset) {
         showToast({
           title: `Không đủ ${slotCountPreset} khung cùng loại liên tiếp`,
@@ -301,7 +306,7 @@ export default function ExpertDetailScreen() {
               : slotKind === "online_paid"
                 ? "Online có phí"
                 : "Offline trực tiếp"
-          } khả dụng (${chain.length * 30} phút).`,
+          } khả dụng (${chainDurationMin} phút).`,
           tone: "warning",
         });
       }
@@ -357,8 +362,10 @@ export default function ExpertDetailScreen() {
       .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
     if (picked.length === 0) return null;
     const isFree = picked.every((s) => s.session_type === "CHAT_FREE");
+    const totalDurationMin = picked.reduce((acc, s) => acc + Number(s.duration_minutes || 30), 0);
+    const lastDurMin = Number(picked[picked.length - 1].duration_minutes || 30);
     const startD = new Date(picked[0].starts_at);
-    const endD = new Date(new Date(picked[picked.length - 1].starts_at).getTime() + 30 * 60 * 1000);
+    const endD = new Date(new Date(picked[picked.length - 1].starts_at).getTime() + lastDurMin * 60 * 1000);
     const dayStr = `${String(startD.getDate()).padStart(2, "0")}/${String(
       startD.getMonth() + 1
     ).padStart(2, "0")}`;
@@ -372,7 +379,11 @@ export default function ExpertDetailScreen() {
     const totalVnd = isFree
       ? 0
       : picked.reduce(
-          (sum, s) => sum + (s.price_vnd && s.price_vnd > 0 ? s.price_vnd : Math.floor(hourlyVnd / 2)),
+          (sum, s) =>
+            sum +
+            (s.price_vnd && s.price_vnd > 0
+              ? s.price_vnd
+              : Math.round((hourlyVnd * Number(s.duration_minutes || 30)) / 60)),
           0
         );
     const feeText = isFree
@@ -383,7 +394,7 @@ export default function ExpertDetailScreen() {
     return {
       isFree,
       totalVnd,
-      rangeText: `${dayStr} • ${startStr} – ${endStr} (${picked.length * 30} phút)${feeText}`,
+      rangeText: `${dayStr} • ${startStr} – ${endStr} (${totalDurationMin} phút)${feeText}`,
     };
   }, [selectedSlotIds, openSlots, expert]);
 

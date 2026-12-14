@@ -539,6 +539,28 @@ export default function CheckoutEscrowScreen() {
                       ? "Hãy hoàn tất thanh toán tạm giữ Escrow ở trên để mở nút vào phiên trực tiếp."
                       : "Đang chờ khách hàng hoàn tất thanh toán tạm giữ Escrow."}
                   </Text>
+                ) : ["cancelled", "declined", "expired_no_show", "user_no_show", "expert_no_show"].includes(
+                    detail.status
+                  ) ? (
+                  <View
+                    style={{
+                      padding: 12,
+                      borderRadius: 13,
+                      backgroundColor: colors.warmSoft,
+                      borderWidth: 1,
+                      borderColor: colors.warm,
+                    }}
+                  >
+                    <Text style={{ fontSize: r.fs(12.5), fontWeight: "700", color: colors.ink, lineHeight: 18 }}>
+                      {detail.status === "expired_no_show"
+                        ? "Lịch hẹn đã tự động đóng do quá thời hạn xác nhận tham gia (EXPIRED_NO_SHOW)."
+                        : detail.status === "user_no_show"
+                          ? "Lịch hẹn đã đóng do khách hàng không xác nhận tham gia đúng hạn (USER_NO_SHOW)."
+                          : detail.status === "expert_no_show"
+                            ? "Lịch hẹn đã đóng và hoàn tiền do chuyên gia không xác nhận tham gia đúng hạn (EXPERT_NO_SHOW)."
+                            : "Lịch hẹn đã bị hủy hoặc từ chối, không thể bắt đầu phiên."}
+                    </Text>
+                  </View>
                 ) : (
                   <BouncyPressable
                     onPress={() =>
@@ -548,7 +570,9 @@ export default function CheckoutEscrowScreen() {
                   >
                     <Clock size={17} color="#FFFFFF" />
                     <Text style={{ fontSize: r.fs(13.5), fontWeight: "900", color: "#FFFFFF", flexShrink: 1, textAlign: "center" }}>
-                      Xác nhận tham gia &amp; Vào đồng hồ phiên →
+                      {detail.status === "completed"
+                        ? "Xem chi tiết thời lượng phiên →"
+                        : "Xác nhận tham gia & Vào đồng hồ phiên →"}
                     </Text>
                   </BouncyPressable>
                 )}

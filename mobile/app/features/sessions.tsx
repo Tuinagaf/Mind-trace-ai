@@ -47,6 +47,9 @@ const STATUS_VI: Record<string, string> = {
   completed: "Đã hoàn tất",
   cancelled: "Đã hủy",
   declined: "Từ chối",
+  expired_no_show: "Hết hạn không tham gia",
+  user_no_show: "Khách vắng mặt",
+  expert_no_show: "Chuyên gia vắng mặt",
 };
 
 const PAY_VI: Record<string, string> = {

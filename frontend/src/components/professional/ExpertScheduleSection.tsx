@@ -52,6 +52,12 @@ function getStatusLabel(status: string): string {
       return COPY_VI.appointmentsFlow.statusCompleted;
     case "cancelled":
       return COPY_VI.appointmentsFlow.statusCancelled;
+    case "expired_no_show":
+      return COPY_VI.appointmentsFlow.statusExpiredNoShow;
+    case "user_no_show":
+      return COPY_VI.appointmentsFlow.statusUserNoShow;
+    case "expert_no_show":
+      return COPY_VI.appointmentsFlow.statusExpertNoShow;
     default:
       return status;
   }

@@ -20,6 +20,9 @@ export interface ConsultationRoom {
   notes?: string | null;
   delivery_mode?: "offline" | "online" | string;
   can_start_now?: boolean;
+  can_finish_chat_now?: boolean;
+  start_block_code?: string | null;
+  no_show_outcome?: string | null;
   start_window_opens_at?: string | null;
   start_window_closes_at?: string | null;
   start_blocked_reason?: string | null;

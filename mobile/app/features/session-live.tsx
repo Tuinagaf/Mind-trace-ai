@@ -73,11 +73,12 @@ export default function LiveSessionScreen() {
   const sessionQ = useQuery({
     queryKey: ["mobile", "session-live", appointmentId],
     enabled: Boolean(appointmentId),
-    refetchInterval: isAppActive && Boolean(appointmentId) ? 10000 : false,
+    refetchInterval: isAppActive && Boolean(appointmentId) ? 6000 : false,
     queryFn: () => api.get<any>(`/appointments/${appointmentId}/session`),
   });
 
   const snap = sessionQ.data;
+  const snapReceivedAtMs = sessionQ.dataUpdatedAt || Date.now();
 
   useEffect(() => {
     if (snap?.overtime_quote?.suggested_amount_vnd && !customAmount) {
@@ -116,10 +117,9 @@ export default function LiveSessionScreen() {
 
   const liveClock = (() => {
     if (!snap) return { elapsed: 0, remaining: 0, overtime: 0, isTimeUp: false };
-    const snapTs = snap.server_now_utc ? new Date(snap.server_now_utc).getTime() : nowTickMs;
     const deltaSec =
       snap.is_started && !snap.is_ended
-        ? Math.max(0, Math.floor((nowTickMs - snapTs) / 1000))
+        ? Math.max(0, Math.floor((nowTickMs - snapReceivedAtMs) / 1000))
         : 0;
     const elapsed = Number(snap.elapsed_seconds || 0) + deltaSec;
     const dur = Number(snap.duration_seconds || 1800);
@@ -340,8 +340,12 @@ export default function LiveSessionScreen() {
                       ? "ĐANG CHỜ ĐỐI PHƯƠNG XÁC NHẬN"
                       : snap.connection_state === "RECONNECTING"
                       ? "TẠM MẤT KẾT NỐI • ĐANG GIỮ GIỜ"
+                      : snap.connection_state === "EXPIRED"
+                      ? "ĐÃ QUÁ GIỜ MỞ PHIÊN"
                       : snap.connection_state === "ENDED"
-                      ? "PHIÊN ĐÃ KẾT THÚC"
+                      ? "PHIÊN ĐÃ KẾT THÚC / ĐÓNG"
+                      : snap.start_block_code === "TOO_EARLY"
+                      ? "CHƯA ĐẾN GIỜ MỞ PHIÊN"
                       : "SẴN SÀNG BẮT ĐẦU"}
                   </Text>
                 </View>
@@ -413,53 +417,80 @@ export default function LiveSessionScreen() {
                   </View>
                 </View>
 
+                {/* Explicit Blocked / Expired / No-Show Notice */}
+                {snap.start_blocked_reason &&
+                  snap.start_block_code !== "TOO_EARLY" &&
+                  snap.start_block_code !== "PENDING_PAYMENT" && (
+                    <View
+                      style={{
+                        width: "100%",
+                        marginTop: 10,
+                        padding: 12,
+                        borderRadius: 14,
+                        backgroundColor: colors.warmSoft,
+                        borderWidth: 1,
+                        borderColor: colors.warm,
+                        flexDirection: "row",
+                        alignItems: "flex-start",
+                        gap: 8,
+                      }}
+                    >
+                      <AlertTriangle size={16} color={colors.warm} style={{ marginTop: 1 }} />
+                      <Text style={{ flex: 1, fontSize: r.fs(12.5), fontWeight: "700", color: colors.ink, lineHeight: 18 }}>
+                        {snap.start_blocked_reason}
+                      </Text>
+                    </View>
+                  )}
+
                 {/* Action Buttons */}
                 {!snap.is_ended && (
                   <View style={{ width: "100%", gap: 10, marginTop: 12 }}>
-                    {!snap.both_joined && (
-                      <BouncyPressable
-                        disabled={busy || alreadyJoinedByMe || snap.can_start_now === false}
-                        onPress={() => void handleStart()}
-                        style={[
-                          styles.btn,
-                          {
-                            backgroundColor:
-                              alreadyJoinedByMe || snap.can_start_now === false
-                                ? colors.surfaceAlt
-                                : colors.primary,
-                          },
-                        ]}
-                      >
-                        <PlayCircle
-                          size={18}
-                          color={
-                            alreadyJoinedByMe || snap.can_start_now === false
-                              ? colors.inkMuted
-                              : "#FFFFFF"
-                          }
-                        />
-                        <Text
-                          style={{
-                            color:
+                    {!snap.both_joined &&
+                      snap.start_block_code !== "WINDOW_EXPIRED" &&
+                      snap.start_block_code !== "NO_SHOW" && (
+                        <BouncyPressable
+                          disabled={busy || alreadyJoinedByMe || snap.can_start_now === false}
+                          onPress={() => void handleStart()}
+                          style={[
+                            styles.btn,
+                            {
+                              backgroundColor:
+                                alreadyJoinedByMe || snap.can_start_now === false
+                                  ? colors.surfaceAlt
+                                  : colors.primary,
+                            },
+                          ]}
+                        >
+                          <PlayCircle
+                            size={18}
+                            color={
                               alreadyJoinedByMe || snap.can_start_now === false
                                 ? colors.inkMuted
-                                : "#FFFFFF",
-                            fontWeight: "900",
-                            fontSize: r.fs(13.5),
-                            flexShrink: 1,
-                            textAlign: "center",
-                          }}
-                        >
-                          {alreadyJoinedByMe
-                            ? "Đã xác nhận — Đang chờ bên còn lại"
-                            : snap.can_start_now === false
-                              ? snap.start_window_opens_at
-                                ? `Chưa đến giờ (Mở lúc ${new Date(snap.start_window_opens_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})`
-                                : "Chưa đến giờ mở phiên"
-                              : "Xác nhận tham gia & Bắt đầu phiên"}
-                        </Text>
-                      </BouncyPressable>
-                    )}
+                                : "#FFFFFF"
+                            }
+                          />
+                          <Text
+                            style={{
+                              color:
+                                alreadyJoinedByMe || snap.can_start_now === false
+                                  ? colors.inkMuted
+                                  : "#FFFFFF",
+                              fontWeight: "900",
+                              fontSize: r.fs(13.5),
+                              flexShrink: 1,
+                              textAlign: "center",
+                            }}
+                          >
+                            {alreadyJoinedByMe
+                              ? "Đã xác nhận — Đang chờ bên còn lại"
+                              : snap.can_start_now === false
+                                ? snap.start_block_code === "TOO_EARLY" && snap.start_window_opens_at
+                                  ? `Chưa đến giờ (Mở lúc ${new Date(snap.start_window_opens_at).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })})`
+                                  : snap.start_blocked_reason || "Chưa thể mở phiên lúc này"
+                                : "Xác nhận tham gia & Bắt đầu phiên"}
+                          </Text>
+                        </BouncyPressable>
+                      )}
 
                     {snap.is_started && (
                       <BouncyPressable
