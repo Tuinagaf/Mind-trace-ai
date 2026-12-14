@@ -29,6 +29,11 @@ const FIELD_LABELS: Record<keyof ProProfileFieldsSnapshot, string> = {
   specialization_text: "Mô tả chuyên sâu",
   bio: "Tiểu sử tóm tắt",
   introduction: "Giới thiệu chi tiết",
+  degree_name: "Tên bằng cấp chuyên ngành (Nội bộ Admin)",
+  degree_institution: "Cơ sở đào tạo cấp bằng (Nội bộ Admin)",
+  degree_year: "Năm tốt nghiệp / cấp bằng",
+  degree_number: "Số hiệu văn bằng (Nội bộ Admin)",
+  degree_evidence_url: "Ảnh chụp bằng cấp (Nội bộ Admin)",
 };
 
 function formatFieldVal(val: unknown): string {

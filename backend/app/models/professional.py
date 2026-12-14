@@ -19,6 +19,18 @@ class Professional(Base):
     specializations_json = Column(Text, nullable=False)
     specialization_text = Column(String(255), nullable=True)
     education = Column(String(255), nullable=True)
+    # Private structured credentials for Admin verification (NEVER shown publicly)
+    degree_name = Column(String(200), nullable=True)
+    degree_institution = Column(String(200), nullable=True)
+    degree_year = Column(Integer, nullable=True)
+    degree_number = Column(String(100), nullable=True)
+    degree_evidence_url = Column(String(500), nullable=True)
+    # Payout bank account & QR for expert escrow settlement
+    bank_name = Column(String(100), nullable=True)
+    bank_bin = Column(String(20), nullable=True)
+    bank_account_number = Column(String(64), nullable=True)
+    bank_account_holder = Column(String(120), nullable=True)
+    bank_qr_url = Column(String(500), nullable=True)
     experience_years = Column(Integer, default=5)
     workplace = Column(String(255), nullable=True)
     introduction = Column(Text, nullable=True)
@@ -92,6 +104,7 @@ class Appointment(Base):
     price_total = Column(String(50), nullable=True)
     price_vnd = Column(BigInteger, nullable=False, default=0, server_default="0")
     payment_status = Column(String(32), nullable=False, default="NOT_REQUIRED", server_default="NOT_REQUIRED")  # NOT_REQUIRED | PENDING_PAYMENT | HELD_IN_ESCROW | RELEASED_TO_EXPERT | REFUNDED_TO_USER | DISPUTED
+    payment_reference_code = Column(String(32), nullable=True, index=True)  # e.g. MT8A3F9C12 for Bank QR / SePay matching
     payment_expires_at = Column(DateTime(timezone=True), nullable=True)
     user_checked_in_at = Column(DateTime(timezone=True), nullable=True)
     expert_checked_in_at = Column(DateTime(timezone=True), nullable=True)
@@ -109,6 +122,11 @@ class Appointment(Base):
     start_notified_at = Column(DateTime(timezone=True), nullable=True)
     location_text = Column(String(255), nullable=True)
     decline_reason = Column(Text, nullable=True)
+    cancellation_reason = Column(Text, nullable=True)
+    cancelled_by_role = Column(String(24), nullable=True)  # user | professional | admin | system
+    cancel_reason_ai_score = Column(Integer, nullable=True)  # 0..100 validity score
+    cancel_reason_ai_flag = Column(String(24), nullable=True)  # valid | questionable | unreasonable
+    cancel_reason_ai_note = Column(Text, nullable=True)
     proposed_alt_time = Column(DateTime(timezone=True), nullable=True)
     agreed_share = Column(Boolean, nullable=False, default=False, server_default=false())
     confirmed_at = Column(DateTime(timezone=True), nullable=True)
@@ -348,5 +366,12 @@ class PlatformBillingPolicy(Base):
     overtime_block_minutes = Column(Integer, nullable=False, default=5, server_default="5")
     chat_auto_pause_hours = Column(Integer, nullable=False, default=8, server_default="8")
     max_overtime_alert_minutes = Column(Integer, nullable=False, default=60, server_default="60")
+    # Platform Escrow Receiving Bank Account & QR (managed by ops_admin, SePay-ready)
+    escrow_bank_name = Column(String(100), nullable=True)
+    escrow_bank_bin = Column(String(20), nullable=True)
+    escrow_bank_account_number = Column(String(64), nullable=True)
+    escrow_bank_account_holder = Column(String(120), nullable=True)
+    escrow_qr_url = Column(String(500), nullable=True)
+    sepay_enabled = Column(Boolean, nullable=False, default=False, server_default=false())
     updated_by_admin_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)

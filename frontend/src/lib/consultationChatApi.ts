@@ -93,8 +93,9 @@ export async function listConsultationMessages(
   limit = 50,
   offset = 0
 ): Promise<ConsultationMessage[]> {
+  const tailSuffix = offset === 0 ? "&tail=true" : "";
   return apiClient.get<ConsultationMessage[]>(
-    `/consultation-chat/rooms/${encodeURIComponent(roomId)}/messages?limit=${limit}&offset=${offset}`
+    `/consultation-chat/rooms/${encodeURIComponent(roomId)}/messages?limit=${limit}&offset=${offset}${tailSuffix}`
   );
 }
 

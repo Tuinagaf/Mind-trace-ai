@@ -35,6 +35,7 @@ import { useTheme } from "@/theme/ThemeContext";
 import { useToast } from "@/components/ToastContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
+import { AuthImage } from "@/components/AuthImage";
 import { useResponsive } from "@/utils/responsive";
 
 function getSessionTypeVi(sessionType?: string, format?: string): string {
@@ -84,7 +85,6 @@ export default function CheckoutEscrowScreen() {
   const qc = useQueryClient();
   const { showToast } = useToast();
 
-  const [payMethod, setPayMethod] = useState<"VIETQR_DEMO" | "DEMO_WALLET" | "CARD_DEMO">("VIETQR_DEMO");
   const [busy, setBusy] = useState(false);
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);
@@ -118,7 +118,7 @@ export default function CheckoutEscrowScreen() {
     if (!appointmentId) return;
     setBusy(true);
     try {
-      await api.post(`/appointments/${appointmentId}/pay`, { payment_method: payMethod });
+      await api.post(`/appointments/${appointmentId}/pay`, { payment_method: "BANK_QR_ADMIN" });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await Promise.all([
         escrowQ.refetch(),
@@ -140,7 +140,7 @@ export default function CheckoutEscrowScreen() {
   const handlePayOvertime = async (invoiceId: string) => {
     setBusy(true);
     try {
-      await api.post(`/appointments/overtime/${invoiceId}/pay`, { payment_method: payMethod });
+      await api.post(`/appointments/overtime/${invoiceId}/pay`, { payment_method: "BANK_QR_ADMIN" });
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await Promise.all([
         billingQ.refetch(),
@@ -384,7 +384,7 @@ export default function CheckoutEscrowScreen() {
               </View>
             </View>
 
-            {/* Step 1: Checkout if PENDING_PAYMENT */}
+            {/* Step 1: Checkout if PENDING_PAYMENT — Admin Bank QR Transfer ONLY */}
             {detail.payment_status === "PENDING_PAYMENT" && detail.viewer_role === "user" && (
               <View
                 style={[
@@ -392,48 +392,85 @@ export default function CheckoutEscrowScreen() {
                   { backgroundColor: colors.card, borderColor: colors.primary, borderWidth: 1.5, padding: r.cardPad },
                 ]}
               >
-                <Text style={{ fontSize: r.fs(15), fontWeight: "900", color: colors.ink }}>
-                  Thanh toán tạm giữ Escrow (Demo)
-                </Text>
-                <Text style={{ fontSize: r.fs(12.5), color: colors.inkMuted, lineHeight: 18 }}>
-                  Tiền được hệ thống tạm giữ an toàn (HELD_IN_ESCROW) và chỉ giải ngân khi cả hai xác nhận tham gia.
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <QrCode size={18} color={colors.primary} />
+                  <Text style={{ fontSize: r.fs(15), fontWeight: "900", color: colors.ink, flex: 1 }}>
+                    Chuyển khoản qua mã QR trung gian (Escrow)
+                  </Text>
+                </View>
+                <Text style={{ fontSize: r.fs(12), color: colors.inkMuted, lineHeight: 18 }}>
+                  Chuyển khoản vào tài khoản giữ tiền trung gian của Mind Trace. Tiền ở trạng thái HELD_IN_ESCROW và chỉ giải ngân khi cả hai xác nhận tham gia.
                 </Text>
 
-                <View style={{ gap: 8 }}>
-                  {(
-                    [
-                      { k: "VIETQR_DEMO", label: "VietQR (Mô phỏng)", icon: QrCode },
-                      { k: "DEMO_WALLET", label: "Ví Mind Trace (Demo)", icon: Wallet },
-                      { k: "CARD_DEMO", label: "Thẻ nội địa / Visa (Demo)", icon: CreditCard },
-                    ] as const
-                  ).map((m) => {
-                    const Icon = m.icon;
-                    const active = payMethod === m.k;
-                    return (
-                      <BouncyPressable
-                        key={m.k}
-                        onPress={() => {
-                          void Haptics.selectionAsync();
-                          setPayMethod(m.k);
-                        }}
-                        style={{
-                          flexDirection: "row",
-                          alignItems: "center",
-                          gap: 10,
-                          padding: 12,
-                          borderRadius: 14,
-                          borderWidth: 1.5,
-                          borderColor: active ? colors.primary : colors.border,
-                          backgroundColor: active ? colors.primarySoft : colors.surfaceAlt,
-                        }}
-                      >
-                        <Icon size={17} color={active ? colors.primary : colors.inkMuted} />
-                        <Text style={{ fontSize: r.fs(13.5), fontWeight: "800", color: active ? colors.primary : colors.ink }}>
-                          {m.label}
-                        </Text>
-                      </BouncyPressable>
-                    );
-                  })}
+                {/* Admin Escrow QR Code */}
+                <View
+                  style={{
+                    alignItems: "center",
+                    backgroundColor: "#FFFFFF",
+                    borderRadius: 16,
+                    padding: 12,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    alignSelf: "center",
+                  }}
+                >
+                  <AuthImage
+                    uri={detail.escrow_bank?.qr_url || detail.escrow_bank?.vietqr_fallback_url || ""}
+                    style={{ width: 190, height: 190 }}
+                    resizeMode="contain"
+                  />
+                </View>
+
+                {/* Structured Bank Details */}
+                <View
+                  style={{
+                    borderRadius: 14,
+                    backgroundColor: colors.surfaceAlt,
+                    padding: 12,
+                    gap: 6,
+                  }}
+                >
+                  <Text style={{ fontSize: r.fs(12), color: colors.inkMuted }}>
+                    Ngân hàng:{" "}
+                    <Text style={{ fontWeight: "800", color: colors.ink }}>
+                      {detail.escrow_bank?.bank_name || "MB Bank (Ngân hàng TMCP Quân Đội)"}
+                    </Text>
+                  </Text>
+                  <Text style={{ fontSize: r.fs(12), color: colors.inkMuted }}>
+                    Số tài khoản:{" "}
+                    <Text style={{ fontWeight: "900", color: colors.ink }}>
+                      {detail.escrow_bank?.account_number || "0909888666888"}
+                    </Text>
+                  </Text>
+                  <Text style={{ fontSize: r.fs(12), color: colors.inkMuted }}>
+                    Chủ tài khoản:{" "}
+                    <Text style={{ fontWeight: "800", color: colors.ink }}>
+                      {detail.escrow_bank?.account_holder || "MIND TRACE AI ESCROW"}
+                    </Text>
+                  </Text>
+                  <Text style={{ fontSize: r.fs(12), color: colors.inkMuted }}>
+                    Số tiền:{" "}
+                    <Text style={{ fontWeight: "900", color: colors.primary }}>
+                      {fmtVnd(detail.price_vnd)}
+                    </Text>
+                  </Text>
+                  <View
+                    style={{
+                      marginTop: 4,
+                      padding: 10,
+                      borderRadius: 12,
+                      backgroundColor: colors.primarySoft,
+                      borderWidth: 1,
+                      borderColor: colors.primary,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>
+                      NỘI DUNG CHUYỂN KHOẢN (BẮT BUỘC)
+                    </Text>
+                    <Text style={{ fontSize: r.fs(16), fontWeight: "900", color: colors.ink, marginTop: 2 }}>
+                      {detail.escrow_bank?.transfer_content || detail.payment_reference_code || `MT${detail.appointment_id.slice(0, 8).toUpperCase()}`}
+                    </Text>
+                  </View>
                 </View>
 
                 <BouncyPressable
@@ -444,8 +481,8 @@ export default function CheckoutEscrowScreen() {
                   {busy ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: r.fs(14) }}>
-                      Xác nhận thanh toán {fmtVnd(detail.price_vnd)}
+                    <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: r.fs(13.5) }}>
+                      Tôi đã chuyển khoản (Xác nhận Demo)
                     </Text>
                   )}
                 </BouncyPressable>

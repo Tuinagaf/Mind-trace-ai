@@ -55,6 +55,12 @@ class UserProfile(Base):
     gender = Column(String(20), nullable=True)
     profile_visibility = Column(String(20), nullable=False, default="public", server_default="public")
     field_privacy_json = Column(Text, nullable=True)
+    # Bank account & QR for user refunds
+    bank_name = Column(String(100), nullable=True)
+    bank_bin = Column(String(20), nullable=True)
+    bank_account_number = Column(String(64), nullable=True)
+    bank_account_holder = Column(String(120), nullable=True)
+    bank_qr_url = Column(String(500), nullable=True)
     consent_health_data = Column(Boolean, default=True)
     consent_anonymized_analytics = Column(Boolean, default=True)
     created_at = Column(DateTime(timezone=True), default=utc_now)

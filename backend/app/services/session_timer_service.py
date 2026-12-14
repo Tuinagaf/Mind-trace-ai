@@ -32,6 +32,7 @@ from app.services.push_sender import send_push_to_user
 from app.services.realtime_chat import realtime_chat_hub
 
 RECONNECT_GRACE_SECONDS = 5 * 60  # 5 minutes temporary disconnect tolerance
+ACTIVE_CHAT_APPOINTMENT_STATUSES = frozenset({"requested", "accepted", "confirmed", "in_progress"})
 
 SYSTEM_MSG_TIME_UP = (
     "Đã hết thời gian đặt lịch. Hai bên vẫn có thể hoàn tất lời chào hoặc kết thúc trao đổi; "
@@ -293,7 +294,85 @@ class SessionTimerService:
                 appointment=apt,
             )
             db.commit()
+        if (
+            apt.status not in ACTIVE_CHAT_APPOINTMENT_STATUSES
+            and thread.status == "ACTIVE"
+            and thread.active_appointment_id
+            and thread.active_appointment_id != apt.id
+        ):
+            active_apt = (
+                db.query(Appointment)
+                .filter(Appointment.id == thread.active_appointment_id)
+                .first()
+            )
+            if active_apt is not None and active_apt.status in ACTIVE_CHAT_APPOINTMENT_STATUSES:
+                apt = active_apt
         return apt, thread, is_expert
+
+    @staticmethod
+    def cleanup_legacy_threads(db: Session) -> Dict[str, int]:
+        """Chuẩn hóa dữ liệu chat cũ: tạm dừng thread không còn lịch hoạt động & backfill thread_id."""
+        now = _utc_now()
+        paused_count = 0
+        backfilled_msgs = 0
+
+        active_threads = (
+            db.query(ConsultationThread)
+            .filter(ConsultationThread.status == "ACTIVE")
+            .all()
+        )
+        for th in active_threads:
+            live_apt = (
+                db.query(Appointment)
+                .filter(
+                    Appointment.user_id == th.user_id,
+                    Appointment.professional_id == th.professional_id,
+                    Appointment.status.in_(list(ACTIVE_CHAT_APPOINTMENT_STATUSES)),
+                )
+                .order_by(Appointment.scheduled_at.desc(), Appointment.created_at.desc())
+                .first()
+            )
+            if live_apt is None:
+                th.status = "PAUSED_BETWEEN_SESSIONS"
+                th.paused_at = th.paused_at or now
+                th.paused_by_role = th.paused_by_role or "system_cleanup"
+                th.updated_at = now
+                paused_count += 1
+            elif th.active_appointment_id != live_apt.id:
+                th.active_appointment_id = live_apt.id
+                th.updated_at = now
+
+        orphan_msgs = (
+            db.query(ExpertAppointmentMessage)
+            .filter(ExpertAppointmentMessage.thread_id.is_(None))
+            .limit(500)
+            .all()
+        )
+        for msg in orphan_msgs:
+            apt = db.query(Appointment).filter(Appointment.id == msg.appointment_id).first()
+            if apt is None:
+                continue
+            th = (
+                db.query(ConsultationThread)
+                .filter(
+                    ConsultationThread.user_id == apt.user_id,
+                    ConsultationThread.professional_id == apt.professional_id,
+                )
+                .first()
+            )
+            if th is None:
+                th = SessionTimerService.get_or_create_thread(
+                    db,
+                    user_id=apt.user_id,
+                    professional_id=apt.professional_id,
+                    appointment=apt,
+                )
+            msg.thread_id = th.id
+            backfilled_msgs += 1
+
+        if paused_count > 0 or backfilled_msgs > 0:
+            db.commit()
+        return {"paused_stale_threads": paused_count, "backfilled_messages": backfilled_msgs}
 
     @staticmethod
     def finish_chat_session(

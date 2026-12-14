@@ -20,7 +20,7 @@ from app.models.professional import (
     Professional,
 )
 from app.models.user import User
-from app.services.escrow_service import EscrowService, VALID_SESSION_TYPES
+from app.services.escrow_service import EscrowService, VALID_SESSION_TYPES, build_payment_reference_code
 from app.services.notification_service import create_notification_from_template
 
 MAX_CONSECUTIVE_SLOTS = 8  # 8 * 30 phút = 4 giờ
@@ -123,6 +123,7 @@ def _serialize_appointment_for_user(
         "price_total": apt.price_total,
         "price_vnd": int(getattr(apt, "price_vnd", None) or 0),
         "payment_status": getattr(apt, "payment_status", None) or "NOT_REQUIRED",
+        "payment_reference_code": getattr(apt, "payment_reference_code", None),
         "payment_expires_at": _to_utc(apt.payment_expires_at).isoformat() if getattr(apt, "payment_expires_at", None) else None,
         "user_checked_in_at": _to_utc(apt.user_checked_in_at).isoformat() if getattr(apt, "user_checked_in_at", None) else None,
         "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
@@ -136,6 +137,8 @@ def _serialize_appointment_for_user(
         "overtime_status": getattr(apt, "overtime_status", None) or "NONE",
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
+        "cancellation_reason": getattr(apt, "cancellation_reason", None),
+        "cancelled_by_role": getattr(apt, "cancelled_by_role", None),
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
         "agreed_share": bool(apt.agreed_share),
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
@@ -163,6 +166,7 @@ def _serialize_appointment_for_pro(apt: Appointment) -> dict:
         "price_total": apt.price_total,
         "price_vnd": int(getattr(apt, "price_vnd", None) or 0),
         "payment_status": getattr(apt, "payment_status", None) or "NOT_REQUIRED",
+        "payment_reference_code": getattr(apt, "payment_reference_code", None),
         "payment_expires_at": _to_utc(apt.payment_expires_at).isoformat() if getattr(apt, "payment_expires_at", None) else None,
         "user_checked_in_at": _to_utc(apt.user_checked_in_at).isoformat() if getattr(apt, "user_checked_in_at", None) else None,
         "expert_checked_in_at": _to_utc(apt.expert_checked_in_at).isoformat() if getattr(apt, "expert_checked_in_at", None) else None,
@@ -176,6 +180,8 @@ def _serialize_appointment_for_pro(apt: Appointment) -> dict:
         "overtime_status": getattr(apt, "overtime_status", None) or "NONE",
         "location_text": apt.location_text,
         "decline_reason": apt.decline_reason,
+        "cancellation_reason": getattr(apt, "cancellation_reason", None),
+        "cancelled_by_role": getattr(apt, "cancelled_by_role", None),
         "proposed_alt_time": _to_utc(apt.proposed_alt_time).isoformat() if apt.proposed_alt_time else None,
         "agreed_share": bool(apt.agreed_share),
         "confirmed_at": _to_utc(apt.confirmed_at).isoformat() if apt.confirmed_at else None,
@@ -1110,6 +1116,8 @@ class ExpertSlotService:
         )
         db.add(apt)
         db.flush()
+        if total_vnd > 0:
+            apt.payment_reference_code = build_payment_reference_code(apt.id, prefix="MT")
 
         for s in slots:
             s.status = "booked"

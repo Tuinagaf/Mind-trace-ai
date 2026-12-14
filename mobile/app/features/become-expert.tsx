@@ -17,7 +17,9 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  Lock,
   ShieldCheck,
+  Upload,
   XCircle,
 } from "lucide-react-native";
 import { api } from "@/api/client";
@@ -27,6 +29,8 @@ import { useToast } from "@/components/ToastContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { AppBackground } from "@/components/AppBackground";
+import { AuthImage } from "@/components/AuthImage";
+import { pickMediaFromLibrary } from "@/utils/mediaPicker";
 
 const SPEC_SUGGESTIONS = [
   "Tâm lý lâm sàng",
@@ -59,6 +63,36 @@ export default function BecomeExpertScreen() {
   ]);
   const [bio, setBio] = useState("");
   const [introduction, setIntroduction] = useState("");
+  const [degreeName, setDegreeName] = useState("");
+  const [degreeInstitution, setDegreeInstitution] = useState("");
+  const [degreeYear, setDegreeYear] = useState("");
+  const [degreeNumber, setDegreeNumber] = useState("");
+  const [degreeEvidenceUrl, setDegreeEvidenceUrl] = useState("");
+  const [uploadingDegree, setUploadingDegree] = useState(false);
+
+  const handlePickDegreeImage = async () => {
+    if (uploadingDegree) return;
+    const picked = await pickMediaFromLibrary();
+    if (!picked) return;
+    setUploadingDegree(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", {
+        uri: picked.uri,
+        name: picked.name || "degree.jpg",
+        type: picked.type || "image/jpeg",
+      } as any);
+      const res = await api.postForm<any>("/professionals/me/degree-evidence", fd);
+      if (res?.degree_evidence_url) {
+        setDegreeEvidenceUrl(res.degree_evidence_url);
+        showToast({ title: "Đã tải ảnh bằng cấp chuyên ngành!", variant: "success" });
+      }
+    } catch (e: any) {
+      Alert.alert("Không tải được ảnh bằng cấp", e?.message || "Vui lòng chọn ảnh JPG/PNG ≤ 8MB.");
+    } finally {
+      setUploadingDegree(false);
+    }
+  };
 
   const appQ = useQuery({
     queryKey: ["my-pro-application"],
@@ -85,6 +119,11 @@ export default function BecomeExpertScreen() {
         experience_years: Math.max(0, Math.min(80, Number(experienceYears) || 0)),
         workplace: workplace.trim() || undefined,
         introduction: introduction.trim() || bio.trim(),
+        degree_name: degreeName.trim() || education.trim(),
+        degree_institution: degreeInstitution.trim() || issuingAuthority.trim(),
+        degree_year: degreeYear.trim() ? Number(degreeYear.trim()) || undefined : undefined,
+        degree_number: degreeNumber.trim() || undefined,
+        degree_evidence_url: degreeEvidenceUrl.trim() || undefined,
       });
     },
     onSuccess: async () => {
@@ -101,7 +140,7 @@ export default function BecomeExpertScreen() {
   });
 
   const cancelMut = useMutation({
-    mutationFn: async () => api.post("/professionals/me/application/cancel", {}),
+    mutationFn: async () => api.post("/professionals/me/cancel", {}),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["my-pro-application"] });
       showToast({ title: "Đã hủy hồ sơ đang chờ duyệt", variant: "success" });
@@ -217,7 +256,7 @@ export default function BecomeExpertScreen() {
                     <XCircle size={18} color={colors.danger} />
                     <Text style={{ flex: 1, fontSize: 13, color: colors.ink, lineHeight: 19 }}>
                       Hồ sơ trước chưa được duyệt
-                      {appQ.data?.review_notes ? `: ${appQ.data.review_notes}` : "."} Bạn có thể cập nhật đầy đủ thông tin và nộp lại bên dưới.
+                      {appQ.data?.review_reason ? `: ${appQ.data.review_reason}` : "."} Bạn có thể cập nhật đầy đủ thông tin và nộp lại bên dưới.
                     </Text>
                   </View>
                 )}
@@ -294,6 +333,84 @@ export default function BecomeExpertScreen() {
                     placeholderTextColor={colors.inkMuted}
                     style={[styles.input, { backgroundColor: colors.surfaceAlt, color: colors.ink }]}
                   />
+
+                  <View
+                    style={{
+                      marginTop: 6,
+                      padding: 12,
+                      borderRadius: 14,
+                      backgroundColor: colors.primarySoft,
+                      gap: 8,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <Lock size={15} color={colors.primary} />
+                      <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.primary, flex: 1 }}>
+                        Bằng cấp chuyên ngành đối chiếu (Chỉ Admin xem — ẩn công khai)
+                      </Text>
+                    </View>
+                    <TextInput
+                      value={degreeName}
+                      onChangeText={setDegreeName}
+                      placeholder="Tên bằng cấp chuyên ngành (VD: Bằng Thạc sĩ Tâm lý) *"
+                      placeholderTextColor={colors.inkMuted}
+                      style={[styles.input, { backgroundColor: colors.card, color: colors.ink }]}
+                    />
+                    <TextInput
+                      value={degreeInstitution}
+                      onChangeText={setDegreeInstitution}
+                      placeholder="Trường / Cơ sở đào tạo cấp bằng *"
+                      placeholderTextColor={colors.inkMuted}
+                      style={[styles.input, { backgroundColor: colors.card, color: colors.ink }]}
+                    />
+                    <View style={{ flexDirection: "row", gap: 8 }}>
+                      <TextInput
+                        value={degreeYear}
+                        onChangeText={setDegreeYear}
+                        keyboardType="numeric"
+                        placeholder="Năm cấp (2020)"
+                        placeholderTextColor={colors.inkMuted}
+                        style={[styles.input, { flex: 1, backgroundColor: colors.card, color: colors.ink }]}
+                      />
+                      <TextInput
+                        value={degreeNumber}
+                        onChangeText={setDegreeNumber}
+                        placeholder="Số hiệu văn bằng"
+                        placeholderTextColor={colors.inkMuted}
+                        style={[styles.input, { flex: 1.4, backgroundColor: colors.card, color: colors.ink }]}
+                      />
+                    </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      {degreeEvidenceUrl ? (
+                        <AuthImage
+                          uri={degreeEvidenceUrl}
+                          style={{ width: 56, height: 42, borderRadius: 8, backgroundColor: colors.card }}
+                          resizeMode="cover"
+                        />
+                      ) : null}
+                      <BouncyPressable
+                        disabled={uploadingDegree}
+                        onPress={() => void handlePickDegreeImage()}
+                        style={{
+                          flex: 1,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          gap: 6,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                          borderWidth: 1,
+                          borderColor: colors.primary,
+                          backgroundColor: colors.card,
+                        }}
+                      >
+                        <Upload size={14} color={colors.primary} />
+                        <Text style={{ fontSize: 12, fontWeight: "800", color: colors.primary }}>
+                          {uploadingDegree ? "Đang tải..." : degreeEvidenceUrl ? "Đổi ảnh bằng cấp *" : "Tải ảnh chụp bằng cấp *"}
+                        </Text>
+                      </BouncyPressable>
+                    </View>
+                  </View>
 
                   <Text style={[styles.label, { color: colors.inkMuted }]}>Nơi công tác hiện tại</Text>
                   <TextInput

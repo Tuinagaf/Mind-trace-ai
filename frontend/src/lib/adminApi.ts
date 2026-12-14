@@ -76,7 +76,33 @@ export interface AdminExpertApplicationItem {
   education: string | null;
   experience_years: number | null;
   workplace: string | null;
+  degree_name?: string | null;
+  degree_institution?: string | null;
+  degree_year?: number | null;
+  has_degree_evidence?: boolean;
   has_evidence: boolean;
+}
+
+export interface AdminExpertCredentials {
+  expert_id: string;
+  applicant_name: string;
+  title: string | null;
+  education: string | null;
+  specialization_text: string | null;
+  experience_years: number | null;
+  workplace: string | null;
+  introduction: string | null;
+  degree_name: string | null;
+  degree_institution: string | null;
+  degree_year: number | null;
+  degree_number: string | null;
+  degree_evidence_url: string | null;
+  verification_status: string | null;
+  license_number: string | null;
+  issuing_authority: string | null;
+  has_evidence: boolean;
+  evidence_mime: string | null;
+  submitted_at: string | null;
 }
 
 export interface AdminAppealItem {
@@ -218,6 +244,13 @@ export async function getExpertEvidenceBlob(expertId: string): Promise<Blob> {
   return apiClient.getBlob(`/api/v1/admin/experts/${expertId}/evidence`);
 }
 
+export async function getAdminExpertCredentials(expertId: string): Promise<AdminExpertCredentials> {
+  const res = await apiClient.get<AdminExpertCredentials | { data: AdminExpertCredentials }>(
+    `/api/v1/admin/experts/${encodeURIComponent(expertId)}/credentials`
+  );
+  return unwrapData(res);
+}
+
 export async function listAdminReports(
   offset = 0,
   limit = ADMIN_PAGE_SIZE
@@ -257,6 +290,11 @@ export interface ProProfileFieldsSnapshot {
   languages?: string;
   approach?: string;
   target_clients?: string;
+  degree_name?: string;
+  degree_institution?: string;
+  degree_year?: number | null;
+  degree_number?: string;
+  degree_evidence_url?: string;
 }
 
 export interface AdminProProfileChangeItem {

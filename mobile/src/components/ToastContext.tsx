@@ -35,7 +35,7 @@ function mapWebUrlToMobileRoute(actionUrl?: string | null): string {
   if (actionUrl.startsWith("/professional/profile")) return "/(pro)/profile";
   if (actionUrl.startsWith("/professional")) return "/(pro)";
   if (actionUrl.startsWith("/appointments")) return "/(user)/experts";
-  if (actionUrl.startsWith("/consultation-chat")) return "/(user)/experts";
+  if (actionUrl.startsWith("/consultation-chat")) return "/(user)/messages";
   if (actionUrl.startsWith("/messages")) return "/(user)/messages";
   if (actionUrl.startsWith("/community")) return "/(user)/explore";
   if (actionUrl.startsWith("/wellness")) return "/(user)/explore";

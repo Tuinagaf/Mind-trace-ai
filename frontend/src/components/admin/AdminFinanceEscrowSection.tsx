@@ -5,13 +5,16 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  Landmark,
   PauseCircle,
   PlayCircle,
+  QrCode,
   RefreshCw,
   Scale,
   ShieldCheck,
   Sliders,
   StopCircle,
+  Upload,
   Wallet,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
@@ -36,8 +39,10 @@ import {
   resolveAdminDispute,
   settleDueEscrowByAdmin,
   updateAdminBillingPolicies,
+  uploadAdminEscrowQr,
   type AdminBillingOverview,
   type AdminLiveSessionsData,
+  type BankAccountInfo,
   type BillingPolicy,
   type BookingDisputeItem,
   type EscrowTransactionItem,
@@ -61,6 +66,7 @@ export function AdminFinanceEscrowSection() {
       hourly_rate_vnd: number;
       wallet_available_vnd: number;
       wallet_held_vnd: number;
+      bank_account?: BankAccountInfo | null;
     }>
   >([]);
   const [transactions, setTransactions] = useState<EscrowTransactionItem[]>([]);
@@ -79,6 +85,26 @@ export function AdminFinanceEscrowSection() {
   // Policy form state
   const [policyDraft, setPolicyDraft] = useState<Partial<BillingPolicy>>({});
   const [policyReason, setPolicyReason] = useState("");
+  const [uploadingEscrowQr, setUploadingEscrowQr] = useState(false);
+
+  async function handleUploadEscrowQr(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || uploadingEscrowQr) return;
+    setUploadingEscrowQr(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const res = await uploadAdminEscrowQr(file);
+      if (res?.policy) setPolicyDraft(res.policy);
+      setNoticeMsg("Đã cập nhật ảnh mã QR ngân hàng trung gian Escrow của Admin!");
+      await loadAll();
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError ? err.message : "Không thể tải ảnh mã QR Escrow.");
+    } finally {
+      setUploadingEscrowQr(false);
+      e.target.value = "";
+    }
+  }
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -529,6 +555,22 @@ export function AdminFinanceEscrowSection() {
                       Lịch #{d.appointment_id.slice(0, 8)} • {formatMoneyVnd(d.price_vnd)} (Mở bởi: {d.opened_by_role})
                     </p>
                     <p className="text-xs text-ink-muted mt-1">{d.reason}</p>
+                    {(d.user_bank_account?.bank_account_number || d.expert_bank_account?.bank_account_number) && (
+                      <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-ink-muted">
+                        {d.user_bank_account?.bank_account_number && (
+                          <span className="rounded-lg border border-border bg-surface-muted/60 px-2.5 py-1">
+                            Hoàn khách: <strong className="text-ink">{d.user_bank_account.bank_name || "NH"}</strong> •{" "}
+                            <strong className="text-ink">{d.user_bank_account.bank_account_number}</strong> ({d.user_bank_account.bank_account_holder || "—"})
+                          </span>
+                        )}
+                        {d.expert_bank_account?.bank_account_number && (
+                          <span className="rounded-lg border border-border bg-surface-muted/60 px-2.5 py-1">
+                            Chuyên gia: <strong className="text-ink">{d.expert_bank_account.bank_name || "NH"}</strong> •{" "}
+                            <strong className="text-ink">{d.expert_bank_account.bank_account_number}</strong>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   {d.status === "OPEN" && (
                     <Button
@@ -675,23 +717,40 @@ export function AdminFinanceEscrowSection() {
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-ink">Ví chuyên gia đã xác minh</h3>
             {wallets.map((w) => (
-              <Card key={w.professional_id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
+              <Card key={w.professional_id} className="p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="space-y-1">
                   <p className="text-sm font-bold text-ink">{w.title}</p>
                   <p className="text-xs text-ink-muted">
                     Khả dụng: <strong className="text-primary">{formatMoneyVnd(w.wallet_available_vnd)}</strong> •
                     Đang giữ Escrow: <strong>{formatMoneyVnd(w.wallet_held_vnd)}</strong>
                   </p>
+                  {w.bank_account?.bank_account_number ? (
+                    <p className="text-[11px] text-ink-muted">
+                      TK nhận tiền: <strong className="text-ink">{w.bank_account.bank_name || "Ngân hàng"}</strong> •{" "}
+                      <strong className="text-ink">{w.bank_account.bank_account_number}</strong> — {w.bank_account.bank_account_holder || "—"}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">Chuyên gia chưa cấu hình STK/QR nhận giải ngân</p>
+                  )}
                 </div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy || w.wallet_available_vnd <= 0}
-                  onClick={() => void handlePayout(w.professional_id, w.wallet_available_vnd)}
-                  className="min-h-[38px] text-xs"
-                >
-                  Ghi nhận chi trả (Payout)
-                </Button>
+                <div className="flex items-center gap-3">
+                  {w.bank_account?.bank_qr_url && (
+                    <img
+                      src={w.bank_account.bank_qr_url}
+                      alt={`QR ${w.title}`}
+                      className="w-12 h-12 rounded-lg border border-border object-contain bg-white p-0.5"
+                    />
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy || w.wallet_available_vnd <= 0}
+                    onClick={() => void handlePayout(w.professional_id, w.wallet_available_vnd)}
+                    className="min-h-[38px] text-xs"
+                  >
+                    Ghi nhận chi trả (Payout)
+                  </Button>
+                </div>
               </Card>
             ))}
           </div>
@@ -718,9 +777,110 @@ export function AdminFinanceEscrowSection() {
         </div>
       )}
 
-      {/* Sub-tab 4: Dynamic Billing Policies */}
+      {/* Sub-tab 4: Dynamic Billing Policies & Admin Escrow Bank/QR + SePay */}
       {subTab === "policies" && (
-        <Card className="p-6">
+        <div className="space-y-5">
+          {/* Admin Intermediate Escrow Bank Account & QR Card */}
+          <Card className="p-6 space-y-4 border-primary/30 bg-primary/5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-ink flex items-center gap-2">
+                  <Landmark className="w-5 h-5 text-primary shrink-0" />
+                  <span>Tài khoản &amp; Mã QR Kho giữ tiền trung gian Escrow (Admin) + SePay</span>
+                </h3>
+                <p className="text-xs text-ink-muted">
+                  Mã QR và số tài khoản này sẽ hiển thị trên trang Thanh toán của người dùng khi đặt lịch chuyên gia có phí. Webhook SePay sẵn sàng tại <code className="px-1.5 py-0.5 rounded bg-surface border border-border">POST /api/v1/payments/sepay/webhook</code>.
+                </p>
+              </div>
+              <label className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface text-primary border border-primary/40 hover:bg-primary hover:text-[var(--primary-foreground)] text-xs font-bold cursor-pointer transition-colors">
+                <Upload className="w-3.5 h-3.5" />
+                <span>{uploadingEscrowQr ? "Đang tải QR..." : "Tải ảnh mã QR Admin"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadEscrowQr}
+                  disabled={uploadingEscrowQr}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-surface p-3">
+                {policyDraft.escrow_qr_url ? (
+                  <img
+                    src={policyDraft.escrow_qr_url}
+                    alt="QR Kho Escrow Admin"
+                    className="w-36 h-36 object-contain bg-white rounded-xl p-1"
+                  />
+                ) : (
+                  <div className="w-36 h-36 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center text-ink-muted text-center p-2">
+                    <QrCode className="w-7 h-7 opacity-50 mb-1" />
+                    <span className="text-[11px]">Đang dùng VietQR tự động theo STK</span>
+                  </div>
+                )}
+              </div>
+              <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <label className="space-y-1 block">
+                  <span className="font-semibold text-ink">Tên ngân hàng kho Escrow</span>
+                  <input
+                    type="text"
+                    value={String(policyDraft.escrow_bank_name ?? "")}
+                    onChange={(e) => setPolicyDraft((p) => ({ ...p, escrow_bank_name: e.target.value }))}
+                    placeholder="VD: MB Bank (Ngân hàng TMCP Quân Đội)"
+                    className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="font-semibold text-ink">Mã BIN ngân hàng (VietQR)</span>
+                  <input
+                    type="text"
+                    value={String(policyDraft.escrow_bank_bin ?? "")}
+                    onChange={(e) => setPolicyDraft((p) => ({ ...p, escrow_bank_bin: e.target.value }))}
+                    placeholder="VD: 970422 (MB), 970436 (VCB)"
+                    className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="font-semibold text-ink">Số tài khoản giữ tiền trung gian</span>
+                  <input
+                    type="text"
+                    value={String(policyDraft.escrow_bank_account_number ?? "")}
+                    onChange={(e) =>
+                      setPolicyDraft((p) => ({ ...p, escrow_bank_account_number: e.target.value }))
+                    }
+                    placeholder="VD: 0909888666888"
+                    className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink"
+                  />
+                </label>
+                <label className="space-y-1 block">
+                  <span className="font-semibold text-ink">Chủ tài khoản kho Escrow</span>
+                  <input
+                    type="text"
+                    value={String(policyDraft.escrow_bank_account_holder ?? "")}
+                    onChange={(e) =>
+                      setPolicyDraft((p) => ({ ...p, escrow_bank_account_holder: e.target.value.toUpperCase() }))
+                    }
+                    placeholder="VD: MIND TRACE AI ESCROW"
+                    className="w-full min-h-[40px] rounded-xl border border-border bg-surface px-3 text-sm text-ink uppercase"
+                  />
+                </label>
+                <label className="sm:col-span-2 flex items-center gap-2.5 pt-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(policyDraft.sepay_enabled)}
+                    onChange={(e) => setPolicyDraft((p) => ({ ...p, sepay_enabled: e.target.checked }))}
+                    className="w-4 h-4 accent-primary"
+                  />
+                  <span className="font-semibold text-ink">
+                    Bật chế độ sẵn sàng đối soát tự động qua SePay Webhook (tự khớp mã MT...)
+                  </span>
+                </label>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-6">
           <form onSubmit={handleSavePolicy} className="space-y-4">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-primary" />
@@ -764,11 +924,12 @@ export function AdminFinanceEscrowSection() {
             />
             <div className="flex justify-end">
               <Button type="submit" variant="primary" disabled={busy} className="min-h-[44px]">
-                Lưu Chính sách & Ghi Audit Log
+                Lưu Chính sách &amp; Kho Escrow (Ghi Audit Log)
               </Button>
             </div>
           </form>
         </Card>
+        </div>
       )}
     </div>
   );

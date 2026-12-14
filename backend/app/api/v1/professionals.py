@@ -788,6 +788,21 @@ def _serialize_pro_profile_fields(pro: Professional) -> dict:
         "languages": pro.languages or "",
         "approach": pro.approach or "",
         "target_clients": pro.target_clients or "",
+        "degree_name": pro.degree_name or "",
+        "degree_institution": pro.degree_institution or "",
+        "degree_year": pro.degree_year,
+        "degree_number": pro.degree_number or "",
+        "degree_evidence_url": pro.degree_evidence_url or "",
+    }
+
+
+def _serialize_pro_bank_account(pro: Professional) -> dict:
+    return {
+        "bank_name": pro.bank_name,
+        "bank_bin": pro.bank_bin,
+        "bank_account_number": pro.bank_account_number,
+        "bank_account_holder": pro.bank_account_holder,
+        "bank_qr_url": pro.bank_qr_url,
     }
 
 
@@ -843,6 +858,7 @@ def get_my_professional_profile(
         **fields,
         "available_slots": json.loads(pro.available_slots_json) if pro.available_slots_json else [],
         "is_verified": pro.is_verified,
+        "bank_account": _serialize_pro_bank_account(pro),
         "pending_change_request": _serialize_profile_change_request(pending_req),
         "latest_change_request": _serialize_profile_change_request(latest_req),
     })
@@ -1367,6 +1383,11 @@ class ProfessionalRegisterRequest(BaseModel):
     experience_years: int = Field(..., ge=0, le=80)
     workplace: Optional[str] = Field(None, max_length=255)
     introduction: str = Field(..., min_length=1, max_length=1000)
+    degree_name: Optional[str] = Field(None, max_length=255)
+    degree_institution: Optional[str] = Field(None, max_length=255)
+    degree_year: Optional[int] = Field(None, ge=1950, le=2035)
+    degree_number: Optional[str] = Field(None, max_length=120)
+    degree_evidence_url: Optional[str] = Field(None, max_length=500)
 
     @field_validator(
         "title",
@@ -1433,6 +1454,14 @@ def register_professional(
         existing.experience_years = payload.experience_years
         existing.workplace = payload.workplace
         existing.introduction = payload.introduction
+        existing.degree_name = (payload.degree_name or "").strip() or existing.degree_name or payload.education
+        existing.degree_institution = (payload.degree_institution or "").strip() or existing.degree_institution or payload.issuing_authority
+        if payload.degree_year is not None:
+            existing.degree_year = payload.degree_year
+        if payload.degree_number is not None:
+            existing.degree_number = payload.degree_number.strip() or None
+        if payload.degree_evidence_url is not None:
+            existing.degree_evidence_url = payload.degree_evidence_url.strip() or None
         existing.is_verified = False
         pro = existing
     else:
@@ -1447,6 +1476,11 @@ def register_professional(
             experience_years=payload.experience_years,
             workplace=payload.workplace,
             introduction=payload.introduction,
+            degree_name=(payload.degree_name or "").strip() or payload.education,
+            degree_institution=(payload.degree_institution or "").strip() or payload.issuing_authority,
+            degree_year=payload.degree_year,
+            degree_number=(payload.degree_number or "").strip() or None,
+            degree_evidence_url=(payload.degree_evidence_url or "").strip() or None,
             is_verified=False,
             is_demonstration_data=False,
         )
@@ -1611,6 +1645,11 @@ def get_my_application(
             "experience_years": pro.experience_years,
             "workplace": pro.workplace,
             "introduction": pro.introduction,
+            "degree_name": pro.degree_name,
+            "degree_institution": pro.degree_institution,
+            "degree_year": pro.degree_year,
+            "degree_number": pro.degree_number,
+            "degree_evidence_url": pro.degree_evidence_url,
         }
     )
 
@@ -1705,6 +1744,19 @@ class ProfessionalProfileUpdateRequest(BaseModel):
     languages: Optional[str] = Field(None, max_length=255)
     approach: Optional[str] = Field(None, max_length=255)
     target_clients: Optional[str] = Field(None, max_length=255)
+    degree_name: Optional[str] = Field(None, max_length=255)
+    degree_institution: Optional[str] = Field(None, max_length=255)
+    degree_year: Optional[int] = Field(None, ge=1950, le=2035)
+    degree_number: Optional[str] = Field(None, max_length=120)
+    degree_evidence_url: Optional[str] = Field(None, max_length=500)
+
+
+class ProBankAccountUpdateRequest(BaseModel):
+    bank_name: Optional[str] = Field(None, max_length=120)
+    bank_bin: Optional[str] = Field(None, max_length=32)
+    bank_account_number: Optional[str] = Field(None, max_length=64)
+    bank_account_holder: Optional[str] = Field(None, max_length=120)
+    bank_qr_url: Optional[str] = Field(None, max_length=500)
 
 
 class ExpertDaysOffUpdateRequest(BaseModel):
@@ -1753,6 +1805,16 @@ def update_my_professional_profile(
         proposed_data["approach"] = payload.approach.strip()
     if payload.target_clients is not None:
         proposed_data["target_clients"] = payload.target_clients.strip()
+    if payload.degree_name is not None:
+        proposed_data["degree_name"] = payload.degree_name.strip()
+    if payload.degree_institution is not None:
+        proposed_data["degree_institution"] = payload.degree_institution.strip()
+    if payload.degree_year is not None:
+        proposed_data["degree_year"] = payload.degree_year
+    if payload.degree_number is not None:
+        proposed_data["degree_number"] = payload.degree_number.strip()
+    if payload.degree_evidence_url is not None:
+        proposed_data["degree_evidence_url"] = payload.degree_evidence_url.strip()
 
     now = datetime.now(timezone.utc)
     existing_pending = (
@@ -1940,3 +2002,128 @@ def delete_my_client_note(
     db.delete(note)
     db.commit()
     return ok({"deleted": True})
+
+
+@router.get("/me/bank-account")
+def get_my_pro_bank_account(
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+):
+    """Đọc thông tin tài khoản ngân hàng & mã QR nhận giải ngân của chuyên gia đã xác minh."""
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    return ok(_serialize_pro_bank_account(pro))
+
+
+@router.put("/me/bank-account")
+def update_my_pro_bank_account(
+    payload: ProBankAccountUpdateRequest,
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cập nhật tài khoản ngân hàng & mã QR nhận tiền của chuyên gia (không hiển thị công khai)."""
+    import re
+    from urllib.parse import urlparse
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    if payload.bank_name is not None:
+        pro.bank_name = payload.bank_name.strip()[:120] or None
+    if payload.bank_bin is not None:
+        pro.bank_bin = payload.bank_bin.strip()[:32] or None
+    if payload.bank_account_number is not None:
+        acct = re.sub(r"\s+", "", payload.bank_account_number.strip())
+        pro.bank_account_number = acct[:64] or None
+    if payload.bank_account_holder is not None:
+        pro.bank_account_holder = payload.bank_account_holder.strip()[:120] or None
+    if payload.bank_qr_url is not None:
+        raw = payload.bank_qr_url.strip()
+        if not raw:
+            pro.bank_qr_url = None
+        elif raw.startswith("/api/v1/me/profile/avatar/") and len(raw) <= 500:
+            pro.bank_qr_url = raw
+        else:
+            parsed = urlparse(raw)
+            if parsed.scheme not in ("https", "http") or not parsed.netloc or len(raw) > 500:
+                raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Đường dẫn ảnh mã QR không hợp lệ.")
+            pro.bank_qr_url = raw
+
+    db.commit()
+    db.refresh(pro)
+    return ok(_serialize_pro_bank_account(pro))
+
+
+@router.post("/me/bank-qr")
+async def upload_my_pro_bank_qr(
+    file: UploadFile = File(...),
+    pro_user: User = Depends(require_role("professional")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tải ảnh mã QR ngân hàng nhận tiền của chuyên gia (JPG/PNG/WEBP/HEIC <= 8MB)."""
+    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
+    from app.services.image_storage import get_image_storage
+
+    pro = _require_verified_professional(_get_current_professional(db, pro_user))
+    raw = await file.read(MAX_AVATAR_BYTES + 1)
+    if not raw:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
+    detected = _detect_avatar_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
+        )
+    ext, _ = detected
+    storage = get_image_storage()
+    stored_ref = storage.save(raw, ext=ext)
+    qr_url = (
+        stored_ref
+        if stored_ref.startswith(("https://", "http://"))
+        else f"/api/v1/me/profile/avatar/{stored_ref}"
+    )
+    pro.bank_qr_url = qr_url
+    db.commit()
+    db.refresh(pro)
+    return ok({"bank_qr_url": pro.bank_qr_url})
+
+
+@router.post("/me/degree-evidence", status_code=status.HTTP_201_CREATED)
+async def upload_my_degree_evidence(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tải ảnh chụp bằng cấp chuyên ngành (JPG/PNG/WEBP/HEIC <= 8MB) để Admin đối chiếu (không hiển thị công khai)."""
+    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
+    from app.services.image_storage import get_image_storage
+
+    raw = await file.read(MAX_AVATAR_BYTES + 1)
+    if not raw:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh bằng cấp trống.")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh bằng cấp không được vượt quá 8MB.")
+    detected = _detect_avatar_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chỉ hỗ trợ ảnh bằng cấp định dạng JPG, PNG, WEBP hoặc HEIC.",
+        )
+    ext, _ = detected
+    storage = get_image_storage()
+    stored_ref = storage.save(raw, ext=ext)
+    evidence_url = (
+        stored_ref
+        if stored_ref.startswith(("https://", "http://"))
+        else f"/api/v1/me/profile/avatar/{stored_ref}"
+    )
+
+    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
+    if pro is not None and not pro.is_verified:
+        pro.degree_evidence_url = evidence_url
+        db.commit()
+    return ok({"degree_evidence_url": evidence_url})

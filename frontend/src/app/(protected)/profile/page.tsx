@@ -19,6 +19,7 @@ import { Alert } from "@/components/ui/Alert";
 import { ProfileSessionsSection } from "@/components/profile/ProfileSessionsSection";
 import { ProfileCommunityActivitySection } from "@/components/profile/ProfileCommunityActivitySection";
 import { ProfilePrivacySettingsSection } from "@/components/profile/ProfilePrivacySettingsSection";
+import { BankAccountSettingsCard } from "@/components/profile/BankAccountSettingsCard";
 import { ApiError } from "@/lib/apiClient";
 import { uploadMyAvatar } from "@/lib/accountActivityApi";
 import {
@@ -440,6 +441,9 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
+
+      {/* User Refund Bank Account & QR Settings */}
+      <BankAccountSettingsCard mode="user" />
 
       {/* Profile Privacy & Per-Friend Visibility Controls */}
       <ProfilePrivacySettingsSection />

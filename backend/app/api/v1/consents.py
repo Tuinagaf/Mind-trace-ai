@@ -65,6 +65,41 @@ class UserProfilePatchRequest(BaseModel):
     gender: Optional[str] = None
     bio: Optional[str] = None
 
+
+class BankAccountUpdateRequest(BaseModel):
+    bank_name: Optional[str] = None
+    bank_bin: Optional[str] = None
+    bank_account_number: Optional[str] = None
+    bank_account_holder: Optional[str] = None
+    bank_qr_url: Optional[str] = None
+
+
+def _clean_bank_str(val: Optional[str], max_len: int) -> Optional[str]:
+    if val is None:
+        return None
+    s = val.strip()
+    if not s:
+        return None
+    return s[:max_len]
+
+
+def _validate_qr_url(raw_url: Optional[str]) -> Optional[str]:
+    if raw_url is None:
+        return None
+    s = raw_url.strip()
+    if not s:
+        return None
+    if s.startswith("/api/v1/me/profile/avatar/") and len(s) <= 500:
+        return s
+    parsed = urlparse(s)
+    if parsed.scheme in ("https", "http") and parsed.netloc and len(s) <= 500:
+        return s
+    raise AppException(
+        status_code=422,
+        code=ErrorCode.VALIDATION_ERROR,
+        message="Đường dẫn ảnh mã QR không hợp lệ.",
+    )
+
 router = APIRouter(prefix="/me", tags=["Privacy & Consents"])
 
 
@@ -364,3 +399,97 @@ def get_uploaded_avatar(filename: str):
             message="Không tìm thấy ảnh đại diện.",
         )
     return Response(content=data, media_type=_avatar_media_type(filename))
+
+
+@router.get("/bank-account")
+def get_my_refund_bank_account(
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """Đọc thông tin tài khoản ngân hàng & mã QR nhận hoàn tiền của người dùng."""
+    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    return ok(
+        {
+            "bank_name": profile.bank_name if profile else None,
+            "bank_bin": profile.bank_bin if profile else None,
+            "bank_account_number": profile.bank_account_number if profile else None,
+            "bank_account_holder": profile.bank_account_holder if profile else None,
+            "bank_qr_url": profile.bank_qr_url if profile else None,
+        }
+    )
+
+
+@router.put("/bank-account")
+def update_my_refund_bank_account(
+    payload: BankAccountUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cập nhật số tài khoản ngân hàng & mã QR nhận hoàn tiền cho người dùng."""
+    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    if profile is None:
+        profile = UserProfile(user_id=current_user.id)
+        db.add(profile)
+
+    if payload.bank_name is not None:
+        profile.bank_name = _clean_bank_str(payload.bank_name, 120)
+    if payload.bank_bin is not None:
+        profile.bank_bin = _clean_bank_str(payload.bank_bin, 32)
+    if payload.bank_account_number is not None:
+        acct = re.sub(r"\s+", "", payload.bank_account_number.strip())
+        profile.bank_account_number = acct[:64] if acct else None
+    if payload.bank_account_holder is not None:
+        profile.bank_account_holder = _clean_bank_str(payload.bank_account_holder, 120)
+    if payload.bank_qr_url is not None:
+        profile.bank_qr_url = _validate_qr_url(payload.bank_qr_url)
+
+    db.commit()
+    db.refresh(profile)
+    return ok(
+        {
+            "bank_name": profile.bank_name,
+            "bank_bin": profile.bank_bin,
+            "bank_account_number": profile.bank_account_number,
+            "bank_account_holder": profile.bank_account_holder,
+            "bank_qr_url": profile.bank_qr_url,
+        }
+    )
+
+
+@router.post("/bank-qr")
+async def upload_my_refund_bank_qr(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Tải lên ảnh mã QR ngân hàng nhận hoàn tiền cho người dùng (JPG/PNG/WEBP/HEIC <= 8MB)."""
+    raw = await file.read(MAX_AVATAR_BYTES + 1)
+    if not raw:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
+    detected = _detect_avatar_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
+        )
+    ext, _ = detected
+    storage = get_image_storage()
+    stored_ref = storage.save(raw, ext=ext)
+    qr_url = (
+        stored_ref
+        if stored_ref.startswith(("https://", "http://"))
+        else f"/api/v1/me/profile/avatar/{stored_ref}"
+    )
+    profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
+    if profile is None:
+        profile = UserProfile(user_id=current_user.id)
+        db.add(profile)
+    profile.bank_qr_url = qr_url
+    db.commit()
+    db.refresh(profile)
+    return ok({"bank_qr_url": profile.bank_qr_url})

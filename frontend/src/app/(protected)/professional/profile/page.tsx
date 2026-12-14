@@ -10,10 +10,12 @@ import {
   ExternalLink,
   GraduationCap,
   Languages,
+  Lock,
   Plus,
   Send,
   ShieldAlert,
   Sparkles,
+  Upload,
   UserCheck,
   Users,
   X,
@@ -22,6 +24,8 @@ import { Alert } from "@/components/ui/Alert";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Card } from "@/components/ui/Card";
 import { RichArticleEditor } from "@/components/ui/RichArticleEditor";
+import { BankAccountSettingsCard } from "@/components/profile/BankAccountSettingsCard";
+import { uploadDegreeEvidence } from "@/lib/expertApplicationApi";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { formatDateVi } from "@/lib/utils";
 
@@ -51,6 +55,11 @@ interface ProProfileResponse {
   languages?: string;
   approach?: string;
   target_clients?: string;
+  degree_name?: string;
+  degree_institution?: string;
+  degree_year?: number | null;
+  degree_number?: string;
+  degree_evidence_url?: string;
   is_verified?: boolean;
   pending_change_request?: ProProfileChangeRequest | null;
   latest_change_request?: ProProfileChangeRequest | null;
@@ -85,6 +94,12 @@ export default function ProfessionalProfileEditPage() {
   const [languages, setLanguages] = useState("");
   const [approach, setApproach] = useState("");
   const [targetClients, setTargetClients] = useState("");
+  const [degreeName, setDegreeName] = useState("");
+  const [degreeInstitution, setDegreeInstitution] = useState("");
+  const [degreeYear, setDegreeYear] = useState("");
+  const [degreeNumber, setDegreeNumber] = useState("");
+  const [degreeEvidenceUrl, setDegreeEvidenceUrl] = useState("");
+  const [uploadingDegree, setUploadingDegree] = useState(false);
 
   const [pendingReq, setPendingReq] = useState<ProProfileChangeRequest | null>(null);
   const [latestReq, setLatestReq] = useState<ProProfileChangeRequest | null>(null);
@@ -113,6 +128,11 @@ export default function ProfessionalProfileEditPage() {
     setLanguages(String(src.languages || ""));
     setApproach(String(src.approach || ""));
     setTargetClients(String(src.target_clients || ""));
+    setDegreeName(String(src.degree_name || ""));
+    setDegreeInstitution(String(src.degree_institution || ""));
+    setDegreeYear(src.degree_year ? String(src.degree_year) : "");
+    setDegreeNumber(String(src.degree_number || ""));
+    setDegreeEvidenceUrl(String(src.degree_evidence_url || ""));
   };
 
   const loadData = useCallback(async () => {
@@ -161,12 +181,33 @@ export default function ProfessionalProfileEditPage() {
     setSpecializations((prev) => prev.filter((s) => s !== spec));
   };
 
+  const handleUploadDegreeEvidence = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || uploadingDegree) return;
+    setUploadingDegree(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await uploadDegreeEvidence(file);
+      if (res?.degree_evidence_url) {
+        setDegreeEvidenceUrl(res.degree_evidence_url);
+        setNotice("Đã tải ảnh bằng cấp chuyên ngành lên! Bấm 'Gửi yêu cầu cập nhật' để gửi Quản trị viên đối chiếu.");
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Không thể tải ảnh bằng cấp (hỗ trợ JPG/PNG/WEBP ≤ 8MB).");
+    } finally {
+      setUploadingDegree(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
+      const parsedDegYear = degreeYear.trim() ? Number(degreeYear.trim()) : undefined;
       const res = await apiClient.put<{
         approval_status?: string;
         change_request?: ProProfileChangeRequest;
@@ -183,6 +224,11 @@ export default function ProfessionalProfileEditPage() {
         languages: languages.trim(),
         approach: approach.trim(),
         target_clients: targetClients.trim(),
+        degree_name: degreeName.trim() || undefined,
+        degree_institution: degreeInstitution.trim() || undefined,
+        degree_year: parsedDegYear && !Number.isNaN(parsedDegYear) ? parsedDegYear : undefined,
+        degree_number: degreeNumber.trim() || undefined,
+        degree_evidence_url: degreeEvidenceUrl.trim() || undefined,
       });
       if (res?.change_request) {
         setPendingReq(res.change_request);
@@ -539,6 +585,96 @@ export default function ProfessionalProfileEditPage() {
             hint="Hỗ trợ xuống dòng cách đoạn, tiêu đề mục, in đậm, danh sách và xem trước trực tiếp."
           />
 
+          {/* Private Verification Credentials (Hidden from Public Profile) */}
+          <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-ink flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-primary shrink-0" />
+                  <span>Bằng cấp chuyên ngành &amp; Minh chứng đối chiếu (Nội bộ Admin)</span>
+                </h3>
+                <p className="text-xs text-ink-muted">
+                  Bắt buộc cung cấp rõ thông tin bằng cấp để Quản trị viên xác minh. Thông tin bằng cấp &amp; ảnh chụp minh chứng tuyệt đối <strong>không hiển thị công khai</strong> trên trang cá nhân chuyên gia.
+                </p>
+              </div>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-surface border border-border text-ink-muted">
+                Ẩn công khai
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-ink-muted block">Tên bằng cấp chuyên ngành</label>
+                <input
+                  type="text"
+                  maxLength={255}
+                  value={degreeName}
+                  onChange={(e) => setDegreeName(e.target.value)}
+                  placeholder="VD: Bằng Thạc sĩ Tâm lý học Lâm sàng"
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-ink-muted block">Trường / Cơ sở đào tạo cấp bằng</label>
+                <input
+                  type="text"
+                  maxLength={255}
+                  value={degreeInstitution}
+                  onChange={(e) => setDegreeInstitution(e.target.value)}
+                  placeholder="VD: ĐH KHXH&NV — ĐHQG TP.HCM"
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-ink-muted block">Năm tốt nghiệp / cấp bằng</label>
+                <input
+                  type="number"
+                  min={1950}
+                  max={2035}
+                  value={degreeYear}
+                  onChange={(e) => setDegreeYear(e.target.value)}
+                  placeholder="VD: 2020"
+                  className={inputClass}
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-ink-muted block">Số hiệu văn bằng (Nội bộ)</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={degreeNumber}
+                  onChange={(e) => setDegreeNumber(e.target.value)}
+                  placeholder="VD: QH-2020-001234"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <label className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary/40 bg-surface text-primary text-xs font-semibold hover:bg-primary hover:text-[var(--primary-foreground)] cursor-pointer transition-colors">
+                <Upload className="w-4 h-4" />
+                <span>{uploadingDegree ? "Đang tải ảnh bằng cấp..." : degreeEvidenceUrl ? "Thay ảnh chụp bằng cấp" : "Tải ảnh chụp bằng cấp"}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadDegreeEvidence}
+                  disabled={uploadingDegree}
+                  className="sr-only"
+                />
+              </label>
+              {degreeEvidenceUrl && (
+                <div className="flex items-center gap-3">
+                  <img
+                    src={degreeEvidenceUrl}
+                    alt="Minh chứng bằng cấp"
+                    className="w-16 h-12 rounded-lg object-cover border border-border"
+                  />
+                  <span className="text-xs font-semibold text-primary">Đã đính kèm ảnh minh chứng</span>
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-border">
             <p className="text-xs text-ink-muted">
               Sau khi gửi, Quản trị viên sẽ kiểm duyệt nội dung trước khi hiển thị công khai trên trang cá nhân của bạn.
@@ -556,6 +692,9 @@ export default function ProfessionalProfileEditPage() {
           </div>
         </form>
       </Card>
+
+      {/* Expert Payout Bank Account & QR Settings */}
+      <BankAccountSettingsCard mode="professional" />
 
       {/* Days Off Card */}
       <Card className="p-5 sm:p-6 space-y-4">

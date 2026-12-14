@@ -9,11 +9,13 @@ import { ApiError } from "@/lib/apiClient";
 import { formatDateVi } from "@/lib/utils";
 import {
   ADMIN_EXPERTS_PAGE_SIZE,
+  getAdminExpertCredentials,
   getExpertEvidenceBlob,
   listAdminExperts,
   MAX_REVIEW_REASON_LENGTH,
   reviewExpert,
   type AdminExpertApplicationItem,
+  type AdminExpertCredentials,
   type AdminExpertStatus,
 } from "@/lib/adminApi";
 import { COPY_VI } from "../../../../shared/copy/vi";
@@ -60,6 +62,8 @@ export function AdminExpertReviewSection() {
   const [evidenceLoading, setEvidenceLoading] = useState(false);
   const [evidenceUrl, setEvidenceUrl] = useState<string | null>(null);
   const [evidenceMime, setEvidenceMime] = useState<string>("");
+  const [credentials, setCredentials] = useState<AdminExpertCredentials | null>(null);
+  const [credentialsLoading, setCredentialsLoading] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -126,7 +130,21 @@ export function AdminExpertReviewSection() {
     setReason("");
     setReviewError(null);
     setNoticeMsg(null);
+    setCredentials(null);
     clearEvidence();
+  }
+
+  async function handleLoadCredentials() {
+    if (!selectedExpert) return;
+    setCredentialsLoading(true);
+    try {
+      const res = await getAdminExpertCredentials(selectedExpert.expert_id);
+      setCredentials(res);
+    } catch {
+      setReviewError("Không thể tải chi tiết bằng cấp & giấy phép.");
+    } finally {
+      setCredentialsLoading(false);
+    }
   }
 
   async function handleViewEvidence() {
@@ -365,6 +383,88 @@ export function AdminExpertReviewSection() {
                 {selectedExpert.workplace || COPY_VI.admin.expertWorkplaceEmpty}
               </span>
             </p>
+          </div>
+
+          {/* Private Verification Credentials Box (Admin Only) */}
+          <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold text-primary">
+                Hồ sơ bằng cấp &amp; giấy phép đối chiếu (Nội bộ Admin — ẩn công khai)
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={credentialsLoading}
+                onClick={() => void handleLoadCredentials()}
+                className="border border-strong text-xs motion-reduce:transition-none"
+              >
+                {credentialsLoading
+                  ? "Đang tải bằng cấp..."
+                  : credentials
+                    ? "Tải lại bằng cấp đối chiếu"
+                    : "Xem chi tiết bằng cấp & giấy phép"}
+              </Button>
+            </div>
+            {credentials ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-ink">
+                  <p>
+                    <span className="text-ink-muted">Họ tên ứng viên: </span>
+                    <span className="font-semibold">{credentials.applicant_name || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Chức danh: </span>
+                    <span className="font-semibold">{credentials.title || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Số chứng chỉ hành nghề: </span>
+                    <span className="font-semibold">{credentials.license_number || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Cơ quan cấp phép: </span>
+                    <span className="font-semibold">{credentials.issuing_authority || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Tên bằng cấp: </span>
+                    <span className="font-semibold">{credentials.degree_name || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Cơ sở đào tạo: </span>
+                    <span className="font-semibold">{credentials.degree_institution || "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Năm cấp bằng: </span>
+                    <span className="font-semibold">{credentials.degree_year ?? "—"}</span>
+                  </p>
+                  <p>
+                    <span className="text-ink-muted">Số hiệu văn bằng: </span>
+                    <span className="font-semibold">{credentials.degree_number || "—"}</span>
+                  </p>
+                </div>
+                {credentials.degree_evidence_url && (
+                  <div className="pt-2 border-t border-border/60 space-y-1.5">
+                    <p className="font-semibold text-ink">Ảnh chụp bằng cấp chuyên ngành:</p>
+                    <img
+                      src={credentials.degree_evidence_url}
+                      alt="Ảnh bằng cấp chuyên ngành"
+                      className="max-h-64 rounded-lg border border-border object-contain bg-surface"
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-ink-muted space-y-1">
+                <p>
+                  Bằng cấp khai báo:{" "}
+                  <strong className="text-ink">
+                    {selectedExpert.degree_name || selectedExpert.education || "Chưa cập nhật"}
+                  </strong>
+                  {selectedExpert.degree_institution ? ` — ${selectedExpert.degree_institution}` : ""}
+                  {selectedExpert.degree_year ? ` (${selectedExpert.degree_year})` : ""}
+                </p>
+                <p>Bấm “Xem chi tiết bằng cấp &amp; giấy phép” để đối chiếu số hiệu văn bằng, giấy phép hành nghề và ảnh chụp gốc.</p>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1">

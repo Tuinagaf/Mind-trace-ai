@@ -158,7 +158,7 @@ export default function ConsultationChatPage() {
       if (!silent) setLoadingMessages(true);
       if (!silent) setErrorMsg(null);
       try {
-        const data = await listConsultationMessages(roomId, 50, 0);
+        const data = await listConsultationMessages(roomId, 100, 0);
         setMessages(Array.isArray(data) ? data : []);
       } catch {
         if (!silent) setErrorMsg(c.loadError);
@@ -169,9 +169,18 @@ export default function ConsultationChatPage() {
     [c.loadError]
   );
 
+  const roomsRef = useRef<ConsultationRoom[]>([]);
+  roomsRef.current = rooms;
+
   const { isConnected: isRealtimeConnected } = useRealtimeChat({
     onConsultationMessage: (ev) => {
-      if (selectedRoomIdRef.current === ev.room_id) {
+      const activeRoom = roomsRef.current.find((r) => r.room_id === selectedRoomIdRef.current);
+      const matchesSelected =
+        Boolean(selectedRoomIdRef.current) &&
+        (selectedRoomIdRef.current === ev.room_id ||
+          (activeRoom?.thread_id && ev.thread_id && activeRoom.thread_id === ev.thread_id) ||
+          Boolean(activeRoom?.appointment_ids?.includes(ev.appointment_id)));
+      if (matchesSelected) {
         setMessages((prev) => {
           if (prev.some((m) => m.id === ev.id)) return prev;
           return [
@@ -192,7 +201,12 @@ export default function ConsultationChatPage() {
       }
 
       setRooms((prev) => {
-        const idx = prev.findIndex((r) => r.room_id === ev.room_id);
+        const idx = prev.findIndex(
+          (r) =>
+            r.room_id === ev.room_id ||
+            (r.thread_id && ev.thread_id && r.thread_id === ev.thread_id) ||
+            Boolean(r.appointment_ids?.includes(ev.appointment_id))
+        );
         if (idx === -1) {
           void loadRooms();
           return prev;

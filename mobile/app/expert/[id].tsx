@@ -4,6 +4,7 @@ import {
   Alert,
   Image,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +22,7 @@ import {
   GraduationCap,
   Languages,
   MapPin,
+  Share2,
   ShieldCheck,
   Star,
   Video,
@@ -390,6 +392,27 @@ export default function ExpertDetailScreen() {
       <ScreenHeader
         title="Hồ sơ Chuyên gia"
         subtitle={expert?.display_name || "Thông tin & Đặt lịch"}
+        right={
+          expert ? (
+            <BouncyPressable
+              onPress={() => {
+                void Share.share({
+                  message: `Chuyên gia ${expert.display_name || expert.title} trên Mind Trace AI — ${expert.specialization_text || "Tham vấn tâm lý"}`,
+                }).catch(() => {});
+              }}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: colors.primarySoft,
+              }}
+            >
+              <Share2 size={17} color={colors.primary} />
+            </BouncyPressable>
+          ) : undefined
+        }
       />
 
       {detailQ.isLoading ? (

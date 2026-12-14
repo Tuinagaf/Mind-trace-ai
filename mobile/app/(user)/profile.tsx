@@ -42,6 +42,7 @@ import { BG_THEMES, useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useToast } from "@/components/ToastContext";
 import { AppBackground } from "@/components/AppBackground";
+import { BankAccountSettingsCard } from "@/components/BankAccountSettingsCard";
 import { pickImagesFromLibrary } from "@/utils/mediaPicker";
 
 const VISIBILITY_OPTIONS = [
@@ -556,6 +557,11 @@ export default function ProfileScreen() {
               </View>
             ))}
           </View>
+        </FadeSlideView>
+
+        {/* User Refund Bank Account & QR Settings */}
+        <FadeSlideView delay={125}>
+          <BankAccountSettingsCard mode="user" />
         </FadeSlideView>
 
         {/* Profile Privacy Visibility (matching Web!) */}

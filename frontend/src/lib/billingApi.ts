@@ -22,6 +22,34 @@ export interface EscrowTransactionItem {
   created_at: string | null;
 }
 
+export type PaymentMethod =
+  | "BANK_QR_ADMIN"
+  | "SEPAY_BANK_QR"
+  | "VIETQR_DEMO"
+  | "DEMO_WALLET"
+  | "CARD_DEMO";
+
+export interface BankAccountInfo {
+  bank_name: string | null;
+  bank_bin: string | null;
+  bank_account_number: string | null;
+  bank_account_holder: string | null;
+  bank_qr_url: string | null;
+}
+
+export interface EscrowBankInfo {
+  bank_name: string;
+  bank_bin: string;
+  account_number: string;
+  account_holder: string;
+  qr_url: string;
+  custom_qr_url?: string | null;
+  vietqr_fallback_url?: string | null;
+  transfer_content: string;
+  amount_vnd: number;
+  sepay_enabled: boolean;
+}
+
 export interface OvertimeInvoiceItem {
   id: string;
   appointment_id: string;
@@ -33,6 +61,7 @@ export interface OvertimeInvoiceItem {
   final_amount_vnd: number;
   status: "UNPAID_OVERTIME" | "PAID" | "WAIVED" | "DISPUTED_OVERTIME" | string;
   booking_unlock_override: boolean;
+  payment_reference_code?: string | null;
   due_at: string | null;
   paid_at: string | null;
   admin_note: string | null;
@@ -61,6 +90,8 @@ export interface BookingDisputeItem {
   payment_status?: string;
   price_vnd?: number;
   scheduled_at?: string | null;
+  user_bank_account?: BankAccountInfo | null;
+  expert_bank_account?: BankAccountInfo | null;
 }
 
 export interface BillingPolicy {
@@ -75,6 +106,12 @@ export interface BillingPolicy {
   overtime_block_minutes: number;
   chat_auto_pause_hours: number;
   max_overtime_alert_minutes: number;
+  escrow_bank_name?: string | null;
+  escrow_bank_bin?: string | null;
+  escrow_bank_account_number?: string | null;
+  escrow_bank_account_holder?: string | null;
+  escrow_qr_url?: string | null;
+  sepay_enabled?: boolean;
   updated_by_admin_id: string | null;
   updated_at: string | null;
 }
@@ -87,6 +124,7 @@ export interface UserBillingStatus {
   pending_payment_count: number;
   pending_payment_appointment_ids: string[];
   recent_transactions: EscrowTransactionItem[];
+  escrow_bank?: EscrowBankInfo | null;
 }
 
 export interface AppointmentEscrowDetail {
@@ -104,6 +142,8 @@ export interface AppointmentEscrowDetail {
   duration_minutes_total: number;
   price_vnd: number;
   payment_status: PaymentStatus | string;
+  payment_reference_code?: string | null;
+  escrow_bank?: EscrowBankInfo | null;
   payment_expires_at: string | null;
   user_checked_in_at: string | null;
   expert_checked_in_at: string | null;
@@ -220,7 +260,7 @@ export async function getAppointmentEscrow(appointmentId: string): Promise<Appoi
 
 export async function payAppointmentEscrow(
   appointmentId: string,
-  paymentMethod: "DEMO_WALLET" | "VIETQR_DEMO" | "CARD_DEMO" = "DEMO_WALLET"
+  paymentMethod: PaymentMethod = "BANK_QR_ADMIN"
 ): Promise<AppointmentEscrowDetail> {
   return apiClient.post<AppointmentEscrowDetail>(
     `/appointments/${encodeURIComponent(appointmentId)}/pay`,
@@ -252,12 +292,65 @@ export async function openAppointmentDispute(
 
 export async function payOvertimeInvoice(
   invoiceId: string,
-  paymentMethod: "DEMO_WALLET" | "VIETQR_DEMO" | "CARD_DEMO" = "DEMO_WALLET"
+  paymentMethod: PaymentMethod = "BANK_QR_ADMIN"
 ): Promise<OvertimeInvoiceItem> {
   return apiClient.post<OvertimeInvoiceItem>(
     `/appointments/overtime/${encodeURIComponent(invoiceId)}/pay`,
     { payment_method: paymentMethod }
   );
+}
+
+// --- User / Expert Bank & QR Settings ---
+export async function getMyRefundBankAccount(): Promise<BankAccountInfo> {
+  return apiClient.get<BankAccountInfo>("/me/bank-account");
+}
+
+export async function updateMyRefundBankAccount(
+  payload: Partial<BankAccountInfo>
+): Promise<BankAccountInfo> {
+  return apiClient.put<BankAccountInfo>("/me/bank-account", payload);
+}
+
+export async function uploadMyRefundBankQr(file: File): Promise<{ bank_qr_url: string }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  return apiClient.post<{ bank_qr_url: string }>("/me/bank-qr", fd);
+}
+
+export async function getMyProBankAccount(): Promise<BankAccountInfo> {
+  return apiClient.get<BankAccountInfo>("/professionals/me/bank-account");
+}
+
+export async function updateMyProBankAccount(
+  payload: Partial<BankAccountInfo>
+): Promise<BankAccountInfo> {
+  return apiClient.put<BankAccountInfo>("/professionals/me/bank-account", payload);
+}
+
+export async function uploadMyProBankQr(file: File): Promise<{ bank_qr_url: string }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  return apiClient.post<{ bank_qr_url: string }>("/professionals/me/bank-qr", fd);
+}
+
+export async function uploadAdminEscrowQr(
+  file: File
+): Promise<{ escrow_qr_url: string; policy: BillingPolicy }> {
+  const fd = new FormData();
+  fd.append("file", file);
+  return apiClient.post<{ escrow_qr_url: string; policy: BillingPolicy }>(
+    "/admin/billing/escrow-qr",
+    fd
+  );
+}
+
+export async function getAdminSepayStatus(): Promise<{
+  webhook_endpoint: string;
+  api_key_configured: boolean;
+  sepay_enabled: boolean;
+  escrow_bank: EscrowBankInfo;
+}> {
+  return apiClient.get("/payments/sepay/status");
 }
 
 export async function getMyProfessionalWallet(): Promise<ProfessionalWalletData> {
@@ -289,6 +382,7 @@ export async function listAdminProfessionalWallets(): Promise<
     hourly_rate_vnd: number;
     wallet_available_vnd: number;
     wallet_held_vnd: number;
+    bank_account?: BankAccountInfo | null;
   }>
 > {
   return apiClient.get("/admin/billing/wallets");

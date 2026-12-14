@@ -103,6 +103,9 @@ class Settings(BaseSettings):
     # Emergency Hotline Settings (D-05: provisional, pending official verification)
     EMERGENCY_AMBULANCE_PHONE: str = "115"
 
+    # SePay Bank Transfer Webhook Integration (ready for production)
+    SEPAY_WEBHOOK_API_KEY: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,

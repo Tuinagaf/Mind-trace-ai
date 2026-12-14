@@ -314,11 +314,14 @@ def list_consultation_room_messages(
     room_id: str,
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    tail: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Lấy danh sách tin nhắn đã giải mã của phòng 1-1 với phân trang ổn định."""
+    """Lấy danh sách tin nhắn đã giải mã của phòng 1-1 (hỗ trợ tail=true để lấy limit tin nhắn mới nhất)."""
     messages = ExpertSlotService.list_messages(db, room_id, current_user)
+    if tail and offset == 0 and len(messages) > limit:
+        return ok(messages[-limit:])
     return ok(messages[offset : offset + limit])
 
 

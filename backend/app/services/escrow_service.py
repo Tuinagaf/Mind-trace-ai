@@ -34,7 +34,7 @@ from app.models.user import User
 from app.services.notification_service import create_notification_from_template
 
 VALID_SESSION_TYPES = frozenset({"CHAT_FREE", "CALL_PAID", "OFFLINE_PAID"})
-VALID_PAYMENT_METHODS = frozenset({"DEMO_WALLET", "VIETQR_DEMO", "CARD_DEMO"})
+VALID_PAYMENT_METHODS = frozenset({"DEMO_WALLET", "VIETQR_DEMO", "CARD_DEMO", "BANK_QR_ADMIN", "SEPAY_BANK_QR"})
 VALID_DISPUTE_TYPES = frozenset({"CHECKIN_NO_SHOW", "ESCROW_SETTLEMENT", "OVERTIME_DISPUTE", "SESSION_QUALITY"})
 VALID_DISPUTE_ACTIONS = frozenset(
     {
@@ -133,6 +133,59 @@ _DEFAULT_GATEWAY: PaymentGatewayAdapter = DemoEscrowGatewayAdapter()
 # ---------------------------------------------------------------------------
 # Serializers
 # ---------------------------------------------------------------------------
+def build_payment_reference_code(entity_id: str, prefix: str = "MT") -> str:
+    compact = (entity_id or "").replace("-", "").upper()[:8]
+    return f"{prefix}{compact}"
+
+
+def build_vietqr_url(
+    *,
+    bank_bin: str,
+    account_number: str,
+    amount_vnd: int,
+    add_info: str,
+    account_name: str,
+) -> str:
+    from urllib.parse import quote
+
+    clean_bin = (bank_bin or "970422").strip()
+    clean_acct = (account_number or "0909888666888").strip()
+    qs = f"amount={max(0, int(amount_vnd))}&addInfo={quote(add_info or '')}&accountName={quote(account_name or '')}"
+    return f"https://img.vietqr.io/image/{clean_bin}-{clean_acct}-compact2.png?{qs}"
+
+
+def build_escrow_bank_payload(
+    policy: PlatformBillingPolicy,
+    *,
+    amount_vnd: int = 0,
+    transfer_content: str = "",
+) -> Dict[str, Any]:
+    bank_name = (policy.escrow_bank_name or "").strip() or "MB Bank (Ngân hàng TMCP Quân Đội)"
+    bank_bin = (policy.escrow_bank_bin or "").strip() or "970422"
+    account_number = (policy.escrow_bank_account_number or "").strip() or "0909888666888"
+    account_holder = (policy.escrow_bank_account_holder or "").strip() or "MIND TRACE AI ESCROW"
+    custom_qr = (policy.escrow_qr_url or "").strip() or None
+    fallback_qr = build_vietqr_url(
+        bank_bin=bank_bin,
+        account_number=account_number,
+        amount_vnd=amount_vnd,
+        add_info=transfer_content,
+        account_name=account_holder,
+    )
+    return {
+        "bank_name": bank_name,
+        "bank_bin": bank_bin,
+        "account_number": account_number,
+        "account_holder": account_holder,
+        "qr_url": custom_qr or fallback_qr,
+        "custom_qr_url": custom_qr,
+        "vietqr_fallback_url": fallback_qr,
+        "transfer_content": transfer_content,
+        "amount_vnd": int(amount_vnd or 0),
+        "sepay_enabled": bool(getattr(policy, "sepay_enabled", False)),
+    }
+
+
 def serialize_policy(policy: PlatformBillingPolicy) -> Dict[str, Any]:
     return {
         "id": policy.id,
@@ -146,6 +199,12 @@ def serialize_policy(policy: PlatformBillingPolicy) -> Dict[str, Any]:
         "overtime_block_minutes": int(policy.overtime_block_minutes),
         "chat_auto_pause_hours": int(policy.chat_auto_pause_hours),
         "max_overtime_alert_minutes": int(policy.max_overtime_alert_minutes),
+        "escrow_bank_name": policy.escrow_bank_name,
+        "escrow_bank_bin": policy.escrow_bank_bin,
+        "escrow_bank_account_number": policy.escrow_bank_account_number,
+        "escrow_bank_account_holder": policy.escrow_bank_account_holder,
+        "escrow_qr_url": policy.escrow_qr_url,
+        "sepay_enabled": bool(getattr(policy, "sepay_enabled", False)),
         "updated_by_admin_id": policy.updated_by_admin_id,
         "updated_at": _utc_iso(policy.updated_at),
     }
@@ -315,6 +374,21 @@ class EscrowService:
                     )
                 setattr(policy, key, val)
 
+        str_fields = {
+            "escrow_bank_name": 120,
+            "escrow_bank_bin": 32,
+            "escrow_bank_account_number": 64,
+            "escrow_bank_account_holder": 120,
+            "escrow_qr_url": 500,
+        }
+        for key, max_len in str_fields.items():
+            if key in updates:
+                raw_val = updates[key]
+                clean_val = (str(raw_val).strip()[:max_len] or None) if raw_val is not None else None
+                setattr(policy, key, clean_val)
+        if "sepay_enabled" in updates and updates["sepay_enabled"] is not None:
+            policy.sepay_enabled = bool(updates["sepay_enabled"])
+
         policy.updated_by_admin_id = admin_user.id
         policy.updated_at = _utc_now()
         after = serialize_policy(policy)
@@ -366,14 +440,36 @@ class EscrowService:
             .all()
         )
 
+        policy = EscrowService.get_or_create_policy(db)
         return {
             "has_overdue_overtime": len(blocking_rows) > 0,
             "total_overdue_vnd": total_overdue,
-            "unpaid_invoices": [serialize_overtime_invoice(r) for r in unpaid_rows],
-            "blocking_invoices": [serialize_overtime_invoice(r) for r in blocking_rows],
+            "unpaid_invoices": [
+                {
+                    **serialize_overtime_invoice(r),
+                    "payment_reference_code": build_payment_reference_code(r.id, prefix="MTOT"),
+                }
+                for r in unpaid_rows
+            ],
+            "blocking_invoices": [
+                {
+                    **serialize_overtime_invoice(r),
+                    "payment_reference_code": build_payment_reference_code(r.id, prefix="MTOT"),
+                }
+                for r in blocking_rows
+            ],
             "pending_payment_count": len(pending_payments),
             "pending_payment_appointment_ids": [a.id for a in pending_payments],
             "recent_transactions": [serialize_escrow_tx(t) for t in recent_txs],
+            "escrow_bank": build_escrow_bank_payload(
+                policy,
+                amount_vnd=total_overdue,
+                transfer_content=(
+                    build_payment_reference_code(blocking_rows[0].id, prefix="MTOT")
+                    if blocking_rows
+                    else "MINDTRACE"
+                ),
+            ),
         }
 
     @staticmethod
@@ -1007,6 +1103,13 @@ class EscrowService:
             .first()
         )
 
+        if not apt.payment_reference_code and int(apt.price_vnd or 0) > 0:
+            apt.payment_reference_code = build_payment_reference_code(apt.id, prefix="MT")
+            db.commit()
+            db.refresh(apt)
+
+        ref_code = apt.payment_reference_code or build_payment_reference_code(apt.id, prefix="MT")
+
         return {
             "appointment_id": apt.id,
             "professional_id": apt.professional_id,
@@ -1022,6 +1125,12 @@ class EscrowService:
             "duration_minutes_total": int(apt.duration_minutes_total or 30),
             "price_vnd": int(apt.price_vnd or 0),
             "payment_status": apt.payment_status,
+            "payment_reference_code": ref_code,
+            "escrow_bank": build_escrow_bank_payload(
+                policy,
+                amount_vnd=int(apt.price_vnd or 0),
+                transfer_content=ref_code,
+            ),
             "payment_expires_at": _utc_iso(apt.payment_expires_at),
             "user_checked_in_at": _utc_iso(apt.user_checked_in_at),
             "expert_checked_in_at": _utc_iso(apt.expert_checked_in_at),
@@ -1754,4 +1863,130 @@ class EscrowService:
             "open_disputes_count": open_disputes_count,
             "risk_alerts": risk_alerts,
             "policy": serialize_policy(policy),
+        }
+
+    # ------------------------------------------------------------------
+    # SePay Bank Transfer Webhook Processor (Idempotent, Production-Ready)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def process_sepay_webhook(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """Match incoming SePay bank transfer event to pending Appointment Escrow or OvertimeInvoice."""
+        import re
+
+        transfer_type = str(payload.get("transferType") or "").strip().lower()
+        if transfer_type and transfer_type != "in":
+            return {"matched": False, "action": "ignored_outgoing_transfer"}
+
+        amount_vnd = int(round(float(payload.get("transferAmount") or 0)))
+        content = str(payload.get("content") or payload.get("description") or "").upper()
+        sepay_tx_id = str(payload.get("id") or payload.get("referenceCode") or uuid.uuid4().hex)
+
+        # 1) Check Overtime Invoice match (MTOTxxxxxxxx)
+        ot_match = re.search(r"\b(MTOT[A-Z0-9]{8})\b", content)
+        if ot_match:
+            ot_code = ot_match.group(1)
+            unpaid = (
+                db.query(OvertimeInvoice)
+                .filter(OvertimeInvoice.status == "UNPAID_OVERTIME")
+                .all()
+            )
+            target_inv = next(
+                (r for r in unpaid if build_payment_reference_code(r.id, prefix="MTOT") == ot_code),
+                None,
+            )
+            if target_inv is None:
+                return {"matched": False, "code": ot_code, "action": "overtime_not_found"}
+            expected = int(target_inv.final_amount_vnd or 0)
+            if amount_vnd < expected:
+                return {
+                    "matched": True,
+                    "entity": "overtime_invoice",
+                    "entity_id": target_inv.id,
+                    "action": "underpaid_manual_review",
+                    "expected_vnd": expected,
+                    "received_vnd": amount_vnd,
+                }
+            user = db.query(User).filter(User.id == target_inv.user_id).first()
+            if user is None:
+                return {"matched": False, "action": "user_not_found"}
+            EscrowService.pay_overtime_invoice(
+                db,
+                user,
+                target_inv.id,
+                payment_method="SEPAY_BANK_QR",
+                idempotency_key=f"sepay:ot:{sepay_tx_id}",
+            )
+            return {
+                "matched": True,
+                "entity": "overtime_invoice",
+                "entity_id": target_inv.id,
+                "code": ot_code,
+                "amount_vnd": amount_vnd,
+                "action": "overtime_paid",
+            }
+
+        # 2) Check Appointment Escrow match (MTxxxxxxxx)
+        apt_match = re.search(r"\b(MT[A-Z0-9]{8})\b", content)
+        if not apt_match:
+            return {"matched": False, "action": "no_reference_code_in_content"}
+
+        ref_code = apt_match.group(1)
+        apt = (
+            db.query(Appointment)
+            .filter(Appointment.payment_reference_code == ref_code)
+            .first()
+        )
+        if apt is None:
+            # Fallback scan for pending bookings without pre-populated reference code
+            pending_rows = (
+                db.query(Appointment)
+                .filter(Appointment.payment_status == "PENDING_PAYMENT")
+                .all()
+            )
+            apt = next(
+                (a for a in pending_rows if build_payment_reference_code(a.id, prefix="MT") == ref_code),
+                None,
+            )
+        if apt is None:
+            return {"matched": False, "code": ref_code, "action": "appointment_not_found"}
+
+        if apt.payment_status in ("HELD_IN_ESCROW", "RELEASED_TO_EXPERT"):
+            return {
+                "matched": True,
+                "entity": "appointment",
+                "entity_id": apt.id,
+                "code": ref_code,
+                "action": "already_paid_idempotent",
+            }
+
+        expected = int(apt.price_vnd or 0)
+        if amount_vnd < expected:
+            return {
+                "matched": True,
+                "entity": "appointment",
+                "entity_id": apt.id,
+                "code": ref_code,
+                "action": "underpaid_manual_review",
+                "expected_vnd": expected,
+                "received_vnd": amount_vnd,
+            }
+
+        user = db.query(User).filter(User.id == apt.user_id).first()
+        if user is None:
+            return {"matched": False, "action": "user_not_found"}
+
+        EscrowService.pay_appointment_escrow(
+            db,
+            user,
+            apt.id,
+            payment_method="SEPAY_BANK_QR",
+            idempotency_key=f"sepay:apt:{sepay_tx_id}",
+        )
+        return {
+            "matched": True,
+            "entity": "appointment",
+            "entity_id": apt.id,
+            "code": ref_code,
+            "amount_vnd": amount_vnd,
+            "action": "escrow_held",
         }

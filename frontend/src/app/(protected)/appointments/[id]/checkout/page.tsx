@@ -6,9 +6,12 @@ import { useParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Building2,
+  Check,
   CheckCircle2,
   Clock,
-  CreditCard,
+  Copy,
+  Landmark,
   MapPin,
   MessageSquare,
   PlayCircle,
@@ -17,7 +20,6 @@ import {
   StopCircle,
   Timer,
   Video,
-  Wallet,
 } from "lucide-react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -46,7 +48,28 @@ import {
   type UserBillingStatus,
 } from "@/lib/billingApi";
 
-type PayMethod = "DEMO_WALLET" | "VIETQR_DEMO" | "CARD_DEMO";
+function copyTextSafe(text: string): boolean {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    void navigator.clipboard.writeText(text).catch(() => {});
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    const el = document.createElement("textarea");
+    el.value = text;
+    el.style.position = "fixed";
+    el.style.opacity = "0";
+    document.body.appendChild(el);
+    el.select();
+    try {
+      const ok = document.execCommand("copy");
+      document.body.removeChild(el);
+      return ok;
+    } catch {
+      document.body.removeChild(el);
+    }
+  }
+  return false;
+}
 
 export default function AppointmentCheckoutEscrowPage() {
   const params = useParams<{ id: string }>();
@@ -60,7 +83,7 @@ export default function AppointmentCheckoutEscrowPage() {
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
-  const [payMethod, setPayMethod] = useState<PayMethod>("VIETQR_DEMO");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
   const [timeUpPopupOpen, setTimeUpPopupOpen] = useState(false);
   const [timeUpDismissed, setTimeUpDismissed] = useState(false);
@@ -220,16 +243,23 @@ export default function AppointmentCheckoutEscrowPage() {
     }
   }
 
+  function handleCopyField(key: string, value: string) {
+    if (!value) return;
+    copyTextSafe(value);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2000);
+  }
+
   async function handlePayEscrow() {
     if (!detail) return;
     setBusy(true);
     setErrorMsg(null);
     setNoticeMsg(null);
     try {
-      const updated = await payAppointmentEscrow(detail.appointment_id, payMethod);
+      const updated = await payAppointmentEscrow(detail.appointment_id, "BANK_QR_ADMIN");
       setDetail(updated);
       setNoticeMsg(
-        "Thanh toán thành công! Khoản tiền đang được tạm giữ an toàn (HELD_IN_ESCROW). Bạn đã có thể mở phòng chat 1-1 và bấm 'Xác nhận tham gia & Bắt đầu phiên' khi đến giờ hẹn."
+        "Xác nhận chuyển khoản thành công! Khoản tiền đang được tạm giữ an toàn tại Kho Escrow Mind Trace (HELD_IN_ESCROW) và chỉ giải ngân khi cả hai xác nhận tham gia."
       );
       await loadData();
     } catch (err) {
@@ -244,7 +274,7 @@ export default function AppointmentCheckoutEscrowPage() {
     setErrorMsg(null);
     setNoticeMsg(null);
     try {
-      await payOvertimeInvoice(invoiceId, payMethod);
+      await payOvertimeInvoice(invoiceId, "BANK_QR_ADMIN");
       setNoticeMsg("Đã tất toán khoản phí quá giờ! Quyền đặt lịch hẹn mới của bạn đã được mở khóa.");
       await loadData();
     } catch (err) {
@@ -334,6 +364,50 @@ export default function AppointmentCheckoutEscrowPage() {
             </div>
           </div>
 
+          {billing.escrow_bank && (
+            <div className="rounded-2xl border border-border bg-surface p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <div className="flex flex-col items-center">
+                <div className="w-40 h-40 rounded-xl border border-border bg-white p-2 shadow-sm">
+                  <img
+                    src={billing.escrow_bank.qr_url}
+                    alt="Mã QR chuyển khoản kho Escrow Mind Trace"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <span className="text-[11px] text-ink-muted mt-1.5">Quét mã QR ngân hàng trung gian Admin</span>
+              </div>
+              <div className="md:col-span-2 space-y-2 text-xs">
+                <p className="font-bold text-ink flex items-center gap-1.5">
+                  <Landmark className="w-4 h-4 text-primary" />
+                  <span>Chuyển khoản ngân hàng qua mã QR trung gian Mind Trace</span>
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-surface-muted/60 p-2.5">
+                    <span className="text-ink-muted block text-[11px]">Ngân hàng</span>
+                    <span className="font-bold text-ink">{billing.escrow_bank.bank_name}</span>
+                  </div>
+                  <div className="rounded-xl bg-surface-muted/60 p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-ink-muted block text-[11px]">Số tài khoản</span>
+                      <span className="font-bold text-ink">{billing.escrow_bank.account_number}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyField("debt-acct", billing.escrow_bank?.account_number || "")}
+                      className="text-primary hover:underline text-[11px] font-semibold inline-flex items-center gap-1"
+                    >
+                      {copiedKey === "debt-acct" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-ink-muted">
+                  Chủ TK: <strong className="text-ink">{billing.escrow_bank.account_holder}</strong> • Nội dung CK:{" "}
+                  <strong className="text-primary">{billing.escrow_bank.transfer_content}</strong>
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="space-y-3">
             {billing.unpaid_invoices.map((inv) => (
               <div
@@ -345,7 +419,7 @@ export default function AppointmentCheckoutEscrowPage() {
                     Phí phát sinh quá giờ • {inv.billable_minutes} phút tính phí
                   </p>
                   <p className="text-xs text-ink-muted">
-                    Mã lịch: {inv.appointment_id.slice(0, 8)}… • Số tiền:{" "}
+                    Mã CK: <strong className="text-primary">{inv.payment_reference_code || inv.appointment_id.slice(0, 8)}</strong> • Số tiền:{" "}
                     <strong className="text-primary">{formatMoneyVnd(inv.final_amount_vnd)}</strong>
                   </p>
                 </div>
@@ -356,7 +430,7 @@ export default function AppointmentCheckoutEscrowPage() {
                   onClick={() => void handlePayOvertime(inv.id)}
                   className="min-h-[42px]"
                 >
-                  Thanh toán ngay ({formatMoneyVnd(inv.final_amount_vnd)})
+                  Tôi đã chuyển khoản (Xác nhận Demo)
                 </Button>
               </div>
             ))}
@@ -479,60 +553,153 @@ export default function AppointmentCheckoutEscrowPage() {
               </div>
             ) : (
               <>
-                {/* Step 1: Payment Checkout Box if PENDING_PAYMENT */}
+                {/* Step 1: Payment Checkout Box if PENDING_PAYMENT — Admin Bank QR Transfer ONLY */}
                 {detail.payment_status === "PENDING_PAYMENT" && detail.viewer_role === "user" && (
-                  <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-bold text-ink">
-                        Bước 1: Thanh toán tạm giữ an toàn (Demo Escrow Checkout)
-                      </h3>
-                      <p className="text-xs text-ink-muted">
-                        Khoản tiền sẽ nằm ở trạng thái <strong>HELD_IN_ESCROW</strong> (tạm giữ an toàn) cho đến khi cả hai cùng xác nhận bắt đầu phiên.
-                        {detail.payment_expires_at && (
-                          <> Giữ khung giờ đến: {formatDateTimeVi(detail.payment_expires_at)}.</>
-                        )}
+                  <div className="space-y-5 rounded-2xl border border-primary/35 bg-primary/5 p-5 sm:p-6">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-[11px] font-bold text-primary">
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>Chuyển khoản ngân hàng qua mã QR trung gian</span>
+                        </span>
+                        <h3 className="text-base font-bold text-ink pt-1">
+                          Bước 1: Chuyển khoản vào Kho tạm giữ Escrow (Mind Trace)
+                        </h3>
+                        <p className="text-xs text-ink-muted leading-relaxed">
+                          Tiền được giữ an toàn ở trạng thái <strong>HELD_IN_ESCROW</strong> bởi tài khoản trung gian của nền tảng và chỉ giải ngân cho chuyên gia khi cả hai bên xác nhận tham gia.
+                          {detail.payment_expires_at && (
+                            <> Giữ chỗ đến: <strong>{formatDateTimeVi(detail.payment_expires_at)}</strong>.</>
+                          )}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-semibold text-ink-muted">
+                        <ShieldCheck className="w-3.5 h-3.5 text-primary" />
+                        <span>{detail.escrow_bank?.sepay_enabled ? "SePay tự động sẵn sàng" : "Đối soát Escrow an toàn"}</span>
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-center rounded-2xl border border-border bg-surface p-4 sm:p-5">
+                      {/* QR Code Column */}
+                      <div className="md:col-span-2 flex flex-col items-center text-center space-y-2.5">
+                        <div className="w-52 h-52 rounded-2xl border-2 border-primary/25 bg-white p-2.5 shadow-sm flex items-center justify-center">
+                          <img
+                            src={detail.escrow_bank?.qr_url || detail.escrow_bank?.vietqr_fallback_url || ""}
+                            onError={(e) => {
+                              const fallback = detail.escrow_bank?.vietqr_fallback_url;
+                              if (fallback && e.currentTarget.src !== fallback) {
+                                e.currentTarget.src = fallback;
+                              }
+                            }}
+                            alt="Mã QR chuyển khoản Kho Escrow Mind Trace"
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <p className="text-[11px] text-ink-muted">
+                          Mở ứng dụng Ngân hàng / Ví điện tử bất kỳ và quét mã QR trên
+                        </p>
+                      </div>
+
+                      {/* Bank Transfer Details Column */}
+                      <div className="md:col-span-3 space-y-3 text-xs">
+                        <div className="rounded-xl border border-border bg-surface-muted/50 p-3 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-ink-muted flex items-center gap-1">
+                              <Building2 className="w-3.5 h-3.5" /> Ngân hàng thụ hưởng
+                            </p>
+                            <p className="text-sm font-bold text-ink mt-0.5 truncate">
+                              {detail.escrow_bank?.bank_name || "MB Bank (Ngân hàng TMCP Quân Đội)"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-border bg-surface-muted/50 p-3 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] text-ink-muted">Số tài khoản trung gian (Admin Escrow)</p>
+                            <p className="text-base font-extrabold tracking-wide text-ink mt-0.5">
+                              {detail.escrow_bank?.account_number || "0909888666888"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyField("acct", detail.escrow_bank?.account_number || "0909888666888")
+                            }
+                            className="min-h-[36px] px-3 rounded-lg border border-border bg-surface text-xs font-semibold text-primary hover:bg-primary hover:text-[var(--primary-foreground)] inline-flex items-center gap-1.5 transition-colors shrink-0"
+                          >
+                            {copiedKey === "acct" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedKey === "acct" ? "Đã chép" : "Sao chép"}</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="rounded-xl border border-border bg-surface-muted/50 p-3">
+                            <p className="text-[11px] text-ink-muted">Chủ tài khoản</p>
+                            <p className="text-xs font-bold text-ink mt-0.5 uppercase">
+                              {detail.escrow_bank?.account_holder || "MIND TRACE AI ESCROW"}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-border bg-surface-muted/50 p-3 flex items-center justify-between gap-2">
+                            <div>
+                              <p className="text-[11px] text-ink-muted">Số tiền chính xác</p>
+                              <p className="text-sm font-extrabold text-primary mt-0.5">
+                                {formatMoneyVnd(detail.price_vnd)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyField("amt", String(detail.price_vnd))}
+                              className="p-2 rounded-lg border border-border bg-surface text-primary hover:bg-primary hover:text-[var(--primary-foreground)] transition-colors"
+                              title="Sao chép số tiền"
+                            >
+                              {copiedKey === "amt" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-primary/40 bg-primary/8 p-3 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-primary">
+                              Nội dung chuyển khoản (Bắt buộc ghi đúng mã để đối soát tự động)
+                            </p>
+                            <p className="text-base font-extrabold tracking-wider text-ink mt-0.5">
+                              {detail.escrow_bank?.transfer_content || detail.payment_reference_code || `MT${detail.appointment_id.slice(0, 8).toUpperCase()}`}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyField(
+                                "ref",
+                                detail.escrow_bank?.transfer_content ||
+                                  detail.payment_reference_code ||
+                                  `MT${detail.appointment_id.slice(0, 8).toUpperCase()}`
+                              )
+                            }
+                            className="min-h-[36px] px-3 rounded-lg bg-primary text-[var(--primary-foreground)] text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity shrink-0"
+                          >
+                            {copiedKey === "ref" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedKey === "ref" ? "Đã chép" : "Sao chép mã"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() => void handlePayEscrow()}
+                        className="w-full min-h-[48px] text-sm font-bold"
+                      >
+                        {busy
+                          ? "Đang xác nhận và tạm giữ Escrow..."
+                          : `Tôi đã chuyển khoản ${formatMoneyVnd(detail.price_vnd)} (Xác nhận ngay — Demo)`}
+                      </Button>
+                      <p className="text-[11px] text-center text-ink-muted">
+                        Chế độ Demo/Test: bấm nút trên để mô phỏng giao dịch chuyển khoản thành công và đi tiếp vào luồng tạm giữ &amp; giải ngân Escrow (sẵn sàng tự động bắt giao dịch qua SePay Webhook ở môi trường production).
                       </p>
                     </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {(
-                        [
-                          { k: "VIETQR_DEMO", label: "VietQR (Demo)", icon: QrCode },
-                          { k: "DEMO_WALLET", label: "Ví Mind Trace (Demo)", icon: Wallet },
-                          { k: "CARD_DEMO", label: "Thẻ nội địa / Visa (Demo)", icon: CreditCard },
-                        ] as const
-                      ).map((m) => {
-                        const Icon = m.icon;
-                        const active = payMethod === m.k;
-                        return (
-                          <button
-                            key={m.k}
-                            type="button"
-                            onClick={() => setPayMethod(m.k)}
-                            className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 text-xs font-bold transition-colors ${
-                              active
-                                ? "border-primary bg-primary text-[var(--primary-foreground)] shadow-sm"
-                                : "border-border bg-surface text-ink hover:border-primary/50"
-                            }`}
-                          >
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span>{m.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="primary"
-                      disabled={busy}
-                      onClick={() => void handlePayEscrow()}
-                      className="w-full min-h-[46px]"
-                    >
-                      {busy
-                        ? "Đang xử lý tạm giữ Escrow..."
-                        : `Xác nhận thanh toán ${formatMoneyVnd(detail.price_vnd)} vào Ví tạm giữ`}
-                    </Button>
                   </div>
                 )}
 

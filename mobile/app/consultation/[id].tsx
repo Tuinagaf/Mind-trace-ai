@@ -150,13 +150,15 @@ export default function ConsultationChatScreen() {
       ? "professional"
       : "user";
 
+  const resolvedAptId = roomMeta?.active_appointment_id || roomMeta?.appointment_id || id;
+
   const msgsQ = useQuery({
-    queryKey: ["consultation-messages", id],
-    enabled: Boolean(id),
+    queryKey: ["consultation-messages", resolvedAptId],
+    enabled: Boolean(resolvedAptId),
     staleTime: 2500,
     placeholderData: (prev) => prev,
-    refetchInterval: isAppActive && Boolean(id) ? 3500 : false,
-    queryFn: async () => api.get<any>(`/appointments/${id}/messages`),
+    refetchInterval: isAppActive && Boolean(resolvedAptId) ? 3500 : false,
+    queryFn: async () => api.get<any>(`/consultation-chat/rooms/${resolvedAptId}/messages?limit=100&offset=0&tail=true`),
   });
 
   const summaryQ = useQuery({
@@ -177,7 +179,7 @@ export default function ConsultationChatScreen() {
       message_type?: string;
       attachment?: Record<string, any>;
     }) =>
-      api.post(`/appointments/${id}/messages`, {
+      api.post(`/appointments/${resolvedAptId}/messages`, {
         content: payload.content,
         message_type: payload.message_type || "text",
         attachment: payload.attachment,
@@ -186,8 +188,8 @@ export default function ConsultationChatScreen() {
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       setText("");
       setShareOpen(false);
-      await qc.cancelQueries({ queryKey: ["consultation-messages", id] });
-      const prev = qc.getQueryData<any>(["consultation-messages", id]);
+      await qc.cancelQueries({ queryKey: ["consultation-messages", resolvedAptId] });
+      const prev = qc.getQueryData<any>(["consultation-messages", resolvedAptId]);
       const optMsg: any = {
         id: `opt-${Date.now()}`,
         sender_role: viewerRole,
@@ -199,19 +201,19 @@ export default function ConsultationChatScreen() {
         _optimistic: true,
       };
       if (Array.isArray(prev)) {
-        qc.setQueryData(["consultation-messages", id], [...prev, optMsg]);
+        qc.setQueryData(["consultation-messages", resolvedAptId], [...prev, optMsg]);
       } else if (prev && Array.isArray(prev.items)) {
-        qc.setQueryData(["consultation-messages", id], { ...prev, items: [...prev.items, optMsg] });
+        qc.setQueryData(["consultation-messages", resolvedAptId], { ...prev, items: [...prev.items, optMsg] });
       }
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 40);
       return { prev };
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["consultation-messages", id] });
+      void qc.invalidateQueries({ queryKey: ["consultation-messages", resolvedAptId] });
       void qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] });
     },
     onError: (e: any, _v, ctx: any) => {
-      if (ctx?.prev) qc.setQueryData(["consultation-messages", id], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(["consultation-messages", resolvedAptId], ctx.prev);
       Alert.alert("Không gửi được", e?.message || "Phòng chat có thể đã đóng.");
     },
   });
@@ -225,11 +227,11 @@ export default function ConsultationChatScreen() {
         type: file.type,
       } as any);
       fd.append("caption", text.trim());
-      return api.postForm(`/appointments/${id}/messages/media`, fd);
+      return api.postForm(`/appointments/${resolvedAptId}/messages/media`, fd);
     },
     onSuccess: () => {
       setText("");
-      qc.invalidateQueries({ queryKey: ["consultation-messages", id] });
+      qc.invalidateQueries({ queryKey: ["consultation-messages", resolvedAptId] });
       showToast({ title: "Đã gửi hình ảnh / video!", variant: "success" });
     },
     onError: (e: any) => Alert.alert("Lỗi gửi ảnh/video", e?.message || "Vui lòng thử lại."),
@@ -243,7 +245,7 @@ export default function ConsultationChatScreen() {
   };
 
   const finishMut = useMutation({
-    mutationFn: async () => api.post<any>(`/consultation-chat/rooms/${id}/finish-session`, {}),
+    mutationFn: async () => api.post<any>(`/consultation-chat/rooms/${resolvedAptId}/finish-session`, {}),
     onSuccess: (res: any) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void qc.invalidateQueries({ queryKey: ["consultation-chat-rooms"] });

@@ -11,6 +11,13 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (status === "unauthenticated") {
+      if (typeof window !== "undefined") {
+        const nextPath = `${window.location.pathname}${window.location.search}`;
+        if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("/login")) {
+          router.replace(`/login?next=${encodeURIComponent(nextPath)}`);
+          return;
+        }
+      }
       router.replace("/login");
     }
   }, [status, router]);

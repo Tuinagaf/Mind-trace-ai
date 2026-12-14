@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, union
 from sqlalchemy.orm import Session, joinedload
@@ -259,11 +259,73 @@ def list_expert_applications(
             "education": pro.education,
             "experience_years": pro.experience_years,
             "workplace": pro.workplace,
+            "degree_name": pro.degree_name,
+            "degree_institution": pro.degree_institution,
+            "degree_year": pro.degree_year,
+            "has_degree_evidence": bool(pro.degree_evidence_url),
             "has_evidence": bool(ver.evidence_path),
         }
         for ver, pro in rows
     ]
     return ok(items)
+
+
+@router.get("/experts/{expert_id}/credentials")
+def get_expert_verification_credentials(
+    expert_id: str,
+    _reviewer: User = Depends(require_role("expert_reviewer", "ops_admin")),
+    db: Session = Depends(get_db),
+):
+    """Xem chi tiết bằng cấp chuyên ngành & giấy phép hành nghề để Admin đối chiếu (không hiển thị công khai)."""
+    from app.core.encryption import decrypt_field
+
+    pro = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault))
+        .filter(Professional.id == expert_id)
+        .first()
+    )
+    if not pro:
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    latest_ver = (
+        db.query(ProfessionalVerification)
+        .filter(ProfessionalVerification.professional_id == pro.id)
+        .order_by(ProfessionalVerification.created_at.desc(), ProfessionalVerification.id.desc())
+        .first()
+    )
+    applicant_name = pro.title or "Chuyên gia"
+    if pro.user and pro.user.identity_vault and pro.user.identity_vault.full_name_encrypted:
+        plain = decrypt_field(pro.user.identity_vault.full_name_encrypted)
+        if plain and plain.strip():
+            applicant_name = plain.strip()
+
+    return ok(
+        {
+            "expert_id": pro.id,
+            "applicant_name": applicant_name,
+            "title": pro.title,
+            "education": pro.education,
+            "specialization_text": pro.specialization_text,
+            "experience_years": pro.experience_years,
+            "workplace": pro.workplace,
+            "introduction": pro.introduction,
+            "degree_name": pro.degree_name,
+            "degree_institution": pro.degree_institution,
+            "degree_year": pro.degree_year,
+            "degree_number": pro.degree_number,
+            "degree_evidence_url": pro.degree_evidence_url,
+            "verification_status": latest_ver.verification_status if latest_ver else None,
+            "license_number": latest_ver.license_number if latest_ver else None,
+            "issuing_authority": latest_ver.issuing_authority if latest_ver else None,
+            "has_evidence": bool(latest_ver and latest_ver.evidence_path),
+            "evidence_mime": latest_ver.evidence_mime if latest_ver else None,
+            "submitted_at": latest_ver.submitted_at.isoformat() if latest_ver and latest_ver.submitted_at else None,
+        }
+    )
 
 
 @router.post("/experts/{expert_id}/review")
@@ -2730,6 +2792,21 @@ def admin_review_expert_profile_change(
             pro.approach = str(proposed["approach"]).strip()[:255] or None
         if "target_clients" in proposed and proposed["target_clients"] is not None:
             pro.target_clients = str(proposed["target_clients"]).strip()[:255] or None
+        if "degree_name" in proposed and proposed["degree_name"] is not None:
+            pro.degree_name = str(proposed["degree_name"]).strip()[:255] or None
+        if "degree_institution" in proposed and proposed["degree_institution"] is not None:
+            pro.degree_institution = str(proposed["degree_institution"]).strip()[:255] or None
+        if "degree_year" in proposed and proposed["degree_year"] is not None:
+            try:
+                yr = int(proposed["degree_year"])
+                if 1950 <= yr <= 2035:
+                    pro.degree_year = yr
+            except Exception:
+                pass
+        if "degree_number" in proposed and proposed["degree_number"] is not None:
+            pro.degree_number = str(proposed["degree_number"]).strip()[:120] or None
+        if "degree_evidence_url" in proposed and proposed["degree_evidence_url"] is not None:
+            pro.degree_evidence_url = str(proposed["degree_evidence_url"]).strip()[:500] or None
 
         req.status = "approved"
         req.admin_note = note
@@ -2823,7 +2900,7 @@ def admin_list_professional_wallets(
     admin_user: User = Depends(require_role("ops_admin")),
     db: Session = Depends(get_db),
 ):
-    """Danh sách số dư khả dụng và số dư tạm giữ Escrow của từng chuyên gia."""
+    """Danh sách số dư khả dụng, tạm giữ Escrow và tài khoản ngân hàng/QR nhận tiền của từng chuyên gia."""
     pros = db.query(Professional).filter(Professional.is_verified.is_(True)).all()
     return ok(
         [
@@ -2835,6 +2912,13 @@ def admin_list_professional_wallets(
                 "hourly_rate_vnd": int(getattr(p, "hourly_rate_vnd", 0) or 0),
                 "wallet_available_vnd": int(getattr(p, "wallet_available_vnd", 0) or 0),
                 "wallet_held_vnd": int(getattr(p, "wallet_held_vnd", 0) or 0),
+                "bank_account": {
+                    "bank_name": p.bank_name,
+                    "bank_bin": p.bank_bin,
+                    "bank_account_number": p.bank_account_number,
+                    "bank_account_holder": p.bank_account_holder,
+                    "bank_qr_url": p.bank_qr_url,
+                },
             }
             for p in pros
         ]
@@ -2879,6 +2963,7 @@ def admin_list_booking_disputes(
 ):
     """Danh sách khiếu nại Check-in / No-show / Escrow / Quá giờ."""
     from app.models.professional import Appointment, BookingDispute
+    from app.models.user import UserProfile
     from app.services.escrow_service import serialize_dispute
 
     q = db.query(BookingDispute)
@@ -2894,6 +2979,30 @@ def admin_list_booking_disputes(
             item["payment_status"] = apt.payment_status
             item["price_vnd"] = int(apt.price_vnd or 0)
             item["scheduled_at"] = apt.scheduled_at.isoformat() if apt.scheduled_at else None
+            u_prof = db.query(UserProfile).filter(UserProfile.user_id == apt.user_id).first()
+            pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
+            item["user_bank_account"] = (
+                {
+                    "bank_name": u_prof.bank_name,
+                    "bank_bin": u_prof.bank_bin,
+                    "bank_account_number": u_prof.bank_account_number,
+                    "bank_account_holder": u_prof.bank_account_holder,
+                    "bank_qr_url": u_prof.bank_qr_url,
+                }
+                if u_prof
+                else None
+            )
+            item["expert_bank_account"] = (
+                {
+                    "bank_name": pro.bank_name,
+                    "bank_bin": pro.bank_bin,
+                    "bank_account_number": pro.bank_account_number,
+                    "bank_account_holder": pro.bank_account_holder,
+                    "bank_qr_url": pro.bank_qr_url,
+                }
+                if pro
+                else None
+            )
         out.append(item)
     return ok(out)
 
@@ -3000,6 +3109,12 @@ class AdminUpdateBillingPolicyRequest(BaseModel):
     overtime_block_minutes: Optional[int] = Field(default=None, ge=1, le=30)
     chat_auto_pause_hours: Optional[int] = Field(default=None, ge=1, le=24)
     max_overtime_alert_minutes: Optional[int] = Field(default=None, ge=15, le=240)
+    escrow_bank_name: Optional[str] = Field(default=None, max_length=120)
+    escrow_bank_bin: Optional[str] = Field(default=None, max_length=32)
+    escrow_bank_account_number: Optional[str] = Field(default=None, max_length=64)
+    escrow_bank_account_holder: Optional[str] = Field(default=None, max_length=120)
+    escrow_qr_url: Optional[str] = Field(default=None, max_length=500)
+    sepay_enabled: Optional[bool] = None
     reason: str = Field(..., min_length=10, max_length=500)
 
 
@@ -3010,11 +3125,63 @@ def admin_update_billing_policies(
     db: Session = Depends(get_db),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Cập nhật chính sách vận hành động (bắt buộc nhập lý do + ghi AuditLog)."""
+    """Cập nhật chính sách vận hành động & cấu hình ngân hàng/QR kho Escrow trung gian (ghi AuditLog)."""
     from app.services.escrow_service import EscrowService
 
     updates = payload.model_dump(exclude={"reason"}, exclude_none=True)
     return ok(EscrowService.update_policy(db, admin_user, updates=updates, reason=payload.reason))
+
+
+@router.post("/billing/escrow-qr")
+async def admin_upload_escrow_qr(
+    file: UploadFile = File(...),
+    admin_user: User = Depends(require_role("ops_admin")),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Ops Admin tải lên ảnh mã QR ngân hàng trung gian giữ tiền Escrow (JPG/PNG/WEBP/HEIC <= 8MB)."""
+    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
+    from app.services.escrow_service import EscrowService, serialize_policy
+    from app.services.image_storage import get_image_storage
+
+    raw = await file.read(MAX_AVATAR_BYTES + 1)
+    if not raw:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
+    if len(raw) > MAX_AVATAR_BYTES:
+        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
+    detected = _detect_avatar_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
+        )
+    ext, _ = detected
+    storage = get_image_storage()
+    stored_ref = storage.save(raw, ext=ext)
+    qr_url = (
+        stored_ref
+        if stored_ref.startswith(("https://", "http://"))
+        else f"/api/v1/me/profile/avatar/{stored_ref}"
+    )
+
+    policy = EscrowService.get_or_create_policy(db)
+    policy.escrow_qr_url = qr_url
+    policy.updated_by_admin_id = admin_user.id
+    policy.updated_at = utc_now()
+    db.add(
+        AdminAuditLog(
+            actor_user_id=admin_user.id,
+            action="escrow_qr_uploaded",
+            target_user_id=None,
+            role="ops_admin",
+            detail=validate_audit_detail({"source": "billing_policy", "role": "ops_admin"}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+    db.refresh(policy)
+    return ok({"escrow_qr_url": policy.escrow_qr_url, "policy": serialize_policy(policy)})
 
 
 @router.post("/billing/settle-due")
@@ -3025,8 +3192,10 @@ def admin_settle_due_escrow(
 ):
     """Chạy chốt tự động vòng đời PR 1 + PR 2 (hết hạn thanh toán, No-show, hết giờ, auto-pause 8h)."""
     from app.services.session_lifecycle_worker import run_lifecycle_tick
+    from app.services.session_timer_service import SessionTimerService
 
     result = run_lifecycle_tick(db)
+    result["legacy_chat_cleanup"] = SessionTimerService.cleanup_legacy_threads(db)
     db.add(
         AdminAuditLog(
             actor_user_id=admin_user.id,
