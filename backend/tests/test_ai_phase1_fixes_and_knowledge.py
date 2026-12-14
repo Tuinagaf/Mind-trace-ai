@@ -317,8 +317,15 @@ def test_seed_50_knowledge_articles_api_filters_and_rag_retrieval():
         assert detail["reading_minutes"] >= 4
         assert (detail.get("cover_image_url") or "").startswith("https://")
         assert (detail.get("source_url") or "").startswith("https://")
-        assert len(detail.get("body") or "") >= 700
+        assert len(detail.get("body") or "") >= 3400
         assert all((it.get("cover_image_url") or "").startswith("https://") for it in all_items)
+        seeded_rows = (
+            db.query(KnowledgeArticle)
+            .filter((KnowledgeArticle.slug.like("vn-%")) | (KnowledgeArticle.slug.like("intl-%")))
+            .all()
+        )
+        assert len(seeded_rows) == 50
+        assert all(len(row.body or "") >= 3400 for row in seeded_rows)
     finally:
         db.query(KnowledgeArticle).filter(
             (KnowledgeArticle.slug.like("vn-%")) | (KnowledgeArticle.slug.like("intl-%"))
