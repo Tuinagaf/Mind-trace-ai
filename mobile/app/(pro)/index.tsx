@@ -44,6 +44,9 @@ const STATUS_META: Record<string, { label: string; tone: "sun" | "primary" | "mu
   completed: { label: "Hoàn tất", tone: "muted" },
   cancelled: { label: "Đã hủy", tone: "danger" },
   declined: { label: "Từ chối", tone: "danger" },
+  expired_no_show: { label: "Hết hạn không tham gia", tone: "danger" },
+  user_no_show: { label: "Khách vắng mặt", tone: "danger" },
+  expert_no_show: { label: "Chuyên gia vắng mặt", tone: "danger" },
 };
 
 export default function ProAgendaScreen() {

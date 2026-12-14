@@ -242,4 +242,39 @@ describe("Appointments & Expert Search Flow", () => {
     expect(await screen.findByText(/lý do từ chối hoặc đề xuất thời gian/i)).toBeTruthy();
     expect(mockPost).not.toHaveBeenCalled();
   });
+
+  it("supports 45-min and 60-min consecutive slots and per-slot price_override_vnd in booking summary", async () => {
+    const { areSlotsConsecutive, computeBookingSummary } = await import("@/lib/appointmentsApi");
+
+    const slots45 = [
+      {
+        id: "s1",
+        professional_id: "pro-1",
+        starts_at: "2026-12-20T09:00:00Z",
+        duration_minutes: 45,
+        session_type: "CALL_PAID" as const,
+        price_override_vnd: 100000,
+        status: "open" as const,
+      },
+      {
+        id: "s2",
+        professional_id: "pro-1",
+        starts_at: "2026-12-20T09:45:00Z",
+        duration_minutes: 45,
+        session_type: "CALL_PAID" as const,
+        price_override_vnd: null,
+        status: "open" as const,
+      },
+    ];
+    expect(areSlotsConsecutive(slots45)).toBe(true);
+    const sum = computeBookingSummary(slots45, 600000);
+    expect(sum?.durationMinutes).toBe(90);
+    expect(sum?.totalVnd).toBe(550000); // 100k override + 450k standard
+
+    const nonConsecutive = [
+      slots45[0],
+      { ...slots45[1], starts_at: "2026-12-20T10:00:00Z" },
+    ];
+    expect(areSlotsConsecutive(nonConsecutive)).toBe(false);
+  });
 });

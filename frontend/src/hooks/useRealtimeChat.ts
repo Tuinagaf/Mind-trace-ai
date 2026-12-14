@@ -50,11 +50,22 @@ export interface RealtimeConsultationMessagePayload {
   created_at: string;
 }
 
+export interface RealtimeSessionStatePayload {
+  appointment_id: string;
+  status?: string;
+  is_started?: boolean;
+  is_ended?: boolean;
+  both_joined?: boolean;
+  connection_state?: string;
+  server_now_utc?: string;
+}
+
 export interface UseRealtimeChatOptions {
   enabled?: boolean;
   onSocialMessage?: (payload: RealtimeSocialMessagePayload) => void;
   onSocialFriendUpdate?: (payload: RealtimeSocialFriendUpdatePayload) => void;
   onConsultationMessage?: (payload: RealtimeConsultationMessagePayload) => void;
+  onSessionStateUpdated?: (payload: RealtimeSessionStatePayload) => void;
   onNotification?: (payload: RealtimeNotificationPayload) => void;
 }
 
@@ -113,6 +124,10 @@ export function useRealtimeChat(options: UseRealtimeChatOptions) {
             } else if (eventName === "consultation_message") {
               callbacksRef.current.onConsultationMessage?.(
                 payload as RealtimeConsultationMessagePayload
+              );
+            } else if (eventName === "session_state_updated") {
+              callbacksRef.current.onSessionStateUpdated?.(
+                payload as RealtimeSessionStatePayload
               );
             } else if (eventName === "notification") {
               callbacksRef.current.onNotification?.(

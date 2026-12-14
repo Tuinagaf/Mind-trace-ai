@@ -481,7 +481,10 @@ export interface SessionTimerSnapshot {
   start_window_opens_at?: string | null;
   start_window_closes_at?: string | null;
   can_start_now?: boolean;
+  can_finish_chat_now?: boolean;
+  start_block_code?: "TOO_EARLY" | "WINDOW_EXPIRED" | "NO_SHOW" | "ENDED" | "PENDING_PAYMENT" | "DISPUTED" | string | null;
   start_blocked_reason?: string | null;
+  no_show_outcome?: string | null;
   duration_minutes: number;
   duration_seconds: number;
   user_joined_session_at: string | null;
@@ -504,7 +507,7 @@ export interface SessionTimerSnapshot {
     | "COMPLETED_NO_OVERTIME"
     | string;
   last_heartbeat_at: string | null;
-  connection_state: "IDLE" | "WAITING_PEER" | "ACTIVE" | "RECONNECTING" | "ENDED" | string;
+  connection_state: "IDLE" | "WAITING_PEER" | "ACTIVE" | "RECONNECTING" | "EXPIRED" | "ENDED" | string;
   time_up_notified_at: string | null;
   overtime_quote: OvertimeQuote;
   overtime_invoice: OvertimeInvoiceItem | null;

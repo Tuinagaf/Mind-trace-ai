@@ -224,6 +224,11 @@ def list_consultation_rooms(
         else:
             peer_name = pro.title if pro else "Chuyên gia"
 
+        # Lazy settle expired payment / elapsed no-show so room status & timer are never stale
+        EscrowService.settle_appointment_no_show_if_due(db, primary_apt)
+        db.refresh(primary_apt)
+        db.refresh(thread)
+
         timer_snap = SessionTimerService.build_timer_snapshot(
             db, primary_apt, policy=policy, pro=pro
         )
@@ -264,6 +269,9 @@ def list_consultation_rooms(
                 "notes": getattr(primary_apt, "notes", None),
                 "delivery_mode": timer_snap.get("delivery_mode"),
                 "can_start_now": bool(timer_snap.get("can_start_now")),
+                "can_finish_chat_now": bool(timer_snap.get("can_finish_chat_now")),
+                "start_block_code": timer_snap.get("start_block_code"),
+                "no_show_outcome": timer_snap.get("no_show_outcome"),
                 "start_window_opens_at": timer_snap.get("start_window_opens_at"),
                 "start_window_closes_at": timer_snap.get("start_window_closes_at"),
                 "start_blocked_reason": timer_snap.get("start_blocked_reason"),

@@ -32,7 +32,10 @@ from app.services.push_sender import send_push_to_user
 from app.services.realtime_chat import realtime_chat_hub
 
 RECONNECT_GRACE_SECONDS = 5 * 60  # 5 minutes temporary disconnect tolerance
-ACTIVE_CHAT_APPOINTMENT_STATUSES = frozenset({"requested", "accepted", "confirmed", "in_progress"})
+ACTIVE_CHAT_APPOINTMENT_STATUSES = frozenset({"requested", "pending", "accepted", "confirmed", "in_progress"})
+TERMINAL_APPOINTMENT_STATUSES = frozenset(
+    {"completed", "cancelled", "declined", "expert_no_show", "user_no_show", "expired_no_show"}
+)
 
 SYSTEM_MSG_TIME_UP = (
     "Đã hết thời gian đặt lịch. Hai bên vẫn có thể hoàn tất lời chào hoặc kết thúc trao đổi; "
@@ -509,23 +512,23 @@ class SessionTimerService:
             effective_overtime_sec = int(apt.overtime_seconds or 0)
             planned_end = sched_end
 
-        is_offline = apt.session_type == "OFFLINE_PAID" or apt.format == "offline"
+        fmt_raw = (apt.format or "").strip().lower()
+        is_offline = fmt_raw == "offline" or (apt.session_type == "OFFLINE_PAID" and fmt_raw != "online")
         before_min = int(pol.checkin_open_before_minutes or 15)
         grace_after_min = int(pol.checkin_grace_after_minutes or 15)
         start_window_opens = (
             sched_start - timedelta(minutes=before_min) if sched_start is not None else None
         )
-        grace_close = (
+        # Unified authoritative check-in/start close window matching EscrowService (+grace_after_min)
+        start_window_closes = (
             sched_start + timedelta(minutes=grace_after_min) if sched_start is not None else None
         )
-        start_window_closes = (
-            max(sched_end, grace_close)
-            if (sched_end is not None and grace_close is not None)
-            else (sched_end or grace_close)
-        )
 
+        user_joined = apt.user_joined_session_at or apt.user_checked_in_at
+        expert_joined = apt.expert_joined_session_at or apt.expert_checked_in_at
         is_started = started_utc is not None
-        is_ended = ended_utc is not None or apt.status in ("completed", "cancelled", "declined")
+        is_no_show = apt.status in ("expert_no_show", "user_no_show", "expired_no_show")
+        is_ended = ended_utc is not None or apt.status in TERMINAL_APPOINTMENT_STATUSES
         is_time_up = bool(anchor_start is not None and elapsed_sec >= duration_sec)
         ended_early = bool(
             apt.session_type != "CHAT_FREE"
@@ -534,30 +537,62 @@ class SessionTimerService:
             and elapsed_sec < max(60, duration_sec - 60)
         )
 
+        start_block_code: Optional[str] = None
         start_blocked_reason: Optional[str] = None
-        if is_ended:
+        if is_no_show:
             can_start_now = False
+            start_block_code = "NO_SHOW"
+            if apt.status == "expert_no_show":
+                start_blocked_reason = "Chuyên gia không xác nhận tham gia đúng hạn (EXPERT_NO_SHOW). Phiên đã đóng."
+            elif apt.status == "user_no_show":
+                start_blocked_reason = "Người dùng không xác nhận tham gia đúng hạn (USER_NO_SHOW). Phiên đã đóng."
+            else:
+                start_blocked_reason = (
+                    f"Đã quá thời hạn xác nhận tham gia ({grace_after_min} phút sau giờ hẹn). "
+                    "Lịch hẹn đã tự động đóng (EXPIRED_NO_SHOW)."
+                )
+        elif is_ended:
+            can_start_now = False
+            start_block_code = "ENDED"
             start_blocked_reason = "Phiên tham vấn đã kết thúc hoặc đã đóng."
         elif apt.payment_status == "DISPUTED":
             can_start_now = False
+            start_block_code = "DISPUTED"
             start_blocked_reason = "Phiên đang tạm đóng băng để xử lý khiếu nại."
         elif apt.session_type != "CHAT_FREE" and apt.payment_status == "PENDING_PAYMENT":
             can_start_now = False
+            start_block_code = "PENDING_PAYMENT"
             start_blocked_reason = "Cần thanh toán tạm giữ Escrow trước khi bắt đầu phiên."
         elif is_started:
             can_start_now = True
         elif start_window_opens is not None and current < start_window_opens:
             can_start_now = False
+            start_block_code = "TOO_EARLY"
             start_blocked_reason = f"Chưa đến giờ mở phiên (mở từ {before_min} phút trước giờ hẹn)."
         elif (
-            start_window_closes is not None
+            apt.session_type != "CHAT_FREE"
+            and start_window_closes is not None
             and current > start_window_closes
-            and not (apt.user_joined_session_at or apt.expert_joined_session_at)
         ):
             can_start_now = False
-            start_blocked_reason = "Đã quá cửa sổ xác nhận bắt đầu của lịch hẹn này."
+            start_block_code = "WINDOW_EXPIRED"
+            start_blocked_reason = (
+                f"Đã quá thời hạn xác nhận bắt đầu ({grace_after_min} phút sau giờ hẹn). "
+                "Lịch hẹn đã quá giờ và không thể bấm bắt đầu."
+            )
         else:
             can_start_now = True
+
+        can_finish_chat_now = bool(
+            apt.session_type == "CHAT_FREE"
+            and not is_ended
+            and (
+                start_window_opens is None
+                or current >= start_window_opens
+                or is_started
+                or apt.time_up_notified_at is not None
+            )
+        )
 
         last_hb = _to_utc(apt.last_heartbeat_at)
         connection_state = "IDLE"
@@ -569,7 +604,9 @@ class SessionTimerService:
                 connection_state = "ACTIVE"
             else:
                 connection_state = "RECONNECTING"
-        elif apt.user_joined_session_at or apt.expert_joined_session_at:
+        elif start_block_code == "WINDOW_EXPIRED":
+            connection_state = "EXPIRED"
+        elif user_joined or expert_joined:
             connection_state = "WAITING_PEER"
 
         hourly_rate = int(getattr(pro, "hourly_rate_vnd", 0) or 0) if pro else 0
@@ -589,6 +626,7 @@ class SessionTimerService:
             "timing_mode": "in_person_manual" if is_offline else "realtime_online",
             "location_text": getattr(apt, "location_text", None),
             "status": apt.status,
+            "no_show_outcome": getattr(apt, "no_show_outcome", None),
             "server_now_utc": _utc_iso(current),
             "scheduled_at": _utc_iso(sched_start),
             "scheduled_end_at": _utc_iso(sched_end),
@@ -596,12 +634,14 @@ class SessionTimerService:
             "start_window_opens_at": _utc_iso(start_window_opens),
             "start_window_closes_at": _utc_iso(start_window_closes),
             "can_start_now": can_start_now,
+            "can_finish_chat_now": can_finish_chat_now,
+            "start_block_code": start_block_code,
             "start_blocked_reason": start_blocked_reason,
             "duration_minutes": duration_min,
             "duration_seconds": duration_sec,
-            "user_joined_session_at": _utc_iso(apt.user_joined_session_at),
-            "expert_joined_session_at": _utc_iso(apt.expert_joined_session_at),
-            "both_joined": bool(apt.user_joined_session_at and apt.expert_joined_session_at),
+            "user_joined_session_at": _utc_iso(user_joined),
+            "expert_joined_session_at": _utc_iso(expert_joined),
+            "both_joined": bool(user_joined and expert_joined),
             "session_started_at": _utc_iso(started_utc),
             "session_ended_at": _utc_iso(ended_utc),
             "is_started": is_started,
@@ -651,8 +691,12 @@ class SessionTimerService:
         *,
         now: Optional[datetime] = None,
     ) -> Dict[str, Any]:
+        current = _utc_now(now)
         apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
-        snap = SessionTimerService.build_timer_snapshot(db, apt, now=now, pro=pro)
+        # Lazy settle expired payment / no-show on read so /session is never stale
+        EscrowService.settle_appointment_no_show_if_due(db, apt, now=current)
+        db.refresh(apt)
+        snap = SessionTimerService.build_timer_snapshot(db, apt, now=current, pro=pro)
         snap["viewer_role"] = "professional" if is_expert else "user"
         return snap
 
@@ -676,14 +720,13 @@ class SessionTimerService:
         EscrowService.settle_appointment_no_show_if_due(db, apt, now=current)
         db.refresh(apt)
 
-        if apt.status in (
-            "completed",
-            "cancelled",
-            "declined",
-            "expert_no_show",
-            "user_no_show",
-            "expired_no_show",
-        ):
+        if apt.status in TERMINAL_APPOINTMENT_STATUSES:
+            if apt.status in ("expert_no_show", "user_no_show", "expired_no_show"):
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message="Đã quá thời hạn xác nhận tham gia cho lịch hẹn này. Lịch đã tự động đóng do quá giờ (No-show).",
+                )
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
@@ -702,17 +745,28 @@ class SessionTimerService:
                 message="Người dùng cần thanh toán vào Ví tạm giữ (Escrow) trước khi bắt đầu phiên.",
             )
 
-        # Enforce scheduled time window (cannot accept/start a session hours or days before scheduled time)
+        # Enforce scheduled time window (both lower bound AND upper bound)
         policy = EscrowService.get_or_create_policy(db)
         sched_start = _to_utc(apt.scheduled_at)
         before_min = int(policy.checkin_open_before_minutes or 15)
+        grace_after_min = int(policy.checkin_grace_after_minutes or 15)
         if sched_start is not None and apt.session_started_at is None:
             opens_at = sched_start - timedelta(minutes=before_min)
+            closes_at = sched_start + timedelta(minutes=grace_after_min)
             if current < opens_at:
                 raise AppException(
                     status_code=409,
                     code=ErrorCode.IDEMPOTENCY_CONFLICT,
                     message=f"Chưa đến giờ mở phiên tham vấn (chỉ có thể xác nhận tham gia từ {before_min} phút trước giờ hẹn).",
+                )
+            if apt.session_type != "CHAT_FREE" and current > closes_at:
+                raise AppException(
+                    status_code=409,
+                    code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                    message=(
+                        f"Đã quá thời hạn xác nhận bắt đầu ({grace_after_min} phút sau giờ hẹn). "
+                        "Lịch hẹn đã quá giờ và không thể bắt đầu phiên."
+                    ),
                 )
 
         was_started = apt.session_started_at is not None
@@ -726,6 +780,12 @@ class SessionTimerService:
                 apt.user_joined_session_at = current
             if apt.user_checked_in_at is None:
                 apt.user_checked_in_at = current
+
+        # Reconcile legacy check-in timestamps so /check-in + /session/start never deadlock
+        if apt.user_checked_in_at is not None and apt.user_joined_session_at is None:
+            apt.user_joined_session_at = apt.user_checked_in_at
+        if apt.expert_checked_in_at is not None and apt.expert_joined_session_at is None:
+            apt.expert_joined_session_at = apt.expert_checked_in_at
 
         apt.last_heartbeat_at = current
 
@@ -747,7 +807,8 @@ class SessionTimerService:
                     now=current,
                 )
             if not was_started:
-                is_offline = apt.session_type == "OFFLINE_PAID" or apt.format == "offline"
+                fmt_raw = (apt.format or "").strip().lower()
+                is_offline = fmt_raw == "offline" or (apt.session_type == "OFFLINE_PAID" and fmt_raw != "online")
                 mode_lbl = "trực tiếp (Offline)" if is_offline else "trực tuyến (Online)"
                 thread = SessionTimerService.get_or_create_thread(
                     db,
@@ -770,6 +831,22 @@ class SessionTimerService:
 
         snap = SessionTimerService.build_timer_snapshot(db, apt, now=current, pro=pro)
         snap["viewer_role"] = "professional" if is_expert else "user"
+
+        recipients = [apt.user_id]
+        if pro and pro.user_id:
+            recipients.append(pro.user_id)
+        realtime_chat_hub.publish_to_users(
+            recipients,
+            "session_state_updated",
+            {
+                "appointment_id": apt.id,
+                "status": apt.status,
+                "is_started": snap["is_started"],
+                "both_joined": snap["both_joined"],
+                "connection_state": snap["connection_state"],
+                "server_now_utc": snap["server_now_utc"],
+            },
+        )
         return snap
 
     @staticmethod
@@ -785,10 +862,10 @@ class SessionTimerService:
         apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
         policy = EscrowService.get_or_create_policy(db)
 
-        apt.last_heartbeat_at = current
         snap = SessionTimerService.build_timer_snapshot(db, apt, now=current, policy=policy, pro=pro)
 
         if snap["is_started"] and not snap["is_ended"]:
+            apt.last_heartbeat_at = current
             if snap["overtime_seconds"] > int(apt.overtime_seconds or 0):
                 apt.overtime_seconds = int(snap["overtime_seconds"])
 
@@ -890,9 +967,27 @@ class SessionTimerService:
                 message="Lịch hẹn đang có tranh chấp đóng băng Escrow, không thể tự kết thúc phiên.",
             )
         if apt.session_ended_at is None:
-            if (
-                apt.session_type != "CHAT_FREE"
-                and apt.session_started_at is None
+            if apt.session_type == "CHAT_FREE":
+                if not is_expert:
+                    raise AppException(
+                        status_code=403,
+                        code=ErrorCode.AUTH_FORBIDDEN,
+                        message="Chỉ chuyên gia mới có thể chốt kết thúc phiên nhắn tin miễn phí.",
+                    )
+                sched_start = _to_utc(apt.scheduled_at)
+                before_min = int(policy.checkin_open_before_minutes or 15)
+                if (
+                    sched_start is not None
+                    and current < (sched_start - timedelta(minutes=before_min))
+                    and apt.session_started_at is None
+                ):
+                    raise AppException(
+                        status_code=409,
+                        code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                        message=f"Chưa đến giờ hẹn lịch nhắn tin miễn phí (mở từ {before_min} phút trước giờ hẹn), không thể kết thúc sớm.",
+                    )
+            elif (
+                apt.session_started_at is None
                 and apt.status != "in_progress"
             ):
                 raise AppException(
@@ -939,6 +1034,13 @@ class SessionTimerService:
                 appointment=apt,
                 policy=policy,
             )
+            from app.services.expert_slot_service import ExpertSlotService
+
+            ExpertSlotService._pause_thread_if_no_other_active(
+                db,
+                apt,
+                paused_by_role="professional" if is_expert else "user",
+            )
             SessionTimerService.insert_system_notice(
                 db,
                 appointment=apt,
@@ -958,6 +1060,22 @@ class SessionTimerService:
 
             db.commit()
             db.refresh(apt)
+
+            recipients = [apt.user_id]
+            if pro and pro.user_id:
+                recipients.append(pro.user_id)
+            realtime_chat_hub.publish_to_users(
+                recipients,
+                "session_state_updated",
+                {
+                    "appointment_id": apt.id,
+                    "status": apt.status,
+                    "is_started": True,
+                    "is_ended": True,
+                    "connection_state": "ENDED",
+                    "server_now_utc": _utc_iso(current),
+                },
+            )
 
         snap = SessionTimerService.build_timer_snapshot(db, apt, now=current, policy=policy, pro=pro)
         snap["viewer_role"] = "professional" if is_expert else "user"
@@ -1404,6 +1522,9 @@ class SessionTimerService:
         online_count = 0
 
         for a in apts:
+            if a.status in ("requested", "pending", "accepted", "confirmed") and a.session_started_at is None:
+                if EscrowService.settle_appointment_no_show_if_due(db, a, now=current):
+                    db.refresh(a)
             pro = a.professional
             snap = SessionTimerService.build_timer_snapshot(db, a, now=current, policy=policy, pro=pro)
             note = notes_by_apt.get(a.id)
@@ -1468,7 +1589,10 @@ class SessionTimerService:
                     "session_ended_at": snap["session_ended_at"],
                     "can_start_now": snap["can_start_now"],
                     "start_window_opens_at": snap["start_window_opens_at"],
+                    "start_window_closes_at": snap["start_window_closes_at"],
+                    "start_block_code": snap["start_block_code"],
                     "start_blocked_reason": snap["start_blocked_reason"],
+                    "no_show_outcome": snap["no_show_outcome"],
                     "ended_early": snap["ended_early"],
                     "connection_state": snap["connection_state"],
                     "has_open_dispute": open_disp is not None,

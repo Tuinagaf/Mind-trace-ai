@@ -91,6 +91,7 @@ export default function ConsultationChatPage() {
 
   // In-chat Session Controls State
   const [sessionSnap, setSessionSnap] = useState<SessionTimerSnapshot | null>(null);
+  const [snapReceivedAtMs, setSnapReceivedAtMs] = useState(() => Date.now());
   const [sessionBusy, setSessionBusy] = useState(false);
   const [acceptLocInput, setAcceptLocInput] = useState("");
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
@@ -224,6 +225,22 @@ export default function ConsultationChatPage() {
         return [updated, ...prev.filter((_, i) => i !== idx)];
       });
     },
+    onSessionStateUpdated: (ev) => {
+      const active = roomsRef.current.find((r) => r.room_id === selectedRoomIdRef.current);
+      if (
+        active &&
+        (active.appointment_id === ev.appointment_id ||
+          active.active_appointment_id === ev.appointment_id)
+      ) {
+        void getAppointmentSession(ev.appointment_id)
+          .then((snap) => {
+            setSessionSnap(snap);
+            setSnapReceivedAtMs(Date.now());
+          })
+          .catch(() => {});
+      }
+      void loadRooms();
+    },
   });
 
   useEffect(() => {
@@ -264,6 +281,7 @@ export default function ConsultationChatPage() {
     try {
       const snap = await getAppointmentSession(appointmentId);
       setSessionSnap(snap);
+      setSnapReceivedAtMs(Date.now());
     } catch {
       setSessionSnap(null);
     }
@@ -280,6 +298,17 @@ export default function ConsultationChatPage() {
     }
   }, [activeRoom?.appointment_id, activeRoom?.location_text, refreshSessionSnap]);
 
+  // 8s lightweight session sync while appointment is open (covers WAITING_PEER & start window opening)
+  useEffect(() => {
+    if (!activeRoom?.appointment_id || sessionSnap?.is_ended) return;
+    const aptId = activeRoom.appointment_id;
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void refreshSessionSnap(aptId);
+    }, 8000);
+    return () => clearInterval(id);
+  }, [activeRoom?.appointment_id, sessionSnap?.is_ended, refreshSessionSnap]);
+
   // 20s heartbeat ONLY for live ONLINE sessions while chatting (never for Offline in-person meetings)
   useEffect(() => {
     if (
@@ -294,7 +323,10 @@ export default function ConsultationChatPage() {
     const aptId = activeRoom.appointment_id;
     const id = setInterval(() => {
       void sendSessionHeartbeat(aptId)
-        .then((next) => setSessionSnap(next))
+        .then((next) => {
+          setSessionSnap(next);
+          setSnapReceivedAtMs(Date.now());
+        })
         .catch(() => {});
     }, 20000);
     return () => clearInterval(id);
@@ -306,8 +338,7 @@ export default function ConsultationChatPage() {
     const t = effectiveTimer;
     if (!t || t.is_ended) return null;
     if (!t.is_started && t.session_type !== "CHAT_FREE") return null;
-    const snapTs = t.server_now_utc ? new Date(t.server_now_utc).getTime() : nowTickMs;
-    const deltaSec = Math.max(0, Math.floor((nowTickMs - snapTs) / 1000));
+    const deltaSec = Math.max(0, Math.floor((nowTickMs - snapReceivedAtMs) / 1000));
     const elapsed = t.elapsed_seconds + (t.is_started || t.is_time_up ? deltaSec : 0);
     const remaining = Math.max(0, t.duration_seconds - elapsed);
     const overtime = Math.max(t.overtime_seconds, Math.max(0, elapsed - t.duration_seconds));
@@ -366,7 +397,7 @@ export default function ConsultationChatPage() {
     setErrorMsg(null);
     setNoticeMsg(null);
     try {
-      await payAppointmentEscrow(activeRoom.appointment_id, "VIETQR_DEMO");
+      await payAppointmentEscrow(activeRoom.appointment_id, "BANK_QR_ADMIN");
       setNoticeMsg(
         "Đã thanh toán tạm giữ Escrow (HELD_IN_ESCROW) thành công! Khi đến giờ hẹn, cả hai bấm 'Xác nhận tham gia & Bắt đầu phiên' ngay tại đây."
       );
@@ -386,6 +417,7 @@ export default function ConsultationChatPage() {
     try {
       const next = await startAppointmentSession(activeRoom.appointment_id);
       setSessionSnap(next);
+      setSnapReceivedAtMs(Date.now());
       setNoticeMsg(
         next.both_joined
           ? "Cả hai bên đã xác nhận tham gia! Đồng hồ phiên đang chạy và Escrow đã giải ngân an toàn."
@@ -492,8 +524,12 @@ export default function ConsultationChatPage() {
       setNoticeMsg(res.banner_message);
       await loadRooms();
       await loadMessages(activeRoom.room_id, true);
-    } catch {
-      setErrorMsg("Không thể tạm dừng phiên nhắn tin lúc này. Vui lòng thử lại.");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Không thể tạm dừng phiên nhắn tin lúc này. Vui lòng thử lại."
+      );
     } finally {
       setFinishingSession(false);
     }
@@ -520,8 +556,12 @@ export default function ConsultationChatPage() {
         return [bumped, ...prev.filter((r) => r.room_id !== selectedRoomId)];
       });
       setDraft("");
-    } catch {
-      setErrorMsg("Không thể gửi tệp (hỗ trợ ảnh ≤ 10MB, video MP4/MOV/WEBM ≤ 50MB).");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof ApiError && err.message
+          ? err.message
+          : "Không thể gửi tệp (hỗ trợ ảnh ≤ 10MB, video MP4/MOV/WEBM ≤ 50MB)."
+      );
     } finally {
       setUploadingMedia(false);
     }
@@ -578,8 +618,8 @@ export default function ConsultationChatPage() {
         return [bumped, ...prev.filter((r) => r.room_id !== selectedRoomId)];
       });
       setDraft("");
-    } catch {
-      setErrorMsg(c.sendError);
+    } catch (err) {
+      setErrorMsg(err instanceof ApiError && err.message ? err.message : c.sendError);
     } finally {
       setSending(false);
     }
@@ -795,13 +835,24 @@ export default function ConsultationChatPage() {
                     const isPendingPayment =
                       !isFreeChat && activeRoom.payment_status === "PENDING_PAYMENT";
                     const canStartNow = effectiveTimer?.can_start_now ?? activeRoom.can_start_now ?? false;
+                    const canFinishChatNow =
+                      effectiveTimer?.can_finish_chat_now ?? activeRoom.can_finish_chat_now ?? canStartNow;
+                    const startBlockCode = effectiveTimer?.start_block_code ?? activeRoom.start_block_code ?? null;
+                    const startBlockedReason =
+                      effectiveTimer?.start_blocked_reason ?? activeRoom.start_blocked_reason ?? null;
                     const opensAt = effectiveTimer?.start_window_opens_at ?? activeRoom.start_window_opens_at;
                     const alreadyJoinedByMe = isExpertViewer
                       ? Boolean(effectiveTimer?.expert_joined_session_at)
                       : Boolean(effectiveTimer?.user_joined_session_at);
                     const isLiveStarted = Boolean(effectiveTimer?.is_started && !effectiveTimer?.is_ended);
+                    const isTerminalNoShow =
+                      activeRoom.appointment_status === "expired_no_show" ||
+                      activeRoom.appointment_status === "user_no_show" ||
+                      activeRoom.appointment_status === "expert_no_show";
                     const isEnded = Boolean(
-                      effectiveTimer?.is_ended || activeRoom.appointment_status === "completed"
+                      effectiveTimer?.is_ended ||
+                        activeRoom.appointment_status === "completed" ||
+                        isTerminalNoShow
                     );
                     const endedEarly = Boolean(effectiveTimer?.ended_early || activeRoom.ended_early);
 
@@ -949,6 +1000,14 @@ export default function ConsultationChatPage() {
                           </div>
                         )}
 
+                        {startBlockedReason &&
+                          (startBlockCode === "WINDOW_EXPIRED" || startBlockCode === "NO_SHOW") && (
+                            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 flex items-start gap-2">
+                              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                              <span>{startBlockedReason}</span>
+                            </div>
+                          )}
+
                         {/* 3. Paid Active Session: 2-Way Start (Time-Window Guarded) & End Directly Inside Chat */}
                         {!isFreeChat && !isPendingPayment && !isEnded && activeRoom.appointment_status !== "cancelled" && activeRoom.appointment_status !== "declined" && (
                           <div className="space-y-2.5">
@@ -977,24 +1036,26 @@ export default function ConsultationChatPage() {
 
                             <div className="flex flex-wrap items-center gap-2">
                               {!isLiveStarted ? (
-                                <Button
-                                  type="button"
-                                  variant="primary"
-                                  disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
-                                  onClick={() => void handleInChatStartSession()}
-                                  className="min-h-[40px] text-xs"
-                                >
-                                  <PlayCircle className="w-4 h-4 mr-1.5 shrink-0" />
-                                  <span>
-                                    {alreadyJoinedByMe
-                                      ? "Đã xác nhận — Chờ bên còn lại"
-                                      : !canStartNow
-                                        ? opensAt
-                                          ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(opensAt)})`
-                                          : "Chưa đến giờ mở phiên"
-                                        : "Xác nhận tham gia & Bắt đầu phiên"}
-                                  </span>
-                                </Button>
+                                startBlockCode === "WINDOW_EXPIRED" || startBlockCode === "NO_SHOW" ? null : (
+                                  <Button
+                                    type="button"
+                                    variant="primary"
+                                    disabled={sessionBusy || alreadyJoinedByMe || !canStartNow}
+                                    onClick={() => void handleInChatStartSession()}
+                                    className="min-h-[40px] text-xs"
+                                  >
+                                    <PlayCircle className="w-4 h-4 mr-1.5 shrink-0" />
+                                    <span>
+                                      {alreadyJoinedByMe
+                                        ? "Đã xác nhận — Chờ bên còn lại"
+                                        : !canStartNow
+                                          ? startBlockCode === "TOO_EARLY" && opensAt
+                                            ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(opensAt)})`
+                                            : startBlockedReason || "Chưa thể mở phiên lúc này"
+                                          : "Xác nhận tham gia & Bắt đầu phiên"}
+                                    </span>
+                                  </Button>
+                                )
                               ) : !confirmEndOpen ? (
                                 <Button
                                   type="button"
@@ -1046,7 +1107,7 @@ export default function ConsultationChatPage() {
                           </div>
                         )}
 
-                        {/* 4. Free Chat Expert 1-click Finish (Time-Window Guarded) */}
+                        {/* 4. Free Chat Expert 1-click Finish (Time-Window Guarded ONLY against TOO_EARLY) */}
                         {isExpertViewer &&
                           isFreeChat &&
                           activeRoom.can_send &&
@@ -1055,7 +1116,7 @@ export default function ConsultationChatPage() {
                               <Button
                                 type="button"
                                 variant="secondary"
-                                disabled={finishingSession || !canStartNow}
+                                disabled={finishingSession || !canFinishChatNow}
                                 onClick={() => void handleFinishChatSession()}
                                 className="min-h-[40px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap border border-strong"
                               >
@@ -1063,7 +1124,7 @@ export default function ConsultationChatPage() {
                                 <span>
                                   {finishingSession
                                     ? "Đang chốt..."
-                                    : !canStartNow
+                                    : !canFinishChatNow
                                       ? "Chưa đến giờ lịch (chưa thể chốt)"
                                       : "Đã nhắn tin xong lịch này"}
                                 </span>

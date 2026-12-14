@@ -229,8 +229,9 @@ export function areSlotsConsecutive(slots: ExpertSlotItem[]): boolean {
     (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at)
   );
   for (let i = 0; i < sorted.length - 1; i++) {
+    const expectedMin = sorted[i].duration_minutes || SLOT_DURATION_MINUTES;
     const diffMs = Date.parse(sorted[i + 1].starts_at) - Date.parse(sorted[i].starts_at);
-    if (diffMs !== SLOT_DURATION_MINUTES * 60 * 1000) {
+    if (diffMs !== expectedMin * 60 * 1000) {
       return false;
     }
   }
@@ -256,7 +257,16 @@ export function computeBookingSummary(
   const isFreeChat = sorted.every((s) => s.session_type === "CHAT_FREE");
   const totalVnd = isFreeChat
     ? 0
-    : Math.round(((hourlyRateVnd || 0) * totalDuration) / 60);
+    : sorted.reduce((acc, s) => {
+        const dur = s.duration_minutes || SLOT_DURATION_MINUTES;
+        if (typeof s.price_override_vnd === "number" && s.price_override_vnd >= 0) {
+          return acc + Math.round(s.price_override_vnd);
+        }
+        if (typeof s.price_vnd === "number" && s.price_vnd > 0) {
+          return acc + Math.round(s.price_vnd);
+        }
+        return acc + Math.round(((hourlyRateVnd || 0) * dur) / 60);
+      }, 0);
   return {
     startIso: new Date(startMs).toISOString(),
     endIso: new Date(endMs).toISOString(),

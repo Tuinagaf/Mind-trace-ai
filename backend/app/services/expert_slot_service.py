@@ -233,13 +233,15 @@ class ExpertSlotService:
         now = datetime.now(timezone.utc)
         normalized: List[datetime] = []
         seen: set[datetime] = set()
+        allowed_minutes = (0, 15, 30, 45) if dur in (15, 45) else (0, 30)
         for raw_dt in starts_at_list:
             dt = _to_utc(raw_dt)
-            if dt.minute not in (0, 30) or dt.second != 0 or dt.microsecond != 0:
+            if dt.minute not in allowed_minutes or dt.second != 0 or dt.microsecond != 0:
+                step_label = "15 phút (00, 15, 30, 45)" if dur in (15, 45) else "30 phút (00 hoặc 30)"
                 raise AppException(
                     status_code=422,
                     code=ErrorCode.VALIDATION_ERROR,
-                    message="Mốc bắt đầu slot phải là bội số của 30 phút (phút 00 hoặc 30, giây 00).",
+                    message=f"Mốc bắt đầu slot {dur} phút phải là bội số của {step_label}, giây 00.",
                 )
             if dt <= now:
                 raise AppException(
@@ -573,11 +575,14 @@ class ExpertSlotService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
             )
+        # Lazy settle expired payment hold / elapsed no-show before accepting
+        EscrowService.settle_appointment_no_show_if_due(db, apt)
+        db.refresh(apt)
         if apt.status != "requested":
             raise AppException(
                 status_code=409,
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Chỉ có thể chấp nhận lịch hẹn đang ở trạng thái requested.",
+                message="Chỉ có thể chấp nhận lịch hẹn đang ở trạng thái requested (chưa hết hạn).",
             )
         loc_clean = (location_text or "").strip() if location_text is not None else ""
         if apt.format == "offline" and not loc_clean:
@@ -1143,7 +1148,10 @@ class ExpertSlotService:
                 message="Danh sách slot_ids không được chứa phần tử trùng lặp.",
             )
 
-        slots = db.query(ExpertSlot).filter(ExpertSlot.id.in_(slot_ids)).all()
+        slot_q = db.query(ExpertSlot).filter(ExpertSlot.id.in_(slot_ids))
+        if db.bind is not None and getattr(db.bind.dialect, "name", "") != "sqlite":
+            slot_q = slot_q.with_for_update()
+        slots = slot_q.all()
         if len(slots) != len(slot_ids):
             raise AppException(
                 status_code=404,
@@ -1174,6 +1182,15 @@ class ExpertSlotService:
             )
 
         now = datetime.now(timezone.utc)
+        # Lazily release any expired PENDING_PAYMENT holds on requested slots before rejecting
+        stale_apt_ids = {s.appointment_id for s in slots if s.status == "booked" and s.appointment_id}
+        if stale_apt_ids:
+            for stale_apt in db.query(Appointment).filter(Appointment.id.in_(list(stale_apt_ids))).all():
+                if stale_apt.payment_status == "PENDING_PAYMENT":
+                    EscrowService.settle_appointment_no_show_if_due(db, stale_apt, now=now)
+            for s in slots:
+                db.refresh(s)
+
         slots.sort(key=lambda s: _to_utc(s.starts_at))
         for s in slots:
             if s.status != "open":
@@ -1212,7 +1229,7 @@ class ExpertSlotService:
                 raise AppException(
                     status_code=422,
                     code=ErrorCode.VALIDATION_ERROR,
-                    message="Các khung giờ đặt cùng một lịch phải liên tiếp nhau mỗi 30 phút.",
+                    message=f"Các khung giờ đặt cùng một lịch phải liên tiếp nhau (cách nhau đúng {expected_step} phút).",
                 )
 
         hourly_vnd = int(getattr(pro, "hourly_rate_vnd", 0) or 0) or parse_hourly_rate_vnd(pro.hourly_rate)
@@ -1223,10 +1240,12 @@ class ExpertSlotService:
         if session_type == "CHAT_FREE":
             total_vnd = 0
         else:
-            if all(getattr(s, "price_override_vnd", None) is not None for s in slots):
-                total_vnd = sum(int(s.price_override_vnd) for s in slots)
-            else:
-                total_vnd = int(round(hourly_vnd * total_duration_minutes / 60))
+            total_vnd = sum(
+                int(s.price_override_vnd)
+                if getattr(s, "price_override_vnd", None) is not None
+                else int(round(hourly_vnd * int(s.duration_minutes or SLOT_DURATION_MINUTES) / 60))
+                for s in slots
+            )
 
         first_slot = slots[0]
         first_dt = _to_utc(first_slot.starts_at)
@@ -1419,7 +1438,14 @@ class ExpertSlotService:
         if apt.status in ("requested", "pending"):
             pass
         elif apt.status in ("accepted", "confirmed"):
-            if apt.user_joined_session_at is not None or apt.expert_joined_session_at is not None:
+            if any(
+                [
+                    apt.user_joined_session_at,
+                    apt.expert_joined_session_at,
+                    apt.user_checked_in_at,
+                    apt.expert_checked_in_at,
+                ]
+            ):
                 raise AppException(
                     status_code=409,
                     code=ErrorCode.IDEMPOTENCY_CONFLICT,

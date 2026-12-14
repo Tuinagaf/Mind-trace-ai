@@ -794,33 +794,75 @@ class EscrowService:
                 )
 
         changed = False
-        if is_client and apt.user_checked_in_at is None:
-            apt.user_checked_in_at = current
+        if is_client:
+            if apt.user_checked_in_at is None:
+                apt.user_checked_in_at = current
+                changed = True
+            if getattr(apt, "user_joined_session_at", None) is None:
+                apt.user_joined_session_at = current
+                changed = True
+        if is_expert:
+            if apt.expert_checked_in_at is None:
+                apt.expert_checked_in_at = current
+                changed = True
+            if getattr(apt, "expert_joined_session_at", None) is None:
+                apt.expert_joined_session_at = current
+                changed = True
+
+        # Reconcile legacy check-in / join timestamps so /check-in and /session/start never deadlock
+        if apt.user_checked_in_at is not None and getattr(apt, "user_joined_session_at", None) is None:
+            apt.user_joined_session_at = apt.user_checked_in_at
             changed = True
-        if is_expert and apt.expert_checked_in_at is None:
-            apt.expert_checked_in_at = current
+        if apt.expert_checked_in_at is not None and getattr(apt, "expert_joined_session_at", None) is None:
+            apt.expert_joined_session_at = apt.expert_checked_in_at
             changed = True
 
-        # Both sides checked in -> release HELD_IN_ESCROW atomically & idempotently!
-        if (
-            apt.user_checked_in_at is not None
-            and apt.expert_checked_in_at is not None
-            and apt.payment_status == "HELD_IN_ESCROW"
-        ):
-            EscrowService._release_escrow_internal(
-                db,
-                apt,
-                pro,
-                amount_vnd=int(apt.price_vnd or 0),
-                idempotency_key=f"escrow_release:{apt.id}",
-                note="Giải ngân tự động sau khi cả Người dùng và Chuyên gia xác nhận 'Tôi đã tham gia'.",
-                now=current,
-            )
-            changed = True
+        both_in = bool(
+            (apt.user_checked_in_at or getattr(apt, "user_joined_session_at", None))
+            and (apt.expert_checked_in_at or getattr(apt, "expert_joined_session_at", None))
+        )
+
+        # Both sides checked in -> start session timer & release HELD_IN_ESCROW atomically & idempotently!
+        if both_in:
+            if getattr(apt, "session_started_at", None) is None:
+                apt.session_started_at = current
+                changed = True
+            if apt.status in ("requested", "pending", "accepted", "confirmed"):
+                apt.status = "in_progress"
+                changed = True
+            if apt.payment_status == "HELD_IN_ESCROW" and int(apt.price_vnd or 0) > 0:
+                EscrowService._release_escrow_internal(
+                    db,
+                    apt,
+                    pro,
+                    amount_vnd=int(apt.price_vnd or 0),
+                    idempotency_key=f"escrow_release:{apt.id}",
+                    note="Giải ngân tự động sau khi cả Người dùng và Chuyên gia xác nhận 'Tôi đã tham gia'.",
+                    now=current,
+                )
+                changed = True
 
         if changed:
+            apt.last_heartbeat_at = current
             db.commit()
             db.refresh(apt)
+            from app.services.realtime_chat import realtime_chat_hub
+
+            recipients = [apt.user_id]
+            if pro and pro.user_id:
+                recipients.append(pro.user_id)
+            realtime_chat_hub.publish_to_users(
+                recipients,
+                "session_state_updated",
+                {
+                    "appointment_id": apt.id,
+                    "status": apt.status,
+                    "is_started": bool(apt.session_started_at is not None),
+                    "both_joined": both_in,
+                    "connection_state": "ACTIVE" if both_in else "WAITING_PEER",
+                    "server_now_utc": _utc_iso(current),
+                },
+            )
 
         return EscrowService.get_appointment_escrow_detail(db, actor_user, appointment_id, now=current)
 
@@ -851,81 +893,92 @@ class EscrowService:
             db.commit()
             return "PAYMENT_EXPIRED"
 
-        # Case 2: No-show past grace window while money is still HELD_IN_ESCROW
+        # Case 2: No-show past grace window for paid or non-CHAT_FREE appointments never started
         if (
-            apt.payment_status == "HELD_IN_ESCROW"
+            apt.session_type != "CHAT_FREE"
+            and apt.payment_status in ("HELD_IN_ESCROW", "NOT_REQUIRED")
             and apt.scheduled_at is not None
-            and apt.status in ("accepted", "confirmed", "requested")
+            and apt.session_started_at is None
+            and apt.status in ("accepted", "confirmed", "requested", "pending")
         ):
             grace_end = _to_utc(apt.scheduled_at) + timedelta(minutes=int(policy.checkin_grace_after_minutes))
             if current <= grace_end:
                 return None
 
-            user_in = apt.user_checked_in_at is not None
-            expert_in = apt.expert_checked_in_at is not None
+            user_in = bool(apt.user_checked_in_at or getattr(apt, "user_joined_session_at", None))
+            expert_in = bool(apt.expert_checked_in_at or getattr(apt, "expert_joined_session_at", None))
             if user_in and expert_in:
                 return None
 
             pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
+            has_escrow = apt.payment_status == "HELD_IN_ESCROW" and int(apt.price_vnd or 0) > 0
             amount = int(apt.price_vnd or 0)
+
+            from app.services.expert_slot_service import ExpertSlotService
 
             if user_in and not expert_in:
                 apt.no_show_outcome = "EXPERT_NO_SHOW"
                 apt.status = "expert_no_show"
-                EscrowService._refund_escrow_internal(
-                    db,
-                    apt,
-                    pro,
-                    amount_vnd=amount,
-                    idempotency_key=f"escrow_refund:{apt.id}",
-                    note="Hoàn tiền 100% do Chuyên gia vắng mặt quá thời gian chờ (EXPERT_NO_SHOW).",
-                    now=current,
-                )
+                if has_escrow:
+                    EscrowService._refund_escrow_internal(
+                        db,
+                        apt,
+                        pro,
+                        amount_vnd=amount,
+                        idempotency_key=f"escrow_refund:{apt.id}",
+                        note="Hoàn tiền 100% do Chuyên gia vắng mặt quá thời gian chờ (EXPERT_NO_SHOW).",
+                        now=current,
+                    )
+                ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="system")
                 db.commit()
                 return "EXPERT_NO_SHOW"
 
             if expert_in and not user_in:
                 apt.no_show_outcome = "USER_NO_SHOW"
                 apt.status = "user_no_show"
-                share_pct = max(0, min(100, int(policy.user_no_show_expert_share_pct)))
-                expert_amt = (amount * share_pct) // 100
-                refund_amt = amount - expert_amt
-                if expert_amt > 0:
-                    EscrowService._release_escrow_internal(
-                        db,
-                        apt,
-                        pro,
-                        amount_vnd=expert_amt,
-                        idempotency_key=f"escrow_release:{apt.id}",
-                        note=f"Giải ngân {share_pct}% cho Chuyên gia do Người dùng vắng mặt (USER_NO_SHOW).",
-                        now=current,
-                    )
-                if refund_amt > 0:
-                    EscrowService._refund_escrow_internal(
-                        db,
-                        apt,
-                        pro,
-                        amount_vnd=refund_amt,
-                        idempotency_key=f"escrow_refund_partial:{apt.id}",
-                        note=f"Hoàn phần còn lại ({100 - share_pct}%) sau khi trừ tỷ lệ USER_NO_SHOW.",
-                        now=current,
-                        update_payment_status=(expert_amt == 0),
-                    )
+                if has_escrow:
+                    share_pct = max(0, min(100, int(policy.user_no_show_expert_share_pct)))
+                    expert_amt = (amount * share_pct) // 100
+                    refund_amt = amount - expert_amt
+                    if expert_amt > 0:
+                        EscrowService._release_escrow_internal(
+                            db,
+                            apt,
+                            pro,
+                            amount_vnd=expert_amt,
+                            idempotency_key=f"escrow_release:{apt.id}",
+                            note=f"Giải ngân {share_pct}% cho Chuyên gia do Người dùng vắng mặt (USER_NO_SHOW).",
+                            now=current,
+                        )
+                    if refund_amt > 0:
+                        EscrowService._refund_escrow_internal(
+                            db,
+                            apt,
+                            pro,
+                            amount_vnd=refund_amt,
+                            idempotency_key=f"escrow_refund_partial:{apt.id}",
+                            note=f"Hoàn phần còn lại ({100 - share_pct}%) sau khi trừ tỷ lệ USER_NO_SHOW.",
+                            now=current,
+                            update_payment_status=(expert_amt == 0),
+                        )
+                ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="system")
                 db.commit()
                 return "USER_NO_SHOW"
 
             # Neither side checked in
             apt.no_show_outcome = "EXPIRED_NO_SHOW"
             apt.status = "expired_no_show"
-            EscrowService._refund_escrow_internal(
-                db,
-                apt,
-                pro,
-                amount_vnd=amount,
-                idempotency_key=f"escrow_refund:{apt.id}",
-                note="Hoàn tiền 100% do cả hai bên không xác nhận tham gia (EXPIRED_NO_SHOW).",
-                now=current,
-            )
+            if has_escrow:
+                EscrowService._refund_escrow_internal(
+                    db,
+                    apt,
+                    pro,
+                    amount_vnd=amount,
+                    idempotency_key=f"escrow_refund:{apt.id}",
+                    note="Hoàn tiền 100% do cả hai bên không xác nhận tham gia (EXPIRED_NO_SHOW).",
+                    now=current,
+                )
+            ExpertSlotService._pause_thread_if_no_other_active(db, apt, paused_by_role="system")
             db.commit()
             return "EXPIRED_NO_SHOW"
 
@@ -937,7 +990,10 @@ class EscrowService:
         counts = {"PAYMENT_EXPIRED": 0, "EXPERT_NO_SHOW": 0, "USER_NO_SHOW": 0, "EXPIRED_NO_SHOW": 0}
         candidates = (
             db.query(Appointment)
-            .filter(Appointment.payment_status.in_(("PENDING_PAYMENT", "HELD_IN_ESCROW")))
+            .filter(
+                Appointment.payment_status.in_(("PENDING_PAYMENT", "HELD_IN_ESCROW", "NOT_REQUIRED")),
+                Appointment.status.in_(("requested", "pending", "accepted", "confirmed")),
+            )
             .all()
         )
         for apt in candidates:

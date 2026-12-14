@@ -25,6 +25,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
+import { useRealtimeChat } from "@/hooks/useRealtimeChat";
 import { ApiError } from "@/lib/apiClient";
 import { formatDateTimeVi } from "@/lib/appointmentsApi";
 import {
@@ -85,6 +86,7 @@ export default function AppointmentCheckoutEscrowPage() {
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [nowTickMs, setNowTickMs] = useState(() => Date.now());
+  const [snapReceivedAtMs, setSnapReceivedAtMs] = useState(() => Date.now());
   const [timeUpPopupOpen, setTimeUpPopupOpen] = useState(false);
   const [timeUpDismissed, setTimeUpDismissed] = useState(false);
   const [customOvertimeVnd, setCustomOvertimeVnd] = useState<string>("");
@@ -106,6 +108,7 @@ export default function AppointmentCheckoutEscrowPage() {
       setBilling(bStatus);
       setDetail(escDetail);
       setSessionSnap(sessDetail);
+      setSnapReceivedAtMs(Date.now());
       if (sessDetail?.overtime_quote?.suggested_amount_vnd) {
         setCustomOvertimeVnd(String(sessDetail.overtime_quote.suggested_amount_vnd));
       }
@@ -124,12 +127,48 @@ export default function AppointmentCheckoutEscrowPage() {
     void loadData();
   }, [loadData]);
 
+  const refreshSessionSilent = useCallback(async () => {
+    if (isDebtMode || !rawId) return;
+    try {
+      const [escDetail, sessDetail] = await Promise.all([
+        getAppointmentEscrow(rawId).catch(() => null),
+        getAppointmentSession(rawId).catch(() => null),
+      ]);
+      if (escDetail) setDetail(escDetail);
+      if (sessDetail) {
+        setSessionSnap(sessDetail);
+        setSnapReceivedAtMs(Date.now());
+      }
+    } catch {
+      // ignore silent poll errors
+    }
+  }, [isDebtMode, rawId]);
+
+  useRealtimeChat({
+    enabled: !isDebtMode && Boolean(rawId),
+    onSessionStateUpdated: (ev) => {
+      if (ev.appointment_id === rawId) {
+        void refreshSessionSilent();
+      }
+    },
+  });
+
   // 1s UI ticker for smooth countdown / overtime count-up
   useEffect(() => {
     if (!sessionSnap || !sessionSnap.is_started || sessionSnap.is_ended) return;
     const id = setInterval(() => setNowTickMs(Date.now()), 1000);
     return () => clearInterval(id);
   }, [sessionSnap]);
+
+  // 6s silent sync while session is not ended (keeps WAITING_PEER, pre-window open, and Offline timer fresh)
+  useEffect(() => {
+    if (isDebtMode || !rawId || !sessionSnap || sessionSnap.is_ended) return;
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void refreshSessionSilent();
+    }, 6000);
+    return () => clearInterval(id);
+  }, [isDebtMode, rawId, sessionSnap?.is_ended, refreshSessionSilent]);
 
   // 20s server-authoritative heartbeat checkpoint while ONLINE session is live (skip for Offline in-person meetings)
   useEffect(() => {
@@ -145,7 +184,10 @@ export default function AppointmentCheckoutEscrowPage() {
     }
     const id = setInterval(() => {
       void sendSessionHeartbeat(rawId)
-        .then((next) => setSessionSnap(next))
+        .then((next) => {
+          setSessionSnap(next);
+          setSnapReceivedAtMs(Date.now());
+        })
         .catch(() => {});
     }, 20000);
     return () => clearInterval(id);
@@ -153,12 +195,9 @@ export default function AppointmentCheckoutEscrowPage() {
 
   const liveClock = (() => {
     if (!sessionSnap) return null;
-    const snapTs = sessionSnap.server_now_utc
-      ? new Date(sessionSnap.server_now_utc).getTime()
-      : nowTickMs;
     const deltaSec =
       sessionSnap.is_started && !sessionSnap.is_ended
-        ? Math.max(0, Math.floor((nowTickMs - snapTs) / 1000))
+        ? Math.max(0, Math.floor((nowTickMs - snapReceivedAtMs) / 1000))
         : 0;
     const elapsed = sessionSnap.elapsed_seconds + deltaSec;
     const remaining = Math.max(0, sessionSnap.duration_seconds - elapsed);
@@ -184,6 +223,7 @@ export default function AppointmentCheckoutEscrowPage() {
     try {
       const next = await startAppointmentSession(detail.appointment_id);
       setSessionSnap(next);
+      setSnapReceivedAtMs(Date.now());
       setNoticeMsg(
         next.both_joined
           ? "Cả hai bên đã xác nhận bắt đầu! Đồng hồ phiên tham vấn đang chạy và Escrow đã được giải ngân an toàn."
@@ -732,8 +772,10 @@ export default function AppointmentCheckoutEscrowPage() {
                           ? "Đang chờ bên còn lại"
                           : sessionSnap?.connection_state === "RECONNECTING"
                           ? "Tạm mất kết nối (giữ giờ)"
+                          : sessionSnap?.connection_state === "EXPIRED"
+                          ? "Đã quá giờ mở phiên"
                           : sessionSnap?.connection_state === "ENDED"
-                          ? "Đã kết thúc"
+                          ? "Đã kết thúc / Đóng"
                           : "Chưa bắt đầu"}
                       </span>
                     </div>
@@ -815,6 +857,12 @@ export default function AppointmentCheckoutEscrowPage() {
                     </div>
                   )}
 
+                  {sessionSnap?.start_blocked_reason &&
+                    sessionSnap.start_block_code !== "TOO_EARLY" &&
+                    sessionSnap.start_block_code !== "PENDING_PAYMENT" && (
+                      <Alert variant="warning">{sessionSnap.start_blocked_reason}</Alert>
+                    )}
+
                   {/* Unified Action Buttons */}
                   {detail.viewer_role !== "admin" && (
                     <div className="flex flex-wrap items-center gap-3">
@@ -826,34 +874,39 @@ export default function AppointmentCheckoutEscrowPage() {
                         </p>
                       ) : (
                         <>
-                          {sessionSnap && !sessionSnap.is_ended && !sessionSnap.both_joined && (
-                            <Button
-                              type="button"
-                              variant="primary"
-                              disabled={
-                                busy ||
-                                sessionSnap.can_start_now === false ||
-                                (sessionSnap.viewer_role === "user" &&
-                                  Boolean(sessionSnap.user_joined_session_at)) ||
+                          {sessionSnap &&
+                            !sessionSnap.is_ended &&
+                            !sessionSnap.both_joined &&
+                            sessionSnap.start_block_code !== "WINDOW_EXPIRED" &&
+                            sessionSnap.start_block_code !== "NO_SHOW" && (
+                              <Button
+                                type="button"
+                                variant="primary"
+                                disabled={
+                                  busy ||
+                                  sessionSnap.can_start_now === false ||
+                                  (sessionSnap.viewer_role === "user" &&
+                                    Boolean(sessionSnap.user_joined_session_at)) ||
+                                  (sessionSnap.viewer_role === "professional" &&
+                                    Boolean(sessionSnap.expert_joined_session_at))
+                                }
+                                onClick={() => void handleStartSession()}
+                                className="min-h-[44px]"
+                              >
+                                <PlayCircle className="w-4 h-4 mr-1.5" />
+                                {(sessionSnap.viewer_role === "user" &&
+                                  sessionSnap.user_joined_session_at) ||
                                 (sessionSnap.viewer_role === "professional" &&
-                                  Boolean(sessionSnap.expert_joined_session_at))
-                              }
-                              onClick={() => void handleStartSession()}
-                              className="min-h-[44px]"
-                            >
-                              <PlayCircle className="w-4 h-4 mr-1.5" />
-                              {(sessionSnap.viewer_role === "user" &&
-                                sessionSnap.user_joined_session_at) ||
-                              (sessionSnap.viewer_role === "professional" &&
-                                sessionSnap.expert_joined_session_at)
-                                ? "Đã xác nhận — Đang chờ bên còn lại"
-                                : sessionSnap.can_start_now === false
-                                ? sessionSnap.start_window_opens_at
-                                  ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(sessionSnap.start_window_opens_at)})`
-                                  : "Chưa đến giờ mở phiên"
-                                : "Xác nhận tham gia & Bắt đầu phiên"}
-                            </Button>
-                          )}
+                                  sessionSnap.expert_joined_session_at)
+                                  ? "Đã xác nhận — Đang chờ bên còn lại"
+                                  : sessionSnap.can_start_now === false
+                                    ? sessionSnap.start_block_code === "TOO_EARLY" &&
+                                      sessionSnap.start_window_opens_at
+                                      ? `Chưa đến giờ (Mở lúc ${formatDateTimeVi(sessionSnap.start_window_opens_at)})`
+                                      : sessionSnap.start_blocked_reason || "Chưa thể mở phiên lúc này"
+                                    : "Xác nhận tham gia & Bắt đầu phiên"}
+                              </Button>
+                            )}
 
                           {sessionSnap && !sessionSnap.is_ended && sessionSnap.is_started && (
                             <Button
