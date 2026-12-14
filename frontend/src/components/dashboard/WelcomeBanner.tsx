@@ -1,54 +1,43 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { Sparkles, Brain, ArrowUpRight } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { apiClient } from "@/lib/apiClient";
 import { Card } from "@/components/ui/Card";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { DashboardOverviewApi } from "@/types";
 import { COPY_VI } from "../../../../shared/copy/vi";
-
-interface CalmOverviewResp {
-  weekly_mood_average?: number | null;
-  checkins_count?: number;
-  mood_trends?: Array<{ date: string; mood: number | null }>;
-}
 
 export function WelcomeBanner() {
   const { user } = useAuth();
   const userName = user?.fullName || COPY_VI.dashboard.welcomeDefaultName;
-  const [calmIndex, setCalmIndex] = useState<number | null>(null);
-  const [checkinsCount, setCheckinsCount] = useState<number>(0);
 
-  useEffect(() => {
-    let active = true;
-    async function loadCalm() {
-      if (!user?.id) return;
-      try {
-        const res = await apiClient.get<CalmOverviewResp>("/dashboard/overview");
-        if (!active || !res) return;
-        const count = Number(res.checkins_count ?? 0);
-        setCheckinsCount(count);
-        if (count > 0 && typeof res.weekly_mood_average === "number") {
-          const moodPct = (res.weekly_mood_average / 5) * 75;
-          const activeDays = Array.isArray(res.mood_trends)
-            ? res.mood_trends.filter((t) => typeof t.mood === "number").length
-            : 1;
-          const consistencyPct = (Math.min(7, activeDays) / 7) * 25;
-          setCalmIndex(Math.max(0, Math.min(100, Math.round(moodPct + consistencyPct))));
-        } else {
-          setCalmIndex(null);
-        }
-      } catch {
-        // Keep empty state gracefully
-      }
-    }
-    void loadCalm();
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
+  const { data: overview } = useQuery<DashboardOverviewApi>({
+    queryKey: ["dashboard", "overview", 7],
+    queryFn: () => apiClient.get<DashboardOverviewApi>("/dashboard/overview?days=7"),
+    enabled: Boolean(user?.id),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+
+  const checkinsCount = Number(overview?.checkins_count ?? 0);
+  const sourcesCount = Number(overview?.composite_summary?.sources_count ?? 0);
+
+  let calmIndex: number | null = null;
+  if (typeof overview?.composite_summary?.wellbeing_index === "number") {
+    calmIndex = overview.composite_summary.wellbeing_index;
+  } else if (checkinsCount > 0 && typeof overview?.weekly_mood_average === "number") {
+    const moodPct = (overview.weekly_mood_average / 5) * 75;
+    const activeDays = Array.isArray(overview.mood_trends)
+      ? overview.mood_trends.filter((t) => typeof t.mood === "number").length
+      : 1;
+    const consistencyPct = (Math.min(7, activeDays) / 7) * 25;
+    calmIndex = Math.max(0, Math.min(100, Math.round(moodPct + consistencyPct)));
+  }
 
   return (
     <Card className="relative overflow-hidden p-6 lg:p-8">
@@ -106,9 +95,11 @@ export function WelcomeBanner() {
             {calmIndex !== null ? `${calmIndex} / 100` : "— / 100"}
           </p>
           <span className="text-[10px] text-ink-muted mt-1">
-            {calmIndex !== null && checkinsCount > 0
-              ? `${COPY_VI.dashboard.welcomeCalmFromPrefix} ${checkinsCount} ${COPY_VI.dashboard.welcomeCalmFromSuffix}`
-              : COPY_VI.dashboard.welcomeCalmEmpty}
+            {calmIndex !== null && sourcesCount > 0
+              ? `${COPY_VI.dashboard.welcomeCalmFromPrefix} ${sourcesCount}/5 ${COPY_VI.dashboard.welcomeCalmCompositeSuffix}`
+              : calmIndex !== null && checkinsCount > 0
+                ? `${COPY_VI.dashboard.welcomeCalmFromPrefix} ${checkinsCount} ${COPY_VI.dashboard.welcomeCalmFromSuffix}`
+                : COPY_VI.dashboard.welcomeCalmEmpty}
           </span>
         </div>
       </div>

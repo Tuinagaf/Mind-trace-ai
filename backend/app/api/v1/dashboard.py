@@ -1,6 +1,6 @@
 import uuid
 from typing import Optional
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
@@ -39,11 +39,21 @@ def _validate_idempotency_key(raw_key: Optional[str]) -> str:
 
 @router.get("/overview")
 def get_overview(
+    days: Optional[int] = Query(default=None, ge=7, le=30),
+    include_composite: bool = Query(default=False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     x_timezone: Optional[str] = Header(default=None, alias="X-Timezone"),
 ):
-    return DashboardService.get_overview(db, current_user.id, x_timezone=x_timezone)
+    wants_composite = include_composite or (days is not None)
+    resolved_days = 30 if (days is not None and days >= 30) else 7
+    return DashboardService.get_overview(
+        db,
+        current_user.id,
+        x_timezone=x_timezone,
+        days=resolved_days,
+        include_composite=wants_composite,
+    )
 
 
 @router.get("/stress-summary")

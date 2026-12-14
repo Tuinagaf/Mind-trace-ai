@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -8,18 +8,17 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import Svg, { Circle } from "react-native-svg";
 import {
   Activity,
   ArrowDownRight,
   ArrowRight,
   BarChart3,
-  BookOpen,
   CheckCircle2,
-  ClipboardList,
-  HeartHandshake,
   Lightbulb,
+  PieChart as PieIcon,
   Sparkles,
   TrendingUp,
 } from "lucide-react-native";
@@ -31,19 +30,24 @@ import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 
 type Period = "day" | "week" | "month";
 
+const DONUT_COLORS = ["#2E7D6B", "#3B82F6", "#D97706", "#8B5CF6", "#E11D48", "#64748B"];
+
 export default function MyAnalyticsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [period, setPeriod] = useState<Period>("week");
+  const overviewDays = period === "month" ? 30 : 7;
 
   const overviewQ = useQuery({
-    queryKey: ["mobile", "analytics", "overview"],
-    queryFn: () => api.get<any>("/dashboard/overview"),
+    queryKey: ["mobile", "analytics", "overview", overviewDays],
+    queryFn: () => api.get<any>(`/dashboard/overview?days=${overviewDays}`),
+    refetchInterval: 30_000,
   });
 
   const todayCheckinQ = useQuery({
     queryKey: ["mobile", "analytics", "checkin-today"],
     queryFn: () => api.get<any>("/dashboard/checkin/today"),
+    refetchInterval: 30_000,
   });
 
   const stressQ = useQuery({
@@ -72,6 +76,14 @@ export default function MyAnalyticsScreen() {
     },
   });
 
+  useFocusEffect(
+    useCallback(() => {
+      void overviewQ.refetch();
+      void todayCheckinQ.refetch();
+      void stressQ.refetch();
+    }, [overviewDays])
+  );
+
   const isLoading =
     overviewQ.isLoading || stressQ.isLoading || screeningsQ.isLoading;
 
@@ -89,42 +101,64 @@ export default function MyAnalyticsScreen() {
     ]);
   };
 
-  // Build period-aware dual chart points (Mood 1..5 & Stress 1..5)
+  const compositeSummary = overviewQ.data?.composite_summary || null;
+
+  // Build period-aware dual chart points (Mood 1..5 & Stress 1..5) from realtime multi-source composite API
   const chartData = useMemo(() => {
     const ov = overviewQ.data || {};
-    const allMoods: any[] =
-      ov.mood_trend || ov.daily_moods || ov.recent_checkins || [];
-    const todayItems: any[] = todayCheckinQ.data?.items || [];
-    const journals: any[] = journalsQ.data || [];
+    const compositeRaw: any[] = Array.isArray(ov.composite_trends) ? ov.composite_trends : [];
+    const fallbackMoods: any[] = Array.isArray(ov.mood_trends) ? ov.mood_trends : [];
+    const allMoods = compositeRaw.length > 0 ? compositeRaw : fallbackMoods;
+    const todayItems: any[] = todayCheckinQ.data?.checkins_today || todayCheckinQ.data?.items || [];
 
     if (period === "day") {
-      if (todayItems.length === 0) return [];
-      return todayItems.map((it: any, idx: number) => {
-        const dt = it.created_at ? new Date(it.created_at) : null;
-        return {
-          label: dt
-            ? dt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
-            : `Lần ${idx + 1}`,
-          mood: Math.max(1, Math.min(5, Number(it.mood_score ?? 3))),
-          stress: Math.max(1, Math.min(5, Number(it.stress_level ?? 2))),
-        };
-      });
+      if (todayItems.length > 0) {
+        return todayItems.map((it: any, idx: number) => {
+          const dt = it.created_at ? new Date(it.created_at) : null;
+          const m = Math.max(1, Math.min(5, Number(it.mood_score ?? 3)));
+          const s =
+            it.stress_level != null
+              ? Math.max(1, Math.min(5, Number(it.stress_level)))
+              : Math.max(1, Math.min(5, Number((6 - m).toFixed(1))));
+          return {
+            label: dt
+              ? dt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+              : `Lần ${idx + 1}`,
+            mood: m,
+            stress: s,
+          };
+        });
+      }
+      // Fallback to today's composite point (e.g. user chatted with AI, journaled, or screened today)
+      const latestPt = allMoods[allMoods.length - 1];
+      if (latestPt && (latestPt.mood != null || latestPt.stress != null)) {
+        return [
+          {
+            label: "Hôm nay",
+            mood: Math.max(1, Math.min(5, Number(latestPt.mood ?? 3))),
+            stress: Math.max(1, Math.min(5, Number(latestPt.stress ?? 2))),
+          },
+        ];
+      }
+      return [];
     }
 
     if (period === "week") {
-      const source = allMoods.length > 0 ? allMoods.slice(-7) : journals.slice(0, 7).reverse();
-      return source.map((m: any, idx: number) => {
-        const dayStr = m.day || m.local_day || m.date || m.created_at || "";
-        const shortLbl = dayStr ? String(dayStr).slice(5, 10).replace("-", "/") : `N${idx + 1}`;
-        return {
-          label: shortLbl,
-          mood: Math.max(1, Math.min(5, Number(m.mood_score ?? m.label ?? m.avg_mood ?? 3))),
-          stress: Math.max(1, Math.min(5, Number(m.stress_level ?? m.avg_stress ?? 2))),
-        };
-      });
+      return allMoods
+        .slice(-7)
+        .filter((m: any) => m.mood != null || m.stress != null)
+        .map((m: any, idx: number) => {
+          const dayStr = m.date || m.day || m.local_day || "";
+          const shortLbl = dayStr ? String(dayStr).slice(5, 10).replace("-", "/") : `N${idx + 1}`;
+          return {
+            label: shortLbl,
+            mood: Math.max(1, Math.min(5, Number(m.mood ?? m.mood_score ?? 3))),
+            stress: Math.max(1, Math.min(5, Number(m.stress ?? m.stress_level ?? 2))),
+          };
+        });
     }
 
-    // Month: group into up to 4 weekly buckets from last 30 days (overview + journals)
+    // Month: group 30-day composite trends into up to 4 weekly buckets
     const nowMs = Date.now();
     const buckets: Array<{ label: string; moods: number[]; stresses: number[] }> = [
       { label: "Tuần 1", moods: [], stresses: [] },
@@ -132,48 +166,61 @@ export default function MyAnalyticsScreen() {
       { label: "Tuần 3", moods: [], stresses: [] },
       { label: "Tuần 4", moods: [], stresses: [] },
     ];
-    const combined = [
-      ...allMoods.map((m: any) => ({
-        ts: new Date(m.day || m.local_day || m.date || Date.now()).getTime(),
-        mood: Number(m.mood_score ?? m.label ?? m.avg_mood ?? 3),
-        stress: Number(m.stress_level ?? m.avg_stress ?? 2),
-      })),
-      ...journals.map((j: any) => ({
-        ts: new Date(j.created_at || Date.now()).getTime(),
-        mood: Number(j.mood_score ?? 3),
-        stress: Math.max(1, 6 - Number(j.mood_score ?? 3)),
-      })),
-    ];
-    combined.forEach((pt) => {
-      const daysAgo = Math.floor((nowMs - pt.ts) / 86_400_000);
-      if (daysAgo >= 0 && daysAgo < 28) {
+    allMoods.forEach((m: any) => {
+      if (m.mood == null && m.stress == null) return;
+      const ts = new Date(m.date || m.day || Date.now()).getTime();
+      const daysAgo = Math.floor((nowMs - ts) / 86_400_000);
+      if (daysAgo >= 0 && daysAgo < 30) {
         const bIdx = Math.max(0, Math.min(3, 3 - Math.floor(daysAgo / 7)));
-        buckets[bIdx].moods.push(pt.mood);
-        buckets[bIdx].stresses.push(pt.stress);
+        if (m.mood != null) buckets[bIdx].moods.push(Number(m.mood));
+        if (m.stress != null) buckets[bIdx].stresses.push(Number(m.stress));
       }
     });
     return buckets
-      .filter((b) => b.moods.length > 0)
+      .filter((b) => b.moods.length > 0 || b.stresses.length > 0)
       .map((b) => ({
         label: b.label,
-        mood: Number((b.moods.reduce((a, c) => a + c, 0) / b.moods.length).toFixed(1)),
-        stress: Number((b.stresses.reduce((a, c) => a + c, 0) / b.stresses.length).toFixed(1)),
+        mood: b.moods.length > 0 ? Number((b.moods.reduce((a, c) => a + c, 0) / b.moods.length).toFixed(1)) : 3,
+        stress: b.stresses.length > 0 ? Number((b.stresses.reduce((a, c) => a + c, 0) / b.stresses.length).toFixed(1)) : 2,
       }));
-  }, [period, overviewQ.data, todayCheckinQ.data, journalsQ.data]);
+  }, [period, overviewQ.data, todayCheckinQ.data]);
+
+  const pieDistribution: Array<{ key: string; label_vi: string; percent: number; color: string }> =
+    useMemo(() => {
+      const ov = overviewQ.data || {};
+      const raw: any[] =
+        Array.isArray(ov.composite_emotion_distribution) && ov.composite_emotion_distribution.length > 0
+          ? ov.composite_emotion_distribution
+          : Array.isArray(ov.emotion_distribution)
+            ? ov.emotion_distribution
+            : [];
+      return raw.map((item, idx) => ({
+        key: String(item.key || idx),
+        label_vi: String(item.label_vi || "Khác"),
+        percent: Math.max(0, Number(item.percent || 0)),
+        color: DONUT_COLORS[idx % DONUT_COLORS.length],
+      }));
+    }, [overviewQ.data]);
 
   const avgMood = useMemo(() => {
+    if (period !== "day" && compositeSummary?.avg_mood != null) {
+      return Number(compositeSummary.avg_mood);
+    }
     if (chartData.length === 0) return null;
     return Number(
       (chartData.reduce((s, p) => s + p.mood, 0) / chartData.length).toFixed(1)
     );
-  }, [chartData]);
+  }, [period, compositeSummary, chartData]);
 
   const avgStress = useMemo(() => {
+    if (period !== "day" && compositeSummary?.avg_stress != null) {
+      return Number(compositeSummary.avg_stress);
+    }
     if (chartData.length === 0) return null;
     return Number(
       (chartData.reduce((s, p) => s + p.stress, 0) / chartData.length).toFixed(1)
     );
-  }, [chartData]);
+  }, [period, compositeSummary, chartData]);
 
   const screenings: any[] = screeningsQ.data || [];
   const latestScreening = screenings[0] || null;
@@ -238,7 +285,7 @@ export default function MyAnalyticsScreen() {
         tone: "cool",
       });
     } else if (
-      String(latestScreening.severity_band || latestScreening.severity || "")
+      String(latestScreening.severity_level || latestScreening.severity_band || latestScreening.severity || "")
         .toLowerCase()
         .match(/moderate|severe|high|elevated|vừa|nặng|cao/)
     ) {
@@ -382,16 +429,65 @@ export default function MyAnalyticsScreen() {
                 </View>
               </FadeSlideView>
 
-              {/* Dual Bar Chart: Mood (Teal) vs Stress (Terracotta) */}
+              {/* Dual Bar Chart: Multi-Source Realtime Composite Mood vs Stress */}
               <FadeSlideView delay={50}>
                 <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={styles.rowBetween}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                      <BarChart3 size={17} color={colors.primary} />
-                      <Text style={[styles.cardTitle, { color: colors.ink }]}>
-                        Biểu đồ Cảm xúc & Căng thẳng
-                      </Text>
+                  <View style={{ gap: 6 }}>
+                    <View style={styles.rowBetween}>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flex: 1 }}>
+                        <BarChart3 size={17} color={colors.primary} />
+                        <Text style={[styles.cardTitle, { color: colors.ink }]} numberOfLines={1}>
+                          Biểu đồ Tổng hợp Đa nguồn
+                        </Text>
+                      </View>
+                      {compositeSummary && compositeSummary.sources_count > 0 && (
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 999,
+                            backgroundColor: compositeSummary.is_estimated
+                              ? colors.warmSoft
+                              : colors.primarySoft,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontWeight: "800",
+                              color: compositeSummary.is_estimated ? colors.warm : colors.primary,
+                            }}
+                          >
+                            {compositeSummary.sources_count}/5 nguồn
+                          </Text>
+                        </View>
+                      )}
                     </View>
+                    {compositeSummary?.estimation_note_vi ? (
+                      <Text style={{ fontSize: 11.5, color: colors.inkMuted, lineHeight: 16 }}>
+                        {compositeSummary.estimation_note_vi}
+                      </Text>
+                    ) : null}
+                    {Array.isArray(compositeSummary?.active_source_labels) &&
+                      compositeSummary.active_source_labels.length > 0 && (
+                        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5 }}>
+                          {compositeSummary.active_source_labels.map((lbl: string) => (
+                            <View
+                              key={lbl}
+                              style={{
+                                paddingHorizontal: 8,
+                                paddingVertical: 3,
+                                borderRadius: 999,
+                                backgroundColor: colors.primarySoft,
+                              }}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                                {lbl}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
                   </View>
 
                   <View style={{ flexDirection: "row", gap: 14 }}>
@@ -412,7 +508,7 @@ export default function MyAnalyticsScreen() {
                   {chartData.length === 0 ? (
                     <View style={{ paddingVertical: 24, alignItems: "center" }}>
                       <Text style={{ color: colors.inkMuted, fontSize: 13, textAlign: "center" }}>
-                        Chưa có dữ liệu điểm danh trong khoảng thời gian này.
+                        Chưa có dữ liệu cảm xúc trong khoảng thời gian này. Hãy check-in, trò chuyện AI hoặc viết nhật ký để biểu đồ tự cập nhật realtime.
                       </Text>
                     </View>
                   ) : (
@@ -448,6 +544,100 @@ export default function MyAnalyticsScreen() {
                           </Text>
                         </View>
                       ))}
+                    </View>
+                  )}
+                </View>
+              </FadeSlideView>
+
+              {/* Realtime Multi-Source Emotion Donut/Pie Chart */}
+              <FadeSlideView delay={75}>
+                <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                      <PieIcon size={17} color={colors.primary} />
+                      <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                        Biểu đồ tròn Phân bổ Cảm xúc
+                      </Text>
+                    </View>
+                    {compositeSummary?.wellbeing_index != null && (
+                      <Text style={{ fontSize: 11.5, fontWeight: "900", color: colors.primary }}>
+                        Thư thái {compositeSummary.wellbeing_index}/100
+                      </Text>
+                    )}
+                  </View>
+
+                  {pieDistribution.length === 0 ? (
+                    <Text style={{ color: colors.inkMuted, fontSize: 12.5, textAlign: "center", paddingVertical: 14 }}>
+                      Chưa có dữ liệu để vẽ phân bổ cảm xúc.
+                    </Text>
+                  ) : (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                      <View style={{ width: 124, height: 124, alignItems: "center", justifyContent: "center" }}>
+                        <Svg width={124} height={124} viewBox="0 0 124 124">
+                          {(() => {
+                            const rCircle = 44;
+                            const circ = 2 * Math.PI * rCircle;
+                            let cumulative = 0;
+                            return pieDistribution.map((seg) => {
+                              const dash = (seg.percent / 100) * circ;
+                              const offset = -cumulative;
+                              cumulative += dash;
+                              return (
+                                <Circle
+                                  key={seg.key}
+                                  cx={62}
+                                  cy={62}
+                                  r={rCircle}
+                                  fill="transparent"
+                                  stroke={seg.color}
+                                  strokeWidth={18}
+                                  strokeDasharray={`${Math.max(1, dash - 1.5)} ${circ}`}
+                                  strokeDashoffset={offset}
+                                  rotation={-90}
+                                  origin="62, 62"
+                                />
+                              );
+                            });
+                          })()}
+                        </Svg>
+                        <View style={{ position: "absolute", alignItems: "center" }}>
+                          <Text style={{ fontSize: 16, fontWeight: "900", color: colors.ink }}>
+                            {compositeSummary?.wellbeing_index ?? "—"}
+                          </Text>
+                          <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.inkMuted }}>
+                            điểm
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={{ flex: 1, gap: 7 }}>
+                        {pieDistribution.map((seg) => (
+                          <View
+                            key={seg.key}
+                            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                              <View
+                                style={{
+                                  width: 9,
+                                  height: 9,
+                                  borderRadius: 5,
+                                  backgroundColor: seg.color,
+                                }}
+                              />
+                              <Text
+                                style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, flexShrink: 1 }}
+                                numberOfLines={1}
+                              >
+                                {seg.label_vi}
+                              </Text>
+                            </View>
+                            <Text style={{ fontSize: 12.5, fontWeight: "900", color: colors.ink }}>
+                              {seg.percent}%
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
                     </View>
                   )}
                 </View>

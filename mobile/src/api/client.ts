@@ -77,6 +77,15 @@ export function getClientPlatform(): "ios" | "android" {
   return Platform.OS === "ios" ? "ios" : "android";
 }
 
+export function getClientTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz && typeof tz === "string" && tz.includes("/") ? tz : "Asia/Ho_Chi_Minh";
+  } catch {
+    return "Asia/Ho_Chi_Minh";
+  }
+}
+
 export async function saveTokens(access: string, refresh?: string | null) {
   await SecureStore.setItemAsync(ACCESS_KEY, access);
   if (refresh) {
@@ -164,6 +173,7 @@ export async function apiRequest<T>(
     const token = options.skipAuth ? null : tokenOverride ?? (await getAccessToken());
     const headers: Record<string, string> = {
       "X-Client-Platform": getClientPlatform(),
+      "X-Timezone": getClientTimezone(),
       ...(options.headers || {}),
     };
     if (!isFormData) {
