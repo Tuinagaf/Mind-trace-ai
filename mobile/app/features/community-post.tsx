@@ -202,8 +202,19 @@ export default function CommunityPostDetailScreen() {
                   </ScrollView>
                 ) : null}
 
-                <View style={{ paddingTop: 10, marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 8 }}>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingTop: 12,
+                    marginTop: 12,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                    borderTopColor: colors.border,
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     {(
                       [
                         { kind: "empathy", label: "Đồng cảm", Icon: Heart, tint: colors.warm },
@@ -221,40 +232,71 @@ export default function CommunityPostDetailScreen() {
                           key={kind}
                           onPress={() => reactMut.mutate(kind)}
                           style={{
-                            flexDirection: "row",
+                            position: "relative",
+                            width: 38,
+                            height: 38,
+                            borderRadius: 19,
+                            borderWidth: 1,
+                            borderColor: cnt > 0 ? tint + "45" : "transparent",
+                            backgroundColor: cnt > 0 ? tint + "18" : colors.surfaceAlt,
                             alignItems: "center",
-                            gap: 5,
-                            paddingHorizontal: 11,
-                            paddingVertical: 7,
-                            borderRadius: 999,
-                            backgroundColor: colors.surfaceAlt,
+                            justifyContent: "center",
                           }}
                         >
-                          <Icon size={15} color={tint} />
-                          <Text style={{ color: colors.text, fontWeight: "700", fontSize: 12 }}>
-                            {label}
-                          </Text>
+                          <Icon size={17} color={tint} />
                           {cnt > 0 ? (
-                            <Text style={{ color: tint, fontWeight: "900", fontSize: 12 }}>
-                              {cnt}
-                            </Text>
+                            <View
+                              style={{
+                                position: "absolute",
+                                top: -4,
+                                right: -4,
+                                minWidth: 17,
+                                height: 17,
+                                paddingHorizontal: 4,
+                                borderRadius: 9,
+                                backgroundColor: tint,
+                                alignItems: "center",
+                                justifyContent: "center",
+                              }}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 9.5, fontWeight: "900" }}>
+                                {cnt > 99 ? "99+" : cnt}
+                              </Text>
+                            </View>
                           ) : null}
                         </BouncyPressable>
                       );
                     })}
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View style={styles.actionBtn}>
-                      <MessageCircle size={16} color={colors.textSecondary} />
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 5,
+                        paddingHorizontal: 10,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: colors.surfaceAlt,
+                      }}
+                    >
+                      <MessageCircle size={15} color={colors.textSecondary} />
                       <Text style={{ color: colors.textSecondary, fontWeight: "700", fontSize: 12.5 }}>
-                        {(commentsQ.data || []).length} bình luận
+                        {(commentsQ.data || []).length}
                       </Text>
                     </View>
                     <BouncyPressable
                       onPress={() => saveMut.mutate()}
-                      style={styles.actionBtn}
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: colors.surfaceAlt,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
-                      <Bookmark size={17} color={colors.accent} />
+                      <Bookmark size={16} color={colors.accent} />
                     </BouncyPressable>
                   </View>
                 </View>
