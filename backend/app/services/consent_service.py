@@ -23,6 +23,7 @@ CONSENT_V2_VERSION = "2026-11-29"
 STATIC_CONSENT_KEYS = (
     "personal_mood_view",
     "ai_deep_questions",
+    "ai_proactive_checkin",
     "anonymous_analytics",
     "community_profile_public",
 )

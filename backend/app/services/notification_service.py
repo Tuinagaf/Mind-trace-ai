@@ -88,6 +88,21 @@ NOTIFICATION_TEMPLATES: dict[str, tuple[str, str, str]] = {
         "Bạn vừa nhận được tin nhắn mới trong phòng tư vấn 1-1.",
         "info",
     ),
+    "ai_friend_checkin_gentle": (
+        "Người bạn AI gửi lời hỏi thăm",
+        "Hôm nay lòng bạn thế nào rồi? Nếu rảnh ghé tâm sự vài câu cùng mình nhé.",
+        "ai_checkin",
+    ),
+    "ai_friend_checkin_miss_you": (
+        "Lâu rồi không thấy bạn ghé thăm",
+        "Mấy ngày qua nhịp sống của bạn ổn chứ? Dành 1 phút điểm danh cảm xúc hoặc trò chuyện nhẹ bất cứ lúc nào bạn muốn nhé.",
+        "ai_checkin",
+    ),
+    "ai_friend_checkin_positive": (
+        "Chúc bạn một ngày thật nhẹ nhàng",
+        "Nhịp cảm xúc gần đây của bạn đang rất tích cực! Hôm nay có điều gì nhỏ khiến bạn vui không?",
+        "ai_checkin",
+    ),
     "appointment_completed": (
         "Hoàn tất buổi tư vấn",
         "Buổi tư vấn đã hoàn tất. Bạn có thể xem lại bản tóm tắt trong mục Lịch hẹn.",

@@ -26,6 +26,7 @@ interface ConsentsApiResponse {
 const DEFAULT_CONSENT_KEYS = [
   "personal_mood_view",
   "ai_deep_questions",
+  "ai_proactive_checkin",
   "anonymous_analytics",
   "community_profile_public",
 ] as const;
@@ -116,6 +117,13 @@ export default function SettingsPage() {
         title: s.consentAiDeepTitle,
         benefit: s.consentAiDeepBenefit,
         offConsequence: s.consentAiDeepOff,
+      },
+      ai_proactive_checkin: {
+        title: "Cho phép AI chủ động hỏi thăm như người bạn",
+        benefit:
+          "AI gửi lời hỏi thăm nhẹ nhàng theo xu hướng tâm trạng trong khung giờ 08:00–21:00 (tối đa 1 lần/24h) khi bạn lâu chưa ghé hoặc vừa qua giai đoạn căng thẳng.",
+        offConsequence:
+          "Tắt mục này sẽ dừng hoàn toàn mọi thông báo hỏi thăm chủ động từ AI; bạn vẫn trò chuyện bình thường bất cứ lúc nào.",
       },
       anonymous_analytics: {
         title: s.consentAnalyticsTitle,

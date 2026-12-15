@@ -34,6 +34,59 @@ logger = logging.getLogger(__name__)
 VALID_MODES: frozenset[str] = frozenset({"counsel", "vent", "screening"})
 
 WELLNESS_SHARE_MARKER = "\n\n__WELLNESS_SHARE__:"
+COMPANION_META_MARKER = "\n\n__COMPANION_META__:"
+
+_ROADMAP_INTENT_KEYWORDS: tuple[str, ...] = (
+    "lộ trình",
+    "lo trinh",
+    "kế hoạch",
+    "ke hoach",
+    "sắp xếp lịch",
+    "sap xep lich",
+    "lên lịch",
+    "len lich",
+    "cách xử lý",
+    "cach xu ly",
+    "xử lý thế nào",
+    "xu ly the nao",
+    "nên làm gì",
+    "nen lam gi",
+    "làm sao để vượt qua",
+    "lam sao de vuot qua",
+    "làm sao để cải thiện",
+    "lam sao de cai thien",
+    "giúp mình cải thiện",
+    "giup minh cai thien",
+    "tạo lộ trình",
+    "tao lo trinh",
+    "xếp lộ trình",
+    "xep lo trinh",
+    "sáng trưa tối",
+    "sang trua toi",
+)
+
+_REFERENCE_INTENT_KEYWORDS: tuple[str, ...] = (
+    "có ai giống mình",
+    "co ai giong minh",
+    "người khác",
+    "nguoi khac",
+    "cộng đồng",
+    "cong dong",
+    "bài viết",
+    "bai viet",
+    "tài liệu",
+    "tai lieu",
+    "kiến thức",
+    "kien thuc",
+    "tại sao lại",
+    "tai sao lai",
+    "nguyên nhân",
+    "nguyen nhan",
+    "đọc thêm",
+    "doc them",
+    "chuyên gia nói",
+    "chuyen gia noi",
+)
 
 _STRESS_TRIGGER_KEYWORDS: tuple[str, ...] = (
     "căng thẳng",
@@ -261,16 +314,181 @@ def _build_empathetic_local_reply(
 
 
 def _split_wellness_share(raw_content: str) -> Tuple[str, List[Dict[str, Any]]]:
-    if not raw_content or WELLNESS_SHARE_MARKER not in raw_content:
-        return raw_content or "", []
-    text_part, json_part = raw_content.split(WELLNESS_SHARE_MARKER, 1)
-    try:
-        parsed = json.loads(json_part.strip())
-        if isinstance(parsed, list):
-            return text_part.strip(), parsed
-    except Exception:
-        pass
-    return text_part.strip(), []
+    text, ex_list, _ = _split_companion_payload(raw_content)
+    return text, ex_list
+
+
+def _split_companion_payload(
+    raw_content: str,
+) -> Tuple[str, List[Dict[str, Any]], Dict[str, Any]]:
+    """Tách nội dung văn bản sạch, danh sách bài tập đính kèm và metadata hành động/tham khảo."""
+    text = raw_content or ""
+    meta: Dict[str, Any] = {}
+    exercises: List[Dict[str, Any]] = []
+
+    if COMPANION_META_MARKER in text:
+        text, meta_part = text.split(COMPANION_META_MARKER, 1)
+        try:
+            parsed_meta = json.loads(meta_part.strip())
+            if isinstance(parsed_meta, dict):
+                meta = parsed_meta
+        except Exception:
+            meta = {}
+
+    if WELLNESS_SHARE_MARKER in text:
+        text, json_part = text.split(WELLNESS_SHARE_MARKER, 1)
+        try:
+            parsed = json.loads(json_part.strip())
+            if isinstance(parsed, list):
+                exercises = parsed
+        except Exception:
+            exercises = []
+
+    return text.strip(), exercises, meta
+
+
+def _inspect_session_meta_history(
+    db: Session, session_id: str
+) -> Tuple[int, bool, Optional[int]]:
+    """Trả về (số lượt trợ lý, đã từng đề xuất lộ trình trong phiên chưa, số lượt kể từ lần gửi thẻ tham khảo gần nhất)."""
+    rows = (
+        db.query(Message)
+        .filter(Message.session_id == session_id, Message.sender_type == "companion")
+        .order_by(Message.created_at.asc(), Message.id.asc())
+        .all()
+    )
+    total = len(rows)
+    roadmap_offered = False
+    turns_since_ref: Optional[int] = None
+    for idx, row in enumerate(rows):
+        raw = decrypt_field(row.content) or ""
+        _, _, meta = _split_companion_payload(raw)
+        if meta.get("roadmap_updated") or meta.get("suggested_actions"):
+            roadmap_offered = True
+        if meta.get("suggested_references"):
+            turns_since_ref = total - idx
+    return total, roadmap_offered, turns_since_ref
+
+
+def _orchestrate_companion_cards(
+    db: Session,
+    user_id: str,
+    session_id: str,
+    content: str,
+    ctx: Dict[str, Any],
+    detected_topics: List[str],
+    is_stressed: bool,
+) -> Tuple[Dict[str, Any], List[str]]:
+    """Âm thầm thu thập ngữ cảnh và quyết định đúng thời điểm đính kèm:
+    1) Thẻ chuyển hướng bổ sung dữ liệu nếu chưa đủ điểm tạo lộ trình (< 40 điểm).
+    2) Tự động sắp xếp Lộ trình Sáng · Trưa · Tối + thẻ mở lộ trình nếu đủ điểm và đúng thời điểm.
+    3) Thẻ đọc bài Cộng đồng an toàn / Kiến thức chuyên gia / Tài liệu 50 bài khi phù hợp.
+    """
+    from app.services.wellness_roadmap_service import evaluate_roadmap_readiness
+    from app.services.wellness_service import AdaptiveWellnessService
+
+    lower = (content or "").lower()
+    asks_roadmap = any(kw in lower for kw in _ROADMAP_INTENT_KEYWORDS)
+    asks_reference = any(kw in lower for kw in _REFERENCE_INTENT_KEYWORDS)
+    assistant_turns, roadmap_already_offered, turns_since_ref = _inspect_session_meta_history(
+        db, session_id
+    )
+
+    meta: Dict[str, Any] = {}
+    prompt_blocks: List[str] = []
+
+    # A. Chỉ sắp xếp lộ trình hoặc gợi ý hoàn thiện dữ liệu đúng thời điểm (hỏi lộ trình/cách xử lý HOẶC sau >=3 lượt tâm sự có căng thẳng)
+    should_evaluate_roadmap = asks_roadmap or (
+        not roadmap_already_offered and assistant_turns >= 3 and (is_stressed or bool(detected_topics))
+    )
+    if should_evaluate_roadmap:
+        readiness = evaluate_roadmap_readiness(db, user_id)
+        meta["readiness_score"] = readiness["score"]
+        meta["min_required_score"] = readiness["min_required_score"]
+        if not readiness["is_ready"]:
+            actions = (readiness.get("missing_steps") or [])[:3]
+            if actions:
+                meta["suggested_actions"] = actions
+                action_lines = [f"- {a['title']} ({a['subtitle']})" for a in actions]
+                prompt_blocks.append(
+                    "[Ngưỡng tạo lộ trình chưa đủ dữ liệu]\n"
+                    f"Hiện người dùng mới có {readiness['score']}/{readiness['min_required_score']} điểm dữ liệu nền. "
+                    "Hãy phản hồi ấm áp và mời họ bấm vào các thẻ chuyển hướng bên dưới để bổ sung nhanh dữ liệu tối thiểu:\n"
+                    + "\n".join(action_lines)
+                )
+        else:
+            try:
+                AdaptiveWellnessService.sync_roadmap_from_companion(
+                    db,
+                    user_id,
+                    topics=detected_topics,
+                    summary_vi="Lộ trình Sáng · Trưa · Tối được AI Tâm sự cá nhân hóa từ cuộc trò chuyện gần nhất.",
+                )
+                meta["roadmap_updated"] = True
+                meta["suggested_actions"] = [
+                    {
+                        "id": "open_wellness_roadmap",
+                        "action_type": "wellness_roadmap",
+                        "title": "Lộ trình Sáng · Trưa · Tối mới của bạn đã sẵn sàng",
+                        "subtitle": "Bao gồm bài tập hướng dẫn xen kẽ hoạt động đời thường theo Ngày / Tuần / Tháng",
+                        "cta_label": "Mở Lộ trình ngay",
+                        "web_route": "/wellness-plan",
+                        "mobile_route": "/(user)/explore?segment=wellness&sub=my_plan",
+                    }
+                ]
+                prompt_blocks.append(
+                    "[Lộ trình Sáng · Trưa · Tối vừa được AI sắp xếp]\n"
+                    "Hệ thống đã tự động cập nhật lộ trình chăm sóc Sáng – Trưa – Tối dựa trên điểm tổng thể và những gì người dùng vừa chia sẻ. "
+                    "Hãy thông báo ngắn gọn, tự nhiên và nhắc họ bấm thẻ mở lộ trình ngay bên dưới."
+                )
+            except Exception as exc:
+                logger.warning("companion_sync_roadmap_failed user_id=%s err=%s", user_id, exc)
+
+    # B. Thẻ tham khảo đa nguồn an toàn (Bài kiến thức chuyên gia / Cộng đồng an toàn / Tài liệu RAG)
+    can_attach_ref = asks_reference or (
+        len((content or "").strip()) >= 20
+        and (turns_since_ref is None or turns_since_ref >= 2)
+    )
+    if can_attach_ref:
+        refs: List[Dict[str, Any]] = []
+        seen_routes: set[str] = set()
+        for cm in (ctx.get("community_snippets") or [])[:2]:
+            route = cm.get("web_route") or ""
+            if route and route not in seen_routes:
+                seen_routes.add(route)
+                refs.append(
+                    {
+                        "id": cm["id"],
+                        "ref_type": cm.get("ref_type") or "community_peer",
+                        "title": cm["title"],
+                        "excerpt": cm.get("excerpt") or "",
+                        "badge": cm.get("badge") or "Chia sẻ Cộng đồng",
+                        "web_route": route,
+                        "mobile_route": cm.get("mobile_route") or f"/features/community-post?id={cm['id']}",
+                    }
+                )
+        for kb in (ctx.get("knowledge_snippets") or [])[:2]:
+            slug = kb.get("slug") or ""
+            route = f"/knowledge/{slug}" if slug else "/knowledge"
+            if len(refs) >= 2:
+                break
+            if route not in seen_routes:
+                seen_routes.add(route)
+                refs.append(
+                    {
+                        "id": kb.get("id") or slug,
+                        "ref_type": "knowledge_article",
+                        "title": kb.get("title") or "Tài liệu tham khảo",
+                        "excerpt": kb.get("excerpt") or "",
+                        "badge": "Tài liệu & Kiến thức",
+                        "web_route": route,
+                        "mobile_route": f"/features/knowledge?slug={slug}" if slug else "/features/knowledge",
+                    }
+                )
+        if refs:
+            meta["suggested_references"] = refs
+
+    return meta, prompt_blocks
 
 
 def enqueue_session_analysis(session_id: str) -> None:
@@ -493,6 +711,8 @@ def send_session_message(
                 except Exception:
                     logger.warning("counsel_audit_record_failed session_id=%s", session.id)
             else:
+                companion_meta: Dict[str, Any] = {}
+                extra_prompt_blocks: List[str] = []
                 if is_vent_mode:
                     # Chế độ Xả cảm xúc (Vent): chỉ lắng nghe & công nhận cảm xúc, không gợi ý bài tập/lời khuyên
                     is_stressed = False
@@ -505,6 +725,15 @@ def send_session_message(
                         ctx.get("daily_moods") or [],
                         session_id=session.id,
                     )
+                    companion_meta, extra_prompt_blocks = _orchestrate_companion_cards(
+                        db,
+                        user_id=user_id,
+                        session_id=session.id,
+                        content=content,
+                        ctx=ctx,
+                        detected_topics=detected_topics,
+                        is_stressed=is_stressed,
+                    )
                 bg_with_exercises = redacted_background
                 if is_stressed and suggested_exercises:
                     ex_lines = [
@@ -516,7 +745,11 @@ def send_session_message(
                         + "\n".join(ex_lines)
                     )
                     bg_with_exercises = (
-                        f"{redacted_background}\n\n{ex_block}" if redacted_background else ex_block
+                        f"{bg_with_exercises}\n\n{ex_block}" if bg_with_exercises else ex_block
+                    )
+                for block in extra_prompt_blocks:
+                    bg_with_exercises = (
+                        f"{bg_with_exercises}\n\n{block}" if bg_with_exercises else block
                     )
 
                 active_system_prompt = (
@@ -551,6 +784,8 @@ def send_session_message(
                 reply_text = redact(raw_reply, known_names=known_names)
                 if is_stressed and suggested_exercises:
                     reply_text = f"{reply_text}{WELLNESS_SHARE_MARKER}{json.dumps(suggested_exercises, ensure_ascii=False)}"
+                if companion_meta:
+                    reply_text = f"{reply_text}{COMPANION_META_MARKER}{json.dumps(companion_meta, ensure_ascii=False)}"
                 try:
                     AIAuditRepository.record_audit(
                         db,
@@ -647,8 +882,8 @@ def serialize_session(session: ChatSession) -> dict:
 
 def serialize_message(msg: Message) -> dict:
     raw = decrypt_field(msg.content) or ""
-    clean_text, suggested_exercises = _split_wellness_share(raw)
-    out = {
+    clean_text, suggested_exercises, companion_meta = _split_companion_payload(raw)
+    out: Dict[str, Any] = {
         "id": msg.id,
         "sender_type": msg.sender_type,
         "content": clean_text,
@@ -657,4 +892,12 @@ def serialize_message(msg: Message) -> dict:
     }
     if suggested_exercises:
         out["suggested_exercises"] = suggested_exercises
+    if companion_meta.get("suggested_actions"):
+        out["suggested_actions"] = companion_meta["suggested_actions"]
+    if companion_meta.get("suggested_references"):
+        out["suggested_references"] = companion_meta["suggested_references"]
+    if companion_meta.get("roadmap_updated"):
+        out["roadmap_updated"] = True
+    if companion_meta.get("readiness_score") is not None:
+        out["readiness_score"] = companion_meta["readiness_score"]
     return out

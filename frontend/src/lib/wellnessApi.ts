@@ -132,6 +132,83 @@ export interface WellnessSignalDecision {
   non_diagnostic_notice_vi: string;
 }
 
+export interface WellnessRoadmapSlotItem extends WellnessActivity {
+  kind?: "exercise" | "lifestyle";
+  slot?: "morning" | "midday" | "evening";
+}
+
+export interface WellnessRoadmapSlot {
+  key: "morning" | "midday" | "evening" | string;
+  label_vi: string;
+  window_vi: string;
+  theme_vi: string;
+  is_current: boolean;
+  completed_count: number;
+  total_count: number;
+  items: WellnessRoadmapSlotItem[];
+}
+
+export interface WellnessRoadmapReadinessStep {
+  id: string;
+  action_type: string;
+  title: string;
+  subtitle: string;
+  cta_label: string;
+  web_route: string;
+  mobile_route: string;
+  points: number;
+}
+
+export interface WellnessMultiHorizonRoadmap {
+  overall: {
+    score: number;
+    band: "gentle_recovery" | "balanced_care" | "growth_momentum" | string;
+    band_label_vi: string;
+    guidance_vi: string;
+  };
+  readiness: {
+    score: number;
+    min_required_score: number;
+    is_ready: boolean;
+    completed_sources: string[];
+    missing_steps: WellnessRoadmapReadinessStep[];
+    summary_vi: string;
+  };
+  active_slot: "morning" | "midday" | "evening" | string;
+  day: {
+    local_day: string;
+    completed_count: number;
+    total_count: number;
+    slots: WellnessRoadmapSlot[];
+  };
+  week: {
+    week_start: string;
+    days: Array<{
+      day_index: number;
+      day_label_vi: string;
+      local_day: string;
+      is_today: boolean;
+      is_past: boolean;
+      focus_vi: string;
+      morning_hint: string;
+      midday_hint: string;
+      evening_hint: string;
+      planned_count: number;
+      completed_count: number;
+    }>;
+  };
+  month: {
+    month_label_vi: string;
+    weeks: Array<{
+      week_number: number;
+      title_vi: string;
+      goal_vi: string;
+      rhythm_vi: string;
+      is_current: boolean;
+    }>;
+  };
+}
+
 export interface WellnessOverview {
   plan: {
     id: string;
@@ -159,6 +236,7 @@ export interface WellnessOverview {
     activities: WellnessActivity[];
     updated_at: string | null;
   };
+  roadmap?: WellnessMultiHorizonRoadmap;
   pending_adjustments: WellnessAdjustment[];
   weekly_review: WellnessReviewSummary;
   monthly_review: WellnessReviewSummary;
