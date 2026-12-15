@@ -12,6 +12,7 @@ Privacy & Security guarantees (Decree 13/2023):
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
 from typing import Any, Dict, List, Optional, Set
 
@@ -252,7 +253,9 @@ def _score_match(query_norm: str, tokens: List[str], primary: str, secondary: st
 
 
 def _snippet(text: str, max_len: int = 120) -> str:
-    clean = " ".join((text or "").split())
+    no_md = re.sub(r"(^|\s)[#>*`-]+\s*", " ", text or "")
+    no_md = no_md.replace("**", "").replace("*", "")
+    clean = " ".join(no_md.split())
     if len(clean) <= max_len:
         return clean
     return clean[: max_len - 1].rstrip() + "…"
@@ -464,7 +467,7 @@ class GlobalSearchService:
                         "id": art.id,
                         "type": "knowledge",
                         "title": art.title,
-                        "subtitle": _snippet(art.body or "", 115),
+                        "subtitle": _snippet((getattr(art, "summary", None) or art.body or ""), 115),
                         "badge": "Kiến thức",
                         "web_route": f"/knowledge/{art.slug}",
                         "mobile_route": f"/features/knowledge?slug={art.slug}",
