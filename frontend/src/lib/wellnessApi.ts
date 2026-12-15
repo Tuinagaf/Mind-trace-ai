@@ -398,13 +398,6 @@ export async function customizeWellnessRoadmapByPrompt(prompt: string): Promise<
   return apiClient.post("/wellness/roadmap/customize", { prompt });
 }
 
-export async function evaluateWellnessWeeklyAutoAdjust(forceCheck = false): Promise<{
-  weekly_calibration: WellnessWeeklyCalibration;
-  overview: WellnessOverview;
-}> {
-  return apiClient.post("/wellness/roadmap/weekly-evaluate", { force_check: forceCheck });
-}
-
 export async function scheduleWellnessFromAnalysis(
   payload: ScheduleFromAnalysisPayload
 ): Promise<{

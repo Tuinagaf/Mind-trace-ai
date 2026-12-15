@@ -33,6 +33,18 @@ export function formatDateOnlyVi(dateStr: string | Date): string {
   }
 }
 
+export function slugifyVi(input: string, maxLen = 120): string {
+  return input
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, maxLen);
+}
+
 export const CRISIS_HOTLINE_VI = {
   name: "Đường dây nóng hỗ trợ tâm lý khẩn cấp Việt Nam",
   phone: "1900 599 930",

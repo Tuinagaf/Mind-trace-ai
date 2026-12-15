@@ -20,6 +20,7 @@ import { LoadingSkeleton } from "@/components/ui/EmptyState";
 import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { useAuth } from "@/features/auth/AuthContext";
 import { ApiError } from "@/lib/apiClient";
+import { formatDateOnlyVi } from "@/lib/utils";
 import {
   estimateReadingMinutes,
   getKnowledgeArticleBySlug,
@@ -28,16 +29,7 @@ import {
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "";
-  try {
-    return new Date(iso).toLocaleDateString("vi-VN", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
+  return iso ? formatDateOnlyVi(iso) : "";
 }
 
 export default function KnowledgeDetailPage() {

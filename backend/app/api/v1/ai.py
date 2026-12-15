@@ -26,7 +26,6 @@ from app.schemas.schemas import (
     AIChatRequest,
     AIChatResponse,
 )
-from app.services.ai_service import AIService
 from app.services.conversation_stress_service import ConversationStressService
 from app.services.privacy_gateway import PrivacyGateway
 

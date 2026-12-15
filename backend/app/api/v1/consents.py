@@ -19,24 +19,10 @@ from app.models.user import UserProfile
 from app.repositories.identity_vault_repository import IdentityVaultRepository
 from app.schemas.consents import ConsentsEnvelopeOut, ConsentSettingUpdateIn, ConsentsUpdateIn
 from app.services.consent_service import ConsentService
-from app.services.image_storage import get_image_storage
+from app.services.image_storage import MAX_IMAGE_UPLOAD_BYTES, get_image_storage, save_uploaded_image_url
 
 ALLOWED_GENDERS = frozenset({"male", "female", "non_binary", "other", "prefer_not_say"})
-MAX_AVATAR_BYTES = 8 * 1024 * 1024  # 8 MB (hỗ trợ ảnh gốc iPhone/Android)
-
-
-def _detect_avatar_magic(data: bytes) -> Optional[tuple[str, str]]:
-    if data.startswith(b"\xff\xd8\xff"):
-        return ".jpg", "image/jpeg"
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return ".png", "image/png"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return ".webp", "image/webp"
-    if len(data) >= 12 and data[4:8] == b"ftyp":
-        brand = data[8:12].lower()
-        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
-            return ".heic", "image/heic"
-    return None
+MAX_AVATAR_BYTES = MAX_IMAGE_UPLOAD_BYTES
 
 
 def _avatar_media_type(filename: str) -> str:
@@ -339,34 +325,8 @@ async def upload_my_avatar(
     current_user=Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Tải lên ảnh đại diện cá nhân (JPG/PNG/WEBP, tối đa 2MB, kiểm magic bytes)."""
-    raw = await file.read(MAX_AVATAR_BYTES + 1)
-    if not raw:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Tệp ảnh trống.",
-        )
-    if len(raw) > MAX_AVATAR_BYTES:
-        raise AppException(
-            status_code=413,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Ảnh đại diện không được vượt quá 8MB.",
-        )
-    detected = _detect_avatar_magic(raw)
-    if detected is None:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ định dạng ảnh JPG, PNG, WEBP hoặc HEIC hợp lệ.",
-        )
-    ext, _media = detected
-    storage = get_image_storage()
-    stored_ref = storage.save(raw, ext=ext)
-    if stored_ref.startswith("https://") or stored_ref.startswith("http://"):
-        avatar_url = stored_ref
-    else:
-        avatar_url = f"/api/v1/me/profile/avatar/{stored_ref}"
+    """Tải lên ảnh đại diện cá nhân (JPG/PNG/WEBP/HEIC <= 8MB, kiểm magic bytes)."""
+    avatar_url = await save_uploaded_image_url(file, label="ảnh đại diện")
 
     profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
     if profile is None:
@@ -379,9 +339,43 @@ async def upload_my_avatar(
 
 
 @router.get("/profile/avatar/{filename:path}")
-def get_uploaded_avatar(filename: str):
-    """Phục vụ tệp ảnh đại diện (cục bộ hoặc Cloudinary ref) — chặn path traversal."""
+def get_uploaded_avatar(filename: str, db: Session = Depends(get_db)):
+    """Phục vụ tệp ảnh đại diện / QR đã đăng ký — chặn path traversal & chặn đọc lậu minh chứng báo cáo/ảnh cộng đồng ẩn."""
     if not filename or ".." in filename or filename.startswith("/") or not re.fullmatch(r"[A-Za-z0-9_.:/-]+", filename):
+        raise AppException(
+            status_code=404,
+            code=ErrorCode.RESOURCE_NOT_FOUND,
+            message="Không tìm thấy ảnh đại diện.",
+        )
+    expected_url = f"/api/v1/me/profile/avatar/{filename}"
+    from app.models.professional import (
+        PlatformBillingPolicy,
+        Professional,
+        ProfessionalProfileChangeRequest,
+    )
+
+    is_registered = (
+        db.query(UserProfile.id)
+        .filter((UserProfile.avatar_url == expected_url) | (UserProfile.bank_qr_url == expected_url))
+        .first()
+        is not None
+        or db.query(Professional.id)
+        .filter(
+            (Professional.bank_qr_url == expected_url)
+            | (Professional.degree_evidence_url == expected_url)
+        )
+        .first()
+        is not None
+        or db.query(ProfessionalProfileChangeRequest.id)
+        .filter(ProfessionalProfileChangeRequest.proposed_data_json.contains(filename))
+        .first()
+        is not None
+        or db.query(PlatformBillingPolicy.id)
+        .filter(PlatformBillingPolicy.escrow_qr_url == expected_url)
+        .first()
+        is not None
+    )
+    if not is_registered:
         raise AppException(
             status_code=404,
             code=ErrorCode.RESOURCE_NOT_FOUND,
@@ -465,26 +459,7 @@ async def upload_my_refund_bank_qr(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Tải lên ảnh mã QR ngân hàng nhận hoàn tiền cho người dùng (JPG/PNG/WEBP/HEIC <= 8MB)."""
-    raw = await file.read(MAX_AVATAR_BYTES + 1)
-    if not raw:
-        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
-    if len(raw) > MAX_AVATAR_BYTES:
-        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
-    detected = _detect_avatar_magic(raw)
-    if detected is None:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
-        )
-    ext, _ = detected
-    storage = get_image_storage()
-    stored_ref = storage.save(raw, ext=ext)
-    qr_url = (
-        stored_ref
-        if stored_ref.startswith(("https://", "http://"))
-        else f"/api/v1/me/profile/avatar/{stored_ref}"
-    )
+    qr_url = await save_uploaded_image_url(file, label="ảnh mã QR")
     profile = db.query(UserProfile).filter(UserProfile.user_id == current_user.id).first()
     if profile is None:
         profile = UserProfile(user_id=current_user.id)

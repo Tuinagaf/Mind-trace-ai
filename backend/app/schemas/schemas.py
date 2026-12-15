@@ -261,13 +261,6 @@ class ReportCreate(BaseModel):
 
 
 # Professional & Appointment Schemas
-class AppointmentCreate(BaseModel):
-    professional_id: str
-    scheduled_time: str
-    format: str = "online_video"
-    notes: Optional[str] = None
-
-
 class AppointmentOut(BaseModel):
     id: str
     professional_id: str

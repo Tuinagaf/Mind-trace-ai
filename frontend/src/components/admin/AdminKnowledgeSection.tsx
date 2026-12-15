@@ -10,6 +10,7 @@ import { EmptyState, LoadingSkeleton } from "@/components/ui/EmptyState";
 import { FormattedArticleBody } from "@/components/ui/FormattedArticleBody";
 import { RichArticleEditor } from "@/components/ui/RichArticleEditor";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { slugifyVi } from "@/lib/utils";
 import { COPY_VI } from "../../../../shared/copy/vi";
 
 export interface AdminKnowledgeItem {
@@ -20,18 +21,6 @@ export interface AdminKnowledgeItem {
   status: "draft" | "published";
   published_at: string | null;
   created_at: string | null;
-}
-
-function slugifyVi(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 120);
 }
 
 export function AdminKnowledgeSection() {

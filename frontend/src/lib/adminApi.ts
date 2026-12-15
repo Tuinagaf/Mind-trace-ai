@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, unwrapData } from "@/lib/apiClient";
 
 export interface SuppressedCount {
   count: number | null;
@@ -126,13 +126,6 @@ export const ADMIN_EXPERTS_PAGE_SIZE = 20;
 export const ADMIN_APPEALS_PAGE_SIZE = 20;
 export const MAX_TRAFFIC_DAYS = 366;
 export const MAX_REVIEW_REASON_LENGTH = 1000;
-
-function unwrapData<T>(value: T | { data: T }): T {
-  if (value && typeof value === "object" && "data" in value) {
-    return (value as { data: T }).data;
-  }
-  return value as T;
-}
 
 export function formatPercent(rate: number | null | undefined): string {
   if (rate === null || rate === undefined || Number.isNaN(rate)) return "";

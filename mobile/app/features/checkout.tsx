@@ -37,6 +37,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { AuthImage } from "@/components/AuthImage";
 import { useResponsive } from "@/utils/responsive";
+import { formatVnd as fmtVnd } from "@/utils/formatters";
 
 function getSessionTypeVi(sessionType?: string, format?: string): string {
   if (sessionType === "CHAT_FREE") return "Hỗ trợ nhắn tin (Miễn phí 0đ)";
@@ -54,10 +55,6 @@ const PAYMENT_STATUS_VI: Record<string, string> = {
   REFUNDED_TO_USER: "Đã hoàn tiền cho người dùng",
   DISPUTED: "Đang đóng băng (Tranh chấp)",
 };
-
-function fmtVnd(n?: number | null): string {
-  return `${Math.round(Number(n || 0)).toLocaleString("vi-VN")} VNĐ`;
-}
 
 function fmtTime(iso?: string | null): string {
   if (!iso) return "—";

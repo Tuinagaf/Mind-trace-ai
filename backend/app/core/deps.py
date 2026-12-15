@@ -57,6 +57,7 @@ def get_current_user(
     try:
         payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
         user_id: Optional[str] = payload.get("sub")
+        session_family_id: Optional[str] = payload.get("sid")
         if user_id is None:
             raise credentials_exception
     except Exception:
@@ -70,6 +71,21 @@ def get_current_user(
     )
     if user is None:
         raise credentials_exception
+
+    # Nếu JWT mang `sid` (session_family_id), chặn ngay khi toàn bộ phiên của family đó đã bị thu hồi
+    if session_family_id:
+        from app.models.user import RefreshToken
+
+        family_rows = (
+            db.query(RefreshToken.is_revoked)
+            .filter(
+                RefreshToken.user_id == user.id,
+                RefreshToken.family_id == session_family_id,
+            )
+            .all()
+        )
+        if family_rows and all(bool(r[0]) for r in family_rows):
+            raise credentials_exception
     try:
         from app.services.presence_service import touch_user
 
@@ -113,28 +129,3 @@ def require_role(*roles):
         )
 
     return role_checker
-
-
-def require_expert_access(
-    user_id: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(require_role(["professional"])),
-) -> User:
-    from app.models.privacy import ExpertConsent
-    from app.models.professional import Professional
-
-    pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
-    if not pro:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập.")
-    consent = (
-        db.query(ExpertConsent)
-        .filter(
-            ExpertConsent.user_id == user_id,
-            ExpertConsent.professional_id == pro.id,
-            ExpertConsent.revoked_at.is_(None),
-        )
-        .first()
-    )
-    if not consent:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập.")
-    return current_user

@@ -156,7 +156,7 @@ def grade_cancel_reason(reason: str) -> Dict[str, Any]:
         return baseline
 
     try:
-        from app.services.ai_provider import GeminiProvider, get_ai_provider
+        from app.services.ai_provider import GeminiProvider, extract_json_object, get_ai_provider
 
         provider = get_ai_provider()
         if not isinstance(provider, GeminiProvider):
@@ -174,10 +174,9 @@ def grade_cancel_reason(reason: str) -> Dict[str, Any]:
             user_message=prompt,
             skip_crisis_check=True,
         )
-        m = re.search(r"\{[\s\S]*\}", text_out or "")
-        if not m:
+        parsed = extract_json_object(text_out)
+        if not parsed:
             return baseline
-        parsed = json.loads(m.group(0))
         score = max(0, min(100, int(parsed.get("score", baseline["score"]))))
         flag = str(parsed.get("flag") or "").strip().lower()
         if flag not in ("valid", "questionable", "unreasonable"):

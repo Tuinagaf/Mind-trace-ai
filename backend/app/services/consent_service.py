@@ -247,6 +247,14 @@ class ConsentService:
             else:
                 for ec in active_ecs:
                     ec.revoked_at = now
+                # Đồng bộ thu hồi cờ agreed_share trên mọi lịch hẹn để chuyên gia không còn thấy dữ liệu khách đã thu hồi
+                from app.models.professional import Appointment
+
+                db.query(Appointment).filter(
+                    Appointment.user_id == user_id,
+                    Appointment.professional_id == pro_id,
+                    Appointment.agreed_share.is_(True),
+                ).update({"agreed_share": False}, synchronize_session=False)
 
         # Đồng bộ với legacy user_consents khi thay đổi anonymous_analytics / analytics / ai_sharing / ai_deep_questions
         if clean_key in ("anonymous_analytics", "analytics"):

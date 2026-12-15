@@ -50,21 +50,11 @@ SYSTEM_MSG_AUTO_PAUSED = (
 )
 
 
+from app.models.base import to_utc as _to_utc, utc_iso as _utc_iso
+
+
 def _utc_now(now: Optional[datetime] = None) -> datetime:
-    if now is None:
-        return datetime.now(timezone.utc)
-    return now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
-
-
-def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is None:
-        return None
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
-
-
-def _utc_iso(dt: Optional[datetime]) -> Optional[str]:
-    val = _to_utc(dt)
-    return val.isoformat() if val is not None else None
+    return _to_utc(now) if now is not None else datetime.now(timezone.utc)
 
 
 def calculate_overtime_quote(
@@ -664,6 +654,8 @@ class SessionTimerService:
         db: Session,
         actor_user: User,
         appointment_id: str,
+        *,
+        require_verified_expert: bool = False,
     ) -> Tuple[Appointment, Professional, bool]:
         apt = db.query(Appointment).filter(Appointment.id == appointment_id).first()
         if not apt:
@@ -680,6 +672,12 @@ class SessionTimerService:
                 status_code=404,
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Không tìm thấy lịch hẹn.",
+            )
+        if is_expert and require_verified_expert and not bool(pro.is_verified):
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Tài khoản chuyên gia đang tạm ngưng xác minh, không thể thao tác phiên tham vấn.",
             )
         return apt, pro, is_expert
 
@@ -714,7 +712,9 @@ class SessionTimerService:
         Also satisfies PR 1 check-in & triggers escrow release if HELD_IN_ESCROW.
         """
         current = _utc_now(now)
-        apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
+        apt, pro, is_expert = SessionTimerService._assert_participant(
+            db, actor_user, appointment_id, require_verified_expert=True
+        )
 
         # Lazy settle expired payment / elapsed no-show window before allowing session start
         EscrowService.settle_appointment_no_show_if_due(db, apt, now=current)
@@ -945,7 +945,9 @@ class SessionTimerService:
     ) -> Dict[str, Any]:
         """Ends an active session idempotently, locks overtime_seconds, and prepares expert overtime decision."""
         current = _utc_now(now)
-        apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
+        apt, pro, is_expert = SessionTimerService._assert_participant(
+            db, actor_user, appointment_id, require_verified_expert=True
+        )
         policy = EscrowService.get_or_create_policy(db)
 
         if apt.status in ("cancelled", "declined", "expert_no_show", "user_no_show", "expired_no_show"):
@@ -1093,7 +1095,9 @@ class SessionTimerService:
     ) -> Dict[str, Any]:
         """Expert decides CHARGE or WAIVE overtime after session ends (idempotent, anti-overcharge)."""
         current = _utc_now(now)
-        apt, pro, is_expert = SessionTimerService._assert_participant(db, actor_user, appointment_id)
+        apt, pro, is_expert = SessionTimerService._assert_participant(
+            db, actor_user, appointment_id, require_verified_expert=True
+        )
         if not is_expert:
             raise AppException(
                 status_code=403,
@@ -1365,7 +1369,12 @@ class SessionTimerService:
                 target_user_id=apt.user_id,
                 role="ops_admin",
                 detail=validate_audit_detail(
-                    {"source": "live_session_monitor", "decision": "FORCE_END_SESSION"}
+                    {
+                        "source": "live_session_monitor",
+                        "decision": "FORCE_END_SESSION",
+                        "reason": clean_reason,
+                        "target_id": apt.id,
+                    }
                 ),
                 created_at=utc_now(),
             )
@@ -1434,7 +1443,12 @@ class SessionTimerService:
                 target_user_id=thread.user_id,
                 role="ops_admin",
                 detail=validate_audit_detail(
-                    {"source": "live_session_monitor", "decision": f"THREAD_{act}"}
+                    {
+                        "source": "live_session_monitor",
+                        "decision": f"THREAD_{act}",
+                        "reason": clean_reason,
+                        "target_id": thread.id,
+                    }
                 ),
                 created_at=utc_now(),
             )

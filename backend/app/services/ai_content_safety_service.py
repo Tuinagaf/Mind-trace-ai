@@ -20,7 +20,7 @@ from app.models.admin_role import UserRole
 from app.models.community import CommunityPost
 from app.models.social_vip import SystemSetting
 from app.models.user import User
-from app.services.ai_provider import GeminiProvider, get_ai_provider
+from app.services.ai_provider import GeminiProvider, extract_json_object, get_ai_provider
 from app.services.notification_service import create_notification_from_template
 
 logger = logging.getLogger(__name__)
@@ -143,12 +143,9 @@ def _gemini_scan(title: str, content: str) -> Optional[tuple[bool, int, str]]:
             user_message=prompt,
             skip_crisis_check=True,
         )
-        if not raw:
+        parsed = extract_json_object(raw)
+        if not parsed:
             return None
-        match = re.search(r"\{.*\}", raw, flags=re.DOTALL)
-        if not match:
-            return None
-        parsed = json.loads(match.group(0))
         is_toxic = bool(parsed.get("is_toxic", False))
         score = int(max(0, min(100, int(parsed.get("risk_score", 0)))))
         reason = str(parsed.get("reason_vi") or "").strip() or (

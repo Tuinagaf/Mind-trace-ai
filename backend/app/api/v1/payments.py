@@ -8,7 +8,7 @@ Prepares Mind Trace AI for automated VietQR / Bank Transfer verification via SeP
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, status
 from pydantic import BaseModel, ConfigDict
@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.deps import get_db, require_role
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
+from app.core.security import constant_time_equals
 from app.models.user import User
 from app.services.escrow_service import EscrowService, build_escrow_bank_payload
 
@@ -56,17 +57,17 @@ def sepay_webhook_receiver(
             provided = raw_auth[7:].strip()
         elif raw_auth.lower().startswith("bearer "):
             provided = raw_auth[7:].strip()
-        if provided != expected_key:
+        if not provided or not constant_time_equals(provided, expected_key):
             raise AppException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 code=ErrorCode.AUTH_UNAUTHORIZED,
                 message="Khóa xác thực SePay Webhook không hợp lệ.",
             )
-    elif (settings.ENV or "").lower() == "production":
+    elif (settings.ENV or "").lower() in ("production", "staging"):
         raise AppException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             code=ErrorCode.SERVICE_UNAVAILABLE,
-            message="SEPAY_WEBHOOK_API_KEY chưa được cấu hình trên môi trường production.",
+            message="SEPAY_WEBHOOK_API_KEY chưa được cấu hình trên môi trường triển khai.",
         )
 
     result = EscrowService.process_sepay_webhook(db, payload.model_dump())

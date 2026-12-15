@@ -477,12 +477,15 @@ class GlobalSearchService:
             groups["knowledge"] = [it for _, it in art_hits[:cap]]
             ranked_all.extend(art_hits[:cap])
 
-        # 5. Approved Public Community Posts
+        # 5. Approved Public Community Posts (exclude hidden, moderator-flagged, and others' crisis posts)
         if "community" in active_types:
+            from app.services.crisis_service import CrisisService
+
             posts = (
                 db.query(CommunityPost)
                 .filter(
                     CommunityPost.is_hidden.is_(False),
+                    CommunityPost.is_flagged.is_(False),
                     CommunityPost.approval_status == "approved",
                 )
                 .order_by(CommunityPost.created_at.desc())
@@ -491,6 +494,10 @@ class GlobalSearchService:
             )
             post_hits: List[tuple[int, Dict[str, Any]]] = []
             for p in posts:
+                if p.author_id != current_user.id:
+                    is_crisis, _ = CrisisService.detect_crisis_signal(f"{p.title or ''} {p.content or ''}")
+                    if is_crisis:
+                        continue
                 title = (p.title or "").strip() or _snippet(p.content or "", 64)
                 tags_txt = f"{p.topic_code or ''} {p.tags_json or ''}"
                 sc = _score_match(query_norm, tokens, title, f"{p.content or ''} {tags_txt}")

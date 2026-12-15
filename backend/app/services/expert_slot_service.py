@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
+from app.models.base import to_utc as _to_utc
 from app.models.professional import (
     Appointment,
     ConsultationThread,
@@ -28,17 +29,6 @@ SLOT_DURATION_MINUTES = 30
 DIRECTORY_WINDOW_DAYS = 14
 VALID_FORMATS = frozenset({"online", "offline"})
 ACTIVE_MESSAGE_STATUSES = frozenset({"requested", "accepted", "confirmed", "in_progress"})
-
-
-def _to_utc(dt: datetime) -> datetime:
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
-def _normalize_dt_for_cmp(dt: datetime) -> datetime:
-    """So sánh an toàn giữa datetime từ SQLite (naive) và PostgreSQL (tz-aware)."""
-    return _to_utc(dt)
 
 
 def parse_hourly_rate_vnd(raw_rate: Optional[str]) -> int:
@@ -597,11 +587,7 @@ class ExpertSlotService:
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Địa điểm không được vượt quá 255 ký tự.",
             )
-
-        apt.status = "accepted"
-        apt.confirmed_at = datetime.now(timezone.utc)
-        if loc_clean:
-            apt.location_text = loc_clean
+        parsed_vnd: Optional[int] = None
         if price_total is not None and str(price_total).strip():
             parsed_vnd = parse_hourly_rate_vnd(str(price_total).strip()[:50])
             if int(apt.price_vnd or 0) > 0 and parsed_vnd > int(apt.price_vnd or 0):
@@ -610,8 +596,14 @@ class ExpertSlotService:
                     code=ErrorCode.VALIDATION_ERROR,
                     message="Không thể tăng giá cao hơn mức khách hàng đã đặt lịch.",
                 )
+
+        apt.status = "accepted"
+        apt.confirmed_at = datetime.now(timezone.utc)
+        if loc_clean:
+            apt.location_text = loc_clean
+        if price_total is not None and str(price_total).strip():
             apt.price_total = str(price_total).strip()[:50]
-            if parsed_vnd > 0:
+            if parsed_vnd and parsed_vnd > 0:
                 apt.price_vnd = parsed_vnd
 
         create_notification_from_template(
@@ -699,6 +691,12 @@ class ExpertSlotService:
                 message="Chỉ có thể hoàn tất lịch hẹn đang ở trạng thái accepted hoặc in_progress.",
             )
         p_stat = getattr(apt, "payment_status", None) or "NOT_REQUIRED"
+        if p_stat == "PENDING_PAYMENT":
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Không thể hoàn tất lịch hẹn khi khách hàng chưa thanh toán Escrow.",
+            )
         if p_stat == "DISPUTED":
             raise AppException(
                 status_code=409,
@@ -713,6 +711,17 @@ class ExpertSlotService:
                     "Khoản tiền Escrow vẫn đang tạm giữ. Cần cả hai bên bấm 'Tôi đã tham gia' "
                     "hoặc 'Bắt đầu lịch tham vấn' để giải ngân trước khi hoàn tất."
                 ),
+            )
+        if (
+            getattr(apt, "session_type", "CHAT_FREE") != "CHAT_FREE"
+            and int(getattr(apt, "price_vnd", 0) or 0) > 0
+            and p_stat != "RELEASED_TO_EXPERT"
+            and getattr(apt, "session_started_at", None) is None
+        ):
+            raise AppException(
+                status_code=409,
+                code=ErrorCode.IDEMPOTENCY_CONFLICT,
+                message="Phiên tham vấn có phí chỉ có thể hoàn tất sau khi hai bên đã xác nhận bắt đầu và giải ngân.",
             )
         apt.status = "completed"
         if getattr(apt, "session_ended_at", None) is None:
@@ -1658,9 +1667,17 @@ class ExpertSlotService:
         message_type: str = "text",
         attachment: Optional[dict] = None,
     ) -> dict:
+        from app.services.chat_media_service import sanitize_chat_attachment
+
         apt, pro, sender_role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
+        if sender_role == "professional" and not bool(pro.is_verified):
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Tài khoản chuyên gia đang tạm ngưng xác minh, không thể gửi tin nhắn tư vấn.",
+            )
         if thread.status == "PAUSED_BETWEEN_SESSIONS":
             raise AppException(
                 status_code=409,
@@ -1675,6 +1692,7 @@ class ExpertSlotService:
             )
         msg_type = message_type if message_type in ("text", "share_post", "share_exercise") else "text"
         text = (content or "").strip()
+        clean_attachment: Optional[dict] = None
         if msg_type == "text":
             if not text or len(text) > 1000:
                 raise AppException(
@@ -1683,14 +1701,9 @@ class ExpertSlotService:
                     message="Nội dung tin nhắn phải có từ 1 đến 1000 ký tự.",
                 )
         else:
-            if not attachment or not isinstance(attachment, dict):
-                raise AppException(
-                    status_code=422,
-                    code=ErrorCode.VALIDATION_ERROR,
-                    message="Thiếu dữ liệu đính kèm khi chia sẻ bài tập/bài viết.",
-                )
+            clean_attachment = sanitize_chat_attachment(msg_type, attachment)
             if not text:
-                title = attachment.get("title") or (
+                title = (clean_attachment or {}).get("title") or (
                     "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập tinh thần"
                 )
                 text = f"Đã chia sẻ: {title}"
@@ -1702,7 +1715,7 @@ class ExpertSlotService:
             sender_role=sender_role,
             content=encrypt_field(text),
             message_type=msg_type,
-            attachment_json=json.dumps(attachment, ensure_ascii=False) if attachment else None,
+            attachment_json=json.dumps(clean_attachment, ensure_ascii=False) if clean_attachment else None,
             created_at=now,
         )
         db.add(msg)
@@ -1740,6 +1753,12 @@ class ExpertSlotService:
         apt, pro, sender_role, thread = ExpertSlotService._resolve_message_participant(
             db, appointment_id, current_user
         )
+        if sender_role == "professional" and not bool(pro.is_verified):
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Tài khoản chuyên gia đang tạm ngưng xác minh, không thể gửi tệp tư vấn.",
+            )
         if thread.status == "PAUSED_BETWEEN_SESSIONS":
             raise AppException(
                 status_code=409,
@@ -1813,7 +1832,7 @@ class ExpertSlotService:
             )
             .first()
         )
-        if not msg or not msg.attachment_json:
+        if not msg or not msg.attachment_json or msg.message_type not in ("image", "video"):
             raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp phương tiện.")
         att = json.loads(msg.attachment_json)
         media_ref = att.get("media_ref")

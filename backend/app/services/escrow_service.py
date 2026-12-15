@@ -48,17 +48,7 @@ VALID_DISPUTE_ACTIONS = frozenset(
 )
 
 
-def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is None:
-        return None
-    if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
-
-
-def _utc_iso(dt: Optional[datetime]) -> Optional[str]:
-    u = _to_utc(dt)
-    return u.isoformat() if u else None
+from app.models.base import to_utc as _to_utc, utc_iso as _utc_iso
 
 
 def _utc_now(now: Optional[datetime] = None) -> datetime:
@@ -626,7 +616,10 @@ class EscrowService:
         idempotency_key: Optional[str] = None,
         now: Optional[datetime] = None,
         gateway: PaymentGatewayAdapter = _DEFAULT_GATEWAY,
+        trusted_webhook: bool = False,
     ) -> Dict[str, Any]:
+        from app.core.config import settings
+
         current = _utc_now(now)
         method = (payment_method or "DEMO_WALLET").strip().upper()
         if method not in VALID_PAYMENT_METHODS:
@@ -634,6 +627,12 @@ class EscrowService:
                 status_code=422,
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Phương thức thanh toán không hợp lệ (DEMO_WALLET, VIETQR_DEMO, CARD_DEMO).",
+            )
+        if not trusted_webhook and (settings.ENV or "").lower() == "production":
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Thanh toán mô phỏng trực tiếp không khả dụng trên production; vui lòng hoàn tất qua cổng thanh toán/webhook hợp lệ.",
             )
 
         apt = (
@@ -744,7 +743,7 @@ class EscrowService:
 
         pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
         is_client = apt.user_id == actor_user.id
-        is_expert = pro is not None and pro.user_id == actor_user.id
+        is_expert = pro is not None and pro.user_id == actor_user.id and bool(pro.is_verified)
         if not (is_client or is_expert):
             raise AppException(
                 status_code=404,
@@ -1242,13 +1241,22 @@ class EscrowService:
         payment_method: str = "DEMO_WALLET",
         idempotency_key: Optional[str] = None,
         gateway: PaymentGatewayAdapter = _DEFAULT_GATEWAY,
+        trusted_webhook: bool = False,
     ) -> Dict[str, Any]:
+        from app.core.config import settings
+
         method = (payment_method or "DEMO_WALLET").strip().upper()
         if method not in VALID_PAYMENT_METHODS:
             raise AppException(
                 status_code=422,
                 code=ErrorCode.VALIDATION_ERROR,
                 message="Phương thức thanh toán không hợp lệ.",
+            )
+        if not trusted_webhook and (settings.ENV or "").lower() == "production":
+            raise AppException(
+                status_code=403,
+                code=ErrorCode.AUTH_FORBIDDEN,
+                message="Thanh toán mô phỏng trực tiếp không khả dụng trên production; vui lòng hoàn tất qua cổng thanh toán/webhook hợp lệ.",
             )
         inv = (
             db.query(OvertimeInvoice)
@@ -1334,7 +1342,7 @@ class EscrowService:
             )
         pro = db.query(Professional).filter(Professional.id == apt.professional_id).first()
         is_client = apt.user_id == actor_user.id
-        is_expert = pro is not None and pro.user_id == actor_user.id
+        is_expert = pro is not None and pro.user_id == actor_user.id and bool(pro.is_verified)
         if not (is_client or is_expert):
             raise AppException(
                 status_code=404,
@@ -1971,6 +1979,12 @@ class EscrowService:
         if transfer_type and transfer_type != "in":
             return {"matched": False, "action": "ignored_outgoing_transfer"}
 
+        policy = EscrowService.get_or_create_policy(db)
+        expected_acc = re.sub(r"[^0-9A-Za-z]", "", str(getattr(policy, "escrow_bank_account_number", "") or "")).upper()
+        incoming_acc = re.sub(r"[^0-9A-Za-z]", "", str(payload.get("accountNumber") or "")).upper()
+        if expected_acc and incoming_acc and incoming_acc != expected_acc:
+            return {"matched": False, "action": "account_number_mismatch"}
+
         amount_vnd = int(round(float(payload.get("transferAmount") or 0)))
         content = str(payload.get("content") or payload.get("description") or "").upper()
         sepay_tx_id = str(payload.get("id") or payload.get("referenceCode") or uuid.uuid4().hex)
@@ -2009,6 +2023,7 @@ class EscrowService:
                 target_inv.id,
                 payment_method="SEPAY_BANK_QR",
                 idempotency_key=f"sepay:ot:{sepay_tx_id}",
+                trusted_webhook=True,
             )
             return {
                 "matched": True,
@@ -2075,6 +2090,7 @@ class EscrowService:
             apt.id,
             payment_method="SEPAY_BANK_QR",
             idempotency_key=f"sepay:apt:{sepay_tx_id}",
+            trusted_webhook=True,
         )
         return {
             "matched": True,

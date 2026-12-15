@@ -44,10 +44,6 @@ class RefreshTokenRepository:
         return db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
 
     @staticmethod
-    def get_by_id(db: Session, token_id: str) -> Optional[RefreshToken]:
-        return db.query(RefreshToken).filter(RefreshToken.id == token_id).first()
-
-    @staticmethod
     def mark_revoked(
         db: Session,
         token: RefreshToken,

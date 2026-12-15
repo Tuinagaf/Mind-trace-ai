@@ -129,14 +129,6 @@ FORBIDDEN_TERMS: tuple[str, ...] = (
     "adhd",
 )
 
-_STANDARD_FIVE_OPTIONS: List[Dict[str, Any]] = [
-    {"option_code": "never", "label_vi": "Không hề ảnh hưởng, mình vẫn thấy ổn", "score": 0},
-    {"option_code": "rarely", "label_vi": "Thoáng qua 1–2 ngày rồi tự dịu lại", "score": 1},
-    {"option_code": "sometimes", "label_vi": "Thỉnh thoảng vài ngày trong tuần", "score": 2},
-    {"option_code": "often", "label_vi": "Khá thường xuyên, hơn nửa số ngày", "score": 3},
-    {"option_code": "almost_daily", "label_vi": "Gần như mỗi ngày và khiến mình khá nặng nề", "score": 3},
-]
-
 _OPTION_SCORES: Dict[str, int] = {
     "never": 0,
     "rarely": 1,
@@ -282,23 +274,12 @@ def contains_forbidden_term(text: str) -> bool:
 
 
 def _extract_json_dict(raw_output: str) -> Dict[str, Any]:
-    cleaned = (raw_output or "").strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned).strip()
-    try:
-        parsed = json.loads(cleaned)
-        if isinstance(parsed, dict):
-            return parsed
-    except Exception:
-        pass
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        parsed = json.loads(cleaned[start : end + 1])
-        if isinstance(parsed, dict):
-            return parsed
-    raise ValueError("Phản hồi JSON không hợp lệ từ AI.")
+    from app.services.ai_provider import extract_json_object
+
+    parsed = extract_json_object(raw_output)
+    if parsed is None:
+        raise ValueError("Phản hồi JSON không hợp lệ từ AI.")
+    return parsed
 
 
 def validate_question_payload(payload: Dict[str, Any]) -> Dict[str, Any]:

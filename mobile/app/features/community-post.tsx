@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Ear, Heart, MessageCircle, Send, Sparkles } from "lucide-react-native";
+import { Bookmark, MessageCircle, Send } from "lucide-react-native";
 import { api, resolveMediaUrl } from "../../src/api/client";
 import { useTheme } from "../../src/theme/ThemeContext";
 import { useToast } from "../../src/components/ToastContext";
@@ -25,6 +25,7 @@ import {
   FormattedArticleText,
 } from "../../src/components/MotionPrimitives";
 import { AuthImage } from "../../src/components/AuthImage";
+import { CommunityReactionBar } from "../../src/components/CommunityReactionBar";
 
 export default function CommunityPostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -214,60 +215,18 @@ export default function CommunityPostDetailScreen() {
                     gap: 8,
                   }}
                 >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    {(
-                      [
-                        { kind: "empathy", label: "Đồng cảm", Icon: Heart, tint: colors.warm },
-                        { kind: "listen", label: "Lắng nghe", Icon: Ear, tint: colors.primary },
-                        { kind: "encourage", label: "Tiếp sức", Icon: Sparkles, tint: colors.sun },
-                      ] as const
-                    ).map(({ kind, label, Icon, tint }) => {
-                      const rxMap = reactionCounts || post.reaction_counts || {};
-                      const cnt =
-                        kind === "empathy" && rxMap.empathy === undefined
+                  <CommunityReactionBar
+                    counts={{
+                      empathy:
+                        (reactionCounts || post.reaction_counts || {}).empathy === undefined
                           ? Number(post.likes_count ?? post.reaction_count ?? 0)
-                          : Number(rxMap[kind] || 0);
-                      return (
-                        <BouncyPressable
-                          key={kind}
-                          onPress={() => reactMut.mutate(kind)}
-                          style={{
-                            position: "relative",
-                            width: 38,
-                            height: 38,
-                            borderRadius: 19,
-                            borderWidth: 1,
-                            borderColor: cnt > 0 ? tint + "45" : "transparent",
-                            backgroundColor: cnt > 0 ? tint + "18" : colors.surfaceAlt,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Icon size={17} color={tint} />
-                          {cnt > 0 ? (
-                            <View
-                              style={{
-                                position: "absolute",
-                                top: -4,
-                                right: -4,
-                                minWidth: 17,
-                                height: 17,
-                                paddingHorizontal: 4,
-                                borderRadius: 9,
-                                backgroundColor: tint,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ color: "#FFFFFF", fontSize: 9.5, fontWeight: "900" }}>
-                                {cnt > 99 ? "99+" : cnt}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </BouncyPressable>
-                      );
-                    })}
-                  </View>
+                          : Number((reactionCounts || post.reaction_counts || {}).empathy || 0),
+                      listen: Number((reactionCounts || post.reaction_counts || {}).listen || 0),
+                      encourage: Number((reactionCounts || post.reaction_counts || {}).encourage || 0),
+                    }}
+                    onReact={(kind) => reactMut.mutate(kind)}
+                    buttonSize={38}
+                  />
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                     <View
                       style={{

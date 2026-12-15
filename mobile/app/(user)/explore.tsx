@@ -25,7 +25,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Crown,
-  Ear,
   Heart,
   HeartHandshake,
   Image as ImageIcon,
@@ -47,6 +46,7 @@ import {
 import { api, resolveMediaUrl } from "@/api/client";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
+import { CommunityReactionBar } from "@/components/CommunityReactionBar";
 import { useToast } from "@/components/ToastContext";
 import { AuthImage } from "@/components/AuthImage";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
@@ -1800,39 +1800,11 @@ export default function ExploreScreen() {
 
                       {/* Compact 1-Row Reaction & Action Strip (Icon + Badge góc trên phải) */}
                       <View style={[styles.redditFooter, { borderTopColor: colors.border }]}>
-                        <View style={styles.reactionRow}>
-                          {(
-                            [
-                              { kind: "empathy", label: "Đồng cảm", Icon: Heart, tint: colors.warm },
-                              { kind: "listen", label: "Lắng nghe", Icon: Ear, tint: colors.primary },
-                              { kind: "encourage", label: "Tiếp sức", Icon: Sparkles, tint: colors.sun },
-                            ] as const
-                          ).map(({ kind, label, Icon, tint }) => {
-                            const cnt = Number(rxCounts[kind] || 0);
-                            return (
-                              <BouncyPressable
-                                key={kind}
-                                onPress={() => void handleReact(p.id, kind)}
-                                style={[
-                                  styles.rxIconBtn,
-                                  {
-                                    backgroundColor: cnt > 0 ? tint + "18" : colors.surfaceAlt,
-                                    borderColor: cnt > 0 ? tint + "45" : "transparent",
-                                  },
-                                ]}
-                              >
-                                <Icon size={16} color={tint} />
-                                {cnt > 0 && (
-                                  <View style={[styles.rxBadge, { backgroundColor: tint }]}>
-                                    <Text style={styles.rxBadgeText}>
-                                      {cnt > 99 ? "99+" : cnt}
-                                    </Text>
-                                  </View>
-                                )}
-                              </BouncyPressable>
-                            );
-                          })}
-                        </View>
+                        <CommunityReactionBar
+                          counts={rxCounts}
+                          onReact={(kind) => void handleReact(p.id, kind)}
+                          buttonSize={36}
+                        />
 
                         <View style={styles.redditMetaActions}>
                           <BouncyPressable
@@ -2589,36 +2561,6 @@ const styles = StyleSheet.create({
   redditBody: { fontSize: 14, lineHeight: 21 },
   redditSingleImg: { width: "100%", height: 210, borderRadius: 16, marginTop: 4 },
   redditMultiImg: { width: 220, height: 170, borderRadius: 14, marginTop: 4 },
-  reactionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  rxIconBtn: {
-    position: "relative",
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rxBadge: {
-    position: "absolute",
-    top: -4,
-    right: -4,
-    minWidth: 17,
-    height: 17,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rxBadgeText: {
-    color: "#FFFFFF",
-    fontSize: 9.5,
-    fontWeight: "900",
-  },
   redditFooter: {
     flexDirection: "row",
     alignItems: "center",

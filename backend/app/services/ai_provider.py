@@ -1,10 +1,12 @@
 """AI provider abstraction (MockProvider default + gated GeminiProvider with 429 key rotation)."""
 
 from abc import ABC, abstractmethod
+import json
 import logging
+import re
 import threading
 import time
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import httpx
 
@@ -410,3 +412,29 @@ def get_ai_provider() -> AIProvider:
             len(keys),
         )
     return MockProvider()
+
+
+def extract_json_object(raw_text: Optional[str]) -> Optional[Dict[str, Any]]:
+    """Trích xuất 1 JSON object hợp lệ từ phản hồi LLM (hỗ trợ cả markdown ```json fence)."""
+    cleaned = (raw_text or "").strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("```"):
+        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
+        cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    return None

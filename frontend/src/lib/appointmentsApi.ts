@@ -1,4 +1,4 @@
-import { apiClient, ApiError } from "@/lib/apiClient";
+import { apiClient, ApiError, unwrapData } from "@/lib/apiClient";
 
 export type AppointmentFormat = "online" | "offline";
 export type AppointmentStatus = "requested" | "accepted" | "declined" | "completed" | "cancelled";
@@ -187,15 +187,6 @@ export interface UserAppointmentSummary {
   updated_at: string | null;
 }
 
-export interface AppointmentMessageItem {
-  id: string;
-  appointment_id: string;
-  sender_role: "user" | "professional" | string;
-  sender_display_name: string;
-  content: string;
-  created_at: string | null;
-}
-
 export interface AppointmentNotesItem {
   id: string;
   appointment_id: string;
@@ -208,20 +199,12 @@ export interface AppointmentNotesItem {
 
 export const MAX_CONSECUTIVE_SLOTS = 8;
 export const SLOT_DURATION_MINUTES = 30;
-export const MAX_MESSAGE_LENGTH = 1000;
 export const MAX_DECLINE_REASON_LENGTH = 500;
 export const MAX_NOTES_SHAREABLE_LENGTH = 1000;
 export const MAX_NOTES_PRIVATE_LENGTH = 2000;
 export const MAX_NOTES_FOLLOWUP_LENGTH = 500;
 export const LIST_PAGE_SIZE = 20;
 export const PRO_APPOINTMENTS_PAGE_SIZE = 20;
-
-function unwrapData<T>(value: T | { data: T }): T {
-  if (value && typeof value === "object" && "data" in value) {
-    return (value as { data: T }).data;
-  }
-  return value as T;
-}
 
 export function areSlotsConsecutive(slots: ExpertSlotItem[]): boolean {
   if (slots.length <= 1) return true;
@@ -406,39 +389,6 @@ export async function submitAppointmentReview(
         };
       }
   >(`/api/v1/appointments/${appointmentId}/review`, payload);
-  return unwrapData(res);
-}
-
-export async function listExpertReviews(
-  professionalId: string,
-  limit = 20,
-  offset = 0
-): Promise<ExpertReviewsResponse> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const res = await apiClient.get<ExpertReviewsResponse | { data: ExpertReviewsResponse }>(
-    `/api/v1/experts/${encodeURIComponent(professionalId)}/reviews?${qs.toString()}`
-  );
-  return unwrapData(res);
-}
-
-export async function listAppointmentMessages(
-  appointmentId: string
-): Promise<AppointmentMessageItem[]> {
-  const res = await apiClient.get<AppointmentMessageItem[] | { data: AppointmentMessageItem[] }>(
-    `/api/v1/appointments/${appointmentId}/messages`
-  );
-  const unwrapped = unwrapData(res);
-  return Array.isArray(unwrapped) ? unwrapped : [];
-}
-
-export async function sendAppointmentMessage(
-  appointmentId: string,
-  content: string
-): Promise<AppointmentMessageItem> {
-  const res = await apiClient.post<AppointmentMessageItem | { data: AppointmentMessageItem }>(
-    `/api/v1/appointments/${appointmentId}/messages`,
-    { content }
-  );
   return unwrapData(res);
 }
 

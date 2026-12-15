@@ -268,13 +268,6 @@ export async function payAppointmentEscrow(
   );
 }
 
-export async function checkInAppointment(appointmentId: string): Promise<AppointmentEscrowDetail> {
-  return apiClient.post<AppointmentEscrowDetail>(
-    `/appointments/${encodeURIComponent(appointmentId)}/check-in`,
-    {}
-  );
-}
-
 export async function openAppointmentDispute(
   appointmentId: string,
   payload: {
@@ -342,15 +335,6 @@ export async function uploadAdminEscrowQr(
     "/admin/billing/escrow-qr",
     fd
   );
-}
-
-export async function getAdminSepayStatus(): Promise<{
-  webhook_endpoint: string;
-  api_key_configured: boolean;
-  sepay_enabled: boolean;
-  escrow_bank: EscrowBankInfo;
-}> {
-  return apiClient.get("/payments/sepay/status");
 }
 
 export async function getMyProfessionalWallet(): Promise<ProfessionalWalletData> {
@@ -695,13 +679,4 @@ export async function getSessionsOverview(
   return apiClient.get<SessionsOverviewData>(
     `/appointments/sessions-overview?scope=${encodeURIComponent(scope)}&limit=${limit}`
   );
-}
-
-export async function updateAppointmentLocation(
-  appointmentId: string,
-  locationText: string
-): Promise<{ appointment_id: string; location_text: string }> {
-  return apiClient.patch(`/appointments/${encodeURIComponent(appointmentId)}/location`, {
-    location_text: locationText,
-  });
 }

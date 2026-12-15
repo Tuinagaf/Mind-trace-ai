@@ -190,3 +190,52 @@ def get_image_storage() -> ImageStorage:
             "chuyển về chế độ lưu cục bộ (LocalImageStorage)."
         )
     return LocalImageStorage(settings.COMMUNITY_UPLOAD_DIR)
+
+
+MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024  # 8 MB (hỗ trợ ảnh gốc iPhone/Android)
+
+
+def detect_image_magic(data: bytes) -> tuple[str, str] | None:
+    """Nhận diện định dạng ảnh hợp lệ từ magic bytes (JPG/PNG/WEBP/HEIC)."""
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12].lower()
+        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1"):
+            return ".heic", "image/heic"
+    return None
+
+
+async def save_uploaded_image_url(
+    file,
+    *,
+    label: str = "ảnh",
+    max_bytes: int = MAX_IMAGE_UPLOAD_BYTES,
+) -> str:
+    """Đọc giới hạn dung lượng, kiểm magic bytes và lưu ảnh qua ImageStorage, trả về URL phục vụ."""
+    from app.core.exceptions import AppException, ErrorCode
+
+    raw = await file.read(max_bytes + 1)
+    if not raw:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message=f"Tệp {label} trống.")
+    if len(raw) > max_bytes:
+        max_mb = max(1, max_bytes // (1024 * 1024))
+        raise AppException(
+            status_code=413,
+            code=ErrorCode.VALIDATION_ERROR,
+            message=f"{label.capitalize()} không được vượt quá {max_mb}MB.",
+        )
+    detected = detect_image_magic(raw)
+    if detected is None:
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message=f"Chỉ hỗ trợ {label} định dạng JPG, PNG, WEBP hoặc HEIC hợp lệ.",
+        )
+    ext, _ = detected
+    stored_ref = get_image_storage().save(raw, ext=ext)
+    return stored_ref if stored_ref.startswith(("https://", "http://")) else f"/api/v1/me/profile/avatar/{stored_ref}"

@@ -10,15 +10,21 @@ from app.models.admin_role import AdminAuditLog, UserRole
 from app.models.base import utc_now
 from app.models.user import User
 
-ALLOWED_AUDIT_DETAIL_KEYS: frozenset[str] = frozenset({"source", "role", "decision"})
+ALLOWED_AUDIT_DETAIL_KEYS: frozenset[str] = frozenset({"source", "role", "decision", "reason", "target_id"})
 
 
 def validate_audit_detail(detail: Dict[str, Any]) -> Dict[str, Any]:
-    """Ensure audit log detail only contains whitelisted keys (no PII)."""
+    """Ensure audit log detail only contains whitelisted keys (no raw PII)."""
     unknown = set(detail.keys()) - ALLOWED_AUDIT_DETAIL_KEYS
     if unknown:
         raise ValueError(f"Audit detail contains disallowed keys: {sorted(unknown)}")
-    return dict(detail)
+    cleaned: Dict[str, Any] = {}
+    for k, v in detail.items():
+        if k == "reason" and isinstance(v, str):
+            cleaned[k] = v.strip()[:300]
+        else:
+            cleaned[k] = v
+    return cleaned
 
 
 def _ensure_user_exists(db: Session, user_id: str) -> User:

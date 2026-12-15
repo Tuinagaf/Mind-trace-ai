@@ -3,7 +3,6 @@
 import hashlib
 import hmac
 import json
-import uuid
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -213,19 +212,6 @@ def _reaction_counts_for_posts(db: Session, post_ids: List[str]) -> Dict[str, Di
         if pid in result and kind in result[pid]:
             result[pid][kind] = int(cnt)
     return result
-
-
-def _reaction_totals_for_posts(db: Session, post_ids: List[str]) -> Dict[str, int]:
-    """Đếm tổng số phản ứng từ bảng community_reactions cho danh sách post_id (cùng nguồn với sort=popular)."""
-    if not post_ids:
-        return {}
-    rows = (
-        db.query(CommunityReaction.post_id, func.count(CommunityReaction.id))
-        .filter(CommunityReaction.post_id.in_(post_ids))
-        .group_by(CommunityReaction.post_id)
-        .all()
-    )
-    return {post_id: int(cnt) for post_id, cnt in rows}
 
 
 def _reaction_counts(db: Session, post_id: str) -> Dict[str, int]:

@@ -159,16 +159,15 @@ def _score_to_emotion_bucket(mood_1_5: float, stress_1_5: Optional[float] = None
     return ("sad", "Buồn bã")
 
 
-def _largest_remainder_weighted_percents(
-    weights: Dict[str, Tuple[str, float]],
+def _largest_remainder_distribute(
+    items: List[Tuple[str, str, float]],
+    total: float,
+    *,
+    drop_zero: bool = False,
 ) -> List[Dict[str, Any]]:
-    total = sum(w for _, w in weights.values() if w > 0)
-    if total <= 0:
+    if total <= 0 or not items:
         return []
-    ordered = sorted(
-        [(k, lbl, w) for k, (lbl, w) in weights.items() if w > 0],
-        key=lambda item: (-item[2], item[0]),
-    )
+    ordered = sorted(items, key=lambda item: (-item[2], item[0]))
     exact = [(k, lbl, (w * 100.0) / total, w) for k, lbl, w in ordered]
     floors = [math.floor(item[2]) for item in exact]
     remainder = 100 - sum(floors)
@@ -181,8 +180,15 @@ def _largest_remainder_weighted_percents(
     return [
         {"key": exact[i][0], "label_vi": exact[i][1], "percent": floors[i]}
         for i in range(len(exact))
-        if floors[i] > 0
+        if not drop_zero or floors[i] > 0
     ]
+
+
+def _largest_remainder_weighted_percents(
+    weights: Dict[str, Tuple[str, float]],
+) -> List[Dict[str, Any]]:
+    positive = [(k, lbl, float(w)) for k, (lbl, w) in weights.items() if w > 0]
+    return _largest_remainder_distribute(positive, sum(w for _, _, w in positive), drop_zero=True)
 
 
 def _resolve_timezone(tz_header: Optional[str]) -> ZoneInfo:
@@ -209,24 +215,11 @@ def _normalize_emotion(raw_label: str) -> Tuple[str, str]:
 
 
 def _largest_remainder_percents(counts: Dict[str, Tuple[str, int]], total: int) -> List[Dict[str, Any]]:
-    if total <= 0 or not counts:
-        return []
-    # Sort deterministically by count desc, then key asc
-    ordered = sorted(counts.items(), key=lambda kv: (-kv[1][1], kv[0]))
-    exact = [(key, label, (cnt * 100.0) / total, cnt) for key, (label, cnt) in ordered]
-    floors = [math.floor(item[2]) for item in exact]
-    remainder = 100 - sum(floors)
-    # Distribute remainder by largest fractional part, tie-break by count desc, key asc
-    indices = sorted(
-        range(len(exact)),
-        key=lambda i: (-(exact[i][2] - floors[i]), -exact[i][3], exact[i][0]),
+    return _largest_remainder_distribute(
+        [(k, lbl, float(cnt)) for k, (lbl, cnt) in counts.items()],
+        float(total),
+        drop_zero=False,
     )
-    for i in indices[:remainder]:
-        floors[i] += 1
-    return [
-        {"key": exact[i][0], "label_vi": exact[i][1], "percent": floors[i]}
-        for i in range(len(exact))
-    ]
 
 
 class DashboardService:

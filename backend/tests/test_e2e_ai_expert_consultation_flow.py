@@ -198,6 +198,23 @@ def test_e2e_ai_screening_to_expert_consultation_and_summary():
     )
     assert note_res.status_code == 200
 
+    pay_res = client.post(
+        f"/api/v1/appointments/{apt_id}/pay",
+        headers=user_headers,
+        json={"payment_method": "DEMO_WALLET"},
+    )
+    assert pay_res.status_code == 200
+    db = SessionLocal()
+    try:
+        from app.models.professional import Appointment as AptModel
+
+        apt_row = db.query(AptModel).filter(AptModel.id == apt_id).first()
+        apt_row.payment_status = "RELEASED_TO_EXPERT"
+        apt_row.session_started_at = datetime.now(timezone.utc)
+        db.commit()
+    finally:
+        db.close()
+
     complete_res = client.post(
         f"/api/v1/professionals/me/appointments/{apt_id}/complete",
         headers=pro_headers,

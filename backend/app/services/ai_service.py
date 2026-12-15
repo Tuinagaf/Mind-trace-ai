@@ -31,23 +31,10 @@ _ALLOWED_SENTIMENTS = {"positive", "neutral", "negative", "mixed"}
 
 
 def _extract_json_object(raw_text: str) -> Dict[str, Any]:
-    cleaned = (raw_text or "").strip()
-    if cleaned.startswith("```"):
-        cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-        cleaned = re.sub(r"\s*```$", "", cleaned).strip()
-    try:
-        parsed = json.loads(cleaned)
-        if isinstance(parsed, dict):
-            return parsed
-    except Exception:
-        pass
-    start = cleaned.find("{")
-    end = cleaned.rfind("}")
-    if start != -1 and end != -1 and end > start:
-        parsed = json.loads(cleaned[start : end + 1])
-        if isinstance(parsed, dict):
-            return parsed
-    raise ValueError("Invalid JSON object from LLM emotion analysis")
+    parsed = ai_provider.extract_json_object(raw_text)
+    if parsed is None:
+        raise ValueError("Invalid JSON object from LLM emotion analysis")
+    return parsed
 
 
 class AIService:
@@ -297,20 +284,3 @@ class AIService:
             "disclaimer": EMOTION_ANALYSIS_DISCLAIMER_VI,
             "is_mock": False,
         }
-
-    @classmethod
-    def _call_external_llm_for_chat(cls, message: str, history: Optional[List] = None) -> str:
-        provider = ai_provider.get_ai_provider()
-        if isinstance(provider, ai_provider.MockProvider):
-            raise RuntimeError("MockProvider active")
-        ctx_lines: List[str] = []
-        for turn in (history or [])[-6:]:
-            role = turn.get("role") or turn.get("sender_type") or "user"
-            content = str(turn.get("content") or "").strip()
-            if content:
-                ctx_lines.append(f"[{role}]: {content}")
-        return provider.generate(
-            system_prompt=ai_provider.COUNSEL_SYSTEM_PROMPT,
-            context="\n".join(ctx_lines),
-            user_message=message,
-        )

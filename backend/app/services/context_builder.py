@@ -15,7 +15,6 @@ from app.services.user_memory_service import get_memory_for_prompt
 
 # Ước lượng token cố định: 1 token ≈ 2 ký tự (tiếng Việt UTF-8).
 CHARS_PER_TOKEN = 2
-DEFAULT_TOKEN_BUDGET = 3000
 MAX_MEMORY_ITEMS = 20
 MAX_KNOWLEDGE_ITEMS = 3
 INSIGHTS_WINDOW_DAYS = 7

@@ -285,8 +285,8 @@ def update_appointment_location(
     from app.core.exceptions import AppException, ErrorCode
 
     pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
-    if not pro:
-        raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ chuyên gia mới được cập nhật địa điểm lịch hẹn.")
+    if not pro or not bool(pro.is_verified):
+        raise AppException(status_code=403, code=ErrorCode.AUTH_FORBIDDEN, message="Chỉ chuyên gia đã xác minh mới được cập nhật địa điểm lịch hẹn.")
     apt = db.query(Appointment).filter(Appointment.id == appointment_id, Appointment.professional_id == pro.id).first()
     if not apt:
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy lịch hẹn.")

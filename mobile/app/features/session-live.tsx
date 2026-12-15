@@ -33,19 +33,7 @@ import { useToast } from "@/components/ToastContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useResponsive } from "@/utils/responsive";
-
-function formatMmSs(totalSeconds: number): string {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  const hrs = Math.floor(s / 3600);
-  const mins = Math.floor((s % 3600) / 60);
-  const secs = s % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return hrs > 0 ? `${pad(hrs)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
-}
-
-function fmtVnd(n?: number | null): string {
-  return `${Math.round(Number(n || 0)).toLocaleString("vi-VN")} VNĐ`;
-}
+import { formatMmSs, formatVnd as fmtVnd } from "@/utils/formatters";
 
 export default function LiveSessionScreen() {
   const params = useLocalSearchParams<{ appointmentId?: string }>();

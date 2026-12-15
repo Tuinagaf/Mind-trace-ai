@@ -25,7 +25,7 @@ import { Alert } from "@/components/ui/Alert";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { apiClient } from "@/lib/apiClient";
+import { apiClient, unwrapData } from "@/lib/apiClient";
 import {
   LIST_PAGE_SIZE,
   listProfessionalAppointments,
@@ -53,13 +53,6 @@ interface ConsentedClient {
   user_id: string;
   scope: string;
   granted_at?: string | null;
-}
-
-function unwrapData<T>(value: T | { data: T }): T {
-  if (value && typeof value === "object" && "data" in value) {
-    return (value as { data: T }).data;
-  }
-  return value as T;
 }
 
 export default function ProfessionalPortalPage() {
