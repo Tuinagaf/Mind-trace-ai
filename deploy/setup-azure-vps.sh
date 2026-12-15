@@ -34,6 +34,39 @@ if ! grep -q '^vm.swappiness=' /etc/sysctl.conf; then
 fi
 sysctl -w vm.swappiness=20 >/dev/null
 
+# Bật TCP MTU probing & giới hạn TCP MSS=1360 chống lỗi PMTU Black Hole qua mạng PPPoE/4G (MTU 1492)
+cat >/etc/sysctl.d/99-mindtrace-pmtu.conf <<'EOF'
+net.ipv4.tcp_mtu_probing=1
+net.ipv4.tcp_base_mss=1024
+EOF
+sysctl -p /etc/sysctl.d/99-mindtrace-pmtu.conf >/dev/null 2>&1 || true
+
+IFACE="$(ip route show default | awk '/default/ {print $5; exit}')"
+if [ -n "${IFACE}" ]; then
+  ip link set dev "${IFACE}" mtu 1400 || true
+fi
+iptables -t mangle -C POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 2>/dev/null || \
+  iptables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 || true
+iptables -t mangle -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 2>/dev/null || \
+  iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 || true
+
+cat >/etc/systemd/system/mindtrace-pmtu.service <<'EOF'
+[Unit]
+Description=Set MTU 1400 and TCP MSS 1360 for PPPoE/4G PMTU safety
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'IF=$(ip route show default | awk "/default/ {print \$5; exit}"); [ -n "$IF" ] && ip link set dev "$IF" mtu 1400; iptables -t mangle -C POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 || iptables -t mangle -A POSTROUTING -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360; iptables -t mangle -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360 || iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss 1360'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl daemon-reload >/dev/null 2>&1 || true
+systemctl enable mindtrace-pmtu.service >/dev/null 2>&1 || true
+
 echo "==> [3/6] Cấu hình tường lửa UFW (chỉ mở 22, 80, 443)..."
 ufw default deny incoming
 ufw default allow outgoing
