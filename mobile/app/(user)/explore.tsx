@@ -287,6 +287,80 @@ export default function ExploreScreen() {
     }
   };
 
+  const handleQuickSwapRoadmapItem = async (actId: string) => {
+    setAdaptiveBusy(true);
+    try {
+      const res: any = await api.post(`/wellness/daily/activities/${actId}/feedback`, {
+        outcome: "swapped",
+        fit_rating: "neutral",
+      });
+      await syncWellnessAndHome();
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+      showToast({
+        title: "Đã đổi bài tập mới!",
+        body: res?.swapped_to?.title
+          ? `Đã thay bằng: ${res.swapped_to.title}`
+          : "Lộ trình đã được làm mới.",
+        variant: "success",
+      });
+    } catch (err: any) {
+      showToast({
+        title: "Không thể đổi bài tập",
+        body: err?.message || "Vui lòng thử lại sau.",
+        variant: "warning",
+      });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleAddRoadmapSuggested = async (actId: string, preferredSlot?: string) => {
+    setAdaptiveBusy(true);
+    try {
+      const res: any = await api.post("/wellness/daily/activities/add", {
+        activity_id: actId,
+        ...(preferredSlot ? { preferred_slot: preferredSlot } : {}),
+      });
+      await syncWellnessAndHome();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      showToast({
+        title: "Đã xếp vào lộ trình!",
+        body: res?.message_vi || "Bài tập đã được phân vào đúng buổi phù hợp.",
+        variant: "success",
+      });
+    } catch (err: any) {
+      showToast({
+        title: "Không thêm được bài tập",
+        body: err?.message || "Vui lòng thử lại sau.",
+        variant: "warning",
+      });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
+  const handleCustomizeRoadmapPrompt = async (prompt: string) => {
+    setAdaptiveBusy(true);
+    try {
+      const res: any = await api.post("/wellness/roadmap/customize", { prompt });
+      await syncWellnessAndHome();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      showToast({
+        title: "AI đã sửa lộ trình theo yêu cầu!",
+        body: res?.explanation_vi || res?.message_vi,
+        variant: "success",
+      });
+    } catch (err: any) {
+      showToast({
+        title: "Không sửa được lộ trình",
+        body: err?.message || "Vui lòng thử lại sau.",
+        variant: "warning",
+      });
+    } finally {
+      setAdaptiveBusy(false);
+    }
+  };
+
   const handleExerciseFeedback = async (outcome: "completed" | "swapped" | "skipped") => {
     if (!selectedExercise) return;
     setCompleting(true);
@@ -883,13 +957,18 @@ export default function ExploreScreen() {
               />
             ) : wellnessTab === "my_plan" ? (
               <>
-                {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap */}
+                {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap + Prompt AI + 2 Mốc Tuần + Bài gợi ý ngoài lộ trình */}
                 {planQuery.data?.roadmap ? (
                   <MobileRoadmapSection
                     roadmap={planQuery.data.roadmap}
                     busy={adaptiveBusy}
                     onOpenExercise={(item) => setSelectedExercise(item)}
                     onCompleteItem={(actId) => void handleQuickCompleteRoadmapItem(actId)}
+                    onSwapItem={(actId) => void handleQuickSwapRoadmapItem(actId)}
+                    onAddSuggestedExercise={(actId, slot) =>
+                      void handleAddRoadmapSuggested(actId, slot)
+                    }
+                    onCustomizeByPrompt={handleCustomizeRoadmapPrompt}
                   />
                 ) : null}
 
@@ -1060,7 +1139,7 @@ export default function ExploreScreen() {
 
                 {planQuery.isLoading ? (
                   <ActivityIndicator color={colors.primary} style={{ marginTop: 24 }} />
-                ) : myPlanActivities.length === 0 ? (
+                ) : planQuery.data?.roadmap ? null : myPlanActivities.length === 0 ? (
                   <View
                     style={{
                       padding: 20,

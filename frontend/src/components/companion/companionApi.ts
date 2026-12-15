@@ -10,6 +10,7 @@ export interface ChatSessionItem {
   status: ChatSessionStatus;
   started_at: string | null;
   closed_at: string | null;
+  message_count?: number;
 }
 
 export interface ChatSessionListResponse {
@@ -76,6 +77,7 @@ export interface ChatSessionMessage {
   suggested_references?: SuggestedReferenceCard[];
   roadmap_updated?: boolean;
   readiness_score?: number;
+  detected_tone?: "counsel" | "vent" | string;
 }
 
 export interface ChatSessionDetail extends ChatSessionItem {

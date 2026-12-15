@@ -36,6 +36,166 @@ VALID_MODES: frozenset[str] = frozenset({"counsel", "vent", "screening"})
 WELLNESS_SHARE_MARKER = "\n\n__WELLNESS_SHARE__:"
 COMPANION_META_MARKER = "\n\n__COMPANION_META__:"
 
+_ROADMAP_PROMPT_EDIT_KEYWORDS: tuple[str, ...] = (
+    "sửa lộ trình",
+    "sua lo trinh",
+    "chỉnh lộ trình",
+    "chinh lo trinh",
+    "đổi lộ trình",
+    "doi lo trinh",
+    "đổi bài buổi",
+    "doi bai buoi",
+    "đổi bài tập buổi",
+    "doi bai tap buoi",
+    "thêm bài buổi",
+    "them bai buoi",
+    "bớt bài buổi",
+    "bot bai buoi",
+    "giảm bài buổi",
+    "giam bai buoi",
+    "thay bài buổi",
+    "thay bai buoi",
+    "tùy chỉnh lộ trình",
+    "tuy chinh lo trinh",
+)
+
+_VENT_INTENT_KEYWORDS: tuple[str, ...] = (
+    "chỉ muốn xả",
+    "chi muon xa",
+    "muốn xả",
+    "muon xa",
+    "xả cảm xúc",
+    "xa cam xuc",
+    "trút bầu tâm sự",
+    "trut bau tam su",
+    "chỉ cần nghe",
+    "chi can nghe",
+    "đừng khuyên",
+    "dung khuyen",
+    "không cần lời khuyên",
+    "khong can loi khuyen",
+    "nghe mình nói",
+    "nghe minh noi",
+    "bực quá",
+    "buc qua",
+    "tức quá",
+    "tuc qua",
+    "ức chế quá",
+    "uc che qua",
+    "khó chịu quá",
+    "kho chiu qua",
+    "chán quá",
+    "chan qua",
+    "muốn khóc",
+    "muon khoc",
+    "nói ra cho nhẹ",
+    "noi ra cho nhe",
+    "chỉ muốn tâm sự thôi",
+    "chi muon tam su thoi",
+)
+
+_COUNSEL_OVERRIDE_KEYWORDS: tuple[str, ...] = (
+    "lộ trình",
+    "lo trinh",
+    "bài tập",
+    "bai tap",
+    "cách xử lý",
+    "cach xu ly",
+    "nên làm gì",
+    "nen lam gi",
+    "gợi ý",
+    "goi y",
+    "tư vấn",
+    "tu van",
+    "phân tích",
+    "phan tich",
+    "lên lịch",
+    "len lich",
+    "làm sao để",
+    "lam sao de",
+    "giúp mình cải thiện",
+    "giup minh cai thien",
+)
+
+
+def detect_turn_tone_mode(content: str, session_mode: str = "counsel") -> str:
+    """Tự động chuyển luồng Đồng hành gợi mở (counsel) ↔ Xả cảm xúc thuần túy (vent) theo nội dung người dùng nhắn."""
+    lower = (content or "").lower()
+    if any(kw in lower for kw in _ROADMAP_PROMPT_EDIT_KEYWORDS) or any(
+        kw in lower for kw in _COUNSEL_OVERRIDE_KEYWORDS
+    ):
+        return "counsel"
+    if any(kw in lower for kw in _VENT_INTENT_KEYWORDS):
+        return "vent"
+    return "vent" if session_mode == "vent" else "counsel"
+
+
+def recover_legacy_conversations_for_user(db: Session, user_id: str) -> int:
+    """Khôi phục các cuộc trò chuyện cũ trong bảng conversations chưa gắn chat_sessions / session_id."""
+    existing_sids = {
+        row[0]
+        for row in db.query(ChatSession.id).filter(ChatSession.user_id == user_id).all()
+    }
+    has_open_counsel = (
+        db.query(ChatSession.id)
+        .filter(
+            ChatSession.user_id == user_id,
+            ChatSession.mode == "counsel",
+            ChatSession.status == "open",
+        )
+        .first()
+        is not None
+    )
+    orphan_convs = (
+        db.query(Conversation)
+        .filter(Conversation.user_id == user_id)
+        .order_by(Conversation.created_at.desc())
+        .all()
+    )
+    recovered = 0
+    now = utc_now()
+    for conv in orphan_convs:
+        if conv.id not in existing_sids:
+            msg_cnt = (
+                db.query(Message.id)
+                .filter(Message.conversation_id == conv.id)
+                .count()
+            )
+            if msg_cnt > 0:
+                use_status = "closed" if has_open_counsel else "open"
+                db.add(
+                    ChatSession(
+                        id=conv.id,
+                        user_id=user_id,
+                        title=(conv.title or "Trò chuyện trước đây")[:60],
+                        mode="counsel",
+                        status=use_status,
+                        started_at=conv.created_at or now,
+                        closed_at=(conv.updated_at or conv.created_at or now) if use_status == "closed" else None,
+                    )
+                )
+                db.flush()
+                if use_status == "open":
+                    has_open_counsel = True
+                existing_sids.add(conv.id)
+                recovered += 1
+        # Gắn lại session_id cho mọi tin nhắn cũ còn bị NULL session_id (chỉ khi đã có ChatSession)
+        if conv.id in existing_sids:
+            updated = (
+                db.query(Message)
+                .filter(Message.conversation_id == conv.id, Message.session_id.is_(None))
+                .update({"session_id": conv.id}, synchronize_session=False)
+            )
+            if updated:
+                recovered += int(updated)
+    if recovered > 0:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+    return recovered
+
+
 _ROADMAP_INTENT_KEYWORDS: tuple[str, ...] = (
     "lộ trình",
     "lo trinh",
@@ -617,7 +777,8 @@ def send_session_message(
         session.title = auto_title_from_message(content)
 
     if session.mode in ("counsel", "vent"):
-        is_vent_mode = session.mode == "vent"
+        effective_tone = detect_turn_tone_mode(content, session.mode)
+        is_vent_mode = effective_tone == "vent"
         # (1) Kiểm khủng hoảng cục bộ TRƯỚC cổng consent ai_sharing (100% nội bộ, không gửi dữ liệu ra ngoài)
         crisis_svc_hit, crisis_contacts = CrisisService.detect_crisis_signal(content, db=db)
         crisis_det = CrisisDetector.detect(content, db=db)
@@ -711,13 +872,46 @@ def send_session_message(
                 except Exception:
                     logger.warning("counsel_audit_record_failed session_id=%s", session.id)
             else:
-                companion_meta: Dict[str, Any] = {}
+                companion_meta: Dict[str, Any] = {"detected_tone": effective_tone}
                 extra_prompt_blocks: List[str] = []
+                lower_content = (content or "").lower()
+                is_roadmap_edit_prompt = any(kw in lower_content for kw in _ROADMAP_PROMPT_EDIT_KEYWORDS)
+
                 if is_vent_mode:
-                    # Chế độ Xả cảm xúc (Vent): chỉ lắng nghe & công nhận cảm xúc, không gợi ý bài tập/lời khuyên
+                    # Tự động chuyển sang chế độ Xả cảm xúc (Vent): lắng nghe sâu & công nhận cảm xúc, không ép bài tập
                     is_stressed = False
                     suggested_exercises = []
                     detected_topics: list[str] = []
+                elif is_roadmap_edit_prompt:
+                    is_stressed = False
+                    suggested_exercises = []
+                    detected_topics = []
+                    try:
+                        from app.services.wellness_service import AdaptiveWellnessService
+
+                        cust_res = AdaptiveWellnessService.customize_roadmap_by_prompt(
+                            db, user_id, prompt=content
+                        )
+                        companion_meta["roadmap_updated"] = True
+                        companion_meta["suggested_actions"] = [
+                            {
+                                "id": "open_wellness_roadmap",
+                                "action_type": "wellness_roadmap",
+                                "title": "Lộ trình Sáng · Trưa · Tối đã được cập nhật theo yêu cầu",
+                                "subtitle": cust_res.get("explanation_vi")
+                                or "Các buổi Sáng, Trưa – Chiều và Tối đã được sắp xếp lại phù hợp nhất cho bạn.",
+                                "cta_label": "Xem Lộ trình mới",
+                                "web_route": "/wellness-plan",
+                                "mobile_route": "/(user)/explore?segment=wellness&sub=my_plan",
+                            }
+                        ]
+                        extra_prompt_blocks.append(
+                            "[Lộ trình vừa được AI sửa trực tiếp theo prompt của người dùng]\n"
+                            f"{cust_res.get('explanation_vi') or 'Đã cập nhật lại lộ trình Sáng – Trưa – Tối.'}\n"
+                            "Hãy xác nhận ngắn gọn, ấm áp rằng bạn đã sửa lộ trình xong và mời người dùng bấm thẻ mở lộ trình ngay bên dưới."
+                        )
+                    except Exception as exc:
+                        logger.warning("companion_prompt_customize_failed user_id=%s err=%s", user_id, exc)
                 else:
                     is_stressed, suggested_exercises, detected_topics = _detect_stress_and_suggest_exercises(
                         db,
@@ -725,7 +919,7 @@ def send_session_message(
                         ctx.get("daily_moods") or [],
                         session_id=session.id,
                     )
-                    companion_meta, extra_prompt_blocks = _orchestrate_companion_cards(
+                    orch_meta, extra_prompt_blocks = _orchestrate_companion_cards(
                         db,
                         user_id=user_id,
                         session_id=session.id,
@@ -734,6 +928,7 @@ def send_session_message(
                         detected_topics=detected_topics,
                         is_stressed=is_stressed,
                     )
+                    companion_meta.update(orch_meta)
                 bg_with_exercises = redacted_background
                 if is_stressed and suggested_exercises:
                     ex_lines = [
@@ -869,8 +1064,8 @@ def delete_session(db: Session, session: ChatSession) -> None:
     db.commit()
 
 
-def serialize_session(session: ChatSession) -> dict:
-    return {
+def serialize_session(session: ChatSession, *, message_count: Optional[int] = None) -> dict:
+    data = {
         "id": session.id,
         "title": session.title or "",
         "mode": session.mode,
@@ -878,6 +1073,9 @@ def serialize_session(session: ChatSession) -> dict:
         "started_at": session.started_at.isoformat() if session.started_at else None,
         "closed_at": session.closed_at.isoformat() if session.closed_at else None,
     }
+    if message_count is not None:
+        data["message_count"] = int(message_count)
+    return data
 
 
 def serialize_message(msg: Message) -> dict:
@@ -900,4 +1098,6 @@ def serialize_message(msg: Message) -> dict:
         out["roadmap_updated"] = True
     if companion_meta.get("readiness_score") is not None:
         out["readiness_score"] = companion_meta["readiness_score"]
+    if companion_meta.get("detected_tone"):
+        out["detected_tone"] = companion_meta["detected_tone"]
     return out

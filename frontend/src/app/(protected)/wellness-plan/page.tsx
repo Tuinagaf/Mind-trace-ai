@@ -36,6 +36,7 @@ import { MultiHorizonRoadmapSection } from "@/components/wellness/MultiHorizonRo
 import {
   activateLowEnergyMode,
   addWellnessActivityToToday,
+  customizeWellnessRoadmapByPrompt,
   getWellnessPlan,
   listWellnessVersions,
   pauseWellnessPlan,
@@ -243,11 +244,15 @@ export default function WellnessPlanPage() {
     }
   };
 
-  const handleAddActivityToToday = async (activityId: string, openAfter = false) => {
+  const handleAddActivityToToday = async (
+    activityId: string,
+    openAfter = false,
+    preferredSlot?: "morning" | "midday" | "evening"
+  ) => {
     setBusy(true);
     setErrorMsg(null);
     try {
-      const res = await addWellnessActivityToToday(activityId);
+      const res = await addWellnessActivityToToday(activityId, preferredSlot);
       if (res?.overview) {
         setOverview(res.overview);
         syncBaselineFromOverview(res.overview);
@@ -259,6 +264,24 @@ export default function WellnessPlanPage() {
       }
     } catch {
       setErrorMsg("Không thể thêm bài tập vào lộ trình hôm nay lúc này.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCustomizeRoadmapByPrompt = async (prompt: string) => {
+    setBusy(true);
+    setErrorMsg(null);
+    setNoticeMsg(null);
+    try {
+      const res = await customizeWellnessRoadmapByPrompt(prompt);
+      if (res?.overview) {
+        setOverview(res.overview);
+        syncBaselineFromOverview(res.overview);
+      }
+      setNoticeMsg(res.explanation_vi || res.message_vi);
+    } catch {
+      setErrorMsg("Không thể tùy chỉnh lộ trình bằng câu lệnh AI lúc này. Bạn thử lại nhé.");
     } finally {
       setBusy(false);
     }
@@ -596,13 +619,18 @@ export default function WellnessPlanPage() {
       {/* TAB 1: TODAY */}
       {activeTab === "today" && overview && (
         <div className="space-y-6">
-          {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap */}
+          {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap + Prompt AI + 2 Mốc Tuần + Bài gợi ý ngoài lộ trình */}
           {overview.roadmap && (
             <MultiHorizonRoadmapSection
               roadmap={overview.roadmap}
               busy={busy}
               onOpenExercise={(act) => setActiveExercise(act)}
               onCompleteItem={(actId) => void handleActivityFeedback(actId, "completed")}
+              onSwapItem={(actId) => void handleActivityFeedback(actId, "swapped")}
+              onAddSuggestedExercise={(actId, slot) =>
+                void handleAddActivityToToday(actId, false, slot)
+              }
+              onCustomizeByPrompt={handleCustomizeRoadmapByPrompt}
             />
           )}
 
@@ -779,7 +807,8 @@ export default function WellnessPlanPage() {
             );
           })()}
 
-          {/* Today's Activities */}
+          {/* Legacy Today Activities Grid — only shown if roadmap payload is unavailable */}
+          {!overview.roadmap && (
           <section className="space-y-4">
             <h2 className="text-base font-bold text-ink">{c.todayActivitiesTitle}</h2>
             {overview.daily_plan.activities.length === 0 ? (
@@ -905,6 +934,7 @@ export default function WellnessPlanPage() {
               </div>
             )}
           </section>
+          )}
 
           {/* Time-of-Day Adaptive Recommendations Strip */}
           {overview.time_context &&
