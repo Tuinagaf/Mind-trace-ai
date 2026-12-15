@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.models.companion import ChatSession, DailyMood, Message
+from app.models.companion import ChatSession, Message
 from app.models.privacy import ConsentSetting
 from app.models.system import Notification
 from app.models.wellness import EmotionCheckin
@@ -41,25 +41,12 @@ INACTIVITY_TRIGGER_HOURS = 48
 QUIET_HOURS_START = 21  # 21:00 -> 07:59 VN time: never disturb
 QUIET_HOURS_END = 8
 
-_PROACTIVE_TITLES = frozenset(
-    {
-        "Người bạn AI gửi lời hỏi thăm",
-        "Lâu rồi không thấy bạn ghé thăm",
-        "Chúc bạn một ngày thật nhẹ nhàng",
-    }
-)
+
+from app.models.base import to_utc as _to_utc
 
 
 def _utc_now(now: Optional[datetime] = None) -> datetime:
-    if now is None:
-        return datetime.now(timezone.utc)
-    return now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
-
-
-def _to_utc(dt: Optional[datetime]) -> Optional[datetime]:
-    if dt is None:
-        return None
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return _to_utc(now) if now is not None else datetime.now(timezone.utc)
 
 
 def _last_user_activity_at(db: Session, user_id: str) -> Optional[datetime]:

@@ -51,6 +51,11 @@ class EnvelopeAndRequestIDMiddleware(BaseHTTPMiddleware):
 
         response = await call_next(request)
         response.headers["X-Request-ID"] = request_id
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if (settings.ENV or "").lower() == "production":
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 
         # Chỉ bọc Envelope v1.1 cho các endpoint /api/v1/* thành công (2xx) trả về JSON
         content_type = response.headers.get("content-type", "")

@@ -152,7 +152,15 @@ def simulate_vip_payment(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    """Mô phỏng thanh toán thành công ở chế độ demo (chống thanh toán trùng lặp, cộng dồn thời hạn)."""
+    """Mô phỏng thanh toán thành công ở chế độ demo (chặn hoàn toàn ở production)."""
+    from app.core.config import settings
+
+    if (settings.ENV or "").lower() == "production":
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Thanh toán mô phỏng VIP không khả dụng trên môi trường production.",
+        )
     order = (
         db.query(VipOrder)
         .filter(VipOrder.id == payload.order_id, VipOrder.user_id == current_user.id)

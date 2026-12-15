@@ -46,6 +46,7 @@ import { useToast } from "@/components/ToastContext";
 import { DynamicWellnessBanner, getDailyAtmosphere } from "@/components/DynamicWellnessBanner";
 import { AppBackground } from "@/components/AppBackground";
 import { GlobalSearchModal } from "@/components/GlobalSearchModal";
+import { extractYoutubeId } from "@/components/WellnessPracticeModal";
 import { useResponsive } from "@/utils/responsive";
 
 const MOOD_CHOICES = [
@@ -55,12 +56,6 @@ const MOOD_CHOICES = [
   { score: 4, label: "Bình yên", fullLabel: "Bình yên", emoji: "🌿" },
   { score: 5, label: "Vui vẻ", fullLabel: "Vui vẻ", emoji: "☀️" },
 ];
-
-function extractYoutubeId(url?: string | null): string | null {
-  if (!url) return null;
-  const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
 
 function getTimeGreeting(): { text: string; period: "morning" | "afternoon" | "evening" } {
   const hour = new Date().getHours();

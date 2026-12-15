@@ -61,7 +61,6 @@ describe("Appointments & Expert Search Flow", () => {
       path.join(SRC_ROOT, "app/(protected)/appointments/page.tsx"),
       path.join(SRC_ROOT, "app/(protected)/professional/page.tsx"),
       path.join(SRC_ROOT, "lib/appointmentsApi.ts"),
-      path.join(SRC_ROOT, "components/appointments/AppointmentMessagesPanel.tsx"),
       path.join(SRC_ROOT, "components/professional/ExpertScheduleSection.tsx"),
     ];
     for (const full of files) {

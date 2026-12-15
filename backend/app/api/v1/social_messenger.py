@@ -13,7 +13,6 @@ from app.core.deps import get_current_user, get_db
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
-from app.models.admin_role import UserRole
 from app.models.community import CommunityPost
 from app.models.social_vip import DirectMessage, FriendPrivacyOverride, FriendRequest, UserReport
 from app.models.user import User, UserProfile
@@ -21,6 +20,7 @@ from app.services.chat_media_service import (
     MAX_CHAT_VIDEO_BYTES,
     WELLNESS_SHAREABLE_EXERCISES,
     read_chat_media,
+    sanitize_chat_attachment,
     save_chat_media,
 )
 from app.services.community_service import _detect_image_magic
@@ -662,16 +662,19 @@ def send_direct_message(
     text = (payload.content or "").strip()
     attachment_data = payload.attachment
 
-    if msg_type == "text" and not text:
-        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Nội dung tin nhắn không được trống.")
-    if msg_type in ("share_post", "share_exercise"):
-        if not attachment_data or not isinstance(attachment_data, dict):
-            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Thiếu thông tin nội dung chia sẻ.")
+    if msg_type == "text":
+        attachment_data = None
         if not text:
-            label = attachment_data.get("title") or (
+            raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Nội dung tin nhắn không được trống.")
+    elif msg_type in ("share_post", "share_exercise"):
+        attachment_data = sanitize_chat_attachment(msg_type, attachment_data)
+        if not text:
+            label = (attachment_data or {}).get("title") or (
                 "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập chăm sóc tinh thần"
             )
             text = f"Đã chia sẻ: {label}"
+    else:
+        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Loại tin nhắn không hợp lệ.")
 
     msg = DirectMessage(
         sender_id=current_user.id,
@@ -684,7 +687,6 @@ def send_direct_message(
     create_notification_from_template(db, user_id=friend_user_id, template_key="social_message_received")
     db.commit()
     db.refresh(msg)
-    mark_thread_read(current_user.id, friend_user_id)
     mark_thread_read(current_user.id, friend_user_id)
     serialized = _serialize_direct_message(msg, current_user.id)
     event_data = {
@@ -752,6 +754,8 @@ def get_direct_message_media(
     msg = db.query(DirectMessage).filter(DirectMessage.id == message_id).first()
     if not msg or current_user.id not in (msg.sender_id, msg.receiver_id):
         raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Không tìm thấy tệp phương tiện.")
+    if msg.message_type not in ("image", "video"):
+        raise AppException(status_code=404, code=ErrorCode.RESOURCE_NOT_FOUND, message="Tin nhắn này không phải tệp phương tiện.")
     att = json.loads(msg.attachment_json) if msg.attachment_json else {}
     media_ref = att.get("media_ref")
     if not media_ref:

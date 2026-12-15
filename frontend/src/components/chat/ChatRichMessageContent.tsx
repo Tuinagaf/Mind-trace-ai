@@ -92,6 +92,14 @@ function useAuthenticatedMediaUrl(mediaUrl?: string | null): {
   return { blobUrl, loading, failed };
 }
 
+function safeInternalHref(raw: string | undefined | null, fallback: string): string {
+  const s = (raw || "").trim();
+  if (s.startsWith("/") && !s.startsWith("//") && !s.includes("\\")) {
+    return s;
+  }
+  return fallback;
+}
+
 export function ChatRichMessageContent({
   content,
   messageType = "text",
@@ -190,7 +198,7 @@ export function ChatRichMessageContent({
   }
 
   if (messageType === "share_exercise" && attachment) {
-    const href = attachment.url || "/wellness-plan";
+    const href = safeInternalHref(attachment.url, "/wellness-plan");
     return (
       <div className="space-y-2">
         {content && <p className="whitespace-pre-wrap break-words text-xs opacity-90">{content}</p>}
@@ -229,7 +237,11 @@ export function ChatRichMessageContent({
   }
 
   if (messageType === "share_post" && attachment) {
-    const href = attachment.url || (attachment.post_id ? `/community/${attachment.post_id}` : "/community");
+    const fallbackPostHref =
+      attachment.post_id && /^[A-Za-z0-9_-]+$/.test(String(attachment.post_id))
+        ? `/community/${attachment.post_id}`
+        : "/community";
+    const href = safeInternalHref(attachment.url, fallbackPostHref);
     return (
       <div className="space-y-2">
         {content && <p className="whitespace-pre-wrap break-words text-xs opacity-90">{content}</p>}

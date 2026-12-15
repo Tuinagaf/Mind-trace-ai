@@ -298,10 +298,6 @@ def infer_best_slot_for_exercise(ex: Dict[str, Any]) -> str:
     return "midday"
 
 
-def _infer_slot_for_exercise(ex: Dict[str, Any]) -> str:
-    return infer_best_slot_for_exercise(ex)
-
-
 def _all_lifestyle_items() -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for slot_key in ("morning", "midday", "evening"):
@@ -794,17 +790,9 @@ def evaluate_weekly_roadmap_thresholds(
 
 
 def _extract_json_block(raw: str) -> Optional[Dict[str, Any]]:
-    if not raw:
-        return None
-    cleaned = raw.strip()
-    m = re.search(r"\{[\s\S]*\}", cleaned)
-    if not m:
-        return None
-    try:
-        parsed = json.loads(m.group(0))
-        return parsed if isinstance(parsed, dict) else None
-    except Exception:
-        return None
+    from app.services.ai_provider import extract_json_object
+
+    return extract_json_object(raw)
 
 
 def customize_roadmap_by_prompt(

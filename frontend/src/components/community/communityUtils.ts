@@ -113,15 +113,6 @@ export function resolveCommunityAssetUrl(urlOrPath: string): string {
   return `${base}/api/v1/community/posts/${urlOrPath}/image`;
 }
 
-export function buildCommunityImageUrl(postIdOrUrl: string, index?: number): string {
-  if (postIdOrUrl.startsWith("/") || /^https?:\/\//i.test(postIdOrUrl)) {
-    return resolveCommunityAssetUrl(postIdOrUrl);
-  }
-  const base = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
-  const suffix = typeof index === "number" ? `?index=${index}` : "";
-  return `${base}/api/v1/community/posts/${postIdOrUrl}/image${suffix}`;
-}
-
 export function getPostImageUrls(
   post: Pick<ApiCommunityPost, "id" | "image_url" | "image_urls">
 ): string[] {

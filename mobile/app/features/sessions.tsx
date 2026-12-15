@@ -37,6 +37,7 @@ import { useToast } from "@/components/ToastContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "@/components/MotionPrimitives";
 import { useResponsive } from "@/utils/responsive";
+import { formatVnd } from "@/utils/formatters";
 
 const STATUS_VI: Record<string, string> = {
   requested: "Chờ xác nhận",
@@ -61,11 +62,7 @@ const PAY_VI: Record<string, string> = {
   DISPUTED: "Đang khiếu nại",
 };
 
-function fmtVnd(v?: number): string {
-  const n = Number(v || 0);
-  if (n <= 0) return "0 đ";
-  return `${Math.round(n).toLocaleString("vi-VN")} đ`;
-}
+const fmtVnd = (v?: number) => formatVnd(v, "đ");
 
 function fmtDt(iso?: string | null): string {
   if (!iso) return "—";

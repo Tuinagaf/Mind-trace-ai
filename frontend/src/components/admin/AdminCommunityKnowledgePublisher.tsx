@@ -22,18 +22,7 @@ import {
   type ApiCommunityPost,
 } from "@/components/community/communityUtils";
 import { apiClient, ApiError, apiRequest } from "@/lib/apiClient";
-
-function slugifyVi(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 110);
-}
+import { slugifyVi } from "@/lib/utils";
 
 export function AdminCommunityKnowledgePublisher({
   onPublished,

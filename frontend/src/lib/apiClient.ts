@@ -578,3 +578,10 @@ export async function apiRequestWithMeta<T>(
 ): Promise<{ data: T; meta: ApiMeta | undefined }> {
   return apiClient.apiRequestWithMeta<T>(path, options);
 }
+
+export function unwrapData<T>(value: T | { data: T }): T {
+  if (value && typeof value === "object" && "data" in value) {
+    return (value as { data: T }).data;
+  }
+  return value as T;
+}

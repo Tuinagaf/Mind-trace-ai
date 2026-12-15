@@ -2,12 +2,62 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.core.config import settings
 from app.core.exceptions import AppException, ErrorCode
+
+_SAFE_INTERNAL_PATH_RE = re.compile(r"^/(community|wellness-plan|knowledge|journal|experts)(/[A-Za-z0-9_?=&%-]+)?$")
+
+
+def sanitize_chat_attachment(msg_type: str, raw_attachment: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Whitelist an toàn cho attachment của tin nhắn chia sẻ (chặn media_ref IDOR & javascript: XSS)."""
+    if msg_type not in ("share_post", "share_exercise"):
+        return None
+    if not raw_attachment or not isinstance(raw_attachment, dict):
+        raise AppException(
+            status_code=422,
+            code=ErrorCode.VALIDATION_ERROR,
+            message="Thiếu dữ liệu đính kèm khi chia sẻ bài tập/bài viết.",
+        )
+
+    clean: Dict[str, Any] = {}
+    if msg_type == "share_post":
+        allowed_str = ("post_id", "title", "topic_code", "description", "excerpt", "author_name")
+        for k in allowed_str:
+            v = raw_attachment.get(k)
+            if isinstance(v, str) and v.strip():
+                clean[k] = v.strip()[:300]
+        post_id = clean.get("post_id")
+        raw_url = str(raw_attachment.get("url") or "").strip()
+        if raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+            clean["url"] = raw_url
+        elif post_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", post_id):
+            clean["url"] = f"/community/{post_id}"
+        else:
+            clean["url"] = "/community"
+    else:
+        allowed_str = ("id", "exercise_id", "title", "category", "description", "short_description")
+        for k in allowed_str:
+            v = raw_attachment.get(k)
+            if isinstance(v, str) and v.strip():
+                clean[k] = v.strip()[:300]
+        dur = raw_attachment.get("duration_minutes")
+        if isinstance(dur, (int, float)) and 0 < dur <= 180:
+            clean["duration_minutes"] = int(dur)
+        raw_url = str(raw_attachment.get("url") or "").strip()
+        if raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+            clean["url"] = raw_url
+        else:
+            ex_id = clean.get("exercise_id") or clean.get("id")
+            if ex_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ex_id):
+                clean["url"] = f"/wellness-plan?exercise={ex_id}"
+            else:
+                clean["url"] = "/wellness-plan"
+    return clean
 
 MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_CHAT_VIDEO_BYTES = 50 * 1024 * 1024  # 50 MB

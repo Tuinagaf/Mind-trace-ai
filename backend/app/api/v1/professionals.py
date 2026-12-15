@@ -15,6 +15,7 @@ from app.core.deps import get_current_user, get_db, require_role
 from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
+from app.models.base import to_utc
 from app.models.privacy import ExpertConsent
 from app.models.professional import (
     Appointment,
@@ -966,13 +967,35 @@ def get_my_professional_appointments(
         )
         notes_by_apt = {n.appointment_id: n for n in n_rows}
 
+    # Tập khách hàng đã thu hồi consent (nếu revoked_at > thời điểm tạo lịch)
+    latest_ec_rows = (
+        db.query(ExpertConsent)
+        .filter(ExpertConsent.professional_id == pro.id)
+        .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+        .all()
+    )
+    latest_ec_by_uid: dict[str, ExpertConsent] = {}
+    for ec in latest_ec_rows:
+        if ec.user_id not in latest_ec_by_uid:
+            latest_ec_by_uid[ec.user_id] = ec
+
     out = []
     for a in apts:
         item = _serialize_appointment_for_pro(a)
         note = notes_by_apt.get(a.id)
+        ec = latest_ec_by_uid.get(a.user_id)
+        revoked_after = (
+            ec is not None
+            and ec.revoked_at is not None
+            and (
+                a.created_at is None
+                or to_utc(ec.revoked_at) >= to_utc(a.created_at)
+            )
+        )
+        can_see_name = bool(a.agreed_share) and not revoked_after
         item["client_name"] = (
             users_by_id.get(a.user_id, "Khách hàng")
-            if bool(a.agreed_share)
+            if can_see_name
             else "Khách hàng"
         )
         item["summary_shareable"] = note.summary_shareable if note else None
@@ -1230,6 +1253,18 @@ def get_my_consented_clients(
         .all()
     )
 
+    # Loại trừ những khách đã chủ động thu hồi ExpertConsent sau thời điểm tạo lịch hẹn
+    all_ecs = (
+        db.query(ExpertConsent)
+        .filter(ExpertConsent.professional_id == pro.id)
+        .order_by(ExpertConsent.granted_at.desc(), ExpertConsent.id.desc())
+        .all()
+    )
+    revoked_at_by_uid: dict[str, datetime] = {}
+    for ec in all_ecs:
+        if ec.user_id not in revoked_at_by_uid and ec.revoked_at is not None:
+            revoked_at_by_uid[ec.user_id] = to_utc(ec.revoked_at)
+
     merged_by_uid: dict[str, dict] = {}
     for c in consents:
         if c.user_id not in merged_by_uid:
@@ -1240,6 +1275,9 @@ def get_my_consented_clients(
             }
     for apt in shared_apts:
         if apt.user_id not in merged_by_uid:
+            rev_dt = revoked_at_by_uid.get(apt.user_id)
+            if rev_dt is not None and (apt.created_at is None or to_utc(apt.created_at) <= rev_dt):
+                continue
             merged_by_uid[apt.user_id] = {
                 "user_id": apt.user_id,
                 "scope": "summary",
@@ -1554,7 +1592,7 @@ async def upload_my_evidence(
             message="Chỉ có thể tải minh chứng khi hồ sơ đang chờ duyệt (pending).",
         )
 
-    data = await file.read()
+    data = await file.read(MAX_EVIDENCE_BYTES + 1)
     if len(data) > MAX_EVIDENCE_BYTES:
         raise AppException(
             status_code=413,
@@ -2079,30 +2117,10 @@ async def upload_my_pro_bank_qr(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Tải ảnh mã QR ngân hàng nhận tiền của chuyên gia (JPG/PNG/WEBP/HEIC <= 8MB)."""
-    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
-    from app.services.image_storage import get_image_storage
+    from app.services.image_storage import save_uploaded_image_url
 
     pro = _require_verified_professional(_get_current_professional(db, pro_user))
-    raw = await file.read(MAX_AVATAR_BYTES + 1)
-    if not raw:
-        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
-    if len(raw) > MAX_AVATAR_BYTES:
-        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
-    detected = _detect_avatar_magic(raw)
-    if detected is None:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
-        )
-    ext, _ = detected
-    storage = get_image_storage()
-    stored_ref = storage.save(raw, ext=ext)
-    qr_url = (
-        stored_ref
-        if stored_ref.startswith(("https://", "http://"))
-        else f"/api/v1/me/profile/avatar/{stored_ref}"
-    )
+    qr_url = await save_uploaded_image_url(file, label="ảnh mã QR")
     pro.bank_qr_url = qr_url
     db.commit()
     db.refresh(pro)
@@ -2117,29 +2135,9 @@ async def upload_my_degree_evidence(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Tải ảnh chụp bằng cấp chuyên ngành (JPG/PNG/WEBP/HEIC <= 8MB) để Admin đối chiếu (không hiển thị công khai)."""
-    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
-    from app.services.image_storage import get_image_storage
+    from app.services.image_storage import save_uploaded_image_url
 
-    raw = await file.read(MAX_AVATAR_BYTES + 1)
-    if not raw:
-        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh bằng cấp trống.")
-    if len(raw) > MAX_AVATAR_BYTES:
-        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh bằng cấp không được vượt quá 8MB.")
-    detected = _detect_avatar_magic(raw)
-    if detected is None:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ ảnh bằng cấp định dạng JPG, PNG, WEBP hoặc HEIC.",
-        )
-    ext, _ = detected
-    storage = get_image_storage()
-    stored_ref = storage.save(raw, ext=ext)
-    evidence_url = (
-        stored_ref
-        if stored_ref.startswith(("https://", "http://"))
-        else f"/api/v1/me/profile/avatar/{stored_ref}"
-    )
+    evidence_url = await save_uploaded_image_url(file, label="ảnh bằng cấp")
 
     pro = db.query(Professional).filter(Professional.user_id == current_user.id).first()
     if pro is not None and not pro.is_verified:

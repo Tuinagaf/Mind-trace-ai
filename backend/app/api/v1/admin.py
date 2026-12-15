@@ -303,6 +303,19 @@ def get_expert_verification_credentials(
         if plain and plain.strip():
             applicant_name = plain.strip()
 
+    used_role = "expert_reviewer" if has_role(db, _reviewer.id, "expert_reviewer") else "ops_admin"
+    db.add(
+        AdminAuditLog(
+            actor_user_id=_reviewer.id,
+            action="expert_credentials_viewed",
+            target_user_id=pro.user_id,
+            role=used_role,
+            detail=validate_audit_detail({"source": "admin_api", "target_id": pro.id}),
+            created_at=utc_now(),
+        )
+    )
+    db.commit()
+
     return ok(
         {
             "expert_id": pro.id,
@@ -358,6 +371,12 @@ def review_expert_verification(
             status_code=404,
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    if pro.user_id == reviewer.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
         )
 
     ver = (
@@ -448,6 +467,12 @@ def get_expert_evidence_file(
             status_code=404,
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    if pro.user_id == reviewer.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
         )
     ver = (
         db.query(ProfessionalVerification)
@@ -1054,6 +1079,12 @@ def suspend_expert(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
         )
+    if pro.user_id == reviewer.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
+        )
 
     ver = (
         db.query(ProfessionalVerification)
@@ -1128,6 +1159,12 @@ def decide_expert_appeal(
             status_code=404,
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
+        )
+    if pro.user_id == reviewer.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
         )
 
     ver = (
@@ -1401,8 +1438,8 @@ def admin_toggle_user_status(
     if not target.is_active:
         db.query(RefreshToken).filter(
             RefreshToken.user_id == target.id,
-            RefreshToken.revoked_at.is_(None),
-        ).update({"revoked_at": utc_now()}, synchronize_session=False)
+            RefreshToken.is_revoked.is_(False),
+        ).update({"is_revoked": True}, synchronize_session=False)
 
     db.add(
         AdminAuditLog(
@@ -1644,7 +1681,14 @@ def admin_emergency_access_ai_conversation(
             action="emergency_access_ai",
             target_user_id=conv.user_id,
             role="ops_admin",
-            detail=validate_audit_detail({"source": "emergency_access", "decision": "ai_conversation"}),
+            detail=validate_audit_detail(
+                {
+                    "source": "emergency_access",
+                    "decision": "ai_conversation",
+                    "reason": reason,
+                    "target_id": conv.id,
+                }
+            ),
             created_at=utc_now(),
         )
     )
@@ -1809,7 +1853,14 @@ def admin_emergency_access_consultation(
             action="emergency_access_consultation",
             target_user_id=apt.user_id,
             role="ops_admin",
-            detail=validate_audit_detail({"source": "emergency_access", "decision": "consultation"}),
+            detail=validate_audit_detail(
+                {
+                    "source": "emergency_access",
+                    "decision": "consultation",
+                    "reason": reason,
+                    "target_id": apt.id,
+                }
+            ),
             created_at=utc_now(),
         )
     )
@@ -2337,15 +2388,20 @@ def admin_resolve_user_report(
     if payload.action == "deactivate":
         target_u = db.query(User).filter(User.id == report.reported_user_id).first()
         if target_u is not None:
+            from app.core.roles import ROLES as ADMIN_ROLES
+
+            target_has_any_staff_role = any(has_role(db, target_u.id, r) for r in ADMIN_ROLES)
+            actor_is_ops = has_role(db, admin_user.id, "ops_admin")
             if (
                 target_u.id == admin_user.id
                 or str(target_u.role or "").upper() == "ADMIN"
                 or has_role(db, target_u.id, "ops_admin")
+                or (target_has_any_staff_role and not actor_is_ops)
             ):
                 raise AppException(
                     status_code=403,
                     code=ErrorCode.AUTH_FORBIDDEN,
-                    message="Không thể tạm khóa tài khoản quản trị viên hệ thống.",
+                    message="Không thể tạm khóa tài khoản quản trị viên hoặc nhân sự vận hành.",
                 )
             target_u.is_active = False
             db.query(RefreshToken).filter(
@@ -2759,6 +2815,12 @@ def admin_review_expert_profile_change(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia tương ứng.",
         )
+    if pro.user_id == reviewer.id:
+        raise AppException(
+            status_code=403,
+            code=ErrorCode.AUTH_FORBIDDEN,
+            message="Không thể tự phê duyệt thay đổi hồ sơ chuyên gia của chính bạn.",
+        )
 
     now = utc_now()
     if payload.decision == "approved":
@@ -3140,30 +3202,10 @@ async def admin_upload_escrow_qr(
     _csrf: None = Depends(verify_web_csrf),
 ):
     """Ops Admin tải lên ảnh mã QR ngân hàng trung gian giữ tiền Escrow (JPG/PNG/WEBP/HEIC <= 8MB)."""
-    from app.api.v1.consents import MAX_AVATAR_BYTES, _detect_avatar_magic
     from app.services.escrow_service import EscrowService, serialize_policy
-    from app.services.image_storage import get_image_storage
+    from app.services.image_storage import save_uploaded_image_url
 
-    raw = await file.read(MAX_AVATAR_BYTES + 1)
-    if not raw:
-        raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Tệp ảnh mã QR trống.")
-    if len(raw) > MAX_AVATAR_BYTES:
-        raise AppException(status_code=413, code=ErrorCode.VALIDATION_ERROR, message="Ảnh mã QR không được vượt quá 8MB.")
-    detected = _detect_avatar_magic(raw)
-    if detected is None:
-        raise AppException(
-            status_code=422,
-            code=ErrorCode.VALIDATION_ERROR,
-            message="Chỉ hỗ trợ ảnh mã QR định dạng JPG, PNG, WEBP hoặc HEIC.",
-        )
-    ext, _ = detected
-    storage = get_image_storage()
-    stored_ref = storage.save(raw, ext=ext)
-    qr_url = (
-        stored_ref
-        if stored_ref.startswith(("https://", "http://"))
-        else f"/api/v1/me/profile/avatar/{stored_ref}"
-    )
+    qr_url = await save_uploaded_image_url(file, label="ảnh mã QR")
 
     policy = EscrowService.get_or_create_policy(db)
     policy.escrow_qr_url = qr_url

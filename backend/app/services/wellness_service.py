@@ -24,7 +24,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.core.redaction import redact as redact_pii
 from app.models.base import generate_uuid
 from app.models.clinical import ScreeningResult
@@ -56,7 +55,6 @@ from app.services.wellness_signals import (
 )
 from app.services.wellness_roadmap_service import (
     build_multi_horizon_roadmap,
-    evaluate_roadmap_readiness,
 )
 
 logger = logging.getLogger(__name__)

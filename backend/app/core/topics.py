@@ -12,8 +12,3 @@ TOPIC_CODES: frozenset[str] = frozenset(
         "loneliness",
     }
 )
-
-
-def is_valid_topic(code: str) -> bool:
-    """Kiểm tra mã chủ đề có thuộc danh mục cho phép hay không."""
-    return code in TOPIC_CODES

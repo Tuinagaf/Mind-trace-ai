@@ -2,8 +2,6 @@ import json
 from app.core.database import SessionLocal, engine, Base
 from app.core.security import get_password_hash
 from app.models.models import (
-    User,
-    UserProfile,
     UserRoleEnum,
     Questionnaire,
     QuestionnaireQuestion,

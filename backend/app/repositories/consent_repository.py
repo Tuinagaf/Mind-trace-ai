@@ -6,7 +6,6 @@ from app.models.base import utc_now
 from app.models.privacy import UserConsent
 
 DEFAULT_POLICY_VERSION = "2026-11-01"
-CONSENT_TYPES = ("service", "analytics", "ai_sharing")
 
 
 class ConsentRepository:
