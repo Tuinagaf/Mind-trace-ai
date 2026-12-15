@@ -9,10 +9,12 @@ export function AuthImage({
   uri,
   style,
   resizeMode = "cover",
+  hideOnError = false,
   ...rest
 }: Omit<ImageProps, "source"> & {
   uri?: string | null;
   style?: StyleProp<ImageStyle>;
+  hideOnError?: boolean;
 }) {
   const { colors } = useTheme();
   const [token, setToken] = useState<string | null>(cachedToken);
@@ -31,6 +33,7 @@ export function AuthImage({
   }, [uri]);
 
   if (!resolved || failed) {
+    if (hideOnError) return null;
     return (
       <View
         style={[

@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Heart, MessageCircle, Send } from "lucide-react-native";
+import { Bookmark, Ear, Heart, MessageCircle, Send, Sparkles } from "lucide-react-native";
 import { api, resolveMediaUrl } from "../../src/api/client";
 import { useTheme } from "../../src/theme/ThemeContext";
 import { useToast } from "../../src/components/ToastContext";
@@ -52,9 +52,25 @@ export default function CommunityPostDetailScreen() {
     },
   });
 
+  const [reactionCounts, setReactionCounts] = useState<{
+    empathy: number;
+    listen: number;
+    encourage: number;
+  } | null>(null);
+
   const reactMut = useMutation({
-    mutationFn: async () => api.post(`/community/posts/${id}/reactions`, { kind: "empathy" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["community-post", id] }),
+    mutationFn: async (kind: "empathy" | "listen" | "encourage") =>
+      api.post<any>(`/community/posts/${id}/reactions`, { kind }),
+    onSuccess: (res: any) => {
+      if (res?.counts) {
+        setReactionCounts({
+          empathy: Number(res.counts.empathy || 0),
+          listen: Number(res.counts.listen || 0),
+          encourage: Number(res.counts.encourage || 0),
+        });
+      }
+      qc.invalidateQueries({ queryKey: ["community-post", id] });
+    },
   });
 
   const saveMut = useMutation({
@@ -180,34 +196,67 @@ export default function CommunityPostDetailScreen() {
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                     <View style={{ flexDirection: "row", gap: 8 }}>
                       {images.map((u, i) => (
-                        <AuthImage key={i} uri={u} style={styles.postImg} />
+                        <AuthImage key={i} uri={u} style={styles.postImg} hideOnError />
                       ))}
                     </View>
                   </ScrollView>
                 ) : null}
 
-                <View style={[styles.actionsRow, { borderTopColor: colors.border }]}>
-                  <BouncyPressable
-                    onPress={() => reactMut.mutate()}
-                    style={styles.actionBtn}
-                  >
-                    <Heart size={18} color={colors.primary} />
-                    <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13 }}>
-                      Đồng cảm ({post.likes_count ?? post.reaction_count ?? 0})
-                    </Text>
-                  </BouncyPressable>
-                  <View style={styles.actionBtn}>
-                    <MessageCircle size={18} color={colors.textSecondary} />
-                    <Text style={{ color: colors.textSecondary, fontWeight: "700", fontSize: 13 }}>
-                      {(commentsQ.data || []).length} bình luận
-                    </Text>
+                <View style={{ paddingTop: 10, marginTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 8 }}>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                    {(
+                      [
+                        { kind: "empathy", label: "Đồng cảm", Icon: Heart, tint: colors.warm },
+                        { kind: "listen", label: "Lắng nghe", Icon: Ear, tint: colors.primary },
+                        { kind: "encourage", label: "Tiếp sức", Icon: Sparkles, tint: colors.sun },
+                      ] as const
+                    ).map(({ kind, label, Icon, tint }) => {
+                      const rxMap = reactionCounts || post.reaction_counts || {};
+                      const cnt =
+                        kind === "empathy" && rxMap.empathy === undefined
+                          ? Number(post.likes_count ?? post.reaction_count ?? 0)
+                          : Number(rxMap[kind] || 0);
+                      return (
+                        <BouncyPressable
+                          key={kind}
+                          onPress={() => reactMut.mutate(kind)}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 5,
+                            paddingHorizontal: 11,
+                            paddingVertical: 7,
+                            borderRadius: 999,
+                            backgroundColor: colors.surfaceAlt,
+                          }}
+                        >
+                          <Icon size={15} color={tint} />
+                          <Text style={{ color: colors.text, fontWeight: "700", fontSize: 12 }}>
+                            {label}
+                          </Text>
+                          {cnt > 0 ? (
+                            <Text style={{ color: tint, fontWeight: "900", fontSize: 12 }}>
+                              {cnt}
+                            </Text>
+                          ) : null}
+                        </BouncyPressable>
+                      );
+                    })}
                   </View>
-                  <BouncyPressable
-                    onPress={() => saveMut.mutate()}
-                    style={styles.actionBtn}
-                  >
-                    <Bookmark size={18} color={colors.accent} />
-                  </BouncyPressable>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                    <View style={styles.actionBtn}>
+                      <MessageCircle size={16} color={colors.textSecondary} />
+                      <Text style={{ color: colors.textSecondary, fontWeight: "700", fontSize: 12.5 }}>
+                        {(commentsQ.data || []).length} bình luận
+                      </Text>
+                    </View>
+                    <BouncyPressable
+                      onPress={() => saveMut.mutate()}
+                      style={styles.actionBtn}
+                    >
+                      <Bookmark size={17} color={colors.accent} />
+                    </BouncyPressable>
+                  </View>
                 </View>
               </View>
             </FadeSlideView>

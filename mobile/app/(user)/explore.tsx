@@ -25,6 +25,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Crown,
+  Ear,
   Heart,
   HeartHandshake,
   Image as ImageIcon,
@@ -551,9 +552,24 @@ export default function ExploreScreen() {
     }
   };
 
-  const handleReact = async (postId: string) => {
+  const [reactionCountsByPost, setReactionCountsByPost] = useState<
+    Record<string, { empathy: number; listen: number; encourage: number }>
+  >({});
+
+  const handleReact = async (postId: string, kind: "empathy" | "listen" | "encourage" = "empathy") => {
     try {
-      await api.post(`/community/posts/${postId}/reactions`, { kind: "empathy" });
+      const res: any = await api.post(`/community/posts/${postId}/reactions`, { kind });
+      if (res?.counts) {
+        setReactionCountsByPost((prev) => ({
+          ...prev,
+          [postId]: {
+            empathy: Number(res.counts.empathy || 0),
+            listen: Number(res.counts.listen || 0),
+            encourage: Number(res.counts.encourage || 0),
+          },
+        }));
+      }
+      void Haptics.selectionAsync().catch(() => {});
       void communityQuery.refetch();
     } catch {
       // ignore
@@ -1630,11 +1646,19 @@ export default function ExploreScreen() {
               </Text>
             ) : (
               posts.map((p, idx) => {
-                const images: string[] = Array.isArray(p.image_urls)
-                  ? p.image_urls
-                  : p.image_url
-                  ? [p.image_url]
-                  : [];
+                const images: string[] = (
+                  Array.isArray(p.image_urls)
+                    ? p.image_urls
+                    : p.image_url
+                    ? [p.image_url]
+                    : []
+                ).filter((u: any) => typeof u === "string" && u.trim().length > 0);
+                const rxCounts = reactionCountsByPost[p.id] ||
+                  p.reaction_counts || {
+                    empathy: p.likes_count ?? p.reaction_count ?? 0,
+                    listen: 0,
+                    encourage: 0,
+                  };
                 const authorUid = p.author_profile_id || p.author_id || p.user_id;
                 const canOpenProfile = !p.is_anonymous && Boolean(authorUid);
                 const authorName = p.is_anonymous
@@ -1760,7 +1784,7 @@ export default function ExploreScreen() {
 
                         {/* Inline Media Preview right in Feed (like Reddit) */}
                         {images.length === 1 ? (
-                          <AuthImage uri={images[0]} style={styles.redditSingleImg} />
+                          <AuthImage uri={images[0]} style={styles.redditSingleImg} hideOnError />
                         ) : images.length > 1 ? (
                           <ScrollView
                             horizontal
@@ -1768,50 +1792,71 @@ export default function ExploreScreen() {
                             contentContainerStyle={{ gap: 8 }}
                           >
                             {images.map((img, i) => (
-                              <AuthImage key={i} uri={img} style={styles.redditMultiImg} />
+                              <AuthImage key={i} uri={img} style={styles.redditMultiImg} hideOnError />
                             ))}
                           </ScrollView>
                         ) : null}
                       </Pressable>
 
-                      {/* Reddit-style Bottom Action Pills */}
-                      <View style={[styles.redditFooter, { borderTopColor: colors.border }]}>
-                        <BouncyPressable
-                          onPress={() => void handleReact(p.id)}
-                          style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
-                        >
-                          <Heart size={15} color={colors.warm} />
-                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.likes_count ?? p.reaction_count ?? 0}
-                          </Text>
-                        </BouncyPressable>
+                      {/* Synced 3-Reaction & Action Strip (Đồng bộ với Web) */}
+                      <View style={[styles.redditFooterWrap, { borderTopColor: colors.border }]}>
+                        <View style={styles.reactionRow}>
+                          {(
+                            [
+                              { kind: "empathy", label: "Đồng cảm", Icon: Heart, tint: colors.warm },
+                              { kind: "listen", label: "Lắng nghe", Icon: Ear, tint: colors.primary },
+                              { kind: "encourage", label: "Tiếp sức", Icon: Sparkles, tint: colors.sun },
+                            ] as const
+                          ).map(({ kind, label, Icon, tint }) => {
+                            const cnt = Number(rxCounts[kind] || 0);
+                            return (
+                              <BouncyPressable
+                                key={kind}
+                                onPress={() => void handleReact(p.id, kind)}
+                                style={[styles.rxPill, { backgroundColor: colors.surfaceAlt }]}
+                              >
+                                <Icon size={13.5} color={tint} />
+                                <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink }}>
+                                  {label}
+                                </Text>
+                                {cnt > 0 && (
+                                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: tint }}>
+                                    {cnt}
+                                  </Text>
+                                )}
+                              </BouncyPressable>
+                            );
+                          })}
+                        </View>
 
-                        <BouncyPressable
-                          onPress={() => router.push(`/features/community-post?id=${p.id}` as any)}
-                          style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
-                        >
-                          <MessageCircle size={15} color={colors.primary} />
-                          <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink }}>
-                            {p.comments_count ?? p.comment_count ?? 0}
-                          </Text>
-                        </BouncyPressable>
+                        <View style={styles.redditFooter}>
+                          <BouncyPressable
+                            onPress={() => router.push(`/features/community-post?id=${p.id}` as any)}
+                            style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
+                          >
+                            <MessageCircle size={14} color={colors.primary} />
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                              {p.comments_count ?? p.comment_count ?? 0} bình luận
+                            </Text>
+                          </BouncyPressable>
 
-                        <BouncyPressable
-                          onPress={() => setSharePostTarget(p)}
-                          style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
-                        >
-                          <Share2 size={15} color={colors.cool} />
-                          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
-                            Chia sẻ
-                          </Text>
-                        </BouncyPressable>
+                          <BouncyPressable
+                            onPress={() => setSharePostTarget(p)}
+                            style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
+                          >
+                            <Share2 size={14} color={colors.cool} />
+                            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                              Chia sẻ
+                            </Text>
+                          </BouncyPressable>
 
-                        <BouncyPressable
-                          onPress={() => void handleSavePost(p.id)}
-                          style={[styles.savePill, { backgroundColor: colors.surfaceAlt }]}
-                        >
-                          <Bookmark size={15} color={colors.inkMuted} />
-                        </BouncyPressable>
+                          <BouncyPressable
+                            onPress={() => void handleSavePost(p.id)}
+                            style={[styles.savePill, { backgroundColor: colors.surfaceAlt }]}
+                          >
+                            <Bookmark size={15} color={colors.inkMuted} />
+                          </BouncyPressable>
+                        </View>
                       </View>
                     </View>
                   </FadeSlideView>
@@ -2539,12 +2584,29 @@ const styles = StyleSheet.create({
   redditBody: { fontSize: 14, lineHeight: 21 },
   redditSingleImg: { width: "100%", height: 210, borderRadius: 16, marginTop: 4 },
   redditMultiImg: { width: 220, height: 170, borderRadius: 14, marginTop: 4 },
+  redditFooterWrap: {
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 8,
+  },
+  reactionRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 6,
+  },
+  rxPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6.5,
+    borderRadius: 999,
+  },
   redditFooter: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
   actionPill: {
     flexDirection: "row",

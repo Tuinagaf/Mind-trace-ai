@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -309,49 +310,44 @@ export function KnowledgeLibraryTab() {
         </div>
       )}
 
-      {/* Magazine-Style Full Article Reader Modal */}
-      {activeArticle && (
-        <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
-          role="dialog"
-          aria-modal="true"
-          aria-label={activeArticle.title}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveArticle(null);
-          }}
-        >
-          <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-[var(--card)] border border-border shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            {/* Hero Cover Image inside Reader */}
-            <div className="relative h-44 sm:h-52 w-full bg-surface-muted shrink-0 overflow-hidden">
-              {activeArticle.cover_image_url ? (
-                <img
-                  src={activeArticle.cover_image_url}
-                  alt={activeArticle.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full bg-[var(--sage-soft)]" />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/15" />
+      {/* Magazine-Style Full Article Reader Modal (rendered via Portal above header/navbar) */}
+      {activeArticle &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeArticle.title}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setActiveArticle(null);
+            }}
+          >
+            <div className="w-full max-w-3xl max-h-[90vh] rounded-3xl bg-[var(--card)] border border-border shadow-2xl flex flex-col overflow-hidden">
+              {/* Clean Cover Image Banner without crowding title text over bright photo areas */}
+              <div className="relative h-48 sm:h-60 w-full bg-surface-muted shrink-0 overflow-hidden">
+                {activeArticle.cover_image_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={activeArticle.cover_image_url}
+                    alt={activeArticle.title}
+                    className="w-full h-full object-cover object-center"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-[var(--sage-soft)] flex items-center justify-center">
+                    <BookOpen className="w-12 h-12 text-primary/40" />
+                  </div>
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/20" />
 
-              <button
-                type="button"
-                onClick={() => setActiveArticle(null)}
-                aria-label="Đóng bài viết"
-                className="absolute top-3.5 right-3.5 min-h-[38px] min-w-[38px] rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md flex items-center justify-center transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="absolute bottom-4 left-5 right-5 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="absolute top-3.5 left-4 right-14 flex flex-wrap items-center gap-2">
                   {(() => {
                     const badge = originBadge(activeArticle.origin);
                     const BadgeIcon = badge.Icon;
                     return (
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border",
+                          "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shadow-sm backdrop-blur-md",
                           badge.cls
                         )}
                       >
@@ -361,89 +357,99 @@ export function KnowledgeLibraryTab() {
                     );
                   })()}
                   {activeArticle.category && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/20 text-white backdrop-blur-sm">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/55 text-white backdrop-blur-md">
                       {activeArticle.category}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 text-[11px] text-white/90 font-medium">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-semibold backdrop-blur-md">
                     <Clock className="w-3 h-3" />
                     <span>
                       {activeArticle.reading_minutes || estimateReadingMinutes(activeArticle.body)} phút đọc
                     </span>
                   </span>
                 </div>
-                <h2 className="text-lg sm:text-2xl font-extrabold text-white leading-snug line-clamp-2">
-                  {activeArticle.title}
-                </h2>
-              </div>
-            </div>
 
-            {/* Scrollable Article Content */}
-            <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-5">
-              {/* Source & Lead Summary */}
-              <div className="p-4 rounded-2xl bg-[var(--sage-soft)]/45 border border-primary/20 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-primary">
-                    Nguồn tham khảo: {activeArticle.source_name || "Thư viện Kiến thức Mind Trace"}
-                  </span>
-                  {activeArticle.source_url && (
-                    <a
-                      href={activeArticle.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                    >
-                      <span>Mở bài nguồn gốc</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-                {activeArticle.summary && (
-                  <p className="text-xs sm:text-sm text-ink/90 leading-relaxed font-medium">
-                    {activeArticle.summary}
-                  </p>
-                )}
-              </div>
-
-              <FormattedArticleBody content={activeArticle.body} />
-
-              <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-border text-xs text-ink-muted leading-relaxed">
-                <strong className="text-ink">Lưu ý tham khảo:</strong> Tài liệu nhằm cung cấp kiến thức chăm sóc
-                sức khỏe tinh thần dựa trên nguồn uy tín và không thay thế chẩn đoán hay điều trị y khoa chuyên sâu.
-              </div>
-            </div>
-
-            {/* Footer Actions */}
-            <div className="p-4 sm:px-6 border-t border-border bg-[var(--surface-secondary)]/50 flex flex-wrap items-center justify-between gap-3">
-              <Link
-                href={`/knowledge/${encodeURIComponent(activeArticle.slug)}`}
-                onClick={() => setActiveArticle(null)}
-                className="text-xs font-semibold text-ink-muted hover:text-primary inline-flex items-center gap-1"
-              >
-                <span>Mở trang đọc toàn màn hình</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/companion"
-                  onClick={() => setActiveArticle(null)}
-                  className="px-4 py-2 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold hover:opacity-90"
-                >
-                  Hỏi thêm Trợ lý AI
-                </Link>
                 <button
                   type="button"
                   onClick={() => setActiveArticle(null)}
-                  className="px-4 py-2 rounded-full bg-primary text-[var(--primary-foreground)] text-xs font-bold"
+                  aria-label="Đóng bài viết"
+                  className="absolute top-3.5 right-3.5 min-h-[38px] min-w-[38px] rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-md flex items-center justify-center transition-colors shadow-sm"
                 >
-                  Đóng
+                  <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {/* Scrollable Article Content */}
+              <div className="flex-1 overflow-y-auto p-5 sm:p-8 space-y-5">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-ink leading-snug tracking-tight">
+                  {activeArticle.title}
+                </h2>
+
+                {/* Source & Lead Summary */}
+                <div className="p-4 rounded-2xl bg-[var(--sage-soft)]/45 border border-primary/20 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-primary">
+                      Nguồn tham khảo: {activeArticle.source_name || "Thư viện Kiến thức Mind Trace"}
+                    </span>
+                    {activeArticle.source_url && (
+                      <a
+                        href={activeArticle.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                      >
+                        <span>Mở bài nguồn gốc</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                  {activeArticle.summary && (
+                    <p className="text-xs sm:text-sm text-ink/90 leading-relaxed font-medium">
+                      {activeArticle.summary}
+                    </p>
+                  )}
+                </div>
+
+                <FormattedArticleBody content={activeArticle.body} />
+
+                <div className="p-4 rounded-2xl bg-[var(--surface-secondary)] border border-border text-xs text-ink-muted leading-relaxed">
+                  <strong className="text-ink">Lưu ý tham khảo:</strong> Tài liệu nhằm cung cấp kiến thức chăm sóc
+                  sức khỏe tinh thần dựa trên nguồn uy tín và không thay thế chẩn đoán hay điều trị y khoa chuyên sâu.
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="p-4 sm:px-6 border-t border-border bg-[var(--surface-secondary)]/50 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <Link
+                  href={`/knowledge/${encodeURIComponent(activeArticle.slug)}`}
+                  onClick={() => setActiveArticle(null)}
+                  className="text-xs font-semibold text-ink-muted hover:text-primary inline-flex items-center gap-1"
+                >
+                  <span>Mở trang đọc toàn màn hình</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/companion"
+                    onClick={() => setActiveArticle(null)}
+                    className="px-4 py-2 rounded-full bg-[var(--sage-soft)] text-primary text-xs font-bold hover:opacity-90"
+                  >
+                    Hỏi thêm Trợ lý AI
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setActiveArticle(null)}
+                    className="px-4 py-2 rounded-full bg-primary text-[var(--primary-foreground)] text-xs font-bold"
+                  >
+                    Đóng
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }
