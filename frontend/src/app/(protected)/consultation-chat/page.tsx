@@ -568,16 +568,20 @@ export default function ConsultationChatPage() {
   };
 
   const handleShareItem = async (
-    messageType: "share_exercise" | "share_post",
+    messageType: "share_exercise" | "share_post" | "share_expert",
     attachment: ChatAttachment
   ) => {
     if (!selectedRoomId) return;
     setErrorMsg(null);
-    const created = await sendConsultationMessage(
-      selectedRoomId,
+    const shareText =
       messageType === "share_exercise"
         ? `Chia sẻ bài tập: ${attachment.title || ""}`
-        : `Chia sẻ bài viết: ${attachment.title || ""}`,
+        : messageType === "share_expert"
+        ? `Giới thiệu chuyên gia: ${attachment.full_name || attachment.title || ""}`
+        : `Chia sẻ bài viết: ${attachment.title || ""}`;
+    const created = await sendConsultationMessage(
+      selectedRoomId,
+      shareText,
       { message_type: messageType, attachment }
     );
     setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));

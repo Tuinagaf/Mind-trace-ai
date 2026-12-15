@@ -130,6 +130,7 @@ def _serialize_post(
     current_user_id: Optional[str],
     reaction_total: int = 0,
     reaction_counts: Optional[Dict[str, int]] = None,
+    my_reactions: Optional[List[str]] = None,
 ) -> Optional[CommunityPostOut]:
     title_str = p.title or ""
     is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {p.content}")
@@ -187,6 +188,7 @@ def _serialize_post(
         tags=tags,
         likes_count=reaction_total,
         reaction_counts=reaction_counts or {k: 0 for k in sorted(REACTION_KINDS)},
+        my_reactions=my_reactions or [],
         comments_count=p.comments_count,
         approval_status=getattr(p, "approval_status", "approved") or "approved",
         ai_safety_status=getattr(p, "ai_safety_status", None),
@@ -226,6 +228,33 @@ def _reaction_counts(db: Session, post_id: str) -> Dict[str, int]:
         if kind in counts:
             counts[kind] = int(cnt)
     return counts
+
+
+def _my_reactions_for_posts(
+    db: Session,
+    post_ids: List[str],
+    user_id: Optional[str],
+) -> Dict[str, List[str]]:
+    """Trả danh sách cảm xúc mà người dùng hiện tại đã thả cho từng bài viết."""
+    if not post_ids or not user_id:
+        return {}
+    rows = (
+        db.query(CommunityReaction.post_id, CommunityReaction.kind)
+        .filter(
+            CommunityReaction.post_id.in_(post_ids),
+            CommunityReaction.user_id == user_id,
+        )
+        .all()
+    )
+    out: Dict[str, set[str]] = {}
+    for pid, kind in rows:
+        if kind in REACTION_KINDS:
+            out.setdefault(pid, set()).add(kind)
+    return {pid: sorted(kinds) for pid, kinds in out.items()}
+
+
+def _my_reactions(db: Session, post_id: str, user_id: Optional[str]) -> List[str]:
+    return _my_reactions_for_posts(db, [post_id], user_id).get(post_id, [])
 
 
 class CommunityService:
@@ -286,7 +315,9 @@ class CommunityService:
             else None
         )
 
-        reaction_map = _reaction_counts_for_posts(db, [p.id for p in page_rows])
+        page_ids = [p.id for p in page_rows]
+        reaction_map = _reaction_counts_for_posts(db, page_ids)
+        my_rx_map = _my_reactions_for_posts(db, page_ids, current_user_id)
         out: List[CommunityPostOut] = []
         for p in page_rows:
             counts = reaction_map.get(p.id) or {k: 0 for k in sorted(REACTION_KINDS)}
@@ -295,6 +326,7 @@ class CommunityService:
                 current_user_id=current_user_id,
                 reaction_total=sum(counts.values()),
                 reaction_counts=counts,
+                my_reactions=my_rx_map.get(p.id, []),
             )
             if item is not None:
                 out.append(item)
@@ -327,11 +359,13 @@ class CommunityService:
             )
         reaction_map = _reaction_counts_for_posts(db, [post.id])
         counts = reaction_map.get(post.id) or {k: 0 for k in sorted(REACTION_KINDS)}
+        my_rx = _my_reactions(db, post.id, current_user_id)
         item = _serialize_post(
             post,
             current_user_id=current_user_id,
             reaction_total=sum(counts.values()),
             reaction_counts=counts,
+            my_reactions=my_rx,
         )
         if item is None:
             raise AppException(
@@ -657,6 +691,7 @@ class CommunityService:
             "kind": kind,
             "active": active,
             "counts": counts,
+            "my_reactions": _my_reactions(db, post.id, user_id),
         }
 
     @staticmethod
@@ -680,6 +715,7 @@ class CommunityService:
         return {
             "post_id": post.id,
             "counts": _reaction_counts(db, post.id),
+            "my_reactions": _my_reactions(db, post.id, current_user_id),
         }
 
     @staticmethod
@@ -734,7 +770,9 @@ class CommunityService:
             .all()
         )
         visible_posts = [sv.post for sv in saves if sv.post is not None and not sv.post.is_hidden and not sv.post.is_flagged]
-        reaction_map = _reaction_counts_for_posts(db, [p.id for p in visible_posts])
+        saved_ids = [p.id for p in visible_posts]
+        reaction_map = _reaction_counts_for_posts(db, saved_ids)
+        my_rx_map = _my_reactions_for_posts(db, saved_ids, user_id)
         out: List[CommunityPostOut] = []
         for p in visible_posts:
             counts = reaction_map.get(p.id) or {k: 0 for k in sorted(REACTION_KINDS)}
@@ -743,6 +781,7 @@ class CommunityService:
                 current_user_id=user_id,
                 reaction_total=sum(counts.values()),
                 reaction_counts=counts,
+                my_reactions=my_rx_map.get(p.id, []),
             )
             if item is not None:
                 out.append(item)

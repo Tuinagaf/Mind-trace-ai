@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { BookOpen, Clock, Search, Send, Sparkles, X } from "lucide-react";
+import { BookOpen, Clock, Search, Send, Sparkles, Stethoscope, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { apiRequest } from "@/lib/apiClient";
 import { cn } from "@/lib/utils";
@@ -9,10 +9,12 @@ import type { ChatAttachment } from "./ChatRichMessageContent";
 
 interface ShareableExercise {
   id: string;
+  exercise_id?: string;
   title: string;
   category: string;
   duration_minutes: number;
-  description: string;
+  description?: string;
+  short_description?: string;
   url: string;
 }
 
@@ -24,17 +26,31 @@ interface ShareablePost {
   url: string;
 }
 
+interface ShareableExpert {
+  expert_id: string;
+  full_name: string;
+  title: string;
+  specialty: string;
+  hourly_rate: string;
+  avatar_url?: string | null;
+  url: string;
+}
+
 interface ChatSharePickerModalProps {
   open: boolean;
   onClose: () => void;
-  onShare: (messageType: "share_exercise" | "share_post", attachment: ChatAttachment) => Promise<void>;
+  onShare: (
+    messageType: "share_exercise" | "share_post" | "share_expert",
+    attachment: ChatAttachment
+  ) => Promise<void>;
 }
 
 export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePickerModalProps) {
-  const [tab, setTab] = useState<"exercises" | "posts">("exercises");
+  const [tab, setTab] = useState<"exercises" | "posts" | "experts">("exercises");
   const [query, setQuery] = useState("");
   const [exercises, setExercises] = useState<ShareableExercise[]>([]);
   const [posts, setPosts] = useState<ShareablePost[]>([]);
+  const [experts, setExperts] = useState<ShareableExpert[]>([]);
   const [loading, setLoading] = useState(false);
   const [sendingId, setSendingId] = useState<string | null>(null);
 
@@ -44,16 +60,22 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
     const load = async () => {
       setLoading(true);
       try {
-        const res = await apiRequest<{ exercises: ShareableExercise[]; posts: ShareablePost[] }>(
+        const res = await apiRequest<{
+          exercises: ShareableExercise[];
+          posts: ShareablePost[];
+          experts?: ShareableExpert[];
+        }>(
           `/api/v1/social/shareable-items?q=${encodeURIComponent(query.trim())}`
         );
         if (!active) return;
         setExercises(Array.isArray(res?.exercises) ? res.exercises : []);
         setPosts(Array.isArray(res?.posts) ? res.posts : []);
+        setExperts(Array.isArray(res?.experts) ? res.experts : []);
       } catch {
         if (!active) return;
         setExercises([]);
         setPosts([]);
+        setExperts([]);
       } finally {
         if (active) setLoading(false);
       }
@@ -80,8 +102,8 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
       >
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
-            <h3 className="text-base font-bold text-ink">Chia sẻ Bài tập hoặc Bài viết</h3>
-            <p className="text-xs text-ink-muted">Gửi trực tiếp thẻ tương tác vào cuộc trò chuyện hiện tại.</p>
+            <h3 className="text-base font-bold text-ink">Chia sẻ Bài tập, Bài viết hoặc Chuyên gia</h3>
+            <p className="text-xs text-ink-muted">Gửi thẻ tương tác — người nhận bấm vào sẽ mở thẳng trang chi tiết.</p>
           </div>
           <button
             type="button"
@@ -93,32 +115,45 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setTab("exercises")}
             className={cn(
-              "flex-1 py-2 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5 transition-colors",
+              "py-2 px-2 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5 transition-colors",
               tab === "exercises"
                 ? "bg-[var(--sage-soft)] border-primary text-primary"
                 : "bg-[var(--surface-secondary)] border-border text-ink-muted hover:text-ink"
             )}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Bài tập tinh thần ({exercises.length})</span>
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Bài tập ({exercises.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setTab("posts")}
             className={cn(
-              "flex-1 py-2 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5 transition-colors",
+              "py-2 px-2 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5 transition-colors",
               tab === "posts"
                 ? "bg-[var(--sage-soft)] border-primary text-primary"
                 : "bg-[var(--surface-secondary)] border-border text-ink-muted hover:text-ink"
             )}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Bài viết Cộng đồng ({posts.length})</span>
+            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Bài viết ({posts.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("experts")}
+            className={cn(
+              "py-2 px-2 rounded-xl text-xs font-semibold border inline-flex items-center justify-center gap-1.5 transition-colors",
+              tab === "experts"
+                ? "bg-[var(--sage-soft)] border-primary text-primary"
+                : "bg-[var(--surface-secondary)] border-border text-ink-muted hover:text-ink"
+            )}
+          >
+            <Stethoscope className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Chuyên gia ({experts.length})</span>
           </button>
         </div>
 
@@ -128,7 +163,7 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo tiêu đề bài tập hoặc bài viết..."
+            placeholder="Tìm theo tên bài tập, bài viết hoặc chuyên gia..."
             className="w-full rounded-xl border border-border bg-[var(--surface-secondary)] pl-9 pr-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:outline-none focus:border-primary"
           />
         </div>
@@ -153,7 +188,9 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
                       </span>
                     </div>
                     <p className="text-xs font-bold text-ink">{ex.title}</p>
-                    <p className="text-[11px] text-ink-muted line-clamp-2">{ex.description}</p>
+                    <p className="text-[11px] text-ink-muted line-clamp-2">
+                      {ex.short_description || ex.description || ""}
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -175,28 +212,65 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
                 </div>
               ))
             )
-          ) : posts.length === 0 ? (
-            <p className="text-xs text-ink-muted text-center py-6">Chưa có bài viết cộng đồng phù hợp.</p>
+          ) : tab === "posts" ? (
+            posts.length === 0 ? (
+              <p className="text-xs text-ink-muted text-center py-6">Chưa có bài viết cộng đồng phù hợp.</p>
+            ) : (
+              posts.map((p) => (
+                <div
+                  key={p.post_id}
+                  className="rounded-2xl border border-border bg-[var(--surface-secondary)]/60 p-3.5 flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <span className="inline-block px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary text-[10px] font-bold">
+                      {p.topic_code === "knowledge" ? "#Kiến thức" : `#${p.topic_code}`}
+                    </span>
+                    <p className="text-xs font-bold text-ink line-clamp-1">{p.title}</p>
+                    <p className="text-[11px] text-ink-muted line-clamp-2">{p.excerpt}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={sendingId === p.post_id}
+                    onClick={async () => {
+                      setSendingId(p.post_id);
+                      try {
+                        await onShare("share_post", p);
+                        onClose();
+                      } finally {
+                        setSendingId(null);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-full gradient-btn-primary text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 disabled:opacity-60"
+                  >
+                    <Send className="w-3 h-3" />
+                    <span>Gửi</span>
+                  </button>
+                </div>
+              ))
+            )
+          ) : experts.length === 0 ? (
+            <p className="text-xs text-ink-muted text-center py-6">Không tìm thấy chuyên gia phù hợp.</p>
           ) : (
-            posts.map((p) => (
+            experts.map((exp) => (
               <div
-                key={p.post_id}
+                key={exp.expert_id}
                 className="rounded-2xl border border-border bg-[var(--surface-secondary)]/60 p-3.5 flex items-start justify-between gap-3"
               >
                 <div className="space-y-1 min-w-0">
-                  <span className="inline-block px-2 py-0.5 rounded-full bg-[var(--sage-soft)] text-primary text-[10px] font-bold">
-                    {p.topic_code === "knowledge" ? "#Kiến thức" : `#${p.topic_code}`}
-                  </span>
-                  <p className="text-xs font-bold text-ink line-clamp-1">{p.title}</p>
-                  <p className="text-[11px] text-ink-muted line-clamp-2">{p.excerpt}</p>
+                  <div className="flex items-center gap-2 text-[11px] text-primary font-semibold">
+                    <span>{exp.title}</span>
+                    <span className="text-ink-muted">• {exp.hourly_rate}</span>
+                  </div>
+                  <p className="text-xs font-bold text-ink line-clamp-1">{exp.full_name}</p>
+                  <p className="text-[11px] text-ink-muted line-clamp-2">{exp.specialty}</p>
                 </div>
                 <button
                   type="button"
-                  disabled={sendingId === p.post_id}
+                  disabled={sendingId === exp.expert_id}
                   onClick={async () => {
-                    setSendingId(p.post_id);
+                    setSendingId(exp.expert_id);
                     try {
-                      await onShare("share_post", p);
+                      await onShare("share_expert", exp);
                       onClose();
                     } finally {
                       setSendingId(null);

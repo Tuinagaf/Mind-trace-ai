@@ -236,6 +236,7 @@ class CommunityPostOut(BaseModel):
     tags: List[str]
     likes_count: int
     reaction_counts: Dict[str, int] = Field(default_factory=lambda: {"empathy": 0, "listen": 0, "encourage": 0})
+    my_reactions: List[str] = Field(default_factory=list)
     comments_count: int
     approval_status: str = "approved"
     ai_safety_status: Optional[str] = None

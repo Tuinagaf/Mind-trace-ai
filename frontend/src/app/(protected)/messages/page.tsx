@@ -319,18 +319,21 @@ export default function SocialMessagesPage() {
   };
 
   const handleShareItemInChat = async (
-    messageType: "share_exercise" | "share_post",
+    messageType: "share_exercise" | "share_post" | "share_expert",
     attachment: ChatAttachment
   ) => {
     if (!selectedFriend) return;
     setError(null);
+    const shareText =
+      messageType === "share_exercise"
+        ? `Gợi ý bài tập cho bạn: ${attachment.title || ""}`
+        : messageType === "share_expert"
+        ? `Giới thiệu chuyên gia: ${attachment.full_name || attachment.title || ""}`
+        : `Chia sẻ bài viết: ${attachment.title || ""}`;
     const created = await apiClient.post<DmItem>(
       `/api/v1/social/messages/${selectedFriend.user_id}`,
       {
-        content:
-          messageType === "share_exercise"
-            ? `Gợi ý bài tập cho bạn: ${attachment.title || ""}`
-            : `Chia sẻ bài viết: ${attachment.title || ""}`,
+        content: shareText,
         message_type: messageType,
         attachment,
       }

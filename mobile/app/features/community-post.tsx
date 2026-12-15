@@ -58,6 +58,7 @@ export default function CommunityPostDetailScreen() {
     listen: number;
     encourage: number;
   } | null>(null);
+  const [myReactions, setMyReactions] = useState<Array<"empathy" | "listen" | "encourage"> | null>(null);
 
   const reactMut = useMutation({
     mutationFn: async (kind: "empathy" | "listen" | "encourage") =>
@@ -69,6 +70,9 @@ export default function CommunityPostDetailScreen() {
           listen: Number(res.counts.listen || 0),
           encourage: Number(res.counts.encourage || 0),
         });
+      }
+      if (Array.isArray(res?.my_reactions)) {
+        setMyReactions(res.my_reactions);
       }
       qc.invalidateQueries({ queryKey: ["community-post", id] });
     },
@@ -224,6 +228,7 @@ export default function CommunityPostDetailScreen() {
                       listen: Number((reactionCounts || post.reaction_counts || {}).listen || 0),
                       encourage: Number((reactionCounts || post.reaction_counts || {}).encourage || 0),
                     }}
+                    myReactions={myReactions ?? (Array.isArray(post.my_reactions) ? post.my_reactions : [])}
                     onReact={(kind) => reactMut.mutate(kind)}
                     buttonSize={38}
                   />

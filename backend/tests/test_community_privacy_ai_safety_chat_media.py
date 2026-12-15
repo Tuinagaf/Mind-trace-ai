@@ -133,6 +133,28 @@ def test_knowledge_post_approval_attribution_and_expert_profile():
     k_posts = r_pro.json()["data"]["knowledge_posts"]
     assert any(kp["id"] == exp_post["id"] for kp in k_posts)
 
+    # Community reactions return counts + current viewer my_reactions consistently
+    r_rx = client.post(
+        f"/api/v1/community/posts/{exp_post['id']}/reactions",
+        headers=expert_h,
+        json={"kind": "empathy"},
+    )
+    assert r_rx.status_code == 200
+    rx_data = r_rx.json()["data"]
+    assert rx_data["counts"]["empathy"] == 1
+    assert "empathy" in rx_data["my_reactions"]
+
+    # Feed & detail reflect viewer's my_reactions vs another user having []
+    r_feed_self = client.get("/api/v1/community/posts?topic=knowledge", headers=expert_h).json()["data"]
+    found_self = next(p for p in r_feed_self if p["id"] == exp_post["id"])
+    assert found_self["reaction_counts"]["empathy"] == 1
+    assert "empathy" in found_self["my_reactions"]
+
+    r_feed_other = client.get("/api/v1/community/posts?topic=knowledge", headers=admin_h).json()["data"]
+    found_other = next(p for p in r_feed_other if p["id"] == exp_post["id"])
+    assert found_other["reaction_counts"]["empathy"] == 1
+    assert found_other["my_reactions"] == []
+
 
 def test_ai_toxicity_scanner_admin_toggle_and_alert_flow():
     admin_uid, admin_h = _register_user("ai_safe_adm", full_name="Mod Admin")
@@ -234,7 +256,14 @@ def test_user_profile_privacy_per_friend_override_and_messenger_report_and_rich_
     assert p_friend2["bio"] is None
     assert p_friend2["gender"] is None
 
-    # Rich chat: send shared exercise + image + mp4 video
+    # Rich chat: shareable-items returns real exercises, posts, experts; send exercise + expert + image + mp4 video
+    r_share_items = client.get("/api/v1/social/shareable-items", headers=h1)
+    assert r_share_items.status_code == 200
+    si_data = r_share_items.json()["data"]
+    assert len(si_data["exercises"]) > 0
+    assert "tab=library" in si_data["exercises"][0]["url"]
+    assert "experts" in si_data
+
     r_ex = client.post(
         f"/api/v1/social/messages/{u2_id}",
         headers=h1,
@@ -246,6 +275,26 @@ def test_user_profile_privacy_per_friend_override_and_messenger_report_and_rich_
     )
     assert r_ex.status_code == 201
     assert r_ex.json()["data"]["message_type"] == "share_exercise"
+    assert r_ex.json()["data"]["attachment"]["url"] == "/wellness-plan?exercise=ex-breath-446&tab=library"
+
+    r_exp = client.post(
+        f"/api/v1/social/messages/{u2_id}",
+        headers=h1,
+        json={
+            "content": "",
+            "message_type": "share_expert",
+            "attachment": {
+                "expert_id": "pro-123",
+                "full_name": "TS. Nguyễn Thảo",
+                "title": "Chuyên gia tâm lý",
+                "specialty": "Lo âu, Giấc ngủ",
+                "hourly_rate": "500.000đ/giờ",
+            },
+        },
+    )
+    assert r_exp.status_code == 201
+    assert r_exp.json()["data"]["message_type"] == "share_expert"
+    assert r_exp.json()["data"]["attachment"]["url"] == "/experts/pro-123"
 
     png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 48
     r_img = client.post(

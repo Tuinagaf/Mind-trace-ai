@@ -983,7 +983,9 @@ export default function ConsultationChatScreen() {
                 ? item.sender_role === viewerRole
                 : item.sender_user_id === user?.id;
               const isShare =
-                item.message_type === "share_post" || item.message_type === "share_exercise";
+                item.message_type === "share_post" ||
+                item.message_type === "share_exercise" ||
+                item.message_type === "share_expert";
 
               const bubbleBody = (
                 <>
@@ -998,6 +1000,8 @@ export default function ConsultationChatScreen() {
                           router.push(
                             `/features/community-post?id=${item.attachment.post_id}` as any
                           );
+                        } else if (item.message_type === "share_expert") {
+                          router.push("/(user)/experts" as any);
                         } else if (item.message_type === "share_exercise") {
                           const exId =
                             item.attachment?.exercise_id ||
@@ -1035,6 +1039,8 @@ export default function ConsultationChatScreen() {
                         >
                           {item.message_type === "share_post"
                             ? "BÀI VIẾT ĐƯỢC CHIA SẺ"
+                            : item.message_type === "share_expert"
+                            ? "CHUYÊN GIA THAM VẤN"
                             : "BÀI TẬP CHĂM SÓC"}
                         </Text>
                       </View>
@@ -1047,7 +1053,9 @@ export default function ConsultationChatScreen() {
                         }}
                         numberOfLines={2}
                       >
-                        {item.attachment.title || "Nội dung được chia sẻ"}
+                        {item.attachment.full_name ||
+                          item.attachment.title ||
+                          "Nội dung được chia sẻ"}
                       </Text>
                       <Text
                         style={{

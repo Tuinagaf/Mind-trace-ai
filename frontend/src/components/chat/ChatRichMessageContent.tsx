@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, Clock, ExternalLink, ImageOff, Sparkles, X } from "lucide-react";
+import { BookOpen, Clock, ExternalLink, ImageOff, Sparkles, Stethoscope, X } from "lucide-react";
 import { apiClient } from "@/lib/apiClient";
 import { cn } from "@/lib/utils";
 
@@ -13,12 +13,20 @@ export interface ChatAttachment {
   size_bytes?: number;
   post_id?: string;
   id?: string;
+  exercise_id?: string;
   title?: string;
   category?: string;
   topic_code?: string;
   duration_minutes?: number;
   description?: string;
+  short_description?: string;
   excerpt?: string;
+  expert_id?: string;
+  professional_id?: string;
+  full_name?: string;
+  specialty?: string;
+  hourly_rate?: string;
+  avatar_url?: string | null;
   url?: string;
 }
 
@@ -198,7 +206,16 @@ export function ChatRichMessageContent({
   }
 
   if (messageType === "share_exercise" && attachment) {
-    const href = safeInternalHref(attachment.url, "/wellness-plan");
+    const exId = (attachment.exercise_id || attachment.id || "").trim();
+    const rawUrl = (attachment.url || "").trim();
+    const computedExerciseHref =
+      rawUrl.includes("exercise=")
+        ? rawUrl
+        : exId && /^[A-Za-z0-9_-]+$/.test(exId)
+        ? `/wellness-plan?exercise=${encodeURIComponent(exId)}&tab=library`
+        : rawUrl || "/wellness-plan?tab=library";
+    const href = safeInternalHref(computedExerciseHref, "/wellness-plan?tab=library");
+    const desc = attachment.short_description || attachment.description;
     return (
       <div className="space-y-2">
         {content && <p className="whitespace-pre-wrap break-words text-xs opacity-90">{content}</p>}
@@ -224,11 +241,52 @@ export function ChatRichMessageContent({
             )}
           </div>
           <p className="text-sm font-bold leading-snug">{attachment.title || "Bài tập tự chăm sóc"}</p>
-          {attachment.description && (
-            <p className="text-xs opacity-85 line-clamp-2 leading-relaxed">{attachment.description}</p>
+          {desc && (
+            <p className="text-xs opacity-85 line-clamp-2 leading-relaxed">{desc}</p>
           )}
           <span className="inline-flex items-center gap-1 text-[11px] font-bold pt-1 underline">
             <span>Mở bài tập</span>
+            <ExternalLink className="w-3 h-3" />
+          </span>
+        </Link>
+      </div>
+    );
+  }
+
+  if (messageType === "share_expert" && attachment) {
+    const expId = (attachment.expert_id || attachment.professional_id || "").trim();
+    const fallbackExpertHref =
+      expId && /^[A-Za-z0-9_-]+$/.test(expId)
+        ? `/experts/${encodeURIComponent(expId)}`
+        : "/experts";
+    const href = safeInternalHref(attachment.url, fallbackExpertHref);
+    return (
+      <div className="space-y-2">
+        {content && <p className="whitespace-pre-wrap break-words text-xs opacity-90">{content}</p>}
+        <Link
+          href={href}
+          className={cn(
+            "block rounded-xl p-3 border transition-colors space-y-1.5",
+            isMine
+              ? "bg-white/15 border-white/25 hover:bg-white/20 text-white"
+              : "bg-[var(--surface-secondary)] border-border hover:border-primary/50 text-ink"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1">
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>{attachment.title || "Chuyên gia tham vấn"}</span>
+            </span>
+            {attachment.hourly_rate && (
+              <span className="opacity-85 shrink-0">{attachment.hourly_rate}</span>
+            )}
+          </div>
+          <p className="text-sm font-bold leading-snug">{attachment.full_name || "Hồ sơ chuyên gia"}</p>
+          {attachment.specialty && (
+            <p className="text-xs opacity-85 line-clamp-2 leading-relaxed">{attachment.specialty}</p>
+          )}
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold pt-1 underline">
+            <span>Xem hồ sơ chuyên gia</span>
             <ExternalLink className="w-3 h-3" />
           </span>
         </Link>
@@ -241,7 +299,10 @@ export function ChatRichMessageContent({
       attachment.post_id && /^[A-Za-z0-9_-]+$/.test(String(attachment.post_id))
         ? `/community/${attachment.post_id}`
         : "/community";
-    const href = safeInternalHref(attachment.url, fallbackPostHref);
+    const rawPostUrl = (attachment.url || "").trim();
+    const resolvedPostUrl =
+      rawPostUrl && rawPostUrl !== "/community" ? rawPostUrl : fallbackPostHref;
+    const href = safeInternalHref(resolvedPostUrl, fallbackPostHref);
     return (
       <div className="space-y-2">
         {content && <p className="whitespace-pre-wrap break-words text-xs opacity-90">{content}</p>}

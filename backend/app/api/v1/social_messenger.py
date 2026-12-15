@@ -14,6 +14,7 @@ from app.core.encryption import decrypt_field, encrypt_field
 from app.core.exceptions import AppException, ErrorCode
 from app.core.responses import ok
 from app.models.community import CommunityPost
+from app.models.professional import Professional
 from app.models.social_vip import DirectMessage, FriendPrivacyOverride, FriendRequest, UserReport
 from app.models.user import User, UserProfile
 from app.services.chat_media_service import (
@@ -24,6 +25,7 @@ from app.services.chat_media_service import (
     save_chat_media,
 )
 from app.services.community_service import _detect_image_magic
+from app.services.wellness_library import list_library_dicts
 from app.services.image_storage import get_image_storage
 from app.services.notification_service import (
     create_notification_from_template,
@@ -79,7 +81,7 @@ class FriendRequestAction(BaseModel):
 
 class DirectMessageCreate(BaseModel):
     content: str = Field("", max_length=1000)
-    message_type: Literal["text", "share_post", "share_exercise"] = "text"
+    message_type: Literal["text", "share_post", "share_exercise", "share_expert"] = "text"
     attachment: Optional[Dict[str, Any]] = None
 
 
@@ -666,12 +668,18 @@ def send_direct_message(
         attachment_data = None
         if not text:
             raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Nội dung tin nhắn không được trống.")
-    elif msg_type in ("share_post", "share_exercise"):
+    elif msg_type in ("share_post", "share_exercise", "share_expert"):
         attachment_data = sanitize_chat_attachment(msg_type, attachment_data)
         if not text:
-            label = (attachment_data or {}).get("title") or (
-                "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập chăm sóc tinh thần"
-            )
+            if msg_type == "share_post":
+                fallback_label = "Bài viết cộng đồng"
+                label = (attachment_data or {}).get("title") or fallback_label
+            elif msg_type == "share_expert":
+                fallback_label = "Chuyên gia tham vấn"
+                label = (attachment_data or {}).get("full_name") or (attachment_data or {}).get("title") or fallback_label
+            else:
+                fallback_label = "Bài tập chăm sóc tinh thần"
+                label = (attachment_data or {}).get("title") or fallback_label
             text = f"Đã chia sẻ: {label}"
     else:
         raise AppException(status_code=422, code=ErrorCode.VALIDATION_ERROR, message="Loại tin nhắn không hợp lệ.")
@@ -770,13 +778,31 @@ def list_shareable_chat_items(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Danh sách Bài tập tinh thần và Bài viết Cộng đồng/Kiến thức để chia sẻ nhanh vào đoạn chat."""
+    """Danh sách Bài tập tinh thần, Bài viết Cộng đồng/Kiến thức và Chuyên gia để chia sẻ nhanh vào đoạn chat."""
     term = q.strip().lower()
-    exercises = [
-        ex
-        for ex in WELLNESS_SHAREABLE_EXERCISES
-        if not term or term in ex["title"].lower() or term in ex["category"].lower()
-    ]
+    raw_library = list_library_dicts(db) or WELLNESS_SHAREABLE_EXERCISES
+    exercises = []
+    for ex in raw_library:
+        ex_id = str(ex.get("id") or "").strip()
+        title = str(ex.get("title") or "Bài tập tinh thần").strip()
+        category = str(ex.get("category") or "Thực hành").strip()
+        short_desc = str(ex.get("short_description") or ex.get("description") or "").strip()
+        if term and term not in title.lower() and term not in category.lower() and term not in short_desc.lower():
+            continue
+        exercises.append(
+            {
+                "id": ex_id,
+                "exercise_id": ex_id,
+                "title": title,
+                "category": category,
+                "duration_minutes": int(ex.get("duration_minutes") or 5),
+                "short_description": short_desc[:160],
+                "url": f"/wellness-plan?exercise={ex_id}&tab=library" if ex_id else "/wellness-plan?tab=library",
+            }
+        )
+        if len(exercises) >= 24:
+            break
+
     post_rows = (
         db.query(CommunityPost)
         .filter(
@@ -804,7 +830,47 @@ def list_shareable_chat_items(
         )
         if len(posts) >= 12:
             break
-    return ok({"exercises": exercises, "posts": posts})
+
+    pro_rows = (
+        db.query(Professional)
+        .options(joinedload(Professional.user).joinedload(User.identity_vault), joinedload(Professional.user).joinedload(User.profile))
+        .filter(Professional.is_verified.is_(True))
+        .order_by(Professional.rating.desc(), Professional.reviews_count.desc())
+        .limit(30)
+        .all()
+    )
+    experts = []
+    for pro in pro_rows:
+        full_name = _user_display_name(pro.user)
+        if full_name == "Người dùng":
+            full_name = pro.title or "Chuyên gia Mind Trace"
+        pro_title = (pro.title or "Chuyên gia tham vấn").strip()
+        specialty = (pro.specialization_text or "").strip()
+        if not specialty and pro.specializations_json:
+            try:
+                specs = json.loads(pro.specializations_json)
+                if isinstance(specs, list) and specs:
+                    specialty = ", ".join(str(s) for s in specs[:3])
+            except Exception:
+                specialty = ""
+        if term and term not in full_name.lower() and term not in pro_title.lower() and term not in specialty.lower():
+            continue
+        avatar_url = pro.user.profile.avatar_url if (pro.user and pro.user.profile) else None
+        experts.append(
+            {
+                "expert_id": pro.id,
+                "full_name": full_name,
+                "title": pro_title,
+                "specialty": specialty or "Tham vấn tâm lý",
+                "hourly_rate": pro.hourly_rate or "Liên hệ",
+                "avatar_url": avatar_url,
+                "url": f"/experts/{pro.id}",
+            }
+        )
+        if len(experts) >= 12:
+            break
+
+    return ok({"exercises": exercises, "posts": posts, "experts": experts})
 
 
 @router.get("/privacy/profile")

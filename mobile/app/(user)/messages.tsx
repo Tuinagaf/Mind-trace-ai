@@ -449,7 +449,9 @@ export default function MessagesHubScreen() {
                   ? item.is_mine
                   : item.sender_id === user?.id || item.sender_user_id === user?.id;
               const isShare =
-                item.message_type === "share_post" || item.message_type === "share_exercise";
+                item.message_type === "share_post" ||
+                item.message_type === "share_exercise" ||
+                item.message_type === "share_expert";
 
               const bubbleInner = (
                 <>
@@ -463,6 +465,8 @@ export default function MessagesHubScreen() {
                         const targetPostId = item.attachment?.post_id || item.attachment?.id;
                         if (item.message_type === "share_post" && targetPostId) {
                           router.push(`/features/community-post?id=${targetPostId}` as any);
+                        } else if (item.message_type === "share_expert") {
+                          router.push("/(user)/experts" as any);
                         } else {
                           const exId =
                             item.attachment?.exercise_id ||
@@ -490,6 +494,8 @@ export default function MessagesHubScreen() {
                       >
                         {item.message_type === "share_post"
                           ? "BÀI VIẾT CỘNG ĐỒNG"
+                          : item.message_type === "share_expert"
+                          ? "HỒ SƠ CHUYÊN GIA"
                           : "BÀI TẬP CHĂM SÓC"}
                       </Text>
                       <Text
@@ -501,7 +507,9 @@ export default function MessagesHubScreen() {
                         }}
                         numberOfLines={2}
                       >
-                        {item.attachment.title || "Xem nội dung được chia sẻ →"}
+                        {item.attachment.full_name ||
+                          item.attachment.title ||
+                          "Xem nội dung được chia sẻ →"}
                       </Text>
                     </Pressable>
                   ) : null}

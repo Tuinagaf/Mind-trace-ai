@@ -1690,7 +1690,7 @@ class ExpertSlotService:
                 code=ErrorCode.IDEMPOTENCY_CONFLICT,
                 message="Chỉ có thể nhắn tin khi lịch hẹn đang hoạt động.",
             )
-        msg_type = message_type if message_type in ("text", "share_post", "share_exercise") else "text"
+        msg_type = message_type if message_type in ("text", "share_post", "share_exercise", "share_expert") else "text"
         text = (content or "").strip()
         clean_attachment: Optional[dict] = None
         if msg_type == "text":
@@ -1703,9 +1703,12 @@ class ExpertSlotService:
         else:
             clean_attachment = sanitize_chat_attachment(msg_type, attachment)
             if not text:
-                title = (clean_attachment or {}).get("title") or (
-                    "Bài viết cộng đồng" if msg_type == "share_post" else "Bài tập tinh thần"
-                )
+                if msg_type == "share_post":
+                    title = (clean_attachment or {}).get("title") or "Bài viết cộng đồng"
+                elif msg_type == "share_expert":
+                    title = (clean_attachment or {}).get("full_name") or (clean_attachment or {}).get("title") or "Chuyên gia tham vấn"
+                else:
+                    title = (clean_attachment or {}).get("title") or "Bài tập tinh thần"
                 text = f"Đã chia sẻ: {title}"
 
         now = datetime.now(timezone.utc)

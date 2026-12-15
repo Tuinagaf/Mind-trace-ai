@@ -1,5 +1,5 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useRef } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { Ear, Heart, Sparkles } from "lucide-react-native";
 import { useTheme } from "@/theme/ThemeContext";
 import { BouncyPressable } from "@/components/MotionPrimitives";
@@ -8,17 +8,36 @@ export type CommunityReactionKind = "empathy" | "listen" | "encourage";
 
 export interface CommunityReactionBarProps {
   counts: Partial<Record<CommunityReactionKind, number>>;
+  myReactions?: CommunityReactionKind[];
   onReact: (kind: CommunityReactionKind) => void;
   buttonSize?: number;
 }
 
 export function CommunityReactionBar({
   counts,
+  myReactions = [],
   onReact,
   buttonSize = 36,
 }: CommunityReactionBarProps) {
   const { colors } = useTheme();
   const iconSize = buttonSize >= 38 ? 17 : 16;
+  const activeSet = new Set(myReactions);
+  const scaleAnims = useRef<Record<CommunityReactionKind, Animated.Value>>({
+    empathy: new Animated.Value(1),
+    listen: new Animated.Value(1),
+    encourage: new Animated.Value(1),
+  }).current;
+
+  const triggerPop = (kind: CommunityReactionKind) => {
+    const anim = scaleAnims[kind];
+    anim.setValue(0.84);
+    Animated.spring(anim, {
+      toValue: 1,
+      friction: 4,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const items: ReadonlyArray<{
     kind: CommunityReactionKind;
@@ -34,28 +53,66 @@ export function CommunityReactionBar({
     <View style={styles.row}>
       {items.map(({ kind, Icon, tint }) => {
         const cnt = Number(counts[kind] || 0);
+        const isActive = activeSet.has(kind);
         return (
-          <BouncyPressable
+          <Animated.View
             key={kind}
-            onPress={() => onReact(kind)}
-            style={[
-              styles.iconBtn,
-              {
-                width: buttonSize,
-                height: buttonSize,
-                borderRadius: buttonSize / 2,
-                backgroundColor: cnt > 0 ? tint + "18" : colors.surfaceAlt,
-                borderColor: cnt > 0 ? tint + "45" : "transparent",
-              },
-            ]}
+            style={{ transform: [{ scale: scaleAnims[kind] }] }}
           >
-            <Icon size={iconSize} color={tint} />
-            {cnt > 0 ? (
-              <View style={[styles.badge, { backgroundColor: tint }]}>
-                <Text style={styles.badgeText}>{cnt > 99 ? "99+" : cnt}</Text>
-              </View>
-            ) : null}
-          </BouncyPressable>
+            <BouncyPressable
+              onPress={() => {
+                triggerPop(kind);
+                onReact(kind);
+              }}
+              style={[
+                styles.iconBtn,
+                {
+                  width: buttonSize,
+                  height: buttonSize,
+                  borderRadius: buttonSize / 2,
+                  backgroundColor: isActive
+                    ? tint
+                    : cnt > 0
+                    ? tint + "18"
+                    : colors.surfaceAlt,
+                  borderColor: isActive
+                    ? tint
+                    : cnt > 0
+                    ? tint + "45"
+                    : "transparent",
+                  borderWidth: isActive ? 1.8 : 1,
+                },
+              ]}
+            >
+              <Icon
+                size={iconSize}
+                color={isActive ? "#FFFFFF" : tint}
+                fill={isActive && kind !== "listen" ? "#FFFFFF" : "none"}
+                strokeWidth={isActive ? 2.4 : 2}
+              />
+              {cnt > 0 ? (
+                <View
+                  style={[
+                    styles.badge,
+                    {
+                      backgroundColor: isActive ? colors.card : tint,
+                      borderColor: isActive ? tint : "transparent",
+                      borderWidth: isActive ? 1.2 : 0,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      { color: isActive ? tint : "#FFFFFF" },
+                    ]}
+                  >
+                    {cnt > 99 ? "99+" : cnt}
+                  </Text>
+                </View>
+              ) : null}
+            </BouncyPressable>
+          </Animated.View>
         );
       })}
     </View>
@@ -86,7 +143,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   badgeText: {
-    color: "#FFFFFF",
     fontSize: 9.5,
     fontWeight: "900",
   },

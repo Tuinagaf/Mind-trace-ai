@@ -15,13 +15,13 @@ _SAFE_INTERNAL_PATH_RE = re.compile(r"^/(community|wellness-plan|knowledge|journ
 
 def sanitize_chat_attachment(msg_type: str, raw_attachment: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """Whitelist an toàn cho attachment của tin nhắn chia sẻ (chặn media_ref IDOR & javascript: XSS)."""
-    if msg_type not in ("share_post", "share_exercise"):
+    if msg_type not in ("share_post", "share_exercise", "share_expert"):
         return None
     if not raw_attachment or not isinstance(raw_attachment, dict):
         raise AppException(
             status_code=422,
             code=ErrorCode.VALIDATION_ERROR,
-            message="Thiếu dữ liệu đính kèm khi chia sẻ bài tập/bài viết.",
+            message="Thiếu dữ liệu đính kèm khi chia sẻ nội dung.",
         )
 
     clean: Dict[str, Any] = {}
@@ -33,12 +33,29 @@ def sanitize_chat_attachment(msg_type: str, raw_attachment: Optional[Dict[str, A
                 clean[k] = v.strip()[:300]
         post_id = clean.get("post_id")
         raw_url = str(raw_attachment.get("url") or "").strip()
-        if raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+        if post_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", post_id):
+            clean["url"] = raw_url if (raw_url.startswith(f"/community/{post_id}") and _SAFE_INTERNAL_PATH_RE.match(raw_url)) else f"/community/{post_id}"
+        elif raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
             clean["url"] = raw_url
-        elif post_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", post_id):
-            clean["url"] = f"/community/{post_id}"
         else:
             clean["url"] = "/community"
+    elif msg_type == "share_expert":
+        allowed_str = ("expert_id", "professional_id", "full_name", "title", "specialty", "hourly_rate", "avatar_url")
+        for k in allowed_str:
+            v = raw_attachment.get(k)
+            if isinstance(v, str) and v.strip():
+                if k == "avatar_url" and not (v.strip().startswith("/uploads/") or v.strip().startswith("https://") or v.strip().startswith("http://")):
+                    continue
+                clean[k] = v.strip()[:300]
+        expert_id = clean.get("expert_id") or clean.get("professional_id")
+        raw_url = str(raw_attachment.get("url") or "").strip()
+        if expert_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", expert_id):
+            clean["expert_id"] = expert_id
+            clean["url"] = raw_url if (raw_url.startswith(f"/experts/{expert_id}") and _SAFE_INTERNAL_PATH_RE.match(raw_url)) else f"/experts/{expert_id}"
+        elif raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+            clean["url"] = raw_url
+        else:
+            clean["url"] = "/experts"
     else:
         allowed_str = ("id", "exercise_id", "title", "category", "description", "short_description")
         for k in allowed_str:
@@ -48,15 +65,17 @@ def sanitize_chat_attachment(msg_type: str, raw_attachment: Optional[Dict[str, A
         dur = raw_attachment.get("duration_minutes")
         if isinstance(dur, (int, float)) and 0 < dur <= 180:
             clean["duration_minutes"] = int(dur)
+        ex_id = clean.get("exercise_id") or clean.get("id")
         raw_url = str(raw_attachment.get("url") or "").strip()
-        if raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+        if ex_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ex_id):
+            if raw_url and "exercise=" in raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
+                clean["url"] = raw_url
+            else:
+                clean["url"] = f"/wellness-plan?exercise={ex_id}&tab=library"
+        elif raw_url and _SAFE_INTERNAL_PATH_RE.match(raw_url):
             clean["url"] = raw_url
         else:
-            ex_id = clean.get("exercise_id") or clean.get("id")
-            if ex_id and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", ex_id):
-                clean["url"] = f"/wellness-plan?exercise={ex_id}"
-            else:
-                clean["url"] = "/wellness-plan"
+            clean["url"] = "/wellness-plan?tab=library"
     return clean
 
 MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB

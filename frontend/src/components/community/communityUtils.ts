@@ -36,6 +36,8 @@ export interface ApiCommunityPost {
   content: string;
   tags: string[];
   likes_count: number;
+  reaction_counts?: Partial<ReactionCounts>;
+  my_reactions?: CommunityReactionKind[];
   comments_count: number;
   approval_status?: string;
   ai_safety_status?: string | null;

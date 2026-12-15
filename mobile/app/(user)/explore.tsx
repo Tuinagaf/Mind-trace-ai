@@ -555,6 +555,9 @@ export default function ExploreScreen() {
   const [reactionCountsByPost, setReactionCountsByPost] = useState<
     Record<string, { empathy: number; listen: number; encourage: number }>
   >({});
+  const [myReactionsByPost, setMyReactionsByPost] = useState<
+    Record<string, Array<"empathy" | "listen" | "encourage">>
+  >({});
 
   const handleReact = async (postId: string, kind: "empathy" | "listen" | "encourage" = "empathy") => {
     try {
@@ -567,6 +570,12 @@ export default function ExploreScreen() {
             listen: Number(res.counts.listen || 0),
             encourage: Number(res.counts.encourage || 0),
           },
+        }));
+      }
+      if (Array.isArray(res?.my_reactions)) {
+        setMyReactionsByPost((prev) => ({
+          ...prev,
+          [postId]: res.my_reactions,
         }));
       }
       void Haptics.selectionAsync().catch(() => {});
@@ -1802,6 +1811,7 @@ export default function ExploreScreen() {
                       <View style={[styles.redditFooter, { borderTopColor: colors.border }]}>
                         <CommunityReactionBar
                           counts={rxCounts}
+                          myReactions={myReactionsByPost[p.id] ?? (Array.isArray(p.my_reactions) ? p.my_reactions : [])}
                           onReact={(kind) => void handleReact(p.id, kind)}
                           buttonSize={36}
                         />

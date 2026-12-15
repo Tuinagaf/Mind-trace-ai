@@ -88,6 +88,8 @@ export default function CommunityPage() {
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
   const [reactionCountsByPost, setReactionCountsByPost] = useState<Record<string, ReactionCounts>>({});
+  const [myReactionsByPost, setMyReactionsByPost] = useState<Record<string, CommunityReactionKind[]>>({});
+  const [poppingReaction, setPoppingReaction] = useState<string | null>(null);
 
   // Reddit-style composer state
   const [isPosting, setIsPosting] = useState(false);
@@ -153,6 +155,26 @@ export default function CommunityPage() {
         const safe = Array.isArray(data) ? data : [];
         setFeedError(null);
         setPosts((prev) => (append ? [...prev, ...safe] : safe));
+        setReactionCountsByPost((prev) => {
+          const next = append ? { ...prev } : {};
+          for (const p of safe) {
+            next[p.id] = {
+              empathy: Number(p.reaction_counts?.empathy ?? 0),
+              listen: Number(p.reaction_counts?.listen ?? 0),
+              encourage: Number(p.reaction_counts?.encourage ?? 0),
+            };
+          }
+          return next;
+        });
+        setMyReactionsByPost((prev) => {
+          const next = append ? { ...prev } : {};
+          for (const p of safe) {
+            if (Array.isArray(p.my_reactions)) {
+              next[p.id] = p.my_reactions;
+            }
+          }
+          return next;
+        });
         setOffset(nextOffset + safe.length);
         setHasMore(safe.length >= PAGE_SIZE);
       } catch (err) {
@@ -318,8 +340,17 @@ export default function CommunityPage() {
   };
 
   const handleToggleReaction = async (postId: string, kind: CommunityReactionKind) => {
+    setPoppingReaction(`${postId}:${kind}`);
+    setTimeout(() => {
+      setPoppingReaction((prev) => (prev === `${postId}:${kind}` ? null : prev));
+    }, 260);
     try {
-      const res = await apiRequest<{ post_id: string; counts: ReactionCounts }>(
+      const res = await apiRequest<{
+        post_id: string;
+        active?: boolean;
+        counts: ReactionCounts;
+        my_reactions?: CommunityReactionKind[];
+      }>(
         `/api/v1/community/posts/${postId}/reactions`,
         {
           method: "POST",
@@ -328,12 +359,32 @@ export default function CommunityPage() {
       );
       if (res && res.counts) {
         setReactionCountsByPost((prev) => ({ ...prev, [postId]: res.counts }));
+        setMyReactionsByPost((prev) => {
+          if (Array.isArray(res.my_reactions)) {
+            return { ...prev, [postId]: res.my_reactions };
+          }
+          const current = new Set(prev[postId] || []);
+          if (res.active === true) current.add(kind);
+          else if (res.active === false) current.delete(kind);
+          else if (current.has(kind)) current.delete(kind);
+          else current.add(kind);
+          return { ...prev, [postId]: Array.from(current) };
+        });
         const total =
           (res.counts.empathy || 0) +
           (res.counts.listen || 0) +
           (res.counts.encourage || 0);
         setPosts((prev) =>
-          prev.map((p) => (p.id === postId ? { ...p, likes_count: total } : p))
+          prev.map((p) =>
+            p.id === postId
+              ? {
+                  ...p,
+                  likes_count: total,
+                  reaction_counts: res.counts,
+                  my_reactions: Array.isArray(res.my_reactions) ? res.my_reactions : p.my_reactions,
+                }
+              : p
+          )
         );
       }
     } catch {
@@ -385,10 +436,29 @@ export default function CommunityPage() {
     }
   };
 
-  const renderReactionIcon = (kind: CommunityReactionKind) => {
-    if (kind === "empathy") return <Heart className="w-4 h-4" />;
-    if (kind === "listen") return <Ear className="w-4 h-4" />;
-    return <Sparkles className="w-4 h-4" />;
+  const renderReactionIcon = (kind: CommunityReactionKind, isActive = false) => {
+    if (kind === "empathy") {
+      return <Heart className={cn("w-4 h-4 transition-transform", isActive && "fill-current scale-110")} />;
+    }
+    if (kind === "listen") {
+      return <Ear className={cn("w-4 h-4 transition-transform", isActive && "scale-110 stroke-[2.4]")} />;
+    }
+    return <Sparkles className={cn("w-4 h-4 transition-transform", isActive && "fill-current scale-110")} />;
+  };
+
+  const getActiveReactionClasses = (kind: CommunityReactionKind, isActive: boolean, hasCount: boolean) => {
+    if (!isActive) {
+      return hasCount
+        ? "bg-[var(--surface-secondary)] border border-primary/25 text-ink hover:border-primary/50 hover:bg-[var(--sage-soft)]"
+        : "bg-[var(--surface-secondary)] border border-transparent text-ink-muted hover:border-primary/25 hover:bg-[var(--sage-soft)] hover:text-primary";
+    }
+    if (kind === "empathy") {
+      return "bg-rose-500/15 border border-rose-500/50 text-rose-500 ring-1 ring-rose-500/30 shadow-sm";
+    }
+    if (kind === "listen") {
+      return "bg-sky-500/15 border border-sky-500/50 text-sky-500 ring-1 ring-sky-500/30 shadow-sm";
+    }
+    return "bg-amber-500/15 border border-amber-500/50 text-amber-500 ring-1 ring-amber-500/30 shadow-sm";
   };
 
   const feedKey = `${activeTab}-${sortBy}-${selectedTopic}`;
@@ -844,7 +914,16 @@ export default function CommunityPage() {
             ) : (
               filteredPosts.map((post) => {
                 const isWarning = Boolean(post.content_warning) && !revealedIds[post.id];
-                const counts = reactionCountsByPost[post.id];
+                const counts = reactionCountsByPost[post.id] ?? {
+                  empathy: Number(post.reaction_counts?.empathy ?? 0),
+                  listen: Number(post.reaction_counts?.listen ?? 0),
+                  encourage: Number(post.reaction_counts?.encourage ?? 0),
+                };
+                const myReactionSet = new Set<CommunityReactionKind>(
+                  myReactionsByPost[post.id] ?? post.my_reactions ?? []
+                );
+                const hasEmpathy = myReactionSet.has("empathy");
+                const hasEncourage = myReactionSet.has("encourage");
                 const authorLabel = post.is_anonymous
                   ? post.anonymous_label || COPY_VI.community.anonymousAuthor
                   : post.author_name || COPY_VI.community.anonymousAuthor;
@@ -864,20 +943,32 @@ export default function CommunityPage() {
                         type="button"
                         onClick={() => handleToggleReaction(post.id, "empathy")}
                         aria-label={COPY_VI.community.voteUpAria}
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-ink-muted hover:text-primary hover:bg-[var(--sage-soft)] transition-all duration-150"
+                        aria-pressed={hasEmpathy}
+                        className={cn(
+                          "w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-90",
+                          hasEmpathy
+                            ? "bg-rose-500/15 text-rose-500 border border-rose-500/50 shadow-sm"
+                            : "text-ink-muted hover:text-primary hover:bg-[var(--sage-soft)]"
+                        )}
                       >
-                        <ArrowUp className="w-5 h-5" />
+                        <ArrowUp className={cn("w-5 h-5", hasEmpathy && "stroke-[2.6]")} />
                       </button>
-                      <span className="text-xs font-extrabold text-ink">
+                      <span className={cn("text-xs font-extrabold", (hasEmpathy || hasEncourage) ? "text-primary" : "text-ink")}>
                         {post.likes_count || 0}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleToggleReaction(post.id, "encourage")}
                         aria-label={COPY_VI.community.voteEncourageAria}
-                        className="w-8 h-8 rounded-xl flex items-center justify-center text-ink-muted hover:text-amber-500 hover:bg-amber-500/10 transition-all duration-150"
+                        aria-pressed={hasEncourage}
+                        className={cn(
+                          "w-8 h-8 rounded-xl flex items-center justify-center transition-all duration-150 active:scale-90",
+                          hasEncourage
+                            ? "bg-amber-500/15 text-amber-500 border border-amber-500/50 shadow-sm"
+                            : "text-ink-muted hover:text-amber-500 hover:bg-amber-500/10"
+                        )}
                       >
-                        <Sparkles className="w-4 h-4" />
+                        <Sparkles className={cn("w-4 h-4", hasEncourage && "fill-current")} />
                       </button>
                     </div>
 
@@ -996,19 +1087,35 @@ export default function CommunityPage() {
                       <div className="pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {REACTION_OPTIONS.map((opt) => {
-                            const cnt = counts ? counts[opt.kind] : undefined;
+                            const cnt = Number(counts?.[opt.kind] ?? 0);
+                            const isActive = myReactionSet.has(opt.kind);
+                            const isPopping = poppingReaction === `${post.id}:${opt.kind}`;
                             return (
                               <button
                                 key={opt.kind}
                                 type="button"
                                 onClick={() => handleToggleReaction(post.id, opt.kind)}
-                                className="min-h-[36px] px-3 py-1 rounded-full bg-[var(--surface-secondary)] hover:bg-[var(--sage-soft)] text-ink-muted hover:text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors motion-reduce:transition-none"
-                              >
-                                {renderReactionIcon(opt.kind)}
-                                <span>{opt.label}</span>
-                                {typeof cnt === "number" && cnt > 0 && (
-                                  <span className="font-bold text-primary">{cnt}</span>
+                                aria-pressed={isActive}
+                                className={cn(
+                                  "min-h-[36px] px-3 py-1 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-all duration-150 active:scale-95 motion-reduce:transition-none",
+                                  getActiveReactionClasses(opt.kind, isActive, cnt > 0),
+                                  isPopping && "scale-105"
                                 )}
+                              >
+                                {renderReactionIcon(opt.kind, isActive)}
+                                <span>{opt.label}</span>
+                                <span
+                                  className={cn(
+                                    "px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none",
+                                    isActive
+                                      ? "bg-current/10"
+                                      : cnt > 0
+                                      ? "text-primary font-extrabold"
+                                      : "text-ink-muted/75"
+                                  )}
+                                >
+                                  {cnt}
+                                </span>
                               </button>
                             );
                           })}

@@ -33,13 +33,14 @@ describe("Community Knowledge, Privacy Profile, AI Safety Toggle & Rich Chat", (
     }
   });
 
-  it("renders rich shared exercise card and shared knowledge post card with links", () => {
+  it("renders rich shared exercise, knowledge post, and expert cards with detail links", () => {
     render(
       <div>
         <ChatRichMessageContent
           content="Thử bài tập này"
           messageType="share_exercise"
           attachment={{
+            id: "breath_446",
             title: "Thở chậm 4-4-6",
             category: "Thư giãn tức thì",
             duration_minutes: 5,
@@ -56,12 +57,31 @@ describe("Community Knowledge, Privacy Profile, AI Safety Toggle & Rich Chat", (
             url: "/community/post-123",
           }}
         />
+        <ChatRichMessageContent
+          content="Bạn tham khảo chuyên gia này nhé"
+          messageType="share_expert"
+          attachment={{
+            expert_id: "pro-99",
+            full_name: "ThS. Trần Minh",
+            title: "Chuyên gia tham vấn",
+            specialty: "Căng thẳng công việc",
+            hourly_rate: "500.000đ/giờ",
+          }}
+        />
       </div>
     );
 
     expect(screen.getByText("Thở chậm 4-4-6")).toBeTruthy();
     expect(screen.getByText("Vệ sinh giấc ngủ khoa học")).toBeTruthy();
-    expect(screen.getByText("Mở bài tập")).toBeTruthy();
-    expect(screen.getByText("Đọc bài viết")).toBeTruthy();
+    expect(screen.getByText("ThS. Trần Minh")).toBeTruthy();
+    expect(screen.getByText("Mở bài tập").closest("a")?.getAttribute("href")).toBe(
+      "/wellness-plan?exercise=breath_446&tab=library"
+    );
+    expect(screen.getByText("Đọc bài viết").closest("a")?.getAttribute("href")).toBe(
+      "/community/post-123"
+    );
+    expect(screen.getByText("Xem hồ sơ chuyên gia").closest("a")?.getAttribute("href")).toBe(
+      "/experts/pro-99"
+    );
   });
 });

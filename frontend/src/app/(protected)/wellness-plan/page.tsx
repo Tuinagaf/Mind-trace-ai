@@ -63,10 +63,18 @@ const FOCUS_OPTIONS = [
   { key: "social_connection", label: COPY_VI.wellnessPlan.focusSocialConnection },
 ] as const;
 
+const LEGACY_EXERCISE_ALIASES: Record<string, string[]> = {
+  "ex-breath-446": ["breath_446", "4-4-6"],
+  "ex-grounding-54321": ["grounding_54321", "5-4-3-2-1"],
+  "ex-sleep-winddown": ["breath_478_sleep", "4-7-8"],
+  "ex-thought-reframe": ["priority_one_small_step", "nhận diện", "tái khung"],
+};
+
 export default function WellnessPlanPage() {
   const c = COPY_VI.wellnessPlan;
   const searchParams = useSearchParams();
   const exerciseQueryId = (searchParams?.get("exercise") || "").trim();
+  const tabQuery = (searchParams?.get("tab") || "").trim();
 
   const [overview, setOverview] = useState<WellnessOverview | null>(null);
   const [versions, setVersions] = useState<WellnessVersionItem[]>([]);
@@ -146,14 +154,40 @@ export default function WellnessPlanPage() {
   }, [loadPlan]);
 
   useEffect(() => {
+    if (
+      tabQuery === "today" ||
+      tabQuery === "library" ||
+      tabQuery === "baseline" ||
+      tabQuery === "reviews" ||
+      tabQuery === "versions"
+    ) {
+      setActiveTab(tabQuery);
+    }
+  }, [tabQuery]);
+
+  useEffect(() => {
     if (!overview || !exerciseQueryId) return;
+    const allItems = [
+      ...overview.activity_library,
+      ...overview.daily_plan.activities,
+    ];
+    const aliases = LEGACY_EXERCISE_ALIASES[exerciseQueryId.toLowerCase()] || [];
     const found =
-      overview.daily_plan.activities.find((a) => a.id === exerciseQueryId) ||
-      overview.activity_library.find((a) => a.id === exerciseQueryId);
+      allItems.find((a) => a.id === exerciseQueryId) ||
+      allItems.find((a) => aliases.includes(a.id)) ||
+      allItems.find((a) =>
+        aliases.some((kw) => a.title.toLowerCase().includes(kw.toLowerCase()))
+      );
     if (found) {
+      if (
+        tabQuery === "library" ||
+        overview.activity_library.some((a) => a.id === found.id)
+      ) {
+        setActiveTab("library");
+      }
       setActiveExercise(found);
     }
-  }, [overview, exerciseQueryId]);
+  }, [overview, exerciseQueryId, tabQuery]);
 
   useEffect(() => {
     if (activeTab === "versions") {
