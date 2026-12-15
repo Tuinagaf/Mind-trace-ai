@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Lock, Plus, Search, Trash2, X } from "lucide-react-native";
 import { api } from "../../src/api/client";
@@ -27,6 +28,8 @@ const MOODS = [
 
 export default function JournalScreen() {
   const { colors } = useTheme();
+  const params = useLocalSearchParams<{ entry?: string }>();
+  const highlightedId = typeof params.entry === "string" ? params.entry.trim() : "";
   const qc = useQueryClient();
   const { showToast } = useToast();
 
@@ -80,14 +83,18 @@ export default function JournalScreen() {
     },
   });
 
-  const items = (listQ.data || []).filter((j: any) => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return (
-      (j.title || "").toLowerCase().includes(q) ||
-      (j.content || "").toLowerCase().includes(q)
+  const items = (listQ.data || [])
+    .filter((j: any) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        (j.title || "").toLowerCase().includes(q) ||
+        (j.content || "").toLowerCase().includes(q)
+      );
+    })
+    .sort((a: any, b: any) =>
+      a.id === highlightedId ? -1 : b.id === highlightedId ? 1 : 0
     );
-  });
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
@@ -231,7 +238,11 @@ export default function JournalScreen() {
               <View
                 style={[
                   styles.card,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: highlightedId && j.id === highlightedId ? colors.primary : colors.border,
+                    borderWidth: highlightedId && j.id === highlightedId ? 2 : 1,
+                  },
                 ]}
               >
                 <View style={styles.rowBetween}>

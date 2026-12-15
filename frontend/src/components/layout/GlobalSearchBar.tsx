@@ -72,6 +72,7 @@ export function GlobalSearchBar() {
   }, []);
 
   const openSpotlight = useCallback(() => {
+    setActiveFilter("all");
     setOpen(true);
     setTimeout(() => {
       modalInputRef.current?.focus();
@@ -177,7 +178,7 @@ export function GlobalSearchBar() {
 
   const spotlightOverlay = open ? (
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center pt-[9vh] sm:pt-[11vh] px-4 bg-black/25 dark:bg-black/45 backdrop-blur-md transition-opacity duration-200 motion-reduce:transition-none"
+      className="fixed inset-0 z-[80] flex items-start justify-center pt-[8vh] sm:pt-[10vh] px-3 sm:px-4 bg-black/25 dark:bg-black/45 backdrop-blur-md transition-opacity duration-200 motion-reduce:transition-none"
       role="dialog"
       aria-modal="true"
       aria-label="Hộp thoại tìm kiếm Mind Trace"
@@ -185,13 +186,13 @@ export function GlobalSearchBar() {
         if (e.target === e.currentTarget) setOpen(false);
       }}
     >
-      {/* Floating Liquid Glass Command Panel */}
+      {/* Compact Floating Liquid Glass Command Panel */}
       <div
-        className="w-full max-w-2xl rounded-[28px] overflow-hidden border border-white/55 dark:border-white/15 bg-surface/80 dark:bg-surface/75 backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-primary/15 shadow-[0_32px_90px_-18px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.7)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
+        className="w-full max-w-xl rounded-3xl overflow-hidden border border-white/55 dark:border-white/15 bg-surface/85 dark:bg-surface/80 backdrop-blur-2xl backdrop-saturate-150 ring-1 ring-primary/15 shadow-[0_28px_80px_-18px_rgba(0,0,0,0.34),inset_0_1px_0_rgba(255,255,255,0.7)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
       >
         {/* Top Luminous Glass Input */}
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-border/60 bg-white/35 dark:bg-white/[0.04]">
-          <div className="w-9 h-9 rounded-2xl bg-[var(--sage-soft)] text-primary flex items-center justify-center shrink-0 shadow-xs">
+        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-border/60 bg-white/35 dark:bg-white/[0.04]">
+          <div className="w-8 h-8 rounded-xl bg-[var(--sage-soft)] text-primary flex items-center justify-center shrink-0">
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
@@ -204,10 +205,10 @@ export function GlobalSearchBar() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Tìm chuyên gia, bài tập, tài liệu kiến thức, cộng đồng, nhật ký..."
+            placeholder="Tìm chuyên gia, bài tập, kiến thức, cộng đồng, nhật ký..."
             aria-label="Tìm kiếm toàn hệ thống Mind Trace"
             autoFocus
-            className="flex-1 bg-transparent text-sm sm:text-[15px] font-medium text-ink placeholder:text-ink-muted/80 focus:outline-none min-w-0"
+            className="flex-1 bg-transparent text-sm font-medium text-ink placeholder:text-ink-muted/80 focus:outline-none min-w-0"
           />
           {query && (
             <button
@@ -217,7 +218,7 @@ export function GlobalSearchBar() {
                 modalInputRef.current?.focus();
               }}
               aria-label="Xóa từ khóa tìm kiếm"
-              className="p-1.5 rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted/80 transition-colors"
+              className="p-1 rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted/80 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -226,15 +227,15 @@ export function GlobalSearchBar() {
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Đóng tìm kiếm"
-            className="px-2.5 py-1 rounded-full bg-surface-muted/80 border border-border/70 text-[11px] font-semibold text-ink-muted hover:text-ink transition-colors shrink-0"
+            className="px-2 py-0.5 rounded-full bg-surface-muted/80 border border-border/70 text-[10.5px] font-semibold text-ink-muted hover:text-ink transition-colors shrink-0"
           >
             Esc
           </button>
         </div>
 
         {/* Category Filter Pills + Live Results */}
-        <div className="p-4 sm:p-5 space-y-3.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+        <div className="p-3 sm:p-4 space-y-2.5">
+          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar">
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.key;
               return (
@@ -242,7 +243,7 @@ export function GlobalSearchBar() {
                   key={tab.key}
                   type="button"
                   onClick={() => setActiveFilter(tab.key)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-150 ${
+                  className={`px-2.5 py-1 rounded-full text-[11.5px] font-bold whitespace-nowrap transition-all duration-150 ${
                     active
                       ? "bg-primary text-[var(--primary-foreground)] shadow-sm"
                       : "bg-surface/65 border border-border/70 text-ink-muted hover:text-ink hover:border-primary/35"
@@ -254,26 +255,28 @@ export function GlobalSearchBar() {
             })}
           </div>
 
-          <div className="max-h-[52vh] overflow-y-auto space-y-3 pr-1">
+          <div className="max-h-[48vh] overflow-y-auto space-y-2.5 pr-1">
             {loading && !data ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-xs text-ink-muted">
+              <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-muted">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
                 <span>Đang tìm kiếm trên toàn hệ thống...</span>
               </div>
             ) : visibleGroups.length === 0 ? (
-              <div className="py-10 text-center space-y-1.5">
-                <FileText className="w-6 h-6 text-ink-muted/60 mx-auto" />
-                <p className="text-sm font-semibold text-ink">
-                  Không tìm thấy kết quả cho &ldquo;{query.trim()}&rdquo;
+              <div className="py-8 text-center space-y-1">
+                <FileText className="w-5 h-5 text-ink-muted/60 mx-auto" />
+                <p className="text-xs sm:text-sm font-semibold text-ink">
+                  {query.trim()
+                    ? `Không tìm thấy kết quả cho "${query.trim()}"`
+                    : "Chưa có mục nào trong danh mục này"}
                 </p>
-                <p className="text-xs text-ink-muted">
+                <p className="text-[11px] text-ink-muted">
                   Thử từ khóa khác như: giấc ngủ, WHO, Bạch Mai, hít thở, chuyên gia, DASS-21...
                 </p>
               </div>
             ) : (
               <>
                 {data?.is_suggestions && (
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted px-1.5">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted px-1.5">
                     Truy cập nhanh trong Mind Trace
                   </p>
                 )}
@@ -285,8 +288,8 @@ export function GlobalSearchBar() {
                     return (
                       <div key={grp.type} className="space-y-1">
                         {!data?.is_suggestions && (
-                          <div className="flex items-center gap-1.5 px-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                            <Icon className="w-3.5 h-3.5 text-primary" />
+                          <div className="flex items-center gap-1.5 px-2 pt-0.5 text-[10.5px] font-bold uppercase tracking-wider text-ink-muted">
+                            <Icon className="w-3 h-3 text-primary" />
                             <span>{meta.label}</span>
                             <span className="ml-auto text-[10px] font-semibold opacity-75">
                               {grp.items.length}
@@ -302,33 +305,33 @@ export function GlobalSearchBar() {
                               type="button"
                               onMouseEnter={() => setSelectedIndex(runningIdx)}
                               onClick={() => handleSelectItem(item)}
-                              className={`w-full text-left flex items-center gap-3 px-3.5 py-2.5 rounded-2xl transition-all duration-150 ${
+                              className={`w-full text-left flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all duration-150 ${
                                 isHighlighted
                                   ? "bg-[var(--sage-soft)]/90 text-ink border border-primary/25 shadow-xs"
                                   : "border border-transparent hover:bg-surface/70 text-ink"
                               }`}
                             >
-                              <div className="w-9 h-9 rounded-xl bg-surface/85 border border-border/70 flex items-center justify-center shrink-0 text-primary">
-                                <Icon className="w-4 h-4" />
+                              <div className="w-8 h-8 rounded-lg bg-surface/85 border border-border/70 flex items-center justify-center shrink-0 text-primary">
+                                <Icon className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <p className="text-xs sm:text-sm font-bold text-ink truncate">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="text-xs sm:text-[13px] font-bold text-ink truncate">
                                     {item.title}
                                   </p>
                                   {item.badge && (
-                                    <span className="shrink-0 px-2 py-0.5 rounded-full bg-surface/90 border border-border/70 text-[10px] font-semibold text-primary">
+                                    <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-surface/90 border border-border/70 text-[9.5px] font-semibold text-primary">
                                       {item.badge}
                                     </span>
                                   )}
                                 </div>
                                 {item.subtitle && (
-                                  <p className="text-[11px] sm:text-xs text-ink-muted truncate mt-0.5">
+                                  <p className="text-[11px] text-ink-muted truncate mt-0.5">
                                     {item.subtitle}
                                   </p>
                                 )}
                               </div>
-                              <ArrowUpRight className="w-4 h-4 text-ink-muted shrink-0" />
+                              <ArrowUpRight className="w-3.5 h-3.5 text-ink-muted shrink-0" />
                             </button>
                           );
                         })}
@@ -340,7 +343,7 @@ export function GlobalSearchBar() {
             )}
           </div>
 
-          <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-ink-muted px-1">
+          <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[10.5px] text-ink-muted px-1">
             <span>↑↓ Di chuyển • Enter Mở • Esc Đóng</span>
             <span className="font-semibold text-primary">
               {data ? `${data.total} kết quả` : "Mind Trace Search"}
@@ -359,11 +362,11 @@ export function GlobalSearchBar() {
         onClick={openSpotlight}
         aria-label="Mở tìm kiếm toàn hệ thống Mind Trace"
         aria-expanded={open}
-        className="hidden lg:flex w-[188px] xl:w-[216px] h-10 shrink-0 items-center gap-2 px-3 rounded-full bg-surface-muted/75 hover:bg-surface border border-border/80 hover:border-primary/45 text-xs text-ink-muted hover:text-ink transition-all duration-200 motion-reduce:transition-none"
+        className="hidden lg:flex w-[142px] xl:w-[164px] h-9 shrink-0 items-center gap-1.5 px-2.5 rounded-full bg-surface-muted/75 hover:bg-surface border border-border/80 hover:border-primary/45 text-xs text-ink-muted hover:text-ink transition-all duration-200 motion-reduce:transition-none"
       >
         <Search className="w-3.5 h-3.5 text-primary shrink-0" />
         <span className="flex-1 text-left truncate">Tìm kiếm...</span>
-        <kbd className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface/90 border border-border text-[10px] font-semibold text-ink-muted shrink-0">
+        <kbd className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-surface/90 border border-border text-[9.5px] font-semibold text-ink-muted shrink-0">
           ⌘K
         </kbd>
       </button>
@@ -374,7 +377,7 @@ export function GlobalSearchBar() {
         onClick={openSpotlight}
         aria-label="Mở tìm kiếm toàn hệ thống"
         aria-expanded={open}
-        className="lg:hidden min-h-[40px] min-w-[40px] rounded-full bg-surface-muted/80 border border-border flex items-center justify-center text-ink-muted hover:text-primary hover:border-primary/40 transition-colors"
+        className="lg:hidden min-h-[38px] min-w-[38px] rounded-full bg-surface-muted/80 border border-border flex items-center justify-center text-ink-muted hover:text-primary hover:border-primary/40 transition-colors"
       >
         <Search className="w-4 h-4" />
       </button>

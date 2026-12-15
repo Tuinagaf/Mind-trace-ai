@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   BookOpen,
   Plus,
@@ -29,6 +30,8 @@ import { useAuth } from "@/features/auth/AuthContext";
 
 export default function JournalPage() {
   const { user, isAuthenticated } = useAuth();
+  const searchParams = useSearchParams();
+  const highlightedEntryId = (searchParams?.get("entry") || "").trim();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isWriting, setIsWriting] = useState(false);
@@ -510,10 +513,21 @@ export default function JournalPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredEntries.map((entry) => (
+          {[...filteredEntries]
+            .sort((a, b) =>
+              a.id === highlightedEntryId ? -1 : b.id === highlightedEntryId ? 1 : 0
+            )
+            .map((entry) => {
+              const isHighlighted = Boolean(highlightedEntryId && entry.id === highlightedEntryId);
+              return (
             <div
               key={entry.id}
-              className="astra-card p-5 space-y-3 flex flex-col justify-between hover:border-primary/50 transition-colors"
+              id={`journal-entry-${entry.id}`}
+              className={`astra-card p-5 space-y-3 flex flex-col justify-between transition-colors ${
+                isHighlighted
+                  ? "border-primary ring-2 ring-primary/30 bg-[var(--sage-soft)]/25"
+                  : "hover:border-primary/50"
+              }`}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-[11px]">
@@ -574,7 +588,8 @@ export default function JournalPage() {
                 </div>
               </div>
             </div>
-          ))}
+              );
+            })}
         </div>
       )}
       {isUsingApi && nextCursor && (

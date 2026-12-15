@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   BatteryLow,
   BookOpen,
@@ -62,6 +63,8 @@ const FOCUS_OPTIONS = [
 
 export default function WellnessPlanPage() {
   const c = COPY_VI.wellnessPlan;
+  const searchParams = useSearchParams();
+  const exerciseQueryId = (searchParams?.get("exercise") || "").trim();
 
   const [overview, setOverview] = useState<WellnessOverview | null>(null);
   const [versions, setVersions] = useState<WellnessVersionItem[]>([]);
@@ -141,17 +144,14 @@ export default function WellnessPlanPage() {
   }, [loadPlan]);
 
   useEffect(() => {
-    if (!overview || typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const exId = (params.get("exercise") || "").trim();
-    if (!exId) return;
+    if (!overview || !exerciseQueryId) return;
     const found =
-      overview.daily_plan.activities.find((a) => a.id === exId) ||
-      overview.activity_library.find((a) => a.id === exId);
+      overview.daily_plan.activities.find((a) => a.id === exerciseQueryId) ||
+      overview.activity_library.find((a) => a.id === exerciseQueryId);
     if (found) {
       setActiveExercise(found);
     }
-  }, [overview]);
+  }, [overview, exerciseQueryId]);
 
   useEffect(() => {
     if (activeTab === "versions") {

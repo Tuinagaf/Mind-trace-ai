@@ -181,9 +181,9 @@ FEATURE_CATALOG: List[Dict[str, Any]] = [
     },
     {
         "id": "feat-pro-portal",
-        "title": "Cổng Chuyên gia & Lịch Google Calendar",
+        "title": "Cổng Chuyên gia & Lịch làm việc",
         "subtitle": "Quản lý khung giờ rảnh, lịch hẹn khách hàng và phân tích chỉ số",
-        "keywords": "cong chuyen gia lich ranh google calendar khach hang vi escrow",
+        "keywords": "cong chuyen gia lich ranh lich lam viec khach hang vi escrow",
         "badge": "Chuyên gia",
         "web_route": "/professional",
         "mobile_route": "/(pro)",
@@ -282,8 +282,8 @@ class GlobalSearchService:
             is not None
         )
 
-        # Quick suggestions mode when query is empty
-        if not query_norm:
+        # Quick suggestions mode when query is empty AND no specific category filter was selected
+        if not query_norm and not types:
             quick_features = []
             for f in FEATURE_CATALOG:
                 allowed = f["roles"]
@@ -440,7 +440,7 @@ class GlobalSearchService:
                         "subtitle": _snippet(ex.short_description or cat_vi, 110),
                         "badge": f"{cat_vi} • {ex.duration_minutes} phút",
                         "web_route": f"/wellness-plan?exercise={ex.id}",
-                        "mobile_route": f"/(user)/explore?segment=wellness",
+                        "mobile_route": f"/(user)/explore?segment=wellness&exerciseId={ex.id}",
                     }
                     ex_hits.append((sc, item))
             ex_hits.sort(key=lambda x: -x[0])
@@ -498,7 +498,7 @@ class GlobalSearchService:
                         "title": title,
                         "subtitle": _snippet(p.content or "", 110),
                         "badge": f"#{p.topic_code}" if p.topic_code else "Cộng đồng",
-                        "web_route": f"/community?post={p.id}",
+                        "web_route": f"/community/{p.id}",
                         "mobile_route": f"/features/community-post?id={p.id}",
                     }
                     post_hits.append((sc, item))
@@ -532,7 +532,7 @@ class GlobalSearchService:
                         "subtitle": _snippet(plain_content, 110),
                         "badge": j.mood_tag or "Nhật ký",
                         "web_route": f"/journal?entry={j.id}",
-                        "mobile_route": "/features/journal",
+                        "mobile_route": f"/features/journal?entry={j.id}",
                     }
                     j_hits.append((sc, item))
             j_hits.sort(key=lambda x: -x[0])
