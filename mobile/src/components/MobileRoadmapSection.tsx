@@ -615,23 +615,46 @@ export function MobileRoadmapSection({
                   gap: 4,
                 }}
               >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <Text style={{ fontSize: 13, fontWeight: "900", color: colors.ink }}>
-                    {d.day_label_vi} {d.is_today ? "• Hôm nay" : ""}
-                  </Text>
-                  <Text style={{ fontSize: 11, fontWeight: "700", color: colors.primary }}>
+                <View style={{ gap: 3 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                    <Text style={{ fontSize: 13, fontWeight: "900", color: colors.ink }}>
+                      {d.day_label_vi}
+                    </Text>
+                    {d.is_today ? (
+                      <View
+                        style={{
+                          paddingHorizontal: 7,
+                          paddingVertical: 2,
+                          borderRadius: 999,
+                          backgroundColor: colors.primary + "22",
+                        }}
+                      >
+                        <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                          Hôm nay
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 11.5,
+                      fontWeight: "700",
+                      color: colors.primary,
+                      lineHeight: 16,
+                    }}
+                  >
                     {d.focus_vi}
                   </Text>
                 </View>
-                <Text style={{ fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
+                <Text style={{ fontSize: 11.5, color: colors.textSecondary, lineHeight: 16 }} numberOfLines={2}>
                   <Text style={{ fontWeight: "800", color: colors.ink }}>Sáng: </Text>
                   {d.morning_hint}
                 </Text>
-                <Text style={{ fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
+                <Text style={{ fontSize: 11.5, color: colors.textSecondary, lineHeight: 16 }} numberOfLines={2}>
                   <Text style={{ fontWeight: "800", color: colors.ink }}>Trưa: </Text>
                   {d.midday_hint}
                 </Text>
-                <Text style={{ fontSize: 11.5, color: colors.textSecondary }} numberOfLines={1}>
+                <Text style={{ fontSize: 11.5, color: colors.textSecondary, lineHeight: 16 }} numberOfLines={2}>
                   <Text style={{ fontWeight: "800", color: colors.ink }}>Tối: </Text>
                   {d.evening_hint}
                 </Text>
