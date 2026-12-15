@@ -76,7 +76,6 @@ export default function CompanionPage() {
   const copy = COPY_VI.companion;
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("chat");
-  const [chatMode, setChatMode] = useState<"counsel" | "vent">("counsel");
 
   const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
   const [sessionsTotal, setSessionsTotal] = useState(0);
@@ -180,9 +179,14 @@ export default function CompanionPage() {
             .catch(() => {});
         }
         if (!append && counselOnly.length > 0) {
-          const firstId = counselOnly[0].id;
+          // Ưu tiên mở lại phiên gần nhất CÓ lịch sử tin nhắn (tránh rơi vào phiên trống 0 tin)
+          const preferred =
+            counselOnly.find((s) => s.status === "open" && (s.message_count ?? 0) > 0) ||
+            counselOnly.find((s) => (s.message_count ?? 0) > 0) ||
+            counselOnly.find((s) => s.status === "open" && Boolean(s.title?.trim())) ||
+            counselOnly[0];
+          const firstId = preferred.id;
           setActiveSessionId(firstId);
-          setChatMode(counselOnly[0].mode === "vent" ? "vent" : "counsel");
           void loadSessionDetail(firstId);
         }
       } catch (err) {
@@ -230,10 +234,6 @@ export default function CompanionPage() {
 
   const handleSelectSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
-    const found = sessions.find((s) => s.id === sessionId);
-    if (found) {
-      setChatMode(found.mode === "vent" ? "vent" : "counsel");
-    }
     setActiveTab("chat");
     setConfirmDeleteId(null);
     void loadSessionDetail(sessionId);
@@ -266,16 +266,12 @@ export default function CompanionPage() {
     [sessions.length]
   );
 
-  const handleCreateSession = async (
-    targetMode?: "counsel" | "vent"
-  ): Promise<ChatSessionItem | null> => {
+  const handleCreateSession = async (): Promise<ChatSessionItem | null> => {
     if (creatingSession) return null;
-    const resolvedMode = targetMode ?? chatMode;
-    setChatMode(resolvedMode);
     setCreatingSession(true);
     setErrorMsg(null);
     try {
-      const created = await createCounselSession(resolvedMode);
+      const created = await createCounselSession("counsel");
       setActiveSessionId(created.id);
       setMessages([]);
       setActiveTab("chat");
@@ -361,7 +357,7 @@ export default function CompanionPage() {
     try {
       let targetSessionId = activeSessionId;
       if (!targetSessionId) {
-        const created = await createCounselSession(chatMode);
+        const created = await createCounselSession("counsel");
         setActiveSessionId(created.id);
         targetSessionId = created.id;
         await syncSessionsList(created.id);
@@ -500,36 +496,12 @@ export default function CompanionPage() {
               </button>
             </div>
 
-            {/* Dual Mode Switcher: Counsel vs Vent */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-canvas border border-border">
-              <button
-                type="button"
-                onClick={() => {
-                  if (chatMode !== "counsel") void handleCreateSession("counsel");
-                }}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                  chatMode === "counsel"
-                    ? "bg-primary text-white"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-                title="AI lắng nghe, gợi mở nhẹ và đề xuất bài tập khi phù hợp"
-              >
-                Đồng hành &amp; Gợi mở
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (chatMode !== "vent") void handleCreateSession("vent");
-                }}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                  chatMode === "vent"
-                    ? "bg-primary text-white"
-                    : "text-ink-muted hover:text-ink"
-                }`}
-                title="AI chỉ lắng nghe và đồng cảm, không đưa bài tập hay lời khuyên"
-              >
-                Xả cảm xúc (Lắng nghe)
-              </button>
+            {/* Unified Adaptive Mode Hint */}
+            <div className="rounded-xl bg-surface-muted/70 border border-border px-3 py-2 text-[11px] text-ink-muted leading-relaxed flex items-start gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+              <span>
+                AI tự động chuyển linh hoạt giữa <strong className="text-ink">Lắng nghe xả cảm xúc</strong> và <strong className="text-ink">Đồng hành gợi mở / chỉnh lộ trình</strong> theo điều bạn nhắn.
+              </span>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-2 pr-0.5">
@@ -597,9 +569,9 @@ export default function CompanionPage() {
                               <span className="text-xs font-semibold text-ink truncate">
                                 {sess.title || copy.sessions.untitled}
                               </span>
-                              {sess.mode === "vent" && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-surface-muted border border-border text-[9px] font-bold text-primary">
-                                  Xả
+                              {typeof sess.message_count === "number" && sess.message_count > 0 && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-surface border border-border text-[9.5px] font-semibold text-ink-muted">
+                                  {sess.message_count} tin
                                 </span>
                               )}
                             </div>
@@ -778,6 +750,16 @@ export default function CompanionPage() {
                             : "bg-surface border border-border text-ink rounded-tl-none"
                         }`}
                       >
+                        {!isUser && msg.detected_tone && (
+                          <div className="mb-1.5 flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[var(--sage-soft)] text-primary">
+                              <Sparkles className="w-2.5 h-2.5" />
+                              {msg.detected_tone === "vent"
+                                ? "Đang lắng nghe xả cảm xúc"
+                                : "Đang đồng hành gợi mở"}
+                            </span>
+                          </div>
+                        )}
                         <p className="whitespace-pre-line break-words">{msg.content}</p>
                         {!isUser && msg.content.includes("ai_sharing") && (
                           <div className="mt-2.5">

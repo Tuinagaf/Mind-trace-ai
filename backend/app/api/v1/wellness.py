@@ -58,6 +58,15 @@ class ReviewProposalIn(BaseModel):
 
 class AddDailyActivityIn(BaseModel):
     activity_id: str = Field(..., min_length=1, max_length=64)
+    preferred_slot: Optional[Literal["morning", "midday", "evening"]] = None
+
+
+class CustomizeRoadmapPromptIn(BaseModel):
+    prompt: str = Field(..., min_length=2, max_length=600)
+
+
+class WeeklyEvaluateIn(BaseModel):
+    force_check: bool = False
 
 
 class ScheduleFromAnalysisIn(BaseModel):
@@ -197,7 +206,10 @@ def add_daily_activity(
 ):
     try:
         return AdaptiveWellnessService.add_activity_to_today(
-            db, current_user.id, payload.activity_id
+            db,
+            current_user.id,
+            payload.activity_id,
+            preferred_slot=payload.preferred_slot,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
@@ -241,6 +253,33 @@ def sync_roadmap_from_chat(
         current_user.id,
         topics=payload.topics,
         summary_vi=payload.summary_vi,
+    )
+
+
+@router.post("/roadmap/customize")
+def customize_roadmap_prompt(
+    payload: CustomizeRoadmapPromptIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    try:
+        return AdaptiveWellnessService.customize_roadmap_by_prompt(
+            db, current_user.id, prompt=payload.prompt
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+
+@router.post("/roadmap/weekly-evaluate")
+def evaluate_roadmap_weekly(
+    payload: WeeklyEvaluateIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    return AdaptiveWellnessService.evaluate_weekly_auto_adjust(
+        db, current_user.id, force_check=payload.force_check
     )
 
 

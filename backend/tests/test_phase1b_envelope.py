@@ -637,6 +637,14 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
             True,
             {"focus_areas": ["calm_mind"], "daily_time_minutes": 15, "source_note": "Kiểm thử đồng bộ lộ trình"},
         ),
+        ("POST", "/api/v1/wellness/roadmap/customize"): (
+            True,
+            {"prompt": "Đổi buổi tối sang bài tập dễ ngủ nhẹ nhàng"},
+        ),
+        ("POST", "/api/v1/wellness/roadmap/weekly-evaluate"): (
+            True,
+            {"force_check": False},
+        ),
         ("POST", "/api/v1/wellness/schedule-from-analysis"): (
             True,
             {"focus_areas": ["calm_mind"], "activity_ids": ["breath_446"], "preferred_pace": "gentle", "daily_time_minutes": 15},

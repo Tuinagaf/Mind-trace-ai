@@ -135,6 +135,35 @@ export interface WellnessSignalDecision {
 export interface WellnessRoadmapSlotItem extends WellnessActivity {
   kind?: "exercise" | "lifestyle";
   slot?: "morning" | "midday" | "evening";
+  source?: "ai_roadmap" | "user_added" | "ai_prompt" | "lifestyle" | string;
+  image_url?: string | null;
+  recommended_slot?: "morning" | "midday" | "evening";
+  recommended_slot_label_vi?: string;
+}
+
+export interface WellnessWeeklyCalibration {
+  baseline_score: number;
+  current_score: number;
+  delta: number;
+  baseline_at: string;
+  next_check_at: string;
+  interval_days: number;
+  drop_threshold_delta: number;
+  rise_threshold_delta: number;
+  drop_target_score: number;
+  rise_target_score: number;
+  status: "stable" | "auto_adjusted_drop" | "auto_adjusted_rise" | string;
+  rule_summary_vi: string;
+  last_adjustment?: {
+    triggered_at: string;
+    direction: "drop" | "rise";
+    previous_score: number;
+    current_score: number;
+    delta: number;
+    new_pace: string;
+    threshold_label_vi: string;
+    summary_vi: string;
+  } | null;
 }
 
 export interface WellnessRoadmapSlot {
@@ -174,6 +203,12 @@ export interface WellnessMultiHorizonRoadmap {
     missing_steps: WellnessRoadmapReadinessStep[];
     summary_vi: string;
   };
+  weekly_calibration?: WellnessWeeklyCalibration;
+  last_prompt_customization?: {
+    prompt: string;
+    explanation_vi: string;
+    updated_at: string;
+  } | null;
   active_slot: "morning" | "midday" | "evening" | string;
   day: {
     local_day: string;
@@ -181,6 +216,7 @@ export interface WellnessMultiHorizonRoadmap {
     total_count: number;
     slots: WellnessRoadmapSlot[];
   };
+  suggested_outside_roadmap?: WellnessRoadmapSlotItem[];
   week: {
     week_start: string;
     days: Array<{
@@ -336,12 +372,37 @@ export async function recordWellnessActivityFeedback(
   );
 }
 
-export async function addWellnessActivityToToday(activityId: string): Promise<{
+export async function addWellnessActivityToToday(
+  activityId: string,
+  preferredSlot?: "morning" | "midday" | "evening"
+): Promise<{
   added_activity: WellnessActivity;
+  assigned_slot?: "morning" | "midday" | "evening";
+  assigned_slot_label_vi?: string;
   message_vi: string;
   overview: WellnessOverview;
 }> {
-  return apiClient.post("/wellness/daily/activities/add", { activity_id: activityId });
+  return apiClient.post("/wellness/daily/activities/add", {
+    activity_id: activityId,
+    ...(preferredSlot ? { preferred_slot: preferredSlot } : {}),
+  });
+}
+
+export async function customizeWellnessRoadmapByPrompt(prompt: string): Promise<{
+  message_vi: string;
+  explanation_vi: string;
+  applied_slots: Record<string, string[]>;
+  selected_count: number;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/roadmap/customize", { prompt });
+}
+
+export async function evaluateWellnessWeeklyAutoAdjust(forceCheck = false): Promise<{
+  weekly_calibration: WellnessWeeklyCalibration;
+  overview: WellnessOverview;
+}> {
+  return apiClient.post("/wellness/roadmap/weekly-evaluate", { force_check: forceCheck });
 }
 
 export async function scheduleWellnessFromAnalysis(

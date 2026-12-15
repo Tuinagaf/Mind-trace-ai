@@ -1,10 +1,11 @@
 """API routes for conversation sessions (/api/v1/chat/sessions)."""
 
 from datetime import date
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.csrf import verify_web_csrf
@@ -47,11 +48,22 @@ def create_chat_session(
 def list_chat_sessions(
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    mode: Optional[str] = Query(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Liệt kê phiên trò chuyện của người dùng, sắp theo started_at giảm dần."""
+    """Liệt kê phiên trò chuyện của người dùng, tự khôi phục cuộc trò chuyện cũ và lọc sạch theo mode."""
+    chat_session_service.recover_legacy_conversations_for_user(db, current_user.id)
+
     base_q = db.query(ChatSession).filter(ChatSession.user_id == current_user.id)
+    if mode:
+        norm = mode.strip().lower()
+        if norm in ("counsel", "companion", "counsel,vent", "unified"):
+            # Gộp cả phiên đồng hành & xả cảm xúc vào 1 luồng AI Tâm sự thống nhất
+            base_q = base_q.filter(ChatSession.mode.in_(["counsel", "vent"]))
+        elif norm in ("vent", "screening"):
+            base_q = base_q.filter(ChatSession.mode == norm)
+
     total = base_q.count()
     rows = (
         base_q.order_by(ChatSession.started_at.desc(), ChatSession.id.desc())
@@ -59,9 +71,23 @@ def list_chat_sessions(
         .limit(limit)
         .all()
     )
+    session_ids = [s.id for s in rows]
+    msg_counts: dict[str, int] = {}
+    if session_ids:
+        count_rows = (
+            db.query(Message.session_id, func.count(Message.id))
+            .filter(Message.session_id.in_(session_ids))
+            .group_by(Message.session_id)
+            .all()
+        )
+        msg_counts = {str(sid): int(cnt) for sid, cnt in count_rows if sid}
+
     return ok(
         {
-            "items": [chat_session_service.serialize_session(s) for s in rows],
+            "items": [
+                chat_session_service.serialize_session(s, message_count=msg_counts.get(s.id, 0))
+                for s in rows
+            ],
             "total": total,
             "limit": limit,
             "offset": offset,
@@ -75,15 +101,16 @@ def get_chat_session_detail(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Chi tiết phiên trò chuyện kèm danh sách tin nhắn đã giải mã."""
+    """Chi tiết phiên trò chuyện kèm danh sách tin nhắn đã giải mã (kể cả tin nhắn legacy)."""
+    chat_session_service.recover_legacy_conversations_for_user(db, current_user.id)
     session = chat_session_service.get_user_session_or_404(db, current_user.id, session_id)
     msgs = (
         db.query(Message)
-        .filter(Message.session_id == session.id)
+        .filter(or_(Message.session_id == session.id, Message.conversation_id == session.id))
         .order_by(Message.created_at.asc(), Message.id.asc())
         .all()
     )
-    data = chat_session_service.serialize_session(session)
+    data = chat_session_service.serialize_session(session, message_count=len(msgs))
     data["messages"] = [chat_session_service.serialize_message(m) for m in msgs]
     return ok(data)
 

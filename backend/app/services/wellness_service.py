@@ -786,11 +786,30 @@ class AdaptiveWellnessService:
         db: Session,
         user_id: str,
         activity_id: str,
+        *,
+        preferred_slot: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Thêm 1 bài tập từ thư viện/AI/gợi ý tiếp theo vào lộ trình hôm nay (idempotent)."""
+        """Thêm 1 bài tập từ thư viện/AI/gợi ý tiếp theo vào đúng buổi Sáng/Trưa/Tối trong lộ trình hôm nay (idempotent)."""
+        from app.services.wellness_roadmap_service import (
+            SLOT_META,
+            infer_best_slot_for_exercise,
+            resolve_activity_image_url,
+        )
+
         act_dict = get_activity_dict(activity_id, db=db)
         if act_dict is None:
             raise ValueError("Không tìm thấy bài tập này trong thư viện.")
+
+        assigned_slot = (
+            preferred_slot
+            if preferred_slot in ("morning", "midday", "evening")
+            else infer_best_slot_for_exercise(act_dict)
+        )
+        slot_label_vi = SLOT_META[assigned_slot]["label_vi"]
+        act_dict["slot"] = assigned_slot
+        act_dict["kind"] = "exercise"
+        act_dict["source"] = "user_added"
+        act_dict["image_url"] = resolve_activity_image_url(act_dict)
 
         plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
         daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
@@ -803,7 +822,7 @@ class AdaptiveWellnessService:
                 db,
                 plan,
                 change_source="activity_added",
-                summary_vi=f"Thêm bài tập '{act_dict['title']}' vào kế hoạch hôm nay.",
+                summary_vi=f"Thêm bài tập '{act_dict['title']}' vào {slot_label_vi}.",
                 daily_plan=daily,
             )
             plan.current_version += 1
@@ -815,17 +834,30 @@ class AdaptiveWellnessService:
             plan.status = "active"
             plan.updated_at = now
             db.commit()
-            msg = f"Đã thêm bài tập '{act_dict['title']}' vào lộ trình hôm nay!"
+            msg = f"Đã thêm bài tập '{act_dict['title']}' vào nhóm {slot_label_vi} trong lộ trình hôm nay!"
         else:
+            changed = False
             if already.get("status") != "pending":
                 already["status"] = "pending"
+                changed = True
+            if preferred_slot in ("morning", "midday", "evening") and already.get("slot") != preferred_slot:
+                already["slot"] = preferred_slot
+                changed = True
+            elif not already.get("slot"):
+                already["slot"] = assigned_slot
+                changed = True
+            if changed:
                 daily.activities_json = activities
                 daily.updated_at = now
                 db.commit()
-            msg = f"Bài tập '{act_dict['title']}' đã sẵn sàng trong lộ trình hôm nay."
+            eff_slot = already.get("slot") or assigned_slot
+            eff_label = SLOT_META.get(eff_slot, SLOT_META["midday"])["label_vi"]
+            msg = f"Bài tập '{act_dict['title']}' đã sẵn sàng trong nhóm {eff_label} hôm nay."
 
         return {
             "added_activity": act_dict,
+            "assigned_slot": assigned_slot,
+            "assigned_slot_label_vi": slot_label_vi,
             "message_vi": msg,
             "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
         }
@@ -842,6 +874,12 @@ class AdaptiveWellnessService:
         analysis_summary: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Lên lịch trực tiếp từ kết quả Phân tích cảm xúc sâu AI vào Lộ trình chăm sóc."""
+        from app.services.wellness_roadmap_service import (
+            compute_overall_wellbeing_score,
+            infer_best_slot_for_exercise,
+            resolve_activity_image_url,
+        )
+
         plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
         daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
         now = _utc_now()
@@ -866,6 +904,10 @@ class AdaptiveWellnessService:
             item = get_activity_dict(aid, db=db)
             if item is not None:
                 item["status"] = "pending"
+                item["kind"] = "exercise"
+                item["source"] = "ai_roadmap"
+                item["slot"] = infer_best_slot_for_exercise(item)
+                item["image_url"] = resolve_activity_image_url(item)
                 selected.append(item)
                 seen.add(aid)
             if len(selected) >= 4:
@@ -879,16 +921,32 @@ class AdaptiveWellnessService:
                 max_items=3,
                 db=db,
             )
+            for item in selected:
+                item["kind"] = "exercise"
+                item["source"] = "ai_roadmap"
+                item["slot"] = infer_best_slot_for_exercise(item)
+                item["image_url"] = resolve_activity_image_url(item)
+
+        signals = aggregate_wellness_signals(db, user_id)
+        decision = decide_plan_adjustment(signals)
+        overall = compute_overall_wellbeing_score(signals, decision)
+
+        existing_np = copy.deepcopy(plan.needs_profile_json or {})
+        existing_np.update(
+            {
+                "focus_areas": clean_focus,
+                "daily_time_minutes": clean_mins,
+                "preferred_pace": clean_pace,
+                "personal_note": (analysis_summary or "Lên lịch tự động từ phiên Phân tích cảm xúc AI.")[:500],
+                "roadmap_baseline_score": int(overall["score"]),
+                "roadmap_baseline_at": now.isoformat(),
+            }
+        )
 
         weekly_goals, monthly_goals = AdaptiveWellnessService._build_baseline_goals(clean_focus, clean_pace)
         plan.current_version += 1
         plan.status = "active"
-        plan.needs_profile_json = {
-            "focus_areas": clean_focus,
-            "daily_time_minutes": clean_mins,
-            "preferred_pace": clean_pace,
-            "personal_note": (analysis_summary or "Lên lịch tự động từ phiên Phân tích cảm xúc AI.")[:500],
-        }
+        plan.needs_profile_json = existing_np
         plan.weekly_goals_json = weekly_goals
         plan.monthly_goals_json = monthly_goals
         plan.updated_at = now
@@ -905,6 +963,53 @@ class AdaptiveWellnessService:
                 f"Đã lên lịch {len(selected)} bài tập chi tiết từ kết quả Phân tích cảm xúc AI "
                 "vào Lộ trình chăm sóc hôm nay của bạn!"
             ),
+            "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
+        }
+
+    @staticmethod
+    def customize_roadmap_by_prompt(
+        db: Session,
+        user_id: str,
+        *,
+        prompt: str,
+    ) -> Dict[str, Any]:
+        """Tùy chỉnh lộ trình Sáng · Trưa · Tối theo câu lệnh tự nhiên (Prompt AI)."""
+        from app.services.wellness_roadmap_service import customize_roadmap_by_prompt as _customize
+
+        plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
+        daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
+        res = _customize(db, user_id, plan=plan, daily=daily, prompt=prompt)
+        res["overview"] = AdaptiveWellnessService.get_full_overview(db, user_id)
+        return res
+
+    @staticmethod
+    def evaluate_weekly_auto_adjust(
+        db: Session,
+        user_id: str,
+        *,
+        force_check: bool = False,
+    ) -> Dict[str, Any]:
+        """Kiểm tra & tự động điều chỉnh lộ trình theo 2 mốc điểm cảm xúc hàng tuần."""
+        from app.services.wellness_roadmap_service import (
+            compute_overall_wellbeing_score,
+            evaluate_weekly_roadmap_thresholds,
+        )
+
+        plan = AdaptiveWellnessService.get_or_bootstrap_plan(db, user_id)
+        daily = AdaptiveWellnessService.get_or_create_today_daily_plan(db, plan)
+        signals = aggregate_wellness_signals(db, user_id)
+        decision = decide_plan_adjustment(signals)
+        overall = compute_overall_wellbeing_score(signals, decision)
+        cal = evaluate_weekly_roadmap_thresholds(
+            db,
+            user_id,
+            plan=plan,
+            daily=daily,
+            overall_score=int(overall["score"]),
+            force_check=force_check,
+        )
+        return {
+            "weekly_calibration": cal,
             "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
         }
 
