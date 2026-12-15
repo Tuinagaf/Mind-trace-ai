@@ -18,6 +18,7 @@ from app.services.wellness_library import (
     recommend_for_time_of_day,
 )
 from app.services.wellness_service import AdaptiveWellnessService
+from app.services.wellness_roadmap_service import evaluate_roadmap_readiness
 
 router = APIRouter(prefix="/wellness", tags=["Adaptive Wellness Plan"])
 
@@ -65,6 +66,11 @@ class ScheduleFromAnalysisIn(BaseModel):
     preferred_pace: Literal["ultra_gentle", "gentle", "moderate"] = "gentle"
     daily_time_minutes: int = Field(default=15, ge=5, le=60)
     analysis_summary: Optional[str] = Field(default=None, max_length=500)
+
+
+class SyncFromChatIn(BaseModel):
+    topics: List[str] = Field(default_factory=list)
+    summary_vi: Optional[str] = Field(default=None, max_length=500)
 
 
 @router.get("/plan")
@@ -212,6 +218,29 @@ def schedule_wellness_from_analysis(
         preferred_pace=payload.preferred_pace,
         daily_time_minutes=payload.daily_time_minutes,
         analysis_summary=payload.analysis_summary,
+    )
+
+
+@router.get("/readiness")
+def get_roadmap_readiness(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return evaluate_roadmap_readiness(db, current_user.id)
+
+
+@router.post("/roadmap/sync-from-chat")
+def sync_roadmap_from_chat(
+    payload: SyncFromChatIn,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    return AdaptiveWellnessService.sync_roadmap_from_companion(
+        db,
+        current_user.id,
+        topics=payload.topics,
+        summary_vi=payload.summary_vi,
     )
 
 

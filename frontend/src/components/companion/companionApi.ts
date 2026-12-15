@@ -30,6 +30,41 @@ export interface SuggestedWellnessExercise {
   target_audiences?: string[];
 }
 
+export interface SuggestedActionCard {
+  id: string;
+  action_type: string;
+  title: string;
+  subtitle: string;
+  cta_label: string;
+  web_route: string;
+  mobile_route?: string;
+  points?: number;
+}
+
+export interface SuggestedReferenceCard {
+  id: string;
+  ref_type: "expert_knowledge" | "community_peer" | "knowledge_article" | string;
+  title: string;
+  excerpt: string;
+  badge: string;
+  web_route: string;
+  mobile_route?: string;
+}
+
+export interface ProactiveGreetingResponse {
+  enabled: boolean;
+  consent_key: string;
+  tone: string;
+  greeting_vi: string;
+  suggested_prompts: string[];
+  readiness?: {
+    score: number;
+    min_required_score: number;
+    is_ready: boolean;
+    summary_vi: string;
+  };
+}
+
 export interface ChatSessionMessage {
   id: string;
   sender_type: "user" | "companion";
@@ -37,6 +72,10 @@ export interface ChatSessionMessage {
   is_crisis_flag: boolean;
   created_at: string | null;
   suggested_exercises?: SuggestedWellnessExercise[];
+  suggested_actions?: SuggestedActionCard[];
+  suggested_references?: SuggestedReferenceCard[];
+  roadmap_updated?: boolean;
+  readiness_score?: number;
 }
 
 export interface ChatSessionDetail extends ChatSessionItem {
@@ -354,4 +393,14 @@ export function getDeepQuestionsResult(sessionId: string): Promise<DeepQuestionR
 
 export function listDeepQuestionsHistory(limit = 15): Promise<DeepQuestionResult[]> {
   return apiClient.get<DeepQuestionResult[]>(`/chat/deep-questions/history?limit=${limit}`);
+}
+
+export function getProactiveGreeting(): Promise<ProactiveGreetingResponse> {
+  const hour = typeof window !== "undefined" ? new Date().getHours() : undefined;
+  const qs = typeof hour === "number" ? `?local_hour=${hour}` : "";
+  return apiClient.get<ProactiveGreetingResponse>(`/ai/proactive-greeting${qs}`);
+}
+
+export function setProactiveCheckinEnabled(granted: boolean): Promise<ConsentSettingSummary> {
+  return updateMyConsent("ai_proactive_checkin", granted);
 }

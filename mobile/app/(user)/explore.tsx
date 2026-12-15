@@ -64,6 +64,7 @@ import {
   WellnessGoalsPanel,
 } from "@/components/WellnessAdaptiveModals";
 import { CommunityKnowledgeTab } from "@/components/CommunityKnowledgeTab";
+import { MobileRoadmapSection } from "@/components/MobileRoadmapSection";
 
 type Segment = "wellness" | "community" | "experts" | "tools";
 
@@ -259,6 +260,31 @@ export default function ExploreScreen() {
       queryClient.invalidateQueries({ queryKey: ["mobile", "dashboard"] }),
     ]);
     await planQuery.refetch();
+  };
+
+  const handleQuickCompleteRoadmapItem = async (actId: string) => {
+    setAdaptiveBusy(true);
+    try {
+      const res: any = await api.post(`/wellness/daily/activities/${actId}/feedback`, {
+        outcome: "completed",
+        fit_rating: "helpful",
+      });
+      await syncWellnessAndHome();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      showToast({
+        title: "Tuyệt vời! Đã hoàn thành hoạt động",
+        body: res?.encouragement_vi || "Mỗi bước nhỏ đều giúp cân bằng tâm trí của bạn.",
+        variant: "success",
+      });
+    } catch (err: any) {
+      showToast({
+        title: "Không thể cập nhật trạng thái",
+        body: err?.message || "Vui lòng thử lại sau.",
+        variant: "warning",
+      });
+    } finally {
+      setAdaptiveBusy(false);
+    }
   };
 
   const handleExerciseFeedback = async (outcome: "completed" | "swapped" | "skipped") => {
@@ -857,6 +883,16 @@ export default function ExploreScreen() {
               />
             ) : wellnessTab === "my_plan" ? (
               <>
+                {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap */}
+                {planQuery.data?.roadmap ? (
+                  <MobileRoadmapSection
+                    roadmap={planQuery.data.roadmap}
+                    busy={adaptiveBusy}
+                    onOpenExercise={(item) => setSelectedExercise(item)}
+                    onCompleteItem={(actId) => void handleQuickCompleteRoadmapItem(actId)}
+                  />
+                ) : null}
+
                 {/* Pending Adaptive Adjustment Proposals */}
                 {pendingAdjustments.length > 0 && (
                   <View style={{ gap: 8 }}>

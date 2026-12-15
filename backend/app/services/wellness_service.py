@@ -54,6 +54,10 @@ from app.services.wellness_signals import (
     aggregate_wellness_signals,
     decide_plan_adjustment,
 )
+from app.services.wellness_roadmap_service import (
+    build_multi_horizon_roadmap,
+    evaluate_roadmap_readiness,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -768,6 +772,7 @@ class AdaptiveWellnessService:
             "focus_study": "Rất ấn tượng! Bạn đã chủ động nắm lại nhịp tập trung thay vì để áp lực cuốn đi.",
             "reflection": "Cảm ơn bạn đã lắng nghe chính mình một cách chân thành và dịu dàng.",
             "rest_social": "Đáng tự hào lắm! Bạn đã biết chăm sóc và bảo vệ nguồn năng lượng tinh thần của mình.",
+            "lifestyle_rhythm": "Rất đáng khen! Những thói quen đời thường nhỏ bé này đang nuôi dưỡng nhịp sinh học khỏe mạnh cho bạn từng ngày.",
         }
         lead = by_cat.get(category, f"Tuyệt vời! Bạn vừa hoàn thành '{activity_title}'.")
         if completed_today >= 3:
@@ -902,6 +907,55 @@ class AdaptiveWellnessService:
             ),
             "overview": AdaptiveWellnessService.get_full_overview(db, user_id),
         }
+
+    @staticmethod
+    def sync_roadmap_from_companion(
+        db: Session,
+        user_id: str,
+        *,
+        topics: Sequence[str] = (),
+        summary_vi: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Tự động sắp xếp lại Lộ trình Sáng · Trưa · Tối sau phiên trò chuyện AI Tâm sự."""
+        from app.services.wellness_library import recommend_exercises_for_topics
+
+        topic_to_focus = {
+            "sleep": "sleep_rest",
+            "work": "daily_rhythm",
+            "study": "daily_rhythm",
+            "anxiety": "calm_mind",
+            "stress": "calm_mind",
+            "romance": "emotional_clarity",
+            "family": "social_connection",
+            "loneliness": "social_connection",
+            "finance": "calm_mind",
+        }
+        focus_areas: List[str] = []
+        for t in topics:
+            mapped = topic_to_focus.get(str(t).lower())
+            if mapped and mapped not in focus_areas:
+                focus_areas.append(mapped)
+        if not focus_areas:
+            focus_areas = ["calm_mind", "daily_rhythm"]
+
+        rec_ex = recommend_exercises_for_topics(db, topics=list(topics) or ["anxiety"], limit=3)
+        ex_ids = [ex["id"] for ex in rec_ex if ex.get("id")]
+        signals = aggregate_wellness_signals(db, user_id)
+        decision = decide_plan_adjustment(signals)
+        pace = decision.get("recommended_pace") or "gentle"
+        if pace not in ("ultra_gentle", "gentle", "moderate"):
+            pace = "gentle"
+
+        return AdaptiveWellnessService.schedule_from_analysis(
+            db,
+            user_id,
+            focus_areas=focus_areas,
+            activity_ids=ex_ids,
+            preferred_pace=pace,
+            daily_time_minutes=15 if pace != "ultra_gentle" else 10,
+            analysis_summary=summary_vi
+            or "Lộ trình Sáng · Trưa · Tối được đồng bộ tự động từ phiên trò chuyện cùng AI Tâm sự.",
+        )
 
     @staticmethod
     def activate_low_energy_day(db: Session, user_id: str) -> Dict[str, Any]:
@@ -1236,7 +1290,8 @@ class AdaptiveWellnessService:
             .all()
         )
 
-        signal_decision = decide_plan_adjustment(aggregate_wellness_signals(db, user_id))
+        signals = aggregate_wellness_signals(db, user_id)
+        signal_decision = decide_plan_adjustment(signals)
         time_ctx = get_time_of_day_context(local_hour)
         annotated_library = annotate_library_with_time_of_day(
             list_library_dicts(db),
@@ -1246,6 +1301,17 @@ class AdaptiveWellnessService:
             db,
             local_hour=time_ctx["local_hour"],
             limit=4,
+        )
+        serialized_daily = AdaptiveWellnessService._serialize_daily(daily, db=db)
+        roadmap = build_multi_horizon_roadmap(
+            db,
+            user_id,
+            plan=plan,
+            daily=daily,
+            serialized_daily_activities=serialized_daily["activities"],
+            signals=signals,
+            decision=signal_decision,
+            local_hour=time_ctx["local_hour"],
         )
 
         return {
@@ -1259,7 +1325,8 @@ class AdaptiveWellnessService:
                 "monthly_goals": list(plan.monthly_goals_json or []),
                 "updated_at": plan.updated_at.isoformat() if plan.updated_at else None,
             },
-            "daily_plan": AdaptiveWellnessService._serialize_daily(daily, db=db),
+            "daily_plan": serialized_daily,
+            "roadmap": roadmap,
             "pending_adjustments": [AdaptiveWellnessService._serialize_adjustment(a) for a in pending_adjs],
             "weekly_review": AdaptiveWellnessService.get_weekly_review(db, user_id),
             "monthly_review": AdaptiveWellnessService.get_monthly_review(db, user_id),

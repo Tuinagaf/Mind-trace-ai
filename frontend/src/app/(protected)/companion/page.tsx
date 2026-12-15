@@ -1,13 +1,19 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
+  Bell,
+  BookOpen,
   BotMessageSquare,
+  Compass,
   Send,
   Sparkles,
   ShieldAlert,
   PhoneCall,
   User,
+  Users,
   Plus,
   Pencil,
   Trash2,
@@ -36,6 +42,7 @@ import { GuidedScreeningPanel } from "@/components/companion/GuidedScreeningPane
 import {
   ChatSessionItem,
   ChatSessionMessage,
+  ProactiveGreetingResponse,
   listCounselSessions,
   createCounselSession,
   getChatSessionDetail,
@@ -43,6 +50,8 @@ import {
   closeChatSession,
   deleteChatSession,
   sendChatSessionMessage,
+  getProactiveGreeting,
+  setProactiveCheckinEnabled,
 } from "@/components/companion/companionApi";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
@@ -93,6 +102,22 @@ export default function CompanionPage() {
   const [addedExerciseIds, setAddedExerciseIds] = useState<Record<string, boolean>>({});
   const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
   const [enablingAiSharing, setEnablingAiSharing] = useState(false);
+  const [proactiveGreeting, setProactiveGreeting] = useState<ProactiveGreetingResponse | null>(null);
+  const [togglingProactive, setTogglingProactive] = useState(false);
+
+  const handleToggleProactive = async () => {
+    if (!proactiveGreeting) return;
+    const nextVal = !proactiveGreeting.enabled;
+    setTogglingProactive(true);
+    try {
+      await setProactiveCheckinEnabled(nextVal);
+      setProactiveGreeting((prev) => (prev ? { ...prev, enabled: nextVal } : prev));
+    } catch {
+      // ignore quietly
+    } finally {
+      setTogglingProactive(false);
+    }
+  };
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inFlightRef = useRef(false);
@@ -147,6 +172,13 @@ export default function CompanionPage() {
         );
         setSessionsTotal(typeof res.total === "number" ? res.total : counselOnly.length);
         setSessions((prev) => (append ? [...prev, ...counselOnly] : counselOnly));
+        if (!append) {
+          void getProactiveGreeting()
+            .then((greet) => {
+              if (greet && greet.greeting_vi) setProactiveGreeting(greet);
+            })
+            .catch(() => {});
+        }
         if (!append && counselOnly.length > 0) {
           const firstId = counselOnly[0].id;
           setActiveSessionId(firstId);
@@ -670,10 +702,51 @@ export default function CompanionPage() {
               {messagesLoading ? (
                 <LoadingSkeleton lines={5} />
               ) : messages.length === 0 ? (
-                <EmptyState
-                  title={copy.chat.welcomeTitle}
-                  description={copy.chat.welcomeBody}
-                />
+                <div className="space-y-4 py-4">
+                  <EmptyState
+                    title={copy.chat.welcomeTitle}
+                    description={proactiveGreeting?.greeting_vi || copy.chat.welcomeBody}
+                  />
+                  {proactiveGreeting && (
+                    <div className="max-w-xl mx-auto space-y-3">
+                      {Array.isArray(proactiveGreeting.suggested_prompts) &&
+                        proactiveGreeting.suggested_prompts.length > 0 && (
+                          <div className="flex flex-wrap justify-center gap-2">
+                            {proactiveGreeting.suggested_prompts.map((p) => (
+                              <button
+                                key={p}
+                                type="button"
+                                onClick={() => setInputText(p)}
+                                className="px-3 py-1.5 rounded-full border border-border bg-surface-muted hover:border-primary/50 text-xs font-medium text-ink transition-colors"
+                              >
+                                {p}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-muted/70 px-3.5 py-2.5 text-xs">
+                        <div className="flex items-center gap-2 text-ink-muted min-w-0">
+                          <Bell className="w-3.5 h-3.5 text-primary shrink-0" />
+                          <span className="truncate">
+                            AI chủ động hỏi thăm như người bạn theo tâm trạng
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={togglingProactive}
+                          onClick={() => void handleToggleProactive()}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors shrink-0 ${
+                            proactiveGreeting.enabled
+                              ? "bg-primary text-[var(--primary-foreground)]"
+                              : "bg-surface border border-border text-ink-muted hover:text-ink"
+                          }`}
+                        >
+                          {proactiveGreeting.enabled ? "Đang bật" : "Đang tắt"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               ) : (
                 messages.map((msg) => {
                   const isUser = msg.sender_type === "user";
@@ -793,6 +866,83 @@ export default function CompanionPage() {
                                     </div>
                                   );
                                 })}
+                              </div>
+                            </div>
+                          )}
+                        {!isUser &&
+                          Array.isArray(msg.suggested_actions) &&
+                          msg.suggested_actions.length > 0 && (
+                            <div className="mt-3 pt-3 border-t border-border/70 space-y-2">
+                              <p className="text-[11px] font-bold text-primary flex items-center gap-1">
+                                <Compass className="w-3.5 h-3.5" />
+                                <span>
+                                  {msg.roadmap_updated
+                                    ? "Lộ trình Sáng · Trưa · Tối vừa được cập nhật:"
+                                    : "Hoàn thành thêm bước nhẹ để AI tạo lộ trình chuẩn hơn:"}
+                                </span>
+                              </p>
+                              <div className="space-y-2">
+                                {msg.suggested_actions.map((act) => (
+                                  <Link
+                                    key={act.id}
+                                    href={act.web_route}
+                                    className="block rounded-xl border border-primary/35 bg-[var(--sage-soft)]/50 hover:border-primary p-3 transition-colors"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-bold text-ink">{act.title}</p>
+                                        <p className="text-[11px] text-ink-muted mt-0.5 leading-relaxed">
+                                          {act.subtitle}
+                                        </p>
+                                      </div>
+                                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-[var(--primary-foreground)] text-[11px] font-bold">
+                                        <span>{act.cta_label}</span>
+                                        <ArrowRight className="w-3 h-3" />
+                                      </span>
+                                    </div>
+                                  </Link>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        {!isUser &&
+                          Array.isArray(msg.suggested_references) &&
+                          msg.suggested_references.length > 0 && (
+                            <div className="mt-3 pt-3 border-t border-border/70 space-y-2">
+                              <p className="text-[11px] font-bold text-ink-muted flex items-center gap-1">
+                                <BookOpen className="w-3.5 h-3.5 text-primary" />
+                                <span>Góc nhìn đồng cảm &amp; Tài liệu tham khảo đã kiểm duyệt:</span>
+                              </p>
+                              <div className="space-y-1.5">
+                                {msg.suggested_references.map((ref) => (
+                                  <Link
+                                    key={`${ref.ref_type}-${ref.id}`}
+                                    href={ref.web_route}
+                                    className="block rounded-xl border border-border bg-surface-muted/70 hover:border-primary/45 p-2.5 transition-colors"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] font-bold text-primary">
+                                        {ref.ref_type === "community_peer" ? (
+                                          <Users className="w-3 h-3" />
+                                        ) : (
+                                          <BookOpen className="w-3 h-3" />
+                                        )}
+                                        <span>{ref.badge}</span>
+                                      </span>
+                                      <span className="text-[10.5px] font-bold text-primary inline-flex items-center gap-0.5">
+                                        Đọc bài <ArrowRight className="w-3 h-3" />
+                                      </span>
+                                    </div>
+                                    <p className="text-xs font-bold text-ink mt-1.5 leading-snug">
+                                      {ref.title}
+                                    </p>
+                                    {ref.excerpt && (
+                                      <p className="text-[11px] text-ink-muted line-clamp-2 mt-0.5">
+                                        {ref.excerpt}
+                                      </p>
+                                    )}
+                                  </Link>
+                                ))}
                               </div>
                             </div>
                           )}

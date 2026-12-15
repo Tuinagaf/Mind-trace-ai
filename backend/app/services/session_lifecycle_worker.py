@@ -204,14 +204,22 @@ async def lifecycle_worker_loop(session_factory, interval_seconds: int = 30) -> 
     if (settings.ENV or "").lower() == "test":
         return
     logger.info("PR 2 Session Lifecycle Worker started (interval=%ss)", interval_seconds)
+    tick_counter = 0
     while True:
         try:
             await asyncio.sleep(interval_seconds)
+            tick_counter += 1
             db = session_factory()
             try:
                 res = run_lifecycle_tick(db)
                 if any(v > 0 for v in res.values()):
                     logger.info("Lifecycle tick actions: %s", res)
+                if tick_counter % 30 == 0:
+                    from app.services.proactive_checkin_service import run_proactive_checkin_sweep
+
+                    proactive_sent = run_proactive_checkin_sweep(db)
+                    if proactive_sent > 0:
+                        logger.info("Proactive AI friend check-ins sent: %s", proactive_sent)
             finally:
                 db.close()
         except asyncio.CancelledError:

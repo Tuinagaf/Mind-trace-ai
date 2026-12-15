@@ -17,10 +17,14 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowRight,
+  Bell,
   Bookmark,
+  BookOpen,
   Brain,
   Check,
   Clock,
+  Compass,
   History,
   Play,
   Plus,
@@ -28,6 +32,7 @@ import {
   ShieldCheck,
   Sparkles,
   Trash2,
+  Users,
   X,
 } from "lucide-react-native";
 import { api } from "@/api/client";
@@ -54,6 +59,25 @@ interface ChatMsg {
     short_description?: string;
     category?: string;
   }>;
+  suggested_actions?: Array<{
+    id: string;
+    action_type: string;
+    title: string;
+    subtitle: string;
+    cta_label: string;
+    web_route: string;
+    mobile_route?: string;
+  }>;
+  suggested_references?: Array<{
+    id: string;
+    ref_type: string;
+    title: string;
+    excerpt?: string;
+    badge: string;
+    web_route: string;
+    mobile_route?: string;
+  }>;
+  roadmap_updated?: boolean;
   created_at?: string;
 }
 
@@ -104,6 +128,46 @@ export default function CompanionScreen() {
   const [newMemory, setNewMemory] = useState("");
   const [addedExerciseIds, setAddedExerciseIds] = useState<Record<string, boolean>>({});
   const [addingExerciseId, setAddingExerciseId] = useState<string | null>(null);
+  const [proactiveGreeting, setProactiveGreeting] = useState<{
+    enabled: boolean;
+    greeting_vi: string;
+    suggested_prompts: string[];
+  } | null>(null);
+  const [togglingProactive, setTogglingProactive] = useState(false);
+
+  useEffect(() => {
+    const hour = new Date().getHours();
+    void api
+      .get<any>(`/ai/proactive-greeting?local_hour=${hour}`)
+      .then((res) => {
+        if (res && res.greeting_vi) {
+          setProactiveGreeting({
+            enabled: Boolean(res.enabled),
+            greeting_vi: res.greeting_vi,
+            suggested_prompts: Array.isArray(res.suggested_prompts) ? res.suggested_prompts : [],
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleProactive = async () => {
+    if (!proactiveGreeting) return;
+    const nextVal = !proactiveGreeting.enabled;
+    setTogglingProactive(true);
+    try {
+      await api.put("/me/consents/ai_proactive_checkin", { granted: nextVal });
+      setProactiveGreeting((prev) => (prev ? { ...prev, enabled: nextVal } : prev));
+      showToast({
+        title: nextVal ? "Đã bật AI chủ động hỏi thăm" : "Đã tắt AI chủ động hỏi thăm",
+        variant: "success",
+      });
+    } catch {
+      // ignore
+    } finally {
+      setTogglingProactive(false);
+    }
+  };
 
   const listRef = useRef<FlatList<ChatMsg>>(null);
 
@@ -541,14 +605,18 @@ export default function CompanionScreen() {
                     Sẵn sàng lắng nghe bạn
                   </Text>
                   <Text style={[styles.emptySub, { color: colors.inkMuted }]}>
-                    Hãy chia sẻ bất kỳ điều gì đang làm bạn bận tâm. Nhấn đúp hoặc nhấn giữ nút AI ở thanh dưới để mở nhanh AI Phân tích cảm xúc sâu!
+                    {proactiveGreeting?.greeting_vi ||
+                      "Hãy chia sẻ bất kỳ điều gì đang làm bạn bận tâm. Nhấn đúp hoặc nhấn giữ nút AI ở thanh dưới để mở nhanh AI Phân tích cảm xúc sâu!"}
                   </Text>
                   <View style={styles.quickPrompts}>
-                    {[
-                      "Hôm nay mình thấy khá áp lực công việc",
-                      "Mình khó ngủ mấy hôm nay",
-                      "Chuyện deadline vừa xong nên mình đỡ căng thẳng rồi",
-                    ].map((p) => (
+                    {(proactiveGreeting?.suggested_prompts?.length
+                      ? proactiveGreeting.suggested_prompts
+                      : [
+                          "Hôm nay mình thấy khá áp lực công việc",
+                          "Mình khó ngủ mấy hôm nay",
+                          "Sắp xếp giúp mình lộ trình Sáng · Trưa · Tối hôm nay",
+                        ]
+                    ).map((p) => (
                       <BouncyPressable
                         key={p}
                         onPress={() => setInput(p)}
@@ -563,6 +631,35 @@ export default function CompanionScreen() {
                       </BouncyPressable>
                     ))}
                   </View>
+                  {proactiveGreeting && (
+                    <BouncyPressable
+                      disabled={togglingProactive}
+                      onPress={() => void handleToggleProactive()}
+                      style={{
+                        marginTop: 10,
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 7,
+                        paddingHorizontal: 13,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: proactiveGreeting.enabled ? colors.primary : colors.border,
+                        backgroundColor: proactiveGreeting.enabled ? colors.primarySoft : colors.card,
+                      }}
+                    >
+                      <Bell size={13} color={proactiveGreeting.enabled ? colors.primary : colors.inkMuted} />
+                      <Text
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: "800",
+                          color: proactiveGreeting.enabled ? colors.primary : colors.inkMuted,
+                        }}
+                      >
+                        AI chủ động hỏi thăm: {proactiveGreeting.enabled ? "Đang bật" : "Đang tắt"}
+                      </Text>
+                    </BouncyPressable>
+                  )}
                 </View>
               }
               renderItem={({ item }) => {
@@ -770,6 +867,129 @@ export default function CompanionScreen() {
                                 </View>
                               );
                             })}
+                          </View>
+                        )}
+
+                      {!isUser &&
+                        Array.isArray(item.suggested_actions) &&
+                        item.suggested_actions.length > 0 && (
+                          <View
+                            style={{
+                              marginTop: 12,
+                              paddingTop: 10,
+                              borderTopWidth: StyleSheet.hairlineWidth,
+                              borderTopColor: colors.border,
+                              gap: 8,
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                              <Compass size={13} color={colors.primary} />
+                              <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary, flex: 1 }}>
+                                {item.roadmap_updated
+                                  ? "Lộ trình Sáng · Trưa · Tối mới đã sẵn sàng"
+                                  : "Hoàn thành thêm bước nhẹ để AI tạo lộ trình chuẩn"}
+                              </Text>
+                            </View>
+                            {item.suggested_actions.map((act) => (
+                              <BouncyPressable
+                                key={act.id}
+                                onPress={() => act.mobile_route && router.push(act.mobile_route as any)}
+                                style={{
+                                  padding: 11,
+                                  borderRadius: 14,
+                                  borderWidth: 1,
+                                  borderColor: colors.primary + "55",
+                                  backgroundColor: colors.primarySoft,
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  gap: 8,
+                                }}
+                              >
+                                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                                  <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.ink }}>
+                                    {act.title}
+                                  </Text>
+                                  <Text style={{ fontSize: 11, color: colors.textSecondary, lineHeight: 16 }}>
+                                    {act.subtitle}
+                                  </Text>
+                                </View>
+                                <View
+                                  style={{
+                                    paddingHorizontal: 9,
+                                    paddingVertical: 6,
+                                    borderRadius: 10,
+                                    backgroundColor: colors.primary,
+                                    flexDirection: "row",
+                                    alignItems: "center",
+                                    gap: 3,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: "800", color: "#FFFFFF" }}>
+                                    {act.cta_label}
+                                  </Text>
+                                  <ArrowRight size={11} color="#FFFFFF" />
+                                </View>
+                              </BouncyPressable>
+                            ))}
+                          </View>
+                        )}
+
+                      {!isUser &&
+                        Array.isArray(item.suggested_references) &&
+                        item.suggested_references.length > 0 && (
+                          <View
+                            style={{
+                              marginTop: 12,
+                              paddingTop: 10,
+                              borderTopWidth: StyleSheet.hairlineWidth,
+                              borderTopColor: colors.border,
+                              gap: 7,
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                              <BookOpen size={13} color={colors.inkMuted} />
+                              <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.inkMuted }}>
+                                Góc nhìn đồng cảm &amp; Tài liệu kiểm duyệt
+                              </Text>
+                            </View>
+                            {item.suggested_references.map((ref) => (
+                              <BouncyPressable
+                                key={`${ref.ref_type}-${ref.id}`}
+                                onPress={() => ref.mobile_route && router.push(ref.mobile_route as any)}
+                                style={{
+                                  padding: 10,
+                                  borderRadius: 13,
+                                  borderWidth: 1,
+                                  borderColor: colors.border,
+                                  backgroundColor: colors.surfaceAlt,
+                                  gap: 4,
+                                }}
+                              >
+                                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                                    {ref.ref_type === "community_peer" ? (
+                                      <Users size={11} color={colors.primary} />
+                                    ) : (
+                                      <BookOpen size={11} color={colors.primary} />
+                                    )}
+                                    <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                                      {ref.badge}
+                                    </Text>
+                                  </View>
+                                  <Text style={{ fontSize: 10.5, fontWeight: "800", color: colors.primary }}>
+                                    Đọc bài →
+                                  </Text>
+                                </View>
+                                <Text style={{ fontSize: 12.5, fontWeight: "800", color: colors.ink }} numberOfLines={2}>
+                                  {ref.title}
+                                </Text>
+                                {ref.excerpt ? (
+                                  <Text style={{ fontSize: 11, color: colors.inkMuted, lineHeight: 15.5 }} numberOfLines={2}>
+                                    {ref.excerpt}
+                                  </Text>
+                                ) : null}
+                              </BouncyPressable>
+                            ))}
                           </View>
                         )}
                     </View>

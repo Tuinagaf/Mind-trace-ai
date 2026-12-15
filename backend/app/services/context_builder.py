@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.encryption import decrypt_field
 from app.models.companion import ChatSession, DailyMood, Message, SessionInsight
+from app.services.community_rag import retrieve_safe_community_posts
 from app.services.knowledge_rag import retrieve_relevant_knowledge
 from app.services.user_memory_service import get_memory_for_prompt
 
@@ -31,6 +32,7 @@ def _render_background(
     memories: List[str],
     summaries: List[str],
     knowledge_snippets: Optional[List[Dict[str, Any]]] = None,
+    community_snippets: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     sections: List[str] = []
 
@@ -61,6 +63,22 @@ def _render_background(
         if kb_lines:
             sections.append("[Kiến thức tham khảo đã kiểm duyệt]\n" + "\n".join(kb_lines))
 
+    if community_snippets:
+        expert_lines = [
+            f"- [{cm['title']}]: {cm['excerpt']}"
+            for cm in community_snippets
+            if cm.get("ref_type") == "expert_knowledge" and cm.get("title")
+        ]
+        peer_lines = [
+            f"- [{cm['title']}]: {cm['excerpt']}"
+            for cm in community_snippets
+            if cm.get("ref_type") != "expert_knowledge" and cm.get("title")
+        ]
+        if expert_lines:
+            sections.append("[Bài kiến thức chuyên gia trên cộng đồng đã duyệt]\n" + "\n".join(expert_lines))
+        if peer_lines:
+            sections.append("[Chia sẻ cộng đồng an toàn đã kiểm duyệt]\n" + "\n".join(peer_lines))
+
     if summaries:
         sum_lines = [f"- {s}" for s in summaries]
         sections.append("[Tóm tắt các phiên gần đây]\n" + "\n".join(sum_lines))
@@ -75,9 +93,10 @@ def _render_context(
     turns: List[Dict[str, str]],
     omitted_turns: int,
     knowledge_snippets: Optional[List[Dict[str, Any]]] = None,
+    community_snippets: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     sections: List[str] = []
-    bg = _render_background(daily_moods, memories, summaries, knowledge_snippets)
+    bg = _render_background(daily_moods, memories, summaries, knowledge_snippets, community_snippets)
     if bg:
         sections.append(bg)
 
@@ -172,6 +191,8 @@ def build_context(
             plain = decrypt_field(m.content) or ""
             if "\n\n__WELLNESS_SHARE__:" in plain:
                 plain = plain.split("\n\n__WELLNESS_SHARE__:", 1)[0].rstrip()
+            if "\n\n__COMPANION_META__:" in plain:
+                plain = plain.split("\n\n__COMPANION_META__:", 1)[0].rstrip()
             turns.append({"sender_type": m.sender_type, "content": plain})
 
     # (e) Truy xuất Kho Kiến thức đã xuất bản (RAG từ bảng knowledge_articles)
@@ -197,12 +218,18 @@ def build_context(
         topic_codes=inferred_topics,
         limit=max_knowledge_items,
     )
+    community_snippets: List[Dict[str, Any]] = retrieve_safe_community_posts(
+        db,
+        query_text=effective_query or None,
+        topic_codes=inferred_topics,
+        limit=2,
+    )
 
     omitted_turns = 0
     min_keep_turns = min(2, len(turns))
 
     rendered = _render_context(
-        daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+        daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
     )
 
     # Bước cắt 1: lược bỏ lượt cũ nhất của phiên hiện tại trước
@@ -210,32 +237,37 @@ def build_context(
         turns.pop(0)
         omitted_turns += 1
         rendered = _render_context(
-            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
         )
 
     # Bước cắt 2: lược bỏ mục bộ nhớ cũ nhất (luôn giữ mục mới nhất memories[0])
     while estimate_tokens(rendered) > budget and len(memories) > 1:
         memories.pop()
         rendered = _render_context(
-            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
         )
 
-    # Bước cắt 3: lược bỏ đoạn kiến thức ít liên quan nhất
+    # Bước cắt 3: lược bỏ chia sẻ cộng đồng / kiến thức ít liên quan nhất
+    while estimate_tokens(rendered) > budget and len(community_snippets) > 0:
+        community_snippets.pop()
+        rendered = _render_context(
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
+        )
     while estimate_tokens(rendered) > budget and len(knowledge_snippets) > 0:
         knowledge_snippets.pop()
         rendered = _render_context(
-            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
         )
 
     # Bước cắt 4: lược bỏ tóm tắt cũ nhất
     while estimate_tokens(rendered) > budget and len(summaries) > 0:
         summaries.pop()
         rendered = _render_context(
-            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets
+            daily_moods, memories, summaries, turns, omitted_turns, knowledge_snippets, community_snippets
         )
 
     background_text = _render_background(
-        daily_moods, memories, summaries, knowledge_snippets
+        daily_moods, memories, summaries, knowledge_snippets, community_snippets
     )
     if omitted_turns > 0:
         note = f"(đã lược bớt {omitted_turns} lượt hội thoại cũ hơn trong phiên này)"
@@ -246,6 +278,7 @@ def build_context(
         "memories": memories,
         "summaries": summaries,
         "knowledge_snippets": knowledge_snippets,
+        "community_snippets": community_snippets,
         "turns": turns,
         "omitted_turns": omitted_turns,
         "estimated_tokens": estimate_tokens(rendered),

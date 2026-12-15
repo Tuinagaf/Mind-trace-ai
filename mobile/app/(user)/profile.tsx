@@ -560,6 +560,7 @@ export default function ProfileScreen() {
 
             {[
               { key: "ai_sharing", label: "Cho phép AI Tâm sự & Phân tích cảm xúc" },
+              { key: "ai_proactive_checkin", label: "Cho phép AI chủ động hỏi thăm như người bạn" },
               { key: "personal_mood_view", label: "Lưu & hiển thị biểu đồ cảm xúc cá nhân" },
               { key: "analytics", label: "Chia sẻ thống kê ẩn danh cải thiện sản phẩm" },
             ].map((item) => (

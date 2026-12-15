@@ -340,3 +340,32 @@ def generate_deep_questions(
             "disclaimer": "Mô phỏng hỗ trợ, không phải chẩn đoán y khoa.",
         }
     )
+
+
+@router.get("/proactive-greeting")
+def get_proactive_greeting(
+    local_hour: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Trả lời chào chủ động theo tâm trạng từ người bạn AI cùng trạng thái bật/tắt & độ sẵn sàng lộ trình."""
+    from app.core.responses import ok
+    from app.services.proactive_checkin_service import build_proactive_greeting_for_user
+
+    return ok(build_proactive_greeting_for_user(db, current_user.id, local_hour=local_hour))
+
+
+@router.post("/proactive-checkin/trigger")
+def trigger_proactive_checkin_preview(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    """Cho phép kiểm thử nhanh 1 lời hỏi thăm chủ động khi người dùng đã bật quyền `ai_proactive_checkin`."""
+    from app.core.responses import ok
+    from app.services.proactive_checkin_service import send_proactive_checkin_if_due
+
+    result = send_proactive_checkin_if_due(db, current_user.id, force=True)
+    if result.get("sent"):
+        db.commit()
+    return ok(result)

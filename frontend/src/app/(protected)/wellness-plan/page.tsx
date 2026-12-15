@@ -32,6 +32,7 @@ import {
   ExercisePracticeModal,
   WELLNESS_CATEGORY_LABELS,
 } from "@/components/wellness/ExercisePracticeModal";
+import { MultiHorizonRoadmapSection } from "@/components/wellness/MultiHorizonRoadmapSection";
 import {
   activateLowEnergyMode,
   addWellnessActivityToToday,
@@ -595,6 +596,16 @@ export default function WellnessPlanPage() {
       {/* TAB 1: TODAY */}
       {activeTab === "today" && overview && (
         <div className="space-y-6">
+          {/* Multi-Horizon Sáng / Trưa / Tối • Ngày / Tuần / Tháng Roadmap */}
+          {overview.roadmap && (
+            <MultiHorizonRoadmapSection
+              roadmap={overview.roadmap}
+              busy={busy}
+              onOpenExercise={(act) => setActiveExercise(act)}
+              onCompleteItem={(actId) => void handleActivityFeedback(actId, "completed")}
+            />
+          )}
+
           {/* Pending Adjustment Confirmation Cards */}
           {overview.pending_adjustments.length > 0 && (
             <section className="space-y-3">
