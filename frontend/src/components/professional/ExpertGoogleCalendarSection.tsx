@@ -410,7 +410,7 @@ export function ExpertGoogleCalendarSection({
           <div className="space-y-0.5 min-w-0">
             <h2 className="text-base font-bold text-ink flex items-center gap-2">
               <Calendar className="w-4 h-4 text-primary shrink-0" />
-              <span>Lịch làm việc &amp; Tham vấn (Google Calendar View)</span>
+              <span>Lịch làm việc &amp; Tham vấn</span>
             </h2>
             <p className="text-xs text-ink-muted">
               Trục giờ trực quan 08:00–20:00 • Bấm trực tiếp dấu + trên ô giờ để tạo khung giờ rảnh (Online 0đ / Online Có phí / Offline), hoặc bấm vào sự kiện để quản lý ngay.
@@ -698,7 +698,7 @@ export function ExpertGoogleCalendarSection({
 
               <div>
                 <p className="text-[11px] font-semibold text-ink-muted mb-1.5">
-                  Kiểu lặp lại (giống Google Calendar):
+                  Kiểu lặp lại:
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {(
@@ -909,86 +909,91 @@ export function ExpertGoogleCalendarSection({
           )}
         </div>
       ) : (
-        /* SMOOTH TIME-AXIS GOOGLE CALENDAR GRID (Week or Day) */
-        <div className="overflow-x-auto rounded-2xl border border-strong/70 bg-surface shadow-xs">
-          <div className={viewMode === "week" ? "min-w-[780px]" : "min-w-[320px]"}>
-            {/* Sticky Day Header Row with Rounded Weekday+Date Blocks */}
-            <div
-              className={`grid border-b border-strong/70 bg-surface-muted/85 sticky top-0 z-10 ${
-                viewMode === "week" ? "grid-cols-[68px_repeat(7,minmax(0,1fr))]" : "grid-cols-[68px_1fr]"
-              }`}
-            >
-              <div className="p-2.5 flex items-center justify-center text-[10px] font-extrabold text-ink-muted border-r border-strong/60">
-                GIỜ
-              </div>
-              {activeDays.map((day) => {
-                const isToday = sameLocalDay(day, today);
-                const dayIdx = day.getDay() === 0 ? 6 : day.getDay() - 1;
-                return (
-                  <div
-                    key={day.toISOString()}
-                    className="p-2 border-r last:border-r-0 border-strong/60 flex items-center justify-center"
-                  >
+        /* ALIGNED TIME-AXIS SCHEDULE GRID (Single scroll container guarantees 1:1 header/body column alignment) */
+        <div className="rounded-2xl border border-[var(--border-strong)] bg-surface shadow-xs overflow-hidden">
+          <div className="max-h-[580px] overflow-auto">
+            <div className={viewMode === "week" ? "min-w-[820px] w-full" : "min-w-[320px] w-full"}>
+              {/* Sticky Day Header Row with Uniform Rounded Weekday+Date Blocks */}
+              <div
+                className={`grid border-b border-[var(--border-strong)] bg-surface-muted/95 backdrop-blur-sm sticky top-0 z-20 ${
+                  viewMode === "week"
+                    ? "grid-cols-[72px_repeat(7,minmax(106px,1fr))]"
+                    : "grid-cols-[72px_minmax(0,1fr)]"
+                }`}
+              >
+                <div className="p-2.5 flex items-center justify-center text-[10px] font-extrabold text-ink-muted border-r border-[var(--border-strong)]/80 bg-surface-muted">
+                  GIỜ
+                </div>
+                {activeDays.map((day) => {
+                  const isToday = sameLocalDay(day, today);
+                  const dayIdx = day.getDay() === 0 ? 6 : day.getDay() - 1;
+                  return (
                     <div
-                      className={`w-full rounded-xl border px-2 py-1.5 text-center transition-colors ${
-                        isToday
-                          ? "border-primary bg-primary text-[var(--primary-foreground)] shadow-sm"
-                          : "border-strong/60 bg-surface text-ink"
-                      }`}
+                      key={day.toISOString()}
+                      className="p-2 border-r last:border-r-0 border-[var(--border-strong)]/70 flex items-center justify-center min-w-0"
                     >
-                      <p
-                        className={`text-[10px] font-bold uppercase tracking-wide ${
-                          isToday ? "text-white/90" : "text-ink-muted"
+                      <div
+                        className={`w-full rounded-xl border px-2 py-1.5 text-center transition-colors ${
+                          isToday
+                            ? "border-primary bg-primary text-[var(--primary-foreground)] shadow-sm"
+                            : "border-[var(--border-strong)]/80 bg-surface text-ink"
                         }`}
                       >
-                        {DAY_LABELS[dayIdx]}
-                      </p>
-                      <p className="text-sm font-extrabold leading-tight mt-0.5">
-                        {String(day.getDate()).padStart(2, "0")}/{String(day.getMonth() + 1).padStart(2, "0")}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Hourly Rows (08:00 -> 20:00) with Crisp Grid Lines */}
-            <div className="max-h-[540px] overflow-y-auto divide-y divide-strong/50">
-              {HOURS.map((hour) => {
-                const isCurrentHour = hour === nowHour;
-                return (
-                  <div
-                    key={hour}
-                    className={`grid min-h-[66px] relative ${
-                      viewMode === "week" ? "grid-cols-[68px_repeat(7,minmax(0,1fr))]" : "grid-cols-[68px_1fr]"
-                    } ${isCurrentHour ? "bg-primary/5" : ""}`}
-                  >
-                    <div className="px-2 py-2 text-[11px] font-bold text-ink-muted text-right border-r border-strong/60 bg-surface-muted/30 select-none">
-                      {String(hour).padStart(2, "0")}:00
-                    </div>
-
-                    {activeDays.map((day) => {
-                      const cellApts = appointments.filter((a) => {
-                        if (!a.scheduled_at) return false;
-                        const dt = new Date(a.scheduled_at);
-                        if (!sameLocalDay(dt, day)) return false;
-                        const h = dt.getHours();
-                        if (h < 8) return hour === 8;
-                        if (h > 20) return hour === 20;
-                        return h === hour;
-                      });
-
-                      const cellSlots = slots.filter((s) => {
-                        if (s.status === "booked") return false;
-                        const dt = new Date(s.starts_at);
-                        return sameLocalDay(dt, day) && dt.getHours() === hour;
-                      });
-
-                      return (
-                        <div
-                          key={`${day.toISOString()}-${hour}`}
-                          className="group relative p-1.5 border-r last:border-r-0 border-strong/45 space-y-1 transition-colors hover:bg-surface-muted/45"
+                        <p
+                          className={`text-[10px] font-bold uppercase tracking-wide ${
+                            isToday ? "text-white/90" : "text-ink-muted"
+                          }`}
                         >
+                          {DAY_LABELS[dayIdx]}
+                        </p>
+                        <p className="text-sm font-extrabold leading-tight mt-0.5 tabular-nums">
+                          {String(day.getDate()).padStart(2, "0")}/{String(day.getMonth() + 1).padStart(2, "0")}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Hourly Rows (08:00 -> 20:00) sharing exact column template */}
+              <div className="divide-y divide-[var(--border-strong)]/60">
+                {HOURS.map((hour) => {
+                  const isCurrentHour = hour === nowHour;
+                  return (
+                    <div
+                      key={hour}
+                      className={`grid min-h-[68px] relative ${
+                        viewMode === "week"
+                          ? "grid-cols-[72px_repeat(7,minmax(106px,1fr))]"
+                          : "grid-cols-[72px_minmax(0,1fr)]"
+                      } ${isCurrentHour ? "bg-primary/5" : ""}`}
+                    >
+                      <div className="px-2 py-2.5 text-[11px] font-bold text-ink-muted text-center border-r border-[var(--border-strong)]/80 bg-surface-muted/35 select-none tabular-nums">
+                        {String(hour).padStart(2, "0")}:00
+                      </div>
+
+                      {activeDays.map((day) => {
+                        const cellApts = appointments.filter((a) => {
+                          if (!a.scheduled_at) return false;
+                          const dt = new Date(a.scheduled_at);
+                          if (!sameLocalDay(dt, day)) return false;
+                          const h = dt.getHours();
+                          if (h < 8) return hour === 8;
+                          if (h > 20) return hour === 20;
+                          return h === hour;
+                        });
+
+                        const cellSlots = slots.filter((s) => {
+                          if (s.status === "booked") return false;
+                          const dt = new Date(s.starts_at);
+                          return sameLocalDay(dt, day) && dt.getHours() === hour;
+                        });
+
+                        return (
+                          <div
+                            key={`${day.toISOString()}-${hour}`}
+                            className="group relative p-1.5 border-r last:border-r-0 border-[var(--border-strong)]/60 space-y-1 min-w-0 transition-colors hover:bg-surface-muted/45"
+                          >
                           {cellApts.map((apt) => {
                             const hasNote = Boolean(
                               apt.summary_shareable || apt.private_notes || apt.follow_up_plan
@@ -1071,10 +1076,11 @@ export function ExpertGoogleCalendarSection({
                           )}
                         </div>
                       );
-                    })}
-                  </div>
-                );
-              })}
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

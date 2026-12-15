@@ -413,7 +413,7 @@ export function ExpertAvailabilitySection() {
 
             <div className="space-y-2">
               <p className="text-xs font-semibold text-ink-muted">
-                Kiểu lặp lại (giống Google Calendar):
+                Kiểu lặp lại:
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(

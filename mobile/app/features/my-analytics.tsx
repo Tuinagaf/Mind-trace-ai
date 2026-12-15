@@ -549,20 +549,30 @@ export default function MyAnalyticsScreen() {
                 </View>
               </FadeSlideView>
 
-              {/* Realtime Multi-Source Emotion Donut/Pie Chart */}
+              {/* Realtime Multi-Source Emotion Donut/Pie Chart (Responsive, zero overflow on compact iPhone) */}
               <FadeSlideView delay={75}>
                 <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flex: 1, minWidth: 160 }}>
                       <PieIcon size={17} color={colors.primary} />
-                      <Text style={[styles.cardTitle, { color: colors.ink }]}>
+                      <Text style={[styles.cardTitle, { color: colors.ink, flexShrink: 1 }]} numberOfLines={2}>
                         Biểu đồ tròn Phân bổ Cảm xúc
                       </Text>
                     </View>
                     {compositeSummary?.wellbeing_index != null && (
-                      <Text style={{ fontSize: 11.5, fontWeight: "900", color: colors.primary }}>
-                        Thư thái {compositeSummary.wellbeing_index}/100
-                      </Text>
+                      <View
+                        style={{
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor: colors.primarySoft,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Text style={{ fontSize: 11, fontWeight: "900", color: colors.primary }}>
+                          Thư thái {compositeSummary.wellbeing_index}/100
+                        </Text>
+                      </View>
                     )}
                   </View>
 
@@ -571,70 +581,103 @@ export default function MyAnalyticsScreen() {
                       Chưa có dữ liệu để vẽ phân bổ cảm xúc.
                     </Text>
                   ) : (
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                      <View style={{ width: 124, height: 124, alignItems: "center", justifyContent: "center" }}>
-                        <Svg width={124} height={124} viewBox="0 0 124 124">
-                          {(() => {
-                            const rCircle = 44;
-                            const circ = 2 * Math.PI * rCircle;
-                            let cumulative = 0;
-                            return pieDistribution.map((seg) => {
-                              const dash = (seg.percent / 100) * circ;
-                              const offset = -cumulative;
-                              cumulative += dash;
-                              return (
-                                <Circle
-                                  key={seg.key}
-                                  cx={62}
-                                  cy={62}
-                                  r={rCircle}
-                                  fill="transparent"
-                                  stroke={seg.color}
-                                  strokeWidth={18}
-                                  strokeDasharray={`${Math.max(1, dash - 1.5)} ${circ}`}
-                                  strokeDashoffset={offset}
-                                  rotation={-90}
-                                  origin="62, 62"
-                                />
-                              );
-                            });
-                          })()}
-                        </Svg>
-                        <View style={{ position: "absolute", alignItems: "center" }}>
-                          <Text style={{ fontSize: 16, fontWeight: "900", color: colors.ink }}>
-                            {compositeSummary?.wellbeing_index ?? "—"}
-                          </Text>
-                          <Text style={{ fontSize: 9.5, fontWeight: "700", color: colors.inkMuted }}>
-                            điểm
-                          </Text>
+                    <View style={{ gap: 14, width: "100%" }}>
+                      {/* Centered Donut SVG so it never squeezes or overflows horizontally */}
+                      <View style={{ alignItems: "center", justifyContent: "center", paddingVertical: 4 }}>
+                        <View style={{ width: 136, height: 136, alignItems: "center", justifyContent: "center" }}>
+                          <Svg width={136} height={136} viewBox="0 0 136 136">
+                            {(() => {
+                              const rCircle = 50;
+                              const circ = 2 * Math.PI * rCircle;
+                              const activeSegs = pieDistribution.filter((s) => s.percent > 0);
+                              const totalPct = activeSegs.reduce((acc, s) => acc + s.percent, 0) || 100;
+                              let cumulative = 0;
+                              return activeSegs.map((seg) => {
+                                const normalizedRatio = seg.percent / totalPct;
+                                const dash = normalizedRatio * circ;
+                                const gap = activeSegs.length > 1 ? Math.min(2, dash * 0.15) : 0;
+                                const offset = -cumulative;
+                                cumulative += dash;
+                                return (
+                                  <Circle
+                                    key={seg.key}
+                                    cx={68}
+                                    cy={68}
+                                    r={rCircle}
+                                    fill="transparent"
+                                    stroke={seg.color}
+                                    strokeWidth={18}
+                                    strokeDasharray={`${Math.max(1, dash - gap)} ${circ}`}
+                                    strokeDashoffset={offset}
+                                    rotation={-90}
+                                    origin="68, 68"
+                                  />
+                                );
+                              });
+                            })()}
+                          </Svg>
+                          <View style={{ position: "absolute", alignItems: "center" }}>
+                            <Text style={{ fontSize: 19, fontWeight: "900", color: colors.ink }}>
+                              {compositeSummary?.wellbeing_index ?? "—"}
+                            </Text>
+                            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.inkMuted }}>
+                              /100 điểm
+                            </Text>
+                          </View>
                         </View>
                       </View>
 
-                      <View style={{ flex: 1, gap: 7 }}>
+                      {/* Full-width Legend Rows with Mini Progress Bar */}
+                      <View style={{ gap: 9, width: "100%" }}>
                         {pieDistribution.map((seg) => (
-                          <View
-                            key={seg.key}
-                            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}
-                          >
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flex: 1 }}>
+                          <View key={seg.key} style={{ gap: 4, width: "100%" }}>
+                            <View
+                              style={{
+                                flexDirection: "row",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: 8,
+                              }}
+                            >
+                              <View style={{ flexDirection: "row", alignItems: "center", gap: 7, flex: 1, minWidth: 0 }}>
+                                <View
+                                  style={{
+                                    width: 10,
+                                    height: 10,
+                                    borderRadius: 5,
+                                    backgroundColor: seg.color,
+                                    flexShrink: 0,
+                                  }}
+                                />
+                                <Text
+                                  style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, flex: 1 }}
+                                  numberOfLines={1}
+                                >
+                                  {seg.label_vi}
+                                </Text>
+                              </View>
+                              <Text style={{ fontSize: 12.5, fontWeight: "900", color: colors.ink, flexShrink: 0 }}>
+                                {seg.percent}%
+                              </Text>
+                            </View>
+                            <View
+                              style={{
+                                height: 6,
+                                width: "100%",
+                                borderRadius: 999,
+                                backgroundColor: colors.surfaceAlt,
+                                overflow: "hidden",
+                              }}
+                            >
                               <View
                                 style={{
-                                  width: 9,
-                                  height: 9,
-                                  borderRadius: 5,
+                                  height: "100%",
+                                  width: `${Math.min(100, Math.max(2, seg.percent))}%`,
+                                  borderRadius: 999,
                                   backgroundColor: seg.color,
                                 }}
                               />
-                              <Text
-                                style={{ fontSize: 12.5, fontWeight: "700", color: colors.ink, flexShrink: 1 }}
-                                numberOfLines={1}
-                              >
-                                {seg.label_vi}
-                              </Text>
                             </View>
-                            <Text style={{ fontSize: 12.5, fontWeight: "900", color: colors.ink }}>
-                              {seg.percent}%
-                            </Text>
                           </View>
                         ))}
                       </View>
@@ -752,29 +795,29 @@ const styles = StyleSheet.create({
   },
   kpiVal: { fontSize: 18, fontWeight: "900" },
   kpiLbl: { fontSize: 11, fontWeight: "700" },
-  card: { padding: 16, borderRadius: 22, borderWidth: 1, gap: 11 },
-  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  cardTitle: { fontSize: 15.5, fontWeight: "800" },
+  card: { padding: 16, borderRadius: 22, borderWidth: 1, gap: 11, overflow: "hidden" },
+  rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  cardTitle: { fontSize: 15, fontWeight: "800" },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
   chartWrap: {
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-around",
     height: 120,
-    gap: 8,
+    gap: 4,
     paddingTop: 8,
   },
-  chartCol: { flex: 1, alignItems: "center", gap: 6, height: "100%" },
+  chartCol: { flex: 1, minWidth: 0, alignItems: "center", gap: 6, height: "100%" },
   dualBarGroup: {
     flex: 1,
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 3,
+    gap: 2,
     width: "100%",
     justifyContent: "center",
   },
   barTrack: {
-    width: 11,
+    width: 9,
     height: "100%",
     borderRadius: 999,
     justifyContent: "flex-end",

@@ -173,6 +173,47 @@ export function BouncyPressable({
   );
 }
 
+/** Inline Markdown parser for **bold** and *italic* without raw syntax leaking */
+function renderInlineFormatted(text: string, baseColor: string, boldColor: string) {
+  const parts: React.ReactNode[] = [];
+  const regex = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let k = 0;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(
+        <Text key={`t-${k++}`} style={{ color: baseColor }}>
+          {text.slice(lastIdx, match.index)}
+        </Text>
+      );
+    }
+    const token = match[0];
+    if (token.startsWith("**") && token.endsWith("**")) {
+      parts.push(
+        <Text key={`b-${k++}`} style={{ fontWeight: "800", color: boldColor }}>
+          {token.slice(2, -2)}
+        </Text>
+      );
+    } else if (token.startsWith("*") && token.endsWith("*")) {
+      parts.push(
+        <Text key={`i-${k++}`} style={{ fontStyle: "italic", color: baseColor }}>
+          {token.slice(1, -1)}
+        </Text>
+      );
+    }
+    lastIdx = match.index + token.length;
+  }
+  if (lastIdx < text.length) {
+    parts.push(
+      <Text key={`e-${k++}`} style={{ color: baseColor }}>
+        {text.slice(lastIdx)}
+      </Text>
+    );
+  }
+  return parts.length > 0 ? parts : text;
+}
+
 /** Native safe Markdown renderer matching Web FormattedArticleBody */
 export function FormattedArticleText({ content }: { content?: string | null }) {
   const { colors } = useTheme();
@@ -181,7 +222,7 @@ export function FormattedArticleText({ content }: { content?: string | null }) {
 
   const lines = raw.split("\n");
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: 9 }}>
       {lines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) return null;
@@ -189,17 +230,39 @@ export function FormattedArticleText({ content }: { content?: string | null }) {
           return (
             <View
               key={idx}
-              style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }}
+              style={{ height: 1, backgroundColor: colors.border, marginVertical: 6 }}
             />
+          );
+        }
+        if (trimmed.startsWith("### ")) {
+          return (
+            <Text
+              key={idx}
+              style={{
+                fontSize: 15,
+                fontWeight: "800",
+                color: colors.primary,
+                marginTop: 6,
+                lineHeight: 22,
+              }}
+            >
+              {trimmed.slice(4).replace(/\*\*/g, "")}
+            </Text>
           );
         }
         if (trimmed.startsWith("## ")) {
           return (
             <Text
               key={idx}
-              style={{ fontSize: 16, fontWeight: "800", color: colors.ink, marginTop: 4 }}
+              style={{
+                fontSize: 16.5,
+                fontWeight: "900",
+                color: colors.ink,
+                marginTop: 10,
+                lineHeight: 23,
+              }}
             >
-              {trimmed.slice(3)}
+              {trimmed.slice(3).replace(/\*\*/g, "")}
             </Text>
           );
         }
@@ -208,16 +271,30 @@ export function FormattedArticleText({ content }: { content?: string | null }) {
             <View
               key={idx}
               style={{
-                borderLeftWidth: 3,
+                borderLeftWidth: 3.5,
                 borderLeftColor: colors.primary,
                 backgroundColor: colors.surfaceAlt,
-                paddingHorizontal: 12,
-                paddingVertical: 8,
-                borderRadius: 8,
+                paddingHorizontal: 13,
+                paddingVertical: 10,
+                borderRadius: 10,
+                marginVertical: 2,
               }}
             >
-              <Text style={{ fontSize: 13.5, fontStyle: "italic", color: colors.ink, lineHeight: 20 }}>
-                {trimmed.slice(2)}
+              <Text style={{ fontSize: 13.5, fontStyle: "italic", color: colors.ink, lineHeight: 21 }}>
+                {renderInlineFormatted(trimmed.slice(2), colors.ink, colors.ink)}
+              </Text>
+            </View>
+          );
+        }
+        const numMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
+        if (numMatch) {
+          return (
+            <View key={idx} style={styles.bulletRow}>
+              <Text style={{ color: colors.primary, fontWeight: "800", fontSize: 14, minWidth: 18 }}>
+                {numMatch[1]}.
+              </Text>
+              <Text style={{ flex: 1, fontSize: 14.5, color: colors.ink, lineHeight: 22 }}>
+                {renderInlineFormatted(numMatch[2], colors.ink, colors.ink)}
               </Text>
             </View>
           );
@@ -225,16 +302,18 @@ export function FormattedArticleText({ content }: { content?: string | null }) {
         if (/^[-*•]\s+/.test(trimmed)) {
           return (
             <View key={idx} style={styles.bulletRow}>
-              <Text style={{ color: colors.primary, fontWeight: "800" }}>•</Text>
-              <Text style={{ flex: 1, fontSize: 14, color: colors.ink, lineHeight: 21 }}>
-                {trimmed.replace(/^[-*•]\s+/, "").replace(/\*\*/g, "")}
+              <Text style={{ color: colors.primary, fontWeight: "900", fontSize: 14, marginTop: 1 }}>
+                •
+              </Text>
+              <Text style={{ flex: 1, fontSize: 14.5, color: colors.ink, lineHeight: 22 }}>
+                {renderInlineFormatted(trimmed.replace(/^[-*•]\s+/, ""), colors.ink, colors.ink)}
               </Text>
             </View>
           );
         }
         return (
-          <Text key={idx} style={{ fontSize: 14, color: colors.ink, lineHeight: 21 }}>
-            {trimmed.replace(/\*\*/g, "")}
+          <Text key={idx} style={{ fontSize: 14.5, color: colors.ink, lineHeight: 22.5 }}>
+            {renderInlineFormatted(trimmed, colors.ink, colors.ink)}
           </Text>
         );
       })}

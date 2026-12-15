@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,8 +12,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import {
+  ArrowLeft,
   BookOpen,
   Clock,
   ExternalLink,
@@ -33,12 +36,13 @@ import {
 
 export type KnowledgeOriginFilter = "all" | "vietnam" | "international";
 
-export function CommunityKnowledgeTab() {
+export function CommunityKnowledgeTab({ initialSlug }: { initialSlug?: string } = {}) {
   const { colors } = useTheme();
   const [originFilter, setOriginFilter] = useState<KnowledgeOriginFilter>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQ, setSearchQ] = useState("");
   const [activeArticle, setActiveArticle] = useState<any | null>(null);
+  const handledSlugRef = useRef<string | null>(null);
 
   const knowledgeQ = useQuery({
     queryKey: ["mobile", "knowledge", "articles", "all"],
@@ -49,6 +53,16 @@ export function CommunityKnowledgeTab() {
   });
 
   const allArticles: any[] = knowledgeQ.data || [];
+
+  useEffect(() => {
+    const slug = (initialSlug || "").trim();
+    if (!slug || handledSlugRef.current === slug || allArticles.length === 0) return;
+    const matched = allArticles.find((a) => String(a.slug || "") === slug);
+    if (matched) {
+      handledSlugRef.current = slug;
+      setActiveArticle(matched);
+    }
+  }, [initialSlug, allArticles]);
 
   const counts = useMemo(() => {
     let vn = 0;
@@ -305,15 +319,62 @@ export function CommunityKnowledgeTab() {
         })
       )}
 
-      {/* Full Magazine Reader Modal */}
+      {/* Full-Screen Native Safe-Area Article Reader Modal (Always dismissible!) */}
       <Modal
         visible={Boolean(activeArticle)}
         animationType="slide"
-        transparent
+        presentationStyle="fullScreen"
+        transparent={false}
         onRequestClose={() => setActiveArticle(null)}
       >
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: colors.card }]}>
+        <SafeAreaView
+          style={{ flex: 1, backgroundColor: colors.canvas }}
+          edges={["top", "bottom"]}
+        >
+          {/* Sticky Top Reader Bar — Always visible below status bar */}
+          <View
+            style={[
+              styles.readerTopBar,
+              { backgroundColor: colors.card, borderBottomColor: colors.border },
+            ]}
+          >
+            <Pressable
+              onPress={() => setActiveArticle(null)}
+              hitSlop={10}
+              style={styles.readerBackBtn}
+            >
+              <ArrowLeft size={19} color={colors.primary} />
+              <Text style={{ fontSize: 14, fontWeight: "800", color: colors.primary }}>
+                Quay lại
+              </Text>
+            </Pressable>
+
+            <Text
+              style={{ fontSize: 12, fontWeight: "700", color: colors.inkMuted, flex: 1, textAlign: "center" }}
+              numberOfLines={1}
+            >
+              {activeArticle?.origin === "vietnam"
+                ? "Tài liệu Việt Nam"
+                : activeArticle?.origin === "international"
+                ? "Tài liệu Quốc tế"
+                : "Thư viện Kiến thức"}
+            </Text>
+
+            <Pressable
+              onPress={() => setActiveArticle(null)}
+              hitSlop={10}
+              style={[styles.readerCloseBtn, { backgroundColor: colors.surfaceAlt }]}
+              accessibilityLabel="Đóng bài viết"
+            >
+              <X size={18} color={colors.ink} />
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.readerScrollContent}
+            showsVerticalScrollIndicator={true}
+          >
             {activeArticle?.cover_image_url ? (
               <View style={styles.modalHeroWrap}>
                 <Image
@@ -321,44 +382,47 @@ export function CommunityKnowledgeTab() {
                   style={styles.modalHeroImg}
                   resizeMode="cover"
                 />
-                <Pressable
-                  onPress={() => setActiveArticle(null)}
-                  style={styles.modalCloseFloating}
-                  hitSlop={10}
-                >
-                  <X size={20} color="#FFFFFF" />
-                </Pressable>
               </View>
             ) : null}
 
-            <View style={styles.modalHead}>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ fontSize: 11.5, fontWeight: "800", color: colors.primary }}>
-                  {activeArticle?.origin === "vietnam"
-                    ? "Tài liệu Việt Nam"
-                    : activeArticle?.origin === "international"
-                    ? "Tài liệu Quốc tế (Biên soạn tiếng Việt)"
-                    : "Thư viện Kiến thức"}
-                  {activeArticle?.category ? ` • ${activeArticle.category}` : ""}
-                  {activeArticle?.reading_minutes ? ` • ${activeArticle.reading_minutes} phút đọc` : ""}
-                </Text>
-                <Text style={[styles.modalTitle, { color: colors.ink }]}>
-                  {activeArticle?.title}
-                </Text>
-                {activeArticle?.source_name ? (
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: colors.inkMuted }}>
-                    Nguồn: {activeArticle.source_name}
+            <View style={styles.readerBodyWrap}>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <View style={[styles.readerMetaPill, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={{ fontSize: 11, fontWeight: "800", color: colors.primary }}>
+                    {activeArticle?.origin === "vietnam"
+                      ? "Việt Nam"
+                      : activeArticle?.origin === "international"
+                      ? "Quốc tế"
+                      : "Mind Trace"}
                   </Text>
+                </View>
+                {activeArticle?.category ? (
+                  <View style={[styles.readerMetaPill, { backgroundColor: colors.surfaceAlt }]}>
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                      {activeArticle.category}
+                    </Text>
+                  </View>
+                ) : null}
+                {activeArticle?.reading_minutes ? (
+                  <View style={[styles.readerMetaPill, { backgroundColor: colors.surfaceAlt }]}>
+                    <Clock size={11} color={colors.inkMuted} />
+                    <Text style={{ fontSize: 11, fontWeight: "700", color: colors.inkMuted }}>
+                      {activeArticle.reading_minutes} phút đọc
+                    </Text>
+                  </View>
                 ) : null}
               </View>
-              {!activeArticle?.cover_image_url && (
-                <Pressable onPress={() => setActiveArticle(null)} hitSlop={10}>
-                  <X size={22} color={colors.inkMuted} />
-                </Pressable>
-              )}
-            </View>
 
-            <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
+              <Text style={[styles.modalTitle, { color: colors.ink }]}>
+                {activeArticle?.title}
+              </Text>
+
+              {activeArticle?.source_name ? (
+                <Text style={{ fontSize: 12.5, fontWeight: "700", color: colors.inkMuted }}>
+                  Nguồn tham khảo: {activeArticle.source_name}
+                </Text>
+              ) : null}
+
               {activeArticle?.source_url ? (
                 <BouncyPressable
                   onPress={() => void Linking.openURL(activeArticle.source_url)}
@@ -371,24 +435,35 @@ export function CommunityKnowledgeTab() {
                 </BouncyPressable>
               ) : null}
 
+              <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+
               <FormattedArticleText content={activeArticle?.body || ""} />
 
               <View
                 style={{
                   marginTop: 14,
-                  padding: 12,
+                  padding: 13,
                   borderRadius: 14,
                   backgroundColor: colors.surfaceAlt,
                 }}
               >
-                <Text style={{ fontSize: 11.5, color: colors.inkMuted, lineHeight: 17 }}>
+                <Text style={{ fontSize: 12, color: colors.inkMuted, lineHeight: 18 }}>
                   Lưu ý tham khảo: Tài liệu nhằm cung cấp kiến thức chăm sóc sức khỏe tinh thần dựa trên nguồn
                   uy tín và không thay thế chẩn đoán hay điều trị y khoa chuyên sâu.
                 </Text>
               </View>
-            </ScrollView>
-          </View>
-        </View>
+
+              <BouncyPressable
+                onPress={() => setActiveArticle(null)}
+                style={[styles.readerBottomCloseBtn, { backgroundColor: colors.primary }]}
+              >
+                <Text style={{ fontSize: 14, fontWeight: "800", color: "#FFFFFF" }}>
+                  Đóng bài viết
+                </Text>
+              </BouncyPressable>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
       </Modal>
     </View>
   );
@@ -490,20 +565,55 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(128,128,128,0.22)",
   },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.52)",
-    justifyContent: "flex-end",
+  readerTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: Platform.OS === "ios" ? 10 : 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  modalCard: {
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    overflow: "hidden",
-    paddingBottom: 28,
+  readerBackBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    minHeight: 38,
+    paddingRight: 8,
+  },
+  readerCloseBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  readerScrollContent: {
+    paddingBottom: 44,
+  },
+  readerBodyWrap: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+    gap: 10,
+  },
+  readerMetaPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  readerBottomCloseBtn: {
+    marginTop: 12,
+    height: 46,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
   },
   modalHeroWrap: {
     width: "100%",
-    height: 170,
+    height: 196,
     position: "relative",
     backgroundColor: "#E5EBE6",
   },
@@ -511,35 +621,15 @@ const styles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  modalCloseFloating: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalHead: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: 12,
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 10,
-  },
-  modalTitle: { fontSize: 17.5, fontWeight: "900", lineHeight: 23 },
+  modalTitle: { fontSize: 19, fontWeight: "900", lineHeight: 26 },
   sourceBtn: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     gap: 6,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 12,
-    marginBottom: 12,
+    marginTop: 2,
   },
 });

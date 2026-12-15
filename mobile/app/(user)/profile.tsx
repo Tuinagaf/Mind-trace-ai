@@ -345,13 +345,28 @@ export default function ProfileScreen() {
                 }}
                 style={[
                   styles.switchBtn,
-                  { backgroundColor: colors.warmSoft, borderColor: colors.warm },
+                  { backgroundColor: colors.warmSoft, borderColor: colors.warm + "66" },
                 ]}
               >
-                <HeartHandshake size={16} color={colors.warm} />
-                <Text style={{ fontSize: 13, fontWeight: "800", color: colors.warm }}>
-                  Chuyển sang Không gian Chuyên gia →
-                </Text>
+                <View style={[styles.switchIconBox, { backgroundColor: colors.warm }]}>
+                  <HeartHandshake size={18} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text
+                    style={{ fontSize: 13.5, fontWeight: "900", color: colors.ink }}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
+                    Chuyển sang Không gian Chuyên gia
+                  </Text>
+                  <Text
+                    style={{ fontSize: 11.5, color: colors.textSecondary, marginTop: 1 }}
+                    numberOfLines={1}
+                  >
+                    Quản lý lịch hẹn, lịch rảnh &amp; khách hàng
+                  </Text>
+                </View>
+                <ChevronRight size={18} color={colors.warm} />
               </BouncyPressable>
             )}
           </View>
@@ -887,14 +902,21 @@ const styles = StyleSheet.create({
   switchBtn: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
+    gap: 11,
     width: "100%",
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 11,
     borderRadius: 16,
     borderWidth: 1,
-    marginTop: 6,
+    marginTop: 8,
+  },
+  switchIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   card: { borderRadius: 22, padding: 16, borderWidth: 1, gap: 12 },
   secTitle: { fontSize: 15.5, fontWeight: "800" },

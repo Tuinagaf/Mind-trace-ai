@@ -624,7 +624,7 @@ export function ExpertApplicationSection({
                 </span>
                 <div className="text-xs">
                   <p className="font-bold text-ink">Mở Cổng Chuyên gia 2 Mode</p>
-                  <p className="text-ink-muted">Quản lý lịch hẹn Google Calendar, nhắn tin & hồ sơ LinkedIn.</p>
+                  <p className="text-ink-muted">Quản lý lịch làm việc, lịch hẹn, nhắn tin &amp; hồ sơ chuyên môn.</p>
                 </div>
               </div>
             </div>

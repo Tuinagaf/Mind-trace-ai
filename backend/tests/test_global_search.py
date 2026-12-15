@@ -162,3 +162,17 @@ def test_global_search_suggestions_diacritics_and_strict_journal_privacy():
     assert r_vi.status_code == 200
     assert len(r_vi.json()["data"]["groups"]["exercises"]) == 1
     assert r_vi.json()["data"]["groups"]["experts"] == []
+
+    # 5. Deep-link routes point directly to the selected item on Web & Mobile
+    assert g1["exercises"][0]["web_route"] == f"/wellness-plan?exercise=ex_{tag}"
+    assert g1["exercises"][0]["mobile_route"] == f"/(user)/explore?segment=wellness&exerciseId=ex_{tag}"
+    assert g1["community"][0]["web_route"].startswith("/community/")
+    assert g1["journals"][0]["mobile_route"].startswith("/features/journal?entry=")
+
+    # 6. Empty query with explicit category tab browses that category (not features!)
+    r_browse_k = client.get("/api/v1/search?types=knowledge&limit=5", headers=u1_h)
+    assert r_browse_k.status_code == 200
+    d_bk = r_browse_k.json()["data"]
+    assert d_bk["is_suggestions"] is False
+    assert len(d_bk["groups"]["knowledge"]) >= 1
+    assert d_bk["groups"]["features"] == []
