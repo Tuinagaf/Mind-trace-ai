@@ -112,6 +112,11 @@ export const COPY_VI = {
     hidePasswordAria: "Ẩn mật khẩu",
     registerTopBtn: "Đăng ký",
     demoQuickToggle: "Tài khoản Demo nhanh (User / Chuyên gia / Admin)",
+    demoLockTitle: "Nhập mã khóa để mở tài khoản Demo nhanh (chỉ dành cho Web)",
+    demoLockPlaceholder: "Nhập mã khóa mở Demo...",
+    demoLockAriaLabel: "Mã khóa tài khoản Demo",
+    demoUnlockBtn: "Mở khóa",
+    demoLockWrongError: "Mã khóa Demo không chính xác.",
   },
   // chờ chuyên môn duyệt wording
   dashboard: {

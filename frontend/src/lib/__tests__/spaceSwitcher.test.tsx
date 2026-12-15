@@ -19,9 +19,10 @@ vi.mock("@/features/auth/AuthContext", () => ({
 }));
 
 const mockPush = vi.fn();
+let mockPathname = "/dashboard";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/dashboard",
+  usePathname: () => mockPathname,
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -37,6 +38,7 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
   afterEach(() => {
     cleanup();
     clearSpaceCookie();
+    mockPathname = "/dashboard";
     mockAuthState.adminRoles = [];
     mockAuthState.rolesLoaded = true;
     mockAuthState.expertApplicationStatus = null;
@@ -142,5 +144,43 @@ describe("Workspace Switcher (User / Expert / Admin) with role gating & cookie p
     );
 
     expect(document.cookie).toContain("mt_space=admin");
+  });
+
+  it("auto-syncs Expert space on /professional routes and recognizes legacy PROFESSIONAL role", async () => {
+    mockPathname = "/professional/availability";
+    document.cookie = "mt_space=user; Path=/";
+    mockAuthState.expertApplicationStatus = null;
+    mockAuthState.user = { id: "u-pro", email: "pro@example.com", fullName: "Hà", role: "PROFESSIONAL" };
+
+    render(
+      <AppShell>
+        <div>Lịch chuyên gia</div>
+      </AppShell>
+    );
+
+    const expertTab = screen.getByRole("tab", { name: /Không gian chuyên gia/i });
+    await waitFor(() => {
+      expect(expertTab.getAttribute("aria-selected")).toBe("true");
+      expect(document.cookie).toContain("mt_space=expert");
+    });
+  });
+
+  it("auto-syncs Admin space on /admin routes even when mt_space cookie was user", async () => {
+    mockPathname = "/admin/users";
+    document.cookie = "mt_space=user; Path=/";
+    mockAuthState.adminRoles = ["ops_admin"];
+    mockAuthState.expertApplicationStatus = null;
+
+    render(
+      <AppShell>
+        <div>Quản trị</div>
+      </AppShell>
+    );
+
+    const adminTab = screen.getByRole("tab", { name: /Không gian quản trị/i });
+    await waitFor(() => {
+      expect(adminTab.getAttribute("aria-selected")).toBe("true");
+      expect(document.cookie).toContain("mt_space=admin");
+    });
   });
 });

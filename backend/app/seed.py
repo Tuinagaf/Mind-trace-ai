@@ -33,7 +33,7 @@ def seed_database():
             demo_user.profile.avatar_url = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
             demo_user.profile.bio = "Người tìm kiếm sự cân bằng và thấu hiểu nội tâm."
 
-        # 2. Seed Admin User
+        # 2. Seed Admin User (+ RBAC roles in user_roles)
         admin_user = UserRepository.find_by_email(db, "admin@mindtrace.ai")
         if not admin_user:
             admin_user = UserRepository.create_user(
@@ -44,6 +44,17 @@ def seed_database():
                 role=UserRoleEnum.ADMIN.value,
                 is_verified=True,
             )
+            db.flush()
+        if admin_user:
+            from app.core.roles import ROLES as RBAC_ROLES
+            from app.models.admin_role import UserRole
+
+            existing_roles = {
+                r.role for r in db.query(UserRole).filter(UserRole.user_id == admin_user.id).all()
+            }
+            for r_code in sorted(RBAC_ROLES):
+                if r_code not in existing_roles:
+                    db.add(UserRole(user_id=admin_user.id, role=r_code))
 
         # 3. Seed Questionnaires (PHQ-9 & GAD-7)
         phq9 = db.query(Questionnaire).filter(Questionnaire.code == "PHQ-9").first()
@@ -98,7 +109,7 @@ def seed_database():
             for order, q_text in enumerate(gad7_questions, 1):
                 db.add(QuestionnaireQuestion(questionnaire_id=gad7.id, order=order, text=q_text))
 
-        # 4. Seed Demo Professional
+        # 4. Seed Demo Professional (+ approved verification record for /professionals/me/application)
         pro_user = UserRepository.find_by_email(db, "pro.leha@mindtrace.ai")
         if not pro_user:
             pro_user = UserRepository.create_user(
@@ -112,19 +123,29 @@ def seed_database():
             pro_user.profile.avatar_url = "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80"
             pro_user.profile.bio = "Thạc sĩ Tâm lý học Lâm sàng ĐHQG với 9 năm kinh nghiệm tham vấn trầm cảm và quản lý stress."
 
+            pro_profile = Professional(
+                user_id=pro_user.id,
+                title="Chuyên gia Tâm lý Lâm sàng & Trị liệu CBT",
+                bio="Thạc sĩ Tâm lý học Lâm sàng. Hơn 9 năm đồng hành cùng người trẻ và nhân viên văn phòng.",
+                hourly_rate="600.000 đ / phiên 50 phút",
+                specializations_json=json.dumps(["Rối loạn lo âu", "Trầm cảm nhẹ & vừa", "Quản lý stress"]),
+                experience_years=9,
+                rating=4.9,
+                reviews_count=128,
+                is_verified=True,
+                is_demonstration_data=True,
+                available_slots_json=json.dumps(["Thứ 2: 18:00 - 21:00", "Thứ 4: 14:00 - 17:00", "Thứ 7: 09:00 - 16:00"]),
+            )
+            db.add(pro_profile)
+            db.flush()
+            from app.models.professional import ProfessionalVerification
+
             db.add(
-                Professional(
-                    user_id=pro_user.id,
-                    title="Chuyên gia Tâm lý Lâm sàng & Trị liệu CBT",
-                    bio="Thạc sĩ Tâm lý học Lâm sàng. Hơn 9 năm đồng hành cùng người trẻ và nhân viên văn phòng.",
-                    hourly_rate="600.000 đ / phiên 50 phút",
-                    specializations_json=json.dumps(["Rối loạn lo âu", "Trầm cảm nhẹ & vừa", "Quản lý stress"]),
-                    experience_years=9,
-                    rating=4.9,
-                    reviews_count=128,
-                    is_verified=True,
-                    is_demonstration_data=True,
-                    available_slots_json=json.dumps(["Thứ 2: 18:00 - 21:00", "Thứ 4: 14:00 - 17:00", "Thứ 7: 09:00 - 16:00"]),
+                ProfessionalVerification(
+                    professional_id=pro_profile.id,
+                    license_number="PSY-VN-SEED-001",
+                    issuing_authority="Hội Tâm lý học Việt Nam",
+                    verification_status="approved",
                 )
             )
 

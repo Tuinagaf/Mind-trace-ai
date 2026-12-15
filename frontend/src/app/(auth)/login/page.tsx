@@ -22,6 +22,8 @@ import { ThemeSwitcher } from "@/components/ui/ThemeSwitcher";
 import { AnimatedLogo3D } from "@/components/landing/AnimatedLogo3D";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 
+const DEMO_UNLOCK_CODE = "11anhpham1!";
+
 const DEMO_ACCOUNTS = {
   user: {
     email: "demo.user@mindtrace.app",
@@ -47,13 +49,25 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showDemoQuick, setShowDemoQuick] = useState(false);
+  const [demoUnlocked, setDemoUnlocked] = useState(false);
+  const [demoPasscode, setDemoPasscode] = useState("");
+  const [demoUnlockError, setDemoUnlockError] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const resolvePostLoginTarget = (defaultTarget: string) => {
     if (typeof window !== "undefined") {
       const nextParam = new URLSearchParams(window.location.search).get("next");
-      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//") && !nextParam.startsWith("/login")) {
+      if (
+        nextParam &&
+        nextParam.startsWith("/") &&
+        !nextParam.startsWith("//") &&
+        !nextParam.startsWith("/login")
+      ) {
+        const isProRoute = nextParam.startsWith("/professional");
+        const isAdminRoute = nextParam.startsWith("/admin");
+        if (isAdminRoute && defaultTarget !== "/admin") return defaultTarget;
+        if (isProRoute && defaultTarget === "/dashboard") return defaultTarget;
         return nextParam;
       }
     }
@@ -81,7 +95,17 @@ export default function LoginPage() {
     }
   };
 
+  const handleUnlockDemo = () => {
+    if (demoPasscode === DEMO_UNLOCK_CODE) {
+      setDemoUnlocked(true);
+      setDemoUnlockError("");
+    } else {
+      setDemoUnlockError(COPY_VI.auth.demoLockWrongError);
+    }
+  };
+
   const handleQuickLogin = async (kind: keyof typeof DEMO_ACCOUNTS) => {
+    if (!demoUnlocked) return;
     const account = DEMO_ACCOUNTS[kind];
     setError("");
     setEmail(account.email);
@@ -90,7 +114,8 @@ export default function LoginPage() {
     try {
       const res = await login(account.email, account.password);
       if (res.ok) {
-        router.replace(resolvePostLoginTarget(res.redirectTo || account.fallbackRoute));
+        // Đăng nhập nhanh Demo luôn đi thẳng đúng không gian của tài khoản đó, bỏ qua ?next= cũ
+        router.replace(res.redirectTo || account.fallbackRoute);
       } else {
         setError(res.message || COPY_VI.auth.loginFailed);
       }
@@ -266,7 +291,47 @@ export default function LoginPage() {
                   />
                 </button>
 
-                {showDemoQuick && (
+                {showDemoQuick && !demoUnlocked && (
+                  <div className="mt-2 p-3 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] space-y-2">
+                    <p className="text-[11px] font-semibold text-[var(--text-primary)]">
+                      {COPY_VI.auth.demoLockTitle}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="password"
+                        value={demoPasscode}
+                        onChange={(e) => {
+                          setDemoPasscode(e.target.value);
+                          if (demoUnlockError) setDemoUnlockError("");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleUnlockDemo();
+                          }
+                        }}
+                        autoComplete="off"
+                        placeholder={COPY_VI.auth.demoLockPlaceholder}
+                        aria-label={COPY_VI.auth.demoLockAriaLabel}
+                        className="flex-1 min-w-0 rounded-lg border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 outline-none focus:border-[var(--primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleUnlockDemo}
+                        className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0"
+                      >
+                        {COPY_VI.auth.demoUnlockBtn}
+                      </button>
+                    </div>
+                    {demoUnlockError && (
+                      <p className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        {demoUnlockError}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {showDemoQuick && demoUnlocked && (
                   <div className="mt-2 space-y-2">
                     <div className="p-2 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border)] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">

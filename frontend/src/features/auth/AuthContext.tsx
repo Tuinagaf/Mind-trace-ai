@@ -13,8 +13,17 @@ import { COPY_VI } from "../../../../shared/copy/vi";
 import {
   canShowApplyExpertButton,
   hasAdminRole,
+  isApprovedProfessional,
   type ExpertApplicationStatus,
 } from "@/components/layout/menuItems";
+
+let explicitLogoutRequested = false;
+
+export function consumeExplicitLogout(): boolean {
+  const wasRequested = explicitLogoutRequested;
+  explicitLogoutRequested = false;
+  return wasRequested;
+}
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -205,7 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (hasAdminRole(nextAdminRoles)) {
         setInitialSpaceCookie("admin");
         redirectTo = "/admin";
-      } else if (nextExpertStatus === "approved") {
+      } else if (isApprovedProfessional(nextExpertStatus, res.user?.role)) {
         setInitialSpaceCookie("expert");
         redirectTo = "/professional";
       } else {
@@ -252,6 +261,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    explicitLogoutRequested = true;
     try {
       await apiClient.post("/auth/logout", undefined, { accessToken });
     } catch {

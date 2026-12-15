@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { useAuth } from "@/features/auth/AuthContext";
+import { consumeExplicitLogout, useAuth } from "@/features/auth/AuthContext";
 
 export default function ProtectedLayout({ children }: { children: React.ReactNode }) {
   const { status } = useAuth();
@@ -11,6 +11,10 @@ export default function ProtectedLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     if (status === "unauthenticated") {
+      if (consumeExplicitLogout()) {
+        router.replace("/login");
+        return;
+      }
       if (typeof window !== "undefined") {
         const nextPath = `${window.location.pathname}${window.location.search}`;
         if (nextPath && nextPath.startsWith("/") && !nextPath.startsWith("/login")) {
