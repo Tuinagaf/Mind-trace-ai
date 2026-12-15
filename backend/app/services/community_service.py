@@ -130,6 +130,7 @@ def _serialize_post(
     p: CommunityPost,
     current_user_id: Optional[str],
     reaction_total: int = 0,
+    reaction_counts: Optional[Dict[str, int]] = None,
 ) -> Optional[CommunityPostOut]:
     title_str = p.title or ""
     is_crisis, _ = CrisisService.detect_crisis_signal(f"{title_str} {p.content}")
@@ -186,12 +187,32 @@ def _serialize_post(
         content=p.content,
         tags=tags,
         likes_count=reaction_total,
+        reaction_counts=reaction_counts or {k: 0 for k in sorted(REACTION_KINDS)},
         comments_count=p.comments_count,
         approval_status=getattr(p, "approval_status", "approved") or "approved",
         ai_safety_status=getattr(p, "ai_safety_status", None),
         created_at=p.created_at,
         content_warning=is_crisis,
     )
+
+
+def _reaction_counts_for_posts(db: Session, post_ids: List[str]) -> Dict[str, Dict[str, int]]:
+    """Đếm số lượng từng loại cảm xúc (empathy, listen, encourage) cho danh sách post_id trong 1 query."""
+    if not post_ids:
+        return {}
+    result: Dict[str, Dict[str, int]] = {
+        pid: {k: 0 for k in sorted(REACTION_KINDS)} for pid in post_ids
+    }
+    rows = (
+        db.query(CommunityReaction.post_id, CommunityReaction.kind, func.count(CommunityReaction.id))
+        .filter(CommunityReaction.post_id.in_(post_ids))
+        .group_by(CommunityReaction.post_id, CommunityReaction.kind)
+        .all()
+    )
+    for pid, kind, cnt in rows:
+        if pid in result and kind in result[pid]:
+            result[pid][kind] = int(cnt)
+    return result
 
 
 def _reaction_totals_for_posts(db: Session, post_ids: List[str]) -> Dict[str, int]:
@@ -279,13 +300,15 @@ class CommunityService:
             else None
         )
 
-        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in page_rows])
+        reaction_map = _reaction_counts_for_posts(db, [p.id for p in page_rows])
         out: List[CommunityPostOut] = []
         for p in page_rows:
+            counts = reaction_map.get(p.id) or {k: 0 for k in sorted(REACTION_KINDS)}
             item = _serialize_post(
                 p,
                 current_user_id=current_user_id,
-                reaction_total=reaction_totals.get(p.id, 0),
+                reaction_total=sum(counts.values()),
+                reaction_counts=counts,
             )
             if item is not None:
                 out.append(item)
@@ -316,11 +339,13 @@ class CommunityService:
                 code=ErrorCode.RESOURCE_NOT_FOUND,
                 message="Bài viết đang chờ quản trị viên phê duyệt.",
             )
-        reaction_totals = _reaction_totals_for_posts(db, [post.id])
+        reaction_map = _reaction_counts_for_posts(db, [post.id])
+        counts = reaction_map.get(post.id) or {k: 0 for k in sorted(REACTION_KINDS)}
         item = _serialize_post(
             post,
             current_user_id=current_user_id,
-            reaction_total=reaction_totals.get(post.id, 0),
+            reaction_total=sum(counts.values()),
+            reaction_counts=counts,
         )
         if item is None:
             raise AppException(
@@ -723,13 +748,15 @@ class CommunityService:
             .all()
         )
         visible_posts = [sv.post for sv in saves if sv.post is not None and not sv.post.is_hidden and not sv.post.is_flagged]
-        reaction_totals = _reaction_totals_for_posts(db, [p.id for p in visible_posts])
+        reaction_map = _reaction_counts_for_posts(db, [p.id for p in visible_posts])
         out: List[CommunityPostOut] = []
         for p in visible_posts:
+            counts = reaction_map.get(p.id) or {k: 0 for k in sorted(REACTION_KINDS)}
             item = _serialize_post(
                 p,
                 current_user_id=user_id,
-                reaction_total=reaction_totals.get(p.id, 0),
+                reaction_total=sum(counts.values()),
+                reaction_counts=counts,
             )
             if item is not None:
                 out.append(item)
