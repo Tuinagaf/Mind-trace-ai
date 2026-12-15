@@ -186,12 +186,12 @@ export function GlobalSearchBar() {
         if (e.target === e.currentTarget) setOpen(false);
       }}
     >
-      {/* Compact High-Contrast Frosted Glass Command Panel */}
+      {/* Compact High-Contrast Command Panel (solid bg-surface so Light & Dark modes are crisp) */}
       <div
-        className="w-full max-w-xl rounded-3xl overflow-hidden border border-[var(--border-strong)] dark:border-white/15 bg-surface/[0.97] dark:bg-surface/[0.96] backdrop-blur-xl ring-1 ring-primary/20 shadow-[0_24px_70px_-14px_rgba(15,23,20,0.38)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
+        className="w-full max-w-xl rounded-3xl overflow-hidden border border-[var(--border-strong)] dark:border-white/15 bg-surface ring-1 ring-primary/20 shadow-[0_24px_70px_-14px_rgba(15,23,20,0.38)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
       >
         {/* Top Search Input */}
-        <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-[var(--border-strong)]/70 bg-surface-muted/85 dark:bg-white/[0.04]">
+        <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-[var(--border-strong)]/70 bg-surface-muted">
           <div className="w-8 h-8 rounded-xl bg-[var(--sage-soft)] text-primary flex items-center justify-center shrink-0">
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -234,7 +234,7 @@ export function GlobalSearchBar() {
         </div>
 
         {/* Category Filter Pills + Live Results */}
-        <div className="p-3.5 sm:p-4 space-y-3 bg-surface/[0.98]">
+        <div className="p-3.5 sm:p-4 space-y-3 bg-surface">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.key;
@@ -308,7 +308,7 @@ export function GlobalSearchBar() {
                               className={`w-full text-left flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-all duration-150 ${
                                 isHighlighted
                                   ? "bg-[var(--sage-soft)] text-ink border-primary/40 shadow-xs"
-                                  : "bg-surface-muted/55 border-border/60 hover:bg-surface-muted text-ink"
+                                  : "bg-surface-muted border-border hover:border-primary/30 text-ink"
                               }`}
                             >
                               <div className="w-8 h-8 rounded-lg bg-surface border border-[var(--border-strong)]/70 flex items-center justify-center shrink-0 text-primary">
