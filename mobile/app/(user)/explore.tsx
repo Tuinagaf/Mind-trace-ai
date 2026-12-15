@@ -1798,8 +1798,8 @@ export default function ExploreScreen() {
                         ) : null}
                       </Pressable>
 
-                      {/* Synced 3-Reaction & Action Strip (Đồng bộ với Web) */}
-                      <View style={[styles.redditFooterWrap, { borderTopColor: colors.border }]}>
+                      {/* Compact 1-Row Reaction & Action Strip (Icon + Badge góc trên phải) */}
+                      <View style={[styles.redditFooter, { borderTopColor: colors.border }]}>
                         <View style={styles.reactionRow}>
                           {(
                             [
@@ -1813,39 +1813,44 @@ export default function ExploreScreen() {
                               <BouncyPressable
                                 key={kind}
                                 onPress={() => void handleReact(p.id, kind)}
-                                style={[styles.rxPill, { backgroundColor: colors.surfaceAlt }]}
+                                style={[
+                                  styles.rxIconBtn,
+                                  {
+                                    backgroundColor: cnt > 0 ? tint + "18" : colors.surfaceAlt,
+                                    borderColor: cnt > 0 ? tint + "45" : "transparent",
+                                  },
+                                ]}
                               >
-                                <Icon size={13.5} color={tint} />
-                                <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink }}>
-                                  {label}
-                                </Text>
+                                <Icon size={16} color={tint} />
                                 {cnt > 0 && (
-                                  <Text style={{ fontSize: 11.5, fontWeight: "900", color: tint }}>
-                                    {cnt}
-                                  </Text>
+                                  <View style={[styles.rxBadge, { backgroundColor: tint }]}>
+                                    <Text style={styles.rxBadgeText}>
+                                      {cnt > 99 ? "99+" : cnt}
+                                    </Text>
+                                  </View>
                                 )}
                               </BouncyPressable>
                             );
                           })}
                         </View>
 
-                        <View style={styles.redditFooter}>
+                        <View style={styles.redditMetaActions}>
                           <BouncyPressable
                             onPress={() => router.push(`/features/community-post?id=${p.id}` as any)}
-                            style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
+                            style={[styles.actionPillCompact, { backgroundColor: colors.surfaceAlt }]}
                           >
-                            <MessageCircle size={14} color={colors.primary} />
+                            <MessageCircle size={14.5} color={colors.primary} />
                             <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
-                              {p.comments_count ?? p.comment_count ?? 0} bình luận
+                              {p.comments_count ?? p.comment_count ?? 0}
                             </Text>
                           </BouncyPressable>
 
                           <BouncyPressable
                             onPress={() => setSharePostTarget(p)}
-                            style={[styles.actionPill, { backgroundColor: colors.surfaceAlt }]}
+                            style={[styles.actionPillCompact, { backgroundColor: colors.surfaceAlt }]}
                           >
-                            <Share2 size={14} color={colors.cool} />
-                            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.ink }}>
+                            <Share2 size={14.5} color={colors.cool} />
+                            <Text style={{ fontSize: 11.5, fontWeight: "700", color: colors.ink }}>
                               Chia sẻ
                             </Text>
                           </BouncyPressable>
@@ -2584,29 +2589,56 @@ const styles = StyleSheet.create({
   redditBody: { fontSize: 14, lineHeight: 21 },
   redditSingleImg: { width: "100%", height: 210, borderRadius: 16, marginTop: 4 },
   redditMultiImg: { width: 220, height: 170, borderRadius: 14, marginTop: 4 },
-  redditFooterWrap: {
-    paddingTop: 10,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: 8,
-  },
   reactionRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
-  rxPill: {
-    flexDirection: "row",
+  rxIconBtn: {
+    position: "relative",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6.5,
-    borderRadius: 999,
+    justifyContent: "center",
+  },
+  rxBadge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rxBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9.5,
+    fontWeight: "900",
   },
   redditFooter: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 8,
+    paddingTop: 11,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  redditMetaActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  actionPillCompact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    height: 36,
+    borderRadius: 18,
   },
   actionPill: {
     flexDirection: "row",
