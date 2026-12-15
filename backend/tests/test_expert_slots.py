@@ -338,6 +338,24 @@ def test_accept_offline_decline_state_transitions_and_encrypted_messages():
     finally:
         db.close()
 
+    # Thanh toán Escrow & xác nhận đã bắt đầu phiên trước khi chuyên gia hoàn tất lịch có phí
+    r_pay = client.post(
+        f"/api/v1/appointments/{apt2_id}/pay",
+        headers=u1_h,
+        json={"payment_method": "DEMO_WALLET"},
+    )
+    assert r_pay.status_code == 200, r_pay.text
+    db = SessionLocal()
+    try:
+        from app.models.professional import Appointment as AptModel
+
+        apt_row = db.query(AptModel).filter(AptModel.id == apt2_id).first()
+        apt_row.payment_status = "RELEASED_TO_EXPERT"
+        apt_row.session_started_at = datetime.now(timezone.utc)
+        db.commit()
+    finally:
+        db.close()
+
     # Complete -> 200; sau đó accept lại khi đã completed -> 409
     r_comp = client.post(f"/api/v1/professionals/me/appointments/{apt2_id}/complete", headers=pro_h)
     assert r_comp.status_code == 200

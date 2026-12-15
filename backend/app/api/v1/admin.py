@@ -468,12 +468,6 @@ def get_expert_evidence_file(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
         )
-    if pro.user_id == reviewer.id:
-        raise AppException(
-            status_code=403,
-            code=ErrorCode.AUTH_FORBIDDEN,
-            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
-        )
     ver = (
         db.query(ProfessionalVerification)
         .filter(ProfessionalVerification.professional_id == pro.id)
@@ -1079,12 +1073,6 @@ def suspend_expert(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
         )
-    if pro.user_id == reviewer.id:
-        raise AppException(
-            status_code=403,
-            code=ErrorCode.AUTH_FORBIDDEN,
-            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
-        )
 
     ver = (
         db.query(ProfessionalVerification)
@@ -1160,11 +1148,11 @@ def decide_expert_appeal(
             code=ErrorCode.RESOURCE_NOT_FOUND,
             message="Không tìm thấy hồ sơ chuyên gia.",
         )
-    if pro.user_id == reviewer.id:
+    if pro.user_id == admin_user.id:
         raise AppException(
             status_code=403,
             code=ErrorCode.AUTH_FORBIDDEN,
-            message="Không thể tự phê duyệt hồ sơ chuyên gia của chính bạn.",
+            message="Không thể tự ra quyết định kháng nghị cho hồ sơ của chính bạn.",
         )
 
     ver = (

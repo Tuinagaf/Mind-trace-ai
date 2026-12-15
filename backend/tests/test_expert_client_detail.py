@@ -67,14 +67,16 @@ def _make_professional(prefix: str, *, is_verified: bool):
     return uid, pro_id, headers
 
 
-def _create_slot_and_book(pro_h: dict, user_h: dict, days_ahead: int, hour: int) -> str:
+def _create_slot_and_book(
+    pro_h: dict, user_h: dict, days_ahead: int, hour: int, session_type: str = "CALL_PAID"
+) -> str:
     dt = (datetime.now(timezone.utc) + timedelta(days=days_ahead)).replace(
         hour=hour, minute=0, second=0, microsecond=0
     )
     r_slot = client.post(
         "/api/v1/professionals/me/slots",
         headers=pro_h,
-        json={"starts_at": [dt.isoformat()], "session_type": "CALL_PAID"},
+        json={"starts_at": [dt.isoformat()], "session_type": session_type},
     )
     assert r_slot.status_code == 201, r_slot.text
     slot_id = r_slot.json()["data"][0]["id"]
@@ -223,9 +225,8 @@ def test_expert_stats_and_no_journal_mood_memory_in_expert_routes():
     u1_id, u1_email, u1_h = _make_user("cd_stats_u1")
     u2_id, u2_email, u2_h = _make_user("cd_stats_u2")
 
-    # Khách 1: 1 buổi completed
-    a1 = _create_slot_and_book(pro_h, u1_h, days_ahead=3, hour=10)
-    assert client.post(f"/api/v1/professionals/me/appointments/{a1}/accept", headers=pro_h, json={}).status_code == 200
+    # Khách 1: 1 buổi completed (CHAT_FREE không cần thanh toán Escrow trước khi hoàn tất)
+    a1 = _create_slot_and_book(pro_h, u1_h, days_ahead=3, hour=10, session_type="CHAT_FREE")
     assert client.post(f"/api/v1/professionals/me/appointments/{a1}/complete", headers=pro_h).status_code == 200
 
     # Khách 2: 1 buổi cancelled

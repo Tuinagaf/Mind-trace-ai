@@ -260,13 +260,23 @@ def test_expert_unpaid_complete_blocked_revoked_consent_and_suspended_guard():
     finally:
         db.close()
 
-    # 1. Expert cannot accept unpaid PENDING_PAYMENT appointment
+    # 1. Expert can accept scheduling, but CANNOT complete or start an unpaid PENDING_PAYMENT appointment
     r_acc = client.post(
         f"/api/v1/professionals/me/appointments/{apt_id}/accept",
         headers=h_pro,
         json={},
     )
-    assert r_acc.status_code == 409
+    assert r_acc.status_code == 200
+    r_comp = client.post(
+        f"/api/v1/professionals/me/appointments/{apt_id}/complete",
+        headers=h_pro,
+    )
+    assert r_comp.status_code == 409
+    r_start = client.post(
+        f"/api/v1/appointments/{apt_id}/session/start",
+        headers=h_pro,
+    )
+    assert r_start.status_code == 402
 
     # 2. Client revokes expert consent -> client disappears from /professionals/me/clients and name is masked
     r_rev = client.put(

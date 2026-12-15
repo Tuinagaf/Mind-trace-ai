@@ -596,12 +596,6 @@ class ExpertSlotService:
                     code=ErrorCode.VALIDATION_ERROR,
                     message="Không thể tăng giá cao hơn mức khách hàng đã đặt lịch.",
                 )
-        if getattr(apt, "payment_status", None) == "PENDING_PAYMENT":
-            raise AppException(
-                status_code=409,
-                code=ErrorCode.IDEMPOTENCY_CONFLICT,
-                message="Lịch hẹn có phí này đang chờ khách hàng thanh toán Escrow, chưa thể chấp nhận.",
-            )
 
         apt.status = "accepted"
         apt.confirmed_at = datetime.now(timezone.utc)
