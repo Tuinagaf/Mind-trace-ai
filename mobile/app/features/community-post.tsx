@@ -63,6 +63,31 @@ export default function CommunityPostDetailScreen() {
   const reactMut = useMutation({
     mutationFn: async (kind: "empathy" | "listen" | "encourage") =>
       api.post<any>(`/community/posts/${id}/reactions`, { kind }),
+    onMutate: (kind) => {
+      const basePost = postQ.data;
+      const prevCounts = reactionCounts || {
+        empathy: Number(basePost?.reaction_counts?.empathy ?? basePost?.likes_count ?? basePost?.reaction_count ?? 0),
+        listen: Number(basePost?.reaction_counts?.listen ?? 0),
+        encourage: Number(basePost?.reaction_counts?.encourage ?? 0),
+      };
+      const prevMine: Array<"empathy" | "listen" | "encourage"> =
+        myReactions ??
+        (Array.isArray(basePost?.my_reactions) ? basePost.my_reactions : []);
+      const hadKind = prevMine.includes(kind);
+      setReactionCounts({
+        ...prevCounts,
+        [kind]: Math.max(0, Number(prevCounts[kind] || 0) + (hadKind ? -1 : 1)),
+      });
+      setMyReactions(hadKind ? prevMine.filter((k) => k !== kind) : [...prevMine, kind]);
+      return { prevCounts, prevMine };
+    },
+    onError: (_err, _kind, ctx) => {
+      if (ctx) {
+        setReactionCounts(ctx.prevCounts);
+        setMyReactions(ctx.prevMine);
+      }
+      showToast({ title: "Không thể thả cảm xúc", tone: "warning" });
+    },
     onSuccess: (res: any) => {
       if (res?.counts) {
         setReactionCounts({

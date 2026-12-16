@@ -560,6 +560,25 @@ export default function ExploreScreen() {
   >({});
 
   const handleReact = async (postId: string, kind: "empathy" | "listen" | "encourage" = "empathy") => {
+    const targetPost = posts.find((x: any) => x.id === postId);
+    const prevCounts = reactionCountsByPost[postId] || {
+      empathy: Number(targetPost?.reaction_counts?.empathy ?? targetPost?.likes_count ?? targetPost?.reaction_count ?? 0),
+      listen: Number(targetPost?.reaction_counts?.listen ?? 0),
+      encourage: Number(targetPost?.reaction_counts?.encourage ?? 0),
+    };
+    const prevMine =
+      myReactionsByPost[postId] ??
+      (Array.isArray(targetPost?.my_reactions) ? targetPost.my_reactions : []);
+    const hadKind = prevMine.includes(kind);
+    const nextMine = hadKind ? prevMine.filter((k) => k !== kind) : [...prevMine, kind];
+    const nextCounts = {
+      ...prevCounts,
+      [kind]: Math.max(0, Number(prevCounts[kind] || 0) + (hadKind ? -1 : 1)),
+    };
+    setReactionCountsByPost((prev) => ({ ...prev, [postId]: nextCounts }));
+    setMyReactionsByPost((prev) => ({ ...prev, [postId]: nextMine }));
+    void Haptics.selectionAsync().catch(() => {});
+
     try {
       const res: any = await api.post(`/community/posts/${postId}/reactions`, { kind });
       if (res?.counts) {
@@ -578,10 +597,15 @@ export default function ExploreScreen() {
           [postId]: res.my_reactions,
         }));
       }
-      void Haptics.selectionAsync().catch(() => {});
       void communityQuery.refetch();
-    } catch {
-      // ignore
+    } catch (e: any) {
+      setReactionCountsByPost((prev) => ({ ...prev, [postId]: prevCounts }));
+      setMyReactionsByPost((prev) => ({ ...prev, [postId]: prevMine }));
+      showToast({
+        title: "Không thể thả cảm xúc",
+        body: e?.message || "Vui lòng thử lại sau.",
+        variant: "warning",
+      });
     }
   };
 

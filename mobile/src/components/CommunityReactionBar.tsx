@@ -43,21 +43,30 @@ export function CommunityReactionBar({
     kind: CommunityReactionKind;
     Icon: typeof Heart;
     tint: string;
+    activeBg: string;
   }> = [
-    { kind: "empathy", Icon: Heart, tint: colors.warm },
-    { kind: "listen", Icon: Ear, tint: colors.primary },
-    { kind: "encourage", Icon: Sparkles, tint: colors.sun },
+    { kind: "empathy", Icon: Heart, tint: "#F43F5E", activeBg: "#E11D48" },
+    { kind: "listen", Icon: Ear, tint: "#0EA5E9", activeBg: "#0284C7" },
+    { kind: "encourage", Icon: Sparkles, tint: "#F59E0B", activeBg: "#D97706" },
   ];
 
   return (
     <View style={styles.row}>
-      {items.map(({ kind, Icon, tint }) => {
+      {items.map(({ kind, Icon, tint, activeBg }) => {
         const cnt = Number(counts[kind] || 0);
         const isActive = activeSet.has(kind);
         return (
           <Animated.View
             key={kind}
-            style={{ transform: [{ scale: scaleAnims[kind] }] }}
+            style={[
+              styles.ringWrap,
+              {
+                borderRadius: (buttonSize + 6) / 2,
+                borderColor: isActive ? tint + "66" : "transparent",
+                backgroundColor: isActive ? tint + "1F" : "transparent",
+                transform: [{ scale: scaleAnims[kind] }],
+              },
+            ]}
           >
             <BouncyPressable
               onPress={() => {
@@ -71,16 +80,16 @@ export function CommunityReactionBar({
                   height: buttonSize,
                   borderRadius: buttonSize / 2,
                   backgroundColor: isActive
-                    ? tint
+                    ? activeBg
                     : cnt > 0
                     ? tint + "18"
                     : colors.surfaceAlt,
                   borderColor: isActive
-                    ? tint
+                    ? activeBg
                     : cnt > 0
-                    ? tint + "45"
+                    ? tint + "55"
                     : "transparent",
-                  borderWidth: isActive ? 1.8 : 1,
+                  borderWidth: isActive ? 2 : 1,
                 },
               ]}
             >
@@ -88,7 +97,7 @@ export function CommunityReactionBar({
                 size={iconSize}
                 color={isActive ? "#FFFFFF" : tint}
                 fill={isActive && kind !== "listen" ? "#FFFFFF" : "none"}
-                strokeWidth={isActive ? 2.4 : 2}
+                strokeWidth={isActive ? 2.6 : 2}
               />
               {cnt > 0 ? (
                 <View
@@ -96,15 +105,15 @@ export function CommunityReactionBar({
                     styles.badge,
                     {
                       backgroundColor: isActive ? colors.card : tint,
-                      borderColor: isActive ? tint : "transparent",
-                      borderWidth: isActive ? 1.2 : 0,
+                      borderColor: isActive ? activeBg : "transparent",
+                      borderWidth: isActive ? 1.5 : 0,
                     },
                   ]}
                 >
                   <Text
                     style={[
                       styles.badgeText,
-                      { color: isActive ? tint : "#FFFFFF" },
+                      { color: isActive ? activeBg : "#FFFFFF" },
                     ]}
                   >
                     {cnt > 99 ? "99+" : cnt}
@@ -123,7 +132,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
+  },
+  ringWrap: {
+    padding: 2,
+    borderWidth: 1.5,
   },
   iconBtn: {
     position: "relative",
