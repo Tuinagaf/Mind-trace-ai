@@ -120,12 +120,15 @@ class GeminiRestProvider:
         url = f"{self._base_url}/models/{self.model}:generateContent"
         parts: List[dict[str, str]] = [{"text": item} for item in context if item]
         parts.append({"text": prompt})
+        gen_config: dict[str, Any] = {"maxOutputTokens": self.max_output_tokens}
+        if "2.5-flash" in self.model.lower() and "lite" not in self.model.lower():
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
         body: dict[str, Any] = {
             "contents": [{"role": "user", "parts": parts}],
-            "generationConfig": {"maxOutputTokens": self.max_output_tokens},
+            "generationConfig": gen_config,
         }
 
-        last_quota_error: Optional[GeminiProviderError] = None
+        last_error: Optional[GeminiProviderError] = None
         for idx, key in candidates:
             headers = {
                 "x-goog-api-key": key,
@@ -142,14 +145,33 @@ class GeminiRestProvider:
                     ) as client:
                         response = client.post(url, headers=headers, json=body)
             except (httpx.TimeoutException, httpx.HTTPError) as exc:
-                raise GeminiProviderError("Lỗi kết nối tới nhà cung cấp AI.") from exc
+                last_error = GeminiProviderError("Lỗi kết nối tới nhà cung cấp AI.")
+                if len(candidates) > 1:
+                    continue
+                raise last_error from exc
 
             if response.status_code == 429:
                 self._pool.mark_rate_limited(idx)
-                last_quota_error = GeminiProviderError(
+                last_error = GeminiProviderError(
                     "Nhà cung cấp AI tạm hết hạn mức.",
                     status_code=429,
                     is_quota=True,
+                )
+                continue
+            if response.status_code in (401, 403):
+                self._pool.mark_rate_limited(
+                    idx,
+                    cooldown_seconds=max(self._pool._cooldown_seconds, 1800),
+                )
+                last_error = GeminiProviderError(
+                    "Nhà cung cấp AI trả về lỗi.",
+                    status_code=response.status_code,
+                )
+                continue
+            if response.status_code in (500, 502, 503, 504) and len(candidates) > 1:
+                last_error = GeminiProviderError(
+                    "Nhà cung cấp AI trả về lỗi.",
+                    status_code=response.status_code,
                 )
                 continue
             if response.status_code >= 400:
@@ -168,7 +190,9 @@ class GeminiRestProvider:
             except (ValueError, KeyError, IndexError, TypeError) as exc:
                 raise GeminiProviderError("Phản hồi từ nhà cung cấp AI không hợp lệ.") from exc
 
-        raise last_quota_error or GeminiProviderError(
+        if last_error is not None:
+            raise last_error
+        raise GeminiProviderError(
             "Nhà cung cấp AI tạm hết hạn mức.",
             status_code=429,
             is_quota=True,

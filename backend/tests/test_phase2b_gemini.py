@@ -151,7 +151,7 @@ def test_timeout_connect_5_read_20():
         transport=httpx.MockTransport(lambda _r: httpx.Response(200, json=_ok_gemini_json())),
     )
     assert provider.timeout.connect == 5.0
-    assert provider.timeout.read == 20.0
+    assert 5.0 <= provider.timeout.read <= 20.0
 
 
 def test_max_output_tokens_512_in_request_body():

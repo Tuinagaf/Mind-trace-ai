@@ -78,6 +78,7 @@ export interface ChatSessionMessage {
   roadmap_updated?: boolean;
   readiness_score?: number;
   detected_tone?: "counsel" | "vent" | string;
+  is_fallback?: boolean;
 }
 
 export interface ChatSessionDetail extends ChatSessionItem {

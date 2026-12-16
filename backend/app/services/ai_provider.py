@@ -129,10 +129,11 @@ class GeminiKeyPool:
         with self._lock:
             self._cursor = idx
 
-    def mark_rate_limited(self, idx: int) -> None:
+    def mark_rate_limited(self, idx: int, cooldown_seconds: Optional[int] = None) -> None:
         now = time.monotonic()
+        cd = max(1, int(cooldown_seconds)) if cooldown_seconds is not None else self._cooldown_seconds
         with self._lock:
-            self._cooldown_until[idx] = now + self._cooldown_seconds
+            self._cooldown_until[idx] = now + cd
             if self._keys:
                 self._cursor = (idx + 1) % len(self._keys)
 
@@ -170,6 +171,7 @@ def build_gemini_request_body(
     user_message: str,
     history: Optional[Sequence[Dict[str, str]]] = None,
     max_output_tokens: Optional[int] = None,
+    model: Optional[str] = None,
 ) -> Dict[str, object]:
     """Tạo payload JSON chuẩn Gemini REST (hỗ trợ cả multi-turn `contents` và legacy single-turn)."""
     max_tokens = (
@@ -177,6 +179,10 @@ def build_gemini_request_body(
         if max_output_tokens is not None
         else int(settings.GEMINI_MAX_OUTPUT_TOKENS)
     )
+    gen_config: Dict[str, object] = {"maxOutputTokens": max_tokens}
+    model_lower = (model or "").strip().lower()
+    if "2.5-flash" in model_lower and "lite" not in model_lower:
+        gen_config["thinkingConfig"] = {"thinkingBudget": 0}
 
     if history is not None:
         # Đưa ngữ cảnh nền (daily_mood, memories, RAG knowledge, summaries) vào systemInstruction
@@ -220,7 +226,7 @@ def build_gemini_request_body(
         return {
             "systemInstruction": {"parts": sys_parts},
             "contents": contents,
-            "generationConfig": {"maxOutputTokens": max_tokens},
+            "generationConfig": gen_config,
         }
 
     # Chế độ single-turn tương thích ngược cho các caller không truyền history
@@ -228,7 +234,7 @@ def build_gemini_request_body(
     return {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": combined_user_text}]}],
-        "generationConfig": {"maxOutputTokens": max_tokens},
+        "generationConfig": gen_config,
     }
 
 
@@ -278,18 +284,12 @@ class GeminiProvider(AIProvider):
             )
             return _SAFE_FALLBACK_REPLY
 
-        # Model fallback chain for transient 503/500 overload on flash-lite
+        # Model fallback chain for transient 503/500/404/timeout overload across Flash generations
         models_to_try: List[str] = [self._model]
-        if self._model != "gemini-2.5-flash" and "lite" in self._model.lower():
-            models_to_try.append("gemini-2.5-flash")
+        for fallback_model in ("gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-2.5-flash"):
+            if fallback_model not in models_to_try:
+                models_to_try.append(fallback_model)
 
-        body = build_gemini_request_body(
-            system_prompt=system_prompt,
-            context=context,
-            user_message=user_message,
-            history=history,
-            max_output_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
-        )
         timeout = httpx.Timeout(
             connect=settings.GEMINI_CONNECT_TIMEOUT,
             read=self._read_timeout,
@@ -300,6 +300,14 @@ class GeminiProvider(AIProvider):
         with httpx.Client(timeout=timeout) as http_client:
             for model_idx, active_model in enumerate(models_to_try):
                 url = f"{self._base_url}/models/{active_model}:generateContent"
+                body = build_gemini_request_body(
+                    system_prompt=system_prompt,
+                    context=context,
+                    user_message=user_message,
+                    history=history,
+                    max_output_tokens=settings.GEMINI_MAX_OUTPUT_TOKENS,
+                    model=active_model,
+                )
                 for idx, key in candidates:
                     try:
                         resp = http_client.post(
@@ -314,18 +322,39 @@ class GeminiProvider(AIProvider):
                         logger.warning(
                             "GeminiProvider request failed on model=%s key_index=%d exc_type=%s; retrying next candidate.",
                             active_model,
-                            idx,
+                            idx + 1,
                             type(exc).__name__,
                         )
                         continue
 
-                    if resp.status_code in (401, 403, 429):
+                    if resp.status_code in (401, 403):
+                        # Auth/free-tier disabled error: put key on long cooldown (30m)
+                        self._pool.mark_rate_limited(
+                            idx,
+                            cooldown_seconds=max(self._pool._cooldown_seconds, 1800),
+                        )
+                        logger.warning(
+                            "GeminiProvider model=%s key_index=%d hit auth status=%d; disabling key for 30m and rotating.",
+                            active_model,
+                            idx + 1,
+                            resp.status_code,
+                        )
+                        continue
+
+                    if resp.status_code == 429:
                         self._pool.mark_rate_limited(idx)
                         logger.warning(
-                            "GeminiProvider model=%s key_index=%d hit status=%d; rotating to next key.",
+                            "GeminiProvider model=%s key_index=%d hit status=429; rotating to next key.",
                             active_model,
-                            idx,
-                            resp.status_code,
+                            idx + 1,
+                        )
+                        continue
+
+                    if resp.status_code == 404:
+                        logger.warning(
+                            "GeminiProvider model=%s unavailable (404) on key_index=%d; trying next key/fallback model.",
+                            active_model,
+                            idx + 1,
                         )
                         continue
 
@@ -334,9 +363,9 @@ class GeminiProvider(AIProvider):
                             "GeminiProvider transient status=%d on model=%s key_index=%d; trying next key/fallback model.",
                             resp.status_code,
                             active_model,
-                            idx,
+                            idx + 1,
                         )
-                        time.sleep(0.35)
+                        time.sleep(0.15)
                         continue
 
                     if resp.status_code != 200:
@@ -344,7 +373,7 @@ class GeminiProvider(AIProvider):
                             "GeminiProvider non-200 status=%s on model=%s key_index=%d; returning safe fallback.",
                             resp.status_code,
                             active_model,
-                            idx,
+                            idx + 1,
                         )
                         return _SAFE_FALLBACK_REPLY
 
@@ -358,7 +387,7 @@ class GeminiProvider(AIProvider):
                         if text:
                             return text
                     return _SAFE_FALLBACK_REPLY
-                if model_idx == 0 and len(models_to_try) > 1:
+                if model_idx < len(models_to_try) - 1:
                     candidates = self._pool.available_candidates() or candidates
 
         logger.warning(

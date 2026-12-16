@@ -969,6 +969,7 @@ def send_session_message(
                     )
                 used_fallback = ai_provider.is_safe_fallback_reply(raw_reply)
                 if used_fallback:
+                    companion_meta["is_fallback"] = True
                     if is_vent_mode:
                         raw_reply = (
                             "Mình đang ở đây lắng nghe bạn thật chậm và trọn vẹn. "
@@ -1100,4 +1101,6 @@ def serialize_message(msg: Message) -> dict:
         out["readiness_score"] = companion_meta["readiness_score"]
     if companion_meta.get("detected_tone"):
         out["detected_tone"] = companion_meta["detected_tone"]
+    if companion_meta.get("is_fallback"):
+        out["is_fallback"] = True
     return out

@@ -28,6 +28,7 @@ import {
   Video,
   Clock,
   CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import { CRISIS_HOTLINE_VI } from "@/lib/utils";
 import { apiClient, ApiError } from "@/lib/apiClient";
@@ -93,6 +94,7 @@ export default function CompanionPage() {
 
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [slowTyping, setSlowTyping] = useState(false);
   const [hasCrisisTrigger, setHasCrisisTrigger] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [crisisOpen, setCrisisOpen] = useState(false);
@@ -127,6 +129,15 @@ export default function CompanionPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "auto" });
   }, [messages]);
+
+  useEffect(() => {
+    if (!isTyping) {
+      setSlowTyping(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowTyping(true), 4000);
+    return () => window.clearTimeout(timer);
+  }, [isTyping]);
 
   const loadSessionDetail = useCallback(async (sessionId: string) => {
     setMessagesLoading(true);
@@ -333,9 +344,7 @@ export default function CompanionPage() {
     }
   };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = inputText.trim();
+  const sendMessageText = async (cleaned: string, clearInput: boolean) => {
     if (!cleaned || isTyping || inFlightRef.current || isClosedSession) return;
 
     inFlightRef.current = true;
@@ -352,7 +361,9 @@ export default function CompanionPage() {
       created_at: new Date().toISOString(),
     };
 
-    setInputText("");
+    if (clearInput) {
+      setInputText("");
+    }
 
     try {
       let targetSessionId = activeSessionId;
@@ -403,6 +414,11 @@ export default function CompanionPage() {
       inFlightRef.current = false;
       setIsTyping(false);
     }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await sendMessageText(inputText.trim(), true);
   };
 
   return (
@@ -720,8 +736,14 @@ export default function CompanionPage() {
                   )}
                 </div>
               ) : (
-                messages.map((msg) => {
+                messages.map((msg, msgIdx) => {
                   const isUser = msg.sender_type === "user";
+                  const prevUserMsg =
+                    !isUser && msg.is_fallback
+                      ? [...messages.slice(0, msgIdx)]
+                          .reverse()
+                          .find((m) => m.sender_type === "user" && m.content?.trim())
+                      : null;
                   return (
                     <div
                       key={msg.id}
@@ -928,6 +950,22 @@ export default function CompanionPage() {
                               </div>
                             </div>
                           )}
+                        {!isUser && msg.is_fallback && !isClosedSession && (
+                          <div className="mt-2.5 pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+                            <span>Kết nối AI vừa bị gián đoạn tạm thời.</span>
+                            {prevUserMsg && (
+                              <button
+                                type="button"
+                                disabled={isTyping}
+                                onClick={() => void sendMessageText(prevUserMsg.content.trim(), false)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface border border-primary/40 text-primary font-semibold hover:bg-primary/10 disabled:opacity-50 transition-colors"
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                <span>Thử gửi lại cho AI</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {msg.created_at && (
                           <span className="text-[9px] opacity-60 mt-1 block text-right">
                             {formatTime(msg.created_at)}
@@ -942,7 +980,9 @@ export default function CompanionPage() {
               {isTyping && (
                 <div className="flex items-center gap-2 text-xs text-ink-muted pl-2">
                   <Sparkles className="w-3.5 h-3.5 motion-safe:animate-spin text-primary" />
-                  <span>{copy.chat.typing}</span>
+                  <span>
+                    {slowTyping ? "AI đang suy nghĩ phản hồi sâu cho bạn..." : copy.chat.typing}
+                  </span>
                 </div>
               )}
               <div ref={messagesEndRef} />
