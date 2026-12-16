@@ -4,14 +4,23 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Sparkles, RefreshCw, Crown, Lock, Loader2, Eye } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
+import { TarotCardArtwork, TarotCardBackArtwork } from "@/components/tarot/TarotCardArtwork";
 
 export interface DailyTarotCard {
   id: number;
+  code?: string;
   name_en: string;
   name_vi: string;
+  short_name_vi?: string;
+  arcana_type?: string;
+  suit?: string | null;
+  rank_number?: number;
+  rank_label?: string;
   element?: string;
   keywords: string[];
   meaning_upright: string;
+  meaning_reversed?: string;
+  is_reversed?: boolean;
   reflection_prompt: string;
   drawn_at?: string;
 }
@@ -159,19 +168,19 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
                 type="button"
                 disabled={drawing}
                 onClick={() => handleDrawCard(idx)}
-                className={`group relative w-24 h-36 sm:w-28 sm:h-44 rounded-2xl border-2 transition-all duration-300 motion-reduce:transition-none flex flex-col items-center justify-center gap-2 cursor-pointer ${tiltClass} ${
+                className={`group relative w-24 h-36 sm:w-28 sm:h-44 rounded-2xl border-2 transition-all duration-300 motion-reduce:transition-none flex flex-col items-center justify-center overflow-hidden cursor-pointer ${tiltClass} ${
                   isPicked
-                    ? "bg-primary text-white border-primary -translate-y-3 shadow-lg"
-                    : "bg-surface-muted text-primary border-primary/40 hover:-translate-y-2.5 hover:border-primary hover:bg-primary/10"
+                    ? "border-primary -translate-y-3 shadow-lg ring-2 ring-primary/35"
+                    : "border-primary/40 hover:-translate-y-2.5 hover:border-primary"
                 }`}
               >
                 {drawing && isPicked ? (
-                  <Loader2 className="w-6 h-6 animate-spin" />
+                  <div className="w-full h-full bg-primary text-white flex flex-col items-center justify-center gap-2">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                    <span className="text-[11px] font-bold">Đang mở...</span>
+                  </div>
                 ) : (
-                  <>
-                    <Sparkles className="w-6 h-6 transition-transform duration-300 group-hover:scale-110" />
-                    <span className="text-[11px] font-bold">Lá #{idx + 1}</span>
-                  </>
+                  <TarotCardBackArtwork label={`Lá #${idx + 1}`} className="border-0 rounded-none" />
                 )}
               </button>
             );
@@ -183,42 +192,49 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
           <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center pt-4 border-t border-border">
             <div className="md:col-span-4 flex justify-center">
               <div
-                className={`tarot-card-3d w-52 h-72 ${isFlipped ? "tarot-flipped" : ""}`}
+                className={`tarot-card-3d w-52 h-80 cursor-pointer ${isFlipped ? "tarot-flipped" : ""}`}
                 onClick={() => setIsFlipped((v) => !v)}
               >
                 <div className="tarot-card-inner w-full h-full">
-                  <div className="tarot-card-face rounded-2xl bg-primary/15 border-2 border-primary/50 flex flex-col items-center justify-center p-4 text-center gap-2">
-                    <Eye className="w-8 h-8 text-primary" />
-                    <p className="text-xs font-bold text-ink">Chạm để lật lá bài</p>
+                  <div className="tarot-card-face">
+                    <TarotCardBackArtwork label="Chạm để lật lá bài" />
                   </div>
-                  <div className="tarot-card-face tarot-card-back rounded-2xl bg-surface border-2 border-primary p-5 flex flex-col items-center justify-between text-center shadow-md">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary/15 text-primary">
-                      {card.element || "Chiêm nghiệm"}
-                    </span>
-                    <div className="space-y-1.5">
-                      <Sparkles className="w-8 h-8 text-primary mx-auto" />
-                      <h3 className="text-sm font-extrabold text-ink">{card.name_vi}</h3>
-                      <p className="text-[11px] text-ink-muted">{card.name_en}</p>
-                    </div>
-                    <div className="flex flex-wrap justify-center gap-1">
-                      {card.keywords.map((kw) => (
-                        <span
-                          key={kw}
-                          className="px-2 py-0.5 rounded-full text-[10px] bg-surface-muted border border-border text-ink-muted"
-                        >
-                          {kw}
-                        </span>
-                      ))}
-                    </div>
+                  <div className="tarot-card-face tarot-card-back">
+                    <TarotCardArtwork card={card} />
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="md:col-span-8 space-y-4">
-              <div className="space-y-1">
-                <h3 className="text-lg font-extrabold text-ink">{card.name_vi}</h3>
-                <p className="text-sm text-ink leading-relaxed">{card.meaning_upright}</p>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-lg font-extrabold text-ink">{card.name_vi}</h3>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                      card.is_reversed
+                        ? "bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300"
+                        : "bg-primary/15 border-primary/30 text-primary"
+                    }`}
+                  >
+                    {card.is_reversed ? "Lá ngược • Nhìn lại bên trong" : "Lá xuôi • Năng lượng mở"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {card.keywords.map((kw) => (
+                    <span
+                      key={kw}
+                      className="px-2.5 py-0.5 rounded-full text-[11px] bg-surface-muted border border-border text-ink-muted font-medium"
+                    >
+                      {kw}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-sm text-ink leading-relaxed">
+                  {card.is_reversed && card.meaning_reversed
+                    ? card.meaning_reversed
+                    : card.meaning_upright}
+                </p>
               </div>
               <div className="p-4 rounded-xl bg-surface-muted border border-primary/30 space-y-1">
                 <p className="text-xs font-bold text-primary">Câu hỏi chiêm nghiệm dành cho bạn:</p>

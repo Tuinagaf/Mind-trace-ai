@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+from pathlib import Path
 import random
 from typing import Optional
 
@@ -26,98 +27,40 @@ TAROT_DISCLAIMER = (
     "KHÔNG PHẢI là chẩn đoán y khoa hay tiên tri."
 )
 
-TAROT_CARDS = [
+_TAROT_DECK_PATH = Path(__file__).resolve().parents[2] / "data" / "tarot_78_cards.json"
+
+_FALLBACK_TAROT_CARDS = [
     {
         "id": 0,
+        "code": "major_00_the_fool",
         "name_en": "The Fool",
-        "name_vi": "Kẻ Khờ Khạo (The Fool)",
+        "name_vi": "Kẻ Khờ (The Fool)",
+        "short_name_vi": "Kẻ Khờ",
+        "arcana_type": "MAJOR",
+        "suit": None,
+        "rank_number": 0,
+        "rank_label": "0",
         "element": "Khí",
-        "keywords": ["Khởi đầu mới", "Tự do", "Tiềm năng vô hạn"],
-        "meaning_upright": "Bước nhảy niềm tin vào một chương mới. Tin tưởng vào hành trình phía trước với tâm thế cởi mở.",
-        "reflection_prompt": "Nếu không sợ thất bại, quyết định can đảm nhất bạn muốn thực hiện hôm nay là gì?",
-    },
-    {
-        "id": 1,
-        "name_en": "The Magician",
-        "name_vi": "Nhà Ảo Thuật (The Magician)",
-        "element": "Khí",
-        "keywords": ["Ý chí", "Chủ động", "Sáng tạo"],
-        "meaning_upright": "Bạn đang sở hữu đầy đủ nguồn lực và sự tỉnh táo để biến ý định thành hành động cụ thể.",
-        "reflection_prompt": "Điểm mạnh nào của bạn đang cần được khai thác trọn vẹn trong tuần này?",
-    },
-    {
-        "id": 2,
-        "name_en": "The High Priestess",
-        "name_vi": "Nữ Đại Tư Tế (The High Priestess)",
-        "element": "Nước",
-        "keywords": ["Trực giác", "Tĩnh lặng", "Nội tâm"],
-        "meaning_upright": "Lắng nghe tiếng nói dịu nhẹ bên trong bạn trong khoảng lặng thay vì vội vàng phản ứng.",
-        "reflection_prompt": "Trực giác mách bảo bạn điều gì mà lý trí đang cố gắng phớt lờ?",
-    },
-    {
-        "id": 3,
-        "name_en": "The Empress",
-        "name_vi": "Nữ Hoàng (The Empress)",
-        "element": "Đất",
-        "keywords": ["Nuôi dưỡng", "Tự chăm sóc", "Dịu dàng"],
-        "meaning_upright": "Thời điểm để đối xử với bản thân thật dịu dàng, chăm sóc giấc ngủ, cơ thể và cảm xúc.",
-        "reflection_prompt": "Hôm nay bạn có thể làm điều nhỏ bé nào để vỗ về chính mình?",
-    },
-    {
-        "id": 6,
-        "name_en": "The Lovers",
-        "name_vi": "Đôi Tình Nhân (The Lovers)",
-        "element": "Khí",
-        "keywords": ["Hài hòa", "Lựa chọn", "Kết nối"],
-        "meaning_upright": "Sự đồng điệu giữa giá trị cá nhân và những mối quan hệ lành mạnh xung quanh bạn.",
-        "reflection_prompt": "Lựa chọn nào hiện tại đang thật sự phù hợp với giá trị cốt lõi của bạn?",
-    },
-    {
-        "id": 8,
-        "name_en": "Strength",
-        "name_vi": "Sức Mạnh (Strength)",
-        "element": "Lửa",
-        "keywords": ["Kiên cường", "Bao dung", "Bình tĩnh"],
-        "meaning_upright": "Sức mạnh thật sự đến từ sự điềm tĩnh và lòng trắc ẩn với chính những phần yếu đuối của mình.",
-        "reflection_prompt": "Bạn đã vượt qua thử thách nào trong quá khứ bằng sự kiên nhẫn đáng tự hào?",
-    },
-    {
-        "id": 9,
-        "name_en": "The Hermit",
-        "name_vi": "Ẩn Sĩ (The Hermit)",
-        "element": "Đất",
-        "keywords": ["Chiêm nghiệm", "Tạm dừng", "Sáng suốt"],
-        "meaning_upright": "Một khoảng lùi yên tĩnh giúp bạn tách khỏi ồn ào và nhìn rõ điều thực sự quan trọng.",
-        "reflection_prompt": "Nếu dành 15 phút hoàn toàn yên tĩnh hôm nay, bạn muốn suy ngẫm về điều gì?",
-    },
-    {
-        "id": 14,
-        "name_en": "Temperance",
-        "name_vi": "Sự Điều Độ (Temperance)",
-        "element": "Lửa",
-        "keywords": ["Cân bằng", "Nhịp điệu", "Chữa lành"],
-        "meaning_upright": "Mọi thứ đang dần đi vào nhịp điệu hài hòa. Không cần vội vã — từng bước nhỏ đều có giá trị.",
-        "reflection_prompt": "Góc nào trong lịch sinh hoạt của bạn đang cần được điều chỉnh cho nhẹ nhàng hơn?",
-    },
-    {
-        "id": 17,
-        "name_en": "The Star",
-        "name_vi": "Ngôi Sao (The Star)",
-        "element": "Khí",
-        "keywords": ["Hy vọng", "Chữa lành", "Niềm tin"],
-        "meaning_upright": "Ánh sáng êm dịu khôi phục niềm tin và niềm hy vọng chữa lành sau những ngày căng thẳng.",
-        "reflection_prompt": "Điều gì đang đem lại cho bạn nguồn cảm hứng và hy vọng lúc này?",
-    },
-    {
-        "id": 19,
-        "name_en": "The Sun",
-        "name_vi": "Mặt Trời (The Sun)",
-        "element": "Lửa",
-        "keywords": ["Ấm áp", "Rạng rỡ", "Biết ơn"],
-        "meaning_upright": "Nguồn năng lượng tích cực, rõ ràng và ấm áp. Hãy ghi nhận những niềm vui giản dị quanh bạn.",
-        "reflection_prompt": "Có 3 điều nhỏ bé nào hôm nay khiến bạn cảm thấy biết ơn?",
+        "keywords": ["Khởi đầu", "Tự do", "Niềm tin"],
+        "meaning_upright": "Khởi đầu mới đầy hứng khởi, bước đi với tâm thế cởi mở và tin tưởng vào hành trình phía trước.",
+        "meaning_reversed": "Do dự, thiếu chuẩn bị hoặc hành động vội vàng chưa cân nhắc kỹ rủi ro.",
+        "reflection_prompt": "Nếu tạm gác nỗi sợ sai sót, bước thử nghiệm nhỏ an toàn nào bạn muốn bắt đầu hôm nay?",
     },
 ]
+
+
+def _load_tarot_deck() -> list[dict]:
+    if _TAROT_DECK_PATH.exists():
+        try:
+            loaded = json.loads(_TAROT_DECK_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, list) and len(loaded) >= 22:
+                return loaded
+        except Exception:
+            pass
+    return list(_FALLBACK_TAROT_CARDS)
+
+
+TAROT_CARDS = _load_tarot_deck()
 
 
 def _vn_today_and_reset() -> tuple[str, str]:
@@ -162,6 +105,12 @@ def _subject_key(request: Request, user: Optional[User]) -> str:
     ua = request.headers.get("User-Agent", "")[:64]
     digest = hashlib.sha256(f"{client_ip}|{ua}".encode("utf-8")).hexdigest()[:24]
     return f"guest:{digest}"
+
+
+@router.get("/deck")
+def list_tarot_deck():
+    """Trả toàn bộ bộ bài 78 lá Tarot chiêm nghiệm tâm lý (Rider-Waite-Smith Standard)."""
+    return ok({"deck_code": "rws_standard_78", "count": len(TAROT_CARDS), "cards": TAROT_CARDS})
 
 
 @router.get("/daily/status")
@@ -234,6 +183,7 @@ def draw_daily_tarot_card(
     drawn_ids = {d.card_id for d in draws}
     candidates = [c for c in TAROT_CARDS if c["id"] not in drawn_ids] or TAROT_CARDS
     picked = dict(random.choice(candidates))
+    picked["is_reversed"] = random.random() < 0.25
     picked["drawn_at"] = datetime.now(timezone.utc).isoformat()
 
     row = TarotDailyDraw(
@@ -313,14 +263,19 @@ def draw_reading(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    cards_sample = random.sample(TAROT_CARDS, 1 if req.reading_type in ["daily", "single"] else 3)
+    count = 1 if req.reading_type in ["daily", "single"] else 3
+    sampled = random.sample(TAROT_CARDS, min(count, len(TAROT_CARDS)))
+    cards_sample = [
+        {**dict(c), "is_reversed": random.random() < 0.25}
+        for c in sampled
+    ]
 
     reading = TarotReading(
         user_id=current_user.id,
         reading_type=req.reading_type,
         question=req.question,
         cards_drawn_json=json.dumps(cards_sample, ensure_ascii=False),
-        reflection_guidance="Bạn có thể dùng thông điệp của lá bài như một lời gợi mở để suy nghĩ về cảm xúc và lựa chọn của mình.",
+        reflection_guidance="Bạn có thể dùng biểu tượng của lá bài như một tấm gương gợi mở cảm xúc hiện tại để viết nhật ký hoặc điều chỉnh nhịp sinh hoạt — tuyệt đối không phải tiên tri hay chẩn đoán y khoa.",
         disclaimer=TAROT_DISCLAIMER,
     )
     db.add(reading)

@@ -3,42 +3,78 @@
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DailyTarotExperience } from "@/components/tarot/DailyTarotExperience";
+import { TarotCardArtwork, type TarotArtworkCardData } from "@/components/tarot/TarotCardArtwork";
+import { apiClient, ApiError } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
 import { Sparkles, Eye, RefreshCw, AlertCircle, Layers, HelpCircle } from "lucide-react";
 import { TarotCard } from "@/types";
 
+interface DrawnReadingCard {
+  card: (TarotCard & TarotArtworkCardData & { meaningReversed?: string }) | null;
+  position: string;
+  isFlipped: boolean;
+}
+
 export default function TarotPage() {
   const [mode, setMode] = useState<"daily" | "single" | "three">("daily");
   const [userQuestion, setUserQuestion] = useState("");
-  const [drawnCards, setDrawnCards] = useState<{ card: TarotCard; position: string; isFlipped: boolean }[]>([]);
+  const [drawnCards, setDrawnCards] = useState<DrawnReadingCard[]>([]);
+  const [reflectionGuidance, setReflectionGuidance] = useState<string>("");
+  const [readingError, setReadingError] = useState<string | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
 
-  const drawCards = () => {
+  const drawCards = async () => {
     setIsDrawing(true);
     setDrawnCards([]);
-
-    setTimeout(() => {
-      // Shuffle cards
-      const shuffled: TarotCard[] = [];
-
-      if (mode === "daily" || mode === "single") {
-        setDrawnCards([
-          {
-            card: shuffled[0],
-            position: mode === "daily" ? COPY_VI.tarot.s1 : COPY_VI.tarot.s2,
-            isFlipped: true,
-          },
-        ]);
-      } else {
-        setDrawnCards([
-          { card: shuffled[0], position: COPY_VI.tarot.s3, isFlipped: true },
-          { card: shuffled[1], position: COPY_VI.tarot.s4, isFlipped: true },
-          { card: shuffled[2], position: COPY_VI.tarot.s5, isFlipped: true },
-        ]);
-      }
+    setReadingError(null);
+    try {
+      const res = await apiClient.post<{
+        cards: Array<Record<string, any>>;
+        reflection_guidance?: string;
+      }>("/api/v1/tarot/reading", {
+        reading_type: mode,
+        question: userQuestion.trim() || COPY_VI.tarot.s27,
+      });
+      const apiCards = Array.isArray(res?.cards) ? res.cards : [];
+      const positions =
+        mode === "three"
+          ? [COPY_VI.tarot.s3, COPY_VI.tarot.s4, COPY_VI.tarot.s5]
+          : [mode === "daily" ? COPY_VI.tarot.s1 : COPY_VI.tarot.s2];
+      const mapped: DrawnReadingCard[] = apiCards.map((raw, idx) => ({
+        card: {
+          id: Number(raw.id ?? idx),
+          code: raw.code,
+          nameEn: String(raw.name_en || raw.nameEn || ""),
+          nameVi: String(raw.name_vi || raw.nameVi || COPY_VI.tarot.s28),
+          short_name_vi: raw.short_name_vi,
+          arcana: (raw.arcana_type === "MINOR" ? "Minor" : "Major") as "Major" | "Minor",
+          arcana_type: raw.arcana_type,
+          suit: raw.suit,
+          number: Number(raw.rank_number ?? raw.id ?? idx),
+          rank_number: raw.rank_number,
+          rank_label: raw.rank_label,
+          keywords: Array.isArray(raw.keywords) ? raw.keywords : [],
+          meaningUpright: String(raw.meaning_upright || raw.meaningUpright || ""),
+          meaningReversed: String(raw.meaning_reversed || ""),
+          isReversed: Boolean(raw.is_reversed),
+          is_reversed: Boolean(raw.is_reversed),
+          reflectionPrompt: String(raw.reflection_prompt || raw.reflectionPrompt || ""),
+          element: String(raw.element || COPY_VI.tarot.s28),
+          imageUrl: String(raw.imageUrl || ""),
+        },
+        position: positions[idx] || COPY_VI.tarot.s2,
+        isFlipped: true,
+      }));
+      setDrawnCards(mapped);
+      setReflectionGuidance(res?.reflection_guidance || COPY_VI.tarot.s26);
+    } catch (err) {
+      setReadingError(
+        err instanceof ApiError ? err.message : COPY_VI.tarot.s29
+      );
+    } finally {
       setIsDrawing(false);
-    }, 700);
+    }
   };
 
   return (
@@ -114,9 +150,14 @@ export default function TarotPage() {
           </div>
         )}
 
+        {readingError && (
+          <p className="text-xs text-accent text-center font-medium">{readingError}</p>
+        )}
+
         <div className="flex justify-center pt-2">
           <button
-            onClick={drawCards}
+            type="button"
+            onClick={() => void drawCards()}
             disabled={isDrawing}
             className="min-h-[44px] px-8 py-3 rounded-xl gradient-btn-gold border-[var(--border-strong)] text-xs font-bold flex items-center gap-2 shadow-sm"
           >
@@ -150,24 +191,26 @@ export default function TarotPage() {
                 </span>
 
                 {/* Card visual */}
-                <div className="w-44 h-64 rounded-2xl overflow-hidden border-2 border-[var(--border-strong)]/50 shadow-md relative group">
+                <div className="w-44 h-68 rounded-2xl overflow-hidden shadow-md relative group">
                   {item.card?.imageUrl ? (
                     <img
                       src={item.card?.imageUrl}
                       alt={item.card?.nameVi ?? ""}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
+                  ) : item.card ? (
+                    <TarotCardArtwork card={item.card} />
                   ) : (
                     <EmptyState title={COPY_VI.tarot.s1} />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-3">
-                    <span className="text-xs font-bold text-white drop-shadow-sm">{item.card?.nameEn ?? ""}</span>
-                  </div>
                 </div>
 
                 <div>
                   <h3 className="text-sm font-bold text-ink">{item.card?.nameVi ?? ""}</h3>
-                  <p className="text-[10px] text-primary mt-0.5">{COPY_VI.tarot.s23} {item.card?.element ?? ""}</p>
+                  <p className="text-[10px] text-primary mt-0.5">
+                    {COPY_VI.tarot.s23} {item.card?.element ?? ""} •{" "}
+                    {item.card?.isReversed ? COPY_VI.tarot.s30 : COPY_VI.tarot.s31}
+                  </p>
                 </div>
 
                 {/* Keywords */}
@@ -182,7 +225,10 @@ export default function TarotPage() {
                 {/* Interpretation */}
                 <div className="text-left w-full space-y-2 bg-surface-muted p-3.5 rounded-xl border border-[var(--border-strong)]">
                   <p className="text-[11px] text-ink leading-relaxed">
-                    <strong>{COPY_VI.tarot.s24}</strong> {item.card?.meaningUpright ?? ""}
+                    <strong>{COPY_VI.tarot.s24}</strong>{" "}
+                    {item.card?.isReversed && item.card?.meaningReversed
+                      ? item.card.meaningReversed
+                      : (item.card?.meaningUpright ?? "")}
                   </p>
                   <div className="pt-2 border-t border-[var(--border-strong)] text-[11px] text-[var(--sage-800)] leading-relaxed">
                     💡 <strong>{COPY_VI.tarot.s25}</strong> "{item.card?.reflectionPrompt ?? ""}"
@@ -194,8 +240,7 @@ export default function TarotPage() {
 
           {/* Reflection summary */}
           <div className="p-4 rounded-xl bg-surface-muted border border-primary/40 text-xs text-ink-muted leading-relaxed text-center">
-            
-            {COPY_VI.tarot.s26}
+            {reflectionGuidance || COPY_VI.tarot.s26}
           </div>
         </div>
       )}

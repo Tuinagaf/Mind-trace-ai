@@ -941,6 +941,11 @@ export const COPY_VI = {
     s24: "Thông điệp:",
     s25: "Câu hỏi gợi mở:",
     s26: "Bạn có thể dùng thông điệp của lá bài như một lời gợi mở để suy nghĩ về cảm xúc và lựa chọn của mình.",
+    s27: "Chiêm nghiệm cảm xúc và thói quen chăm sóc bản thân",
+    s28: "Chiêm nghiệm",
+    s29: "Vui lòng đăng nhập để lưu trải bài chiêm nghiệm 78 lá.",
+    s30: "Chiều ngược",
+    s31: "Chiều xuôi",
   },
   numerology: {
     s1: "Nguyễn Minh Khang",

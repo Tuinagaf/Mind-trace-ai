@@ -66,6 +66,14 @@ def test_b1_to_b7_end_to_end():
     dr5 = client.post("/api/v1/tarot/daily/draw", headers=user_h)
     assert dr5.status_code == 200, dr5.text
 
+    # 78-card RWS Tarot deck endpoint check
+    deck_res = client.get("/api/v1/tarot/deck")
+    assert deck_res.status_code == 200, deck_res.text
+    deck_data = deck_res.json()["data"]
+    assert deck_data["count"] == 78
+    assert len(deck_data["cards"]) == 78
+    assert all(c.get("meaning_reversed") and c.get("reflection_prompt") for c in deck_data["cards"])
+
     # B2: Admin Broadcast notification
     bc_res = client.post(
         "/api/v1/admin/notifications/broadcast",

@@ -439,6 +439,7 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/professionals"): (False, None),
         ("GET", "/api/v1/professionals/user/appointments"): (True, None),
         ("POST", "/api/v1/tarot/reading"): (True, {"reading_type": "daily", "question": "Hôm nay thế nào?"}),
+        ("GET", "/api/v1/tarot/deck"): (False, None),
         ("GET", "/api/v1/tarot/daily/status"): (False, None),
         ("POST", "/api/v1/tarot/daily/draw"): (False, None),
         ("GET", "/api/v1/tarot/history"): (True, None),

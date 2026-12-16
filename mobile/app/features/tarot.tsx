@@ -16,6 +16,7 @@ import { useTheme } from "../../src/theme/ThemeContext";
 import { useToast } from "../../src/components/ToastContext";
 import { ScreenHeader } from "../../src/components/ScreenHeader";
 import { BouncyPressable, FadeSlideView } from "../../src/components/MotionPrimitives";
+import { TarotCardArtwork } from "../../src/components/TarotCardArtwork";
 
 export default function TarotScreen() {
   const { colors } = useTheme();
@@ -60,7 +61,17 @@ export default function TarotScreen() {
     onError: (e: any) => Alert.alert("Thông báo", e?.message || "Bạn đã rút lá bài hôm nay rồi."),
   });
 
-  const card = drawnCard || statusQ.data?.today_card || statusQ.data?.reading || null;
+  const card =
+    drawnCard?.card ||
+    statusQ.data?.last_card ||
+    statusQ.data?.today_card ||
+    statusQ.data?.reading ||
+    null;
+  const remainingDraws =
+    drawnCard?.remaining_draws !== undefined
+      ? drawnCard.remaining_draws
+      : statusQ.data?.remaining_draws;
+  const isVip = Boolean(drawnCard?.is_vip ?? statusQ.data?.is_vip);
   const scaleInterpolate = flipAnim.interpolate({
     inputRange: [0, 0.5, 1],
     outputRange: [1, 0.94, 1],
@@ -69,8 +80,8 @@ export default function TarotScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]}>
       <ScreenHeader
-        title="Tarot Tự Chiêm Nghiệm"
-        subtitle="1 lá bài định tâm nhẹ nhàng mỗi ngày"
+        title="Tarot Tự Chiêm Nghiệm (78 Lá)"
+        subtitle="Chiêm nghiệm tâm lý nhẹ nhàng mỗi ngày"
       />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
@@ -85,20 +96,19 @@ export default function TarotScreen() {
               },
             ]}
           >
-            <View style={[styles.orb, { backgroundColor: colors.primarySoft }]}>
-              <Sparkles size={32} color={colors.primary} />
-            </View>
-
             {card ? (
               <>
-                <Text style={[styles.cardBadge, { color: colors.primary }]}>
-                  LÁ BÀI HÔM NAY
+                <TarotCardArtwork card={card} />
+                <Text style={[styles.cardBadge, { color: colors.primary, marginTop: 4 }]}>
+                  {card.is_reversed ? "LÁ BÀI NGƯỢC • NHÌN LẠI BÊN TRONG" : "LÁ BÀI HÔM NAY"}
                 </Text>
                 <Text style={[styles.cardName, { color: colors.text }]}>
-                  {card.card_name_vi || card.card_name || card.name || "Thông điệp Bình an"}
+                  {card.name_vi || card.card_name_vi || card.card_name || card.name || "Thông điệp Bình an"}
                 </Text>
                 <Text style={[styles.cardMeaning, { color: colors.textSecondary }]}>
-                  {card.meaning_vi ||
+                  {(card.is_reversed && card.meaning_reversed) ||
+                    card.meaning_upright ||
+                    card.meaning_vi ||
                     card.message_vi ||
                     card.interpretation ||
                     "Hãy dành 5 phút hít thở chậm và lắng nghe nhu cầu thật sự của bản thân hôm nay."}
@@ -115,14 +125,28 @@ export default function TarotScreen() {
                     </Text>
                   </View>
                 ) : null}
+                {(isVip || remainingDraws === null || Number(remainingDraws) > 0) ? (
+                  <BouncyPressable
+                    disabled={drawMut.isPending}
+                    onPress={() => drawMut.mutate()}
+                    style={[styles.drawBtn, { backgroundColor: colors.primary }]}
+                  >
+                    {drawMut.isPending ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.drawBtnText}>Rút lá bài khác ✨</Text>
+                    )}
+                  </BouncyPressable>
+                ) : null}
               </>
             ) : (
               <>
+                <TarotCardArtwork card={null} />
                 <Text style={[styles.cardName, { color: colors.text }]}>
                   Rút lá bài chiêm nghiệm hôm nay
                 </Text>
                 <Text style={[styles.cardMeaning, { color: colors.textSecondary }]}>
-                  Hít một hơi thật sâu, nghĩ về điều bạn muốn buông nhẹ hôm nay rồi chạm để lật lá bài.
+                  Hít một hơi thật sâu, nghĩ về điều bạn muốn buông nhẹ hôm nay rồi chạm để lật 1 trong 78 lá bài.
                 </Text>
                 <BouncyPressable
                   disabled={drawMut.isPending}
@@ -147,25 +171,28 @@ export default function TarotScreen() {
         {(historyQ.data || []).length > 0 ? (
           <View style={{ gap: 10 }}>
             <Text style={[styles.secHead, { color: colors.text }]}>Lịch sử gần đây</Text>
-            {(historyQ.data || []).slice(0, 7).map((item: any, idx: number) => (
-              <View
-                key={item.id || idx}
-                style={[
-                  styles.histCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}
-              >
-                <Text style={{ fontWeight: "800", color: colors.text }}>
-                  {item.card_name_vi || item.card_name || "Lá bài chiêm nghiệm"}
-                </Text>
-                <Text
-                  style={{ color: colors.textSecondary, fontSize: 13, marginTop: 4 }}
-                  numberOfLines={2}
+            {(historyQ.data || []).slice(0, 7).map((item: any, idx: number) => {
+              const firstCard = Array.isArray(item.cards) && item.cards.length > 0 ? item.cards[0] : null;
+              return (
+                <View
+                  key={item.id || idx}
+                  style={[
+                    styles.histCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
                 >
-                  {item.meaning_vi || item.interpretation || ""}
-                </Text>
-              </View>
-            ))}
+                  <Text style={{ fontWeight: "800", color: colors.text }}>
+                    {firstCard?.name_vi || item.card_name_vi || item.card_name || "Lá bài chiêm nghiệm"}
+                  </Text>
+                  <Text
+                    style={{ color: colors.textSecondary, fontSize: 13, marginTop: 4 }}
+                    numberOfLines={2}
+                  >
+                    {firstCard?.meaning_upright || item.reflection_guidance || item.meaning_vi || item.interpretation || ""}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         ) : null}
       </ScrollView>
