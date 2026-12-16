@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowLeft,
   MessageSquare,
   Search,
   UserPlus,
@@ -129,6 +130,7 @@ export default function SocialMessagesPage() {
   const [confirmUnfriend, setConfirmUnfriend] = useState(false);
   const [sharePickerOpen, setSharePickerOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const selectedFriendIdRef = useRef<string | null>(null);
@@ -493,17 +495,22 @@ export default function SocialMessagesPage() {
       {notice && <Alert variant="info">{notice}</Alert>}
 
       {/* Unified 3-Pane Social Messenger Shell */}
-      <div className="rounded-[24px] border border-border bg-[var(--card)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100vh-13rem)] lg:max-h-[780px] min-h-[580px]">
+      <div className="rounded-[24px] border border-border bg-[var(--card)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100dvh-12rem)] lg:min-h-[460px] lg:max-h-[780px]">
         {/* LEFT PANE: Conversations / Requests / Discover */}
-        <aside className="lg:col-span-4 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-border flex flex-col min-h-0 max-h-[420px] lg:max-h-none bg-[var(--sidebar)]/70">
+        <aside
+          className={cn(
+            "lg:col-span-5 xl:col-span-3 border-b lg:border-b-0 lg:border-r border-border flex-col min-h-0 h-[calc(100dvh-11rem)] min-h-[420px] lg:h-auto bg-[var(--sidebar)]/70",
+            mobileShowThread && selectedFriend ? "hidden lg:flex" : "flex"
+          )}
+        >
           {/* Segmented Tabs */}
-          <div className="p-3.5 border-b border-border space-y-3">
+          <div className="p-3 sm:p-3.5 border-b border-border space-y-3">
             <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-[var(--surface-secondary)] border border-border">
               <button
                 type="button"
                 onClick={() => setLeftTab("chats")}
                 className={cn(
-                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150",
+                  "py-2 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all duration-150 whitespace-nowrap truncate",
                   leftTab === "chats"
                     ? "bg-[var(--card)] text-primary shadow-sm"
                     : "text-ink-muted hover:text-ink"
@@ -515,7 +522,7 @@ export default function SocialMessagesPage() {
                 type="button"
                 onClick={() => setLeftTab("requests")}
                 className={cn(
-                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150 relative inline-flex items-center justify-center gap-1",
+                  "py-2 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all duration-150 relative inline-flex items-center justify-center gap-1 whitespace-nowrap",
                   leftTab === "requests"
                     ? "bg-[var(--card)] text-primary shadow-sm"
                     : "text-ink-muted hover:text-ink"
@@ -532,7 +539,7 @@ export default function SocialMessagesPage() {
                 type="button"
                 onClick={() => setLeftTab("discover")}
                 className={cn(
-                  "py-2 rounded-xl text-xs font-semibold transition-all duration-150",
+                  "py-2 px-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all duration-150 whitespace-nowrap truncate",
                   leftTab === "discover"
                     ? "bg-[var(--card)] text-primary shadow-sm"
                     : "text-ink-muted hover:text-ink"
@@ -589,6 +596,8 @@ export default function SocialMessagesPage() {
                             type="button"
                             onClick={() => {
                               setSelectedFriend({ ...f, unread_count: 0 });
+                              setMobileShowThread(true);
+                              setConfirmUnfriend(false);
                               setFriends((prev) =>
                                 prev.map((x) =>
                                   x.user_id === f.user_id ? { ...x, unread_count: 0 } : x
@@ -872,12 +881,25 @@ export default function SocialMessagesPage() {
         </aside>
 
         {/* CENTER PANE: Active Social Chat Window */}
-        <section className="lg:col-span-8 xl:col-span-6 flex flex-col min-h-[480px] max-h-[680px] lg:min-h-0 lg:max-h-none bg-[var(--card)]">
+        <section
+          className={cn(
+            "lg:col-span-7 xl:col-span-6 flex-col min-h-[420px] h-[calc(100dvh-11rem)] lg:h-auto lg:min-h-0 bg-[var(--card)]",
+            mobileShowThread && selectedFriend ? "flex" : "hidden lg:flex"
+          )}
+        >
           {selectedFriend ? (
             <>
               {/* Chat Header */}
-              <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border flex flex-wrap items-center justify-between gap-2.5 bg-[var(--card)]">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="px-3 sm:px-5 py-3 sm:py-4 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-[var(--card)]">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowThread(false)}
+                    aria-label="Quay lại danh sách trò chuyện"
+                    className="lg:hidden min-h-[38px] min-w-[38px] rounded-full border border-border bg-[var(--surface-secondary)] flex items-center justify-center text-ink hover:border-primary shrink-0"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
                   <div className="relative shrink-0">
                     <div className="w-10 h-10 rounded-full overflow-hidden bg-[var(--sage-soft)] border border-primary/35 flex items-center justify-center font-bold text-sm text-primary">
                       {selectedFriend.avatar_url ? (
@@ -933,18 +955,49 @@ export default function SocialMessagesPage() {
                     type="button"
                     onClick={() => setReportModalOpen(true)}
                     title="Báo cáo người dùng này cho Admin"
-                    className="px-3 py-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-rose-500/15"
+                    className="px-2.5 sm:px-3 py-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-600 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-rose-500/15"
                   >
                     <Flag className="w-3 h-3" />
                     <span className="hidden sm:inline">Báo cáo</span>
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmUnfriend((v) => !v)}
+                    title="Hủy kết bạn"
+                    className="xl:hidden px-2.5 py-1.5 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-rose-400 hover:text-rose-600 text-[11px] font-semibold text-ink-muted inline-flex items-center gap-1"
+                  >
+                    <UserMinus className="w-3 h-3" />
+                  </button>
                 </div>
+                {confirmUnfriend && (
+                  <div className="xl:hidden w-full pt-2 mt-1 border-t border-border/60 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-rose-700 dark:text-rose-300">
+                      Hủy kết bạn với {selectedFriend.display_name}?
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleUnfriend(selectedFriend.user_id)}
+                        className="px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold"
+                      >
+                        Đồng ý
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmUnfriend(false)}
+                        className="px-3 py-1 rounded-lg bg-[var(--surface-secondary)] border border-border text-ink font-semibold"
+                      >
+                        Giữ lại
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Message Feed */}
               <div
                 key={selectedFriend.user_id}
-                className="flex-1 overflow-y-auto p-5 space-y-3 bg-[var(--bg)]/45 tab-panel-enter"
+                className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-[var(--bg)]/45 tab-panel-enter"
               >
                 {loadingMsgs ? (
                   <div className="space-y-3 animate-pulse">
@@ -1003,7 +1056,7 @@ export default function SocialMessagesPage() {
                         )}
                         <div
                           className={cn(
-                            "flex flex-col max-w-[80%] soft-fade-in",
+                            "flex flex-col max-w-[88%] sm:max-w-[80%] soft-fade-in",
                             m.is_mine ? "ml-auto items-end" : "mr-auto items-start"
                           )}
                         >
@@ -1040,12 +1093,12 @@ export default function SocialMessagesPage() {
               {/* Rich Pill Composer (Text + Image/Video + Share Exercise/Post) */}
               <form
                 onSubmit={handleSendDm}
-                className="p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-2"
+                className="p-2.5 sm:p-3.5 border-t border-border bg-[var(--card)] flex items-center gap-1.5 sm:gap-2"
               >
                 <label
                   title="Gửi ảnh (≤10MB) hoặc video (≤50MB)"
                   className={cn(
-                    "w-10 h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
+                    "w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
                     uploadingMedia && "opacity-50 pointer-events-none"
                   )}
                 >
@@ -1062,7 +1115,7 @@ export default function SocialMessagesPage() {
                   type="button"
                   onClick={() => setSharePickerOpen(true)}
                   title="Chia sẻ bài tập hoặc bài viết Cộng đồng"
-                  className="w-10 h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-border bg-[var(--surface-secondary)] hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Share2 className="w-4 h-4" />
                 </button>
@@ -1076,13 +1129,13 @@ export default function SocialMessagesPage() {
                       ? "Đang tải tệp phương tiện lên..."
                       : `Nhắn tin cho ${selectedFriend.display_name}...`
                   }
-                  className="flex-1 min-w-0 min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-3.5 sm:px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
+                  className="flex-1 min-w-0 min-h-[42px] sm:min-h-[44px] rounded-full bg-[var(--surface-secondary)] border border-border px-3 sm:px-4 py-2 sm:py-2.5 text-sm text-ink placeholder:text-ink-muted/75 focus:outline-none focus:border-primary focus:bg-[var(--card)] transition-colors"
                 />
                 <button
                   type="submit"
                   disabled={sending || uploadingMedia || !draft.trim()}
                   aria-label="Gửi tin nhắn"
-                  className="w-11 h-11 rounded-full gradient-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full gradient-btn-primary flex items-center justify-center shrink-0 disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
                 </button>

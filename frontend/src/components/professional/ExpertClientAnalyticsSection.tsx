@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatDateVi } from "@/lib/utils";
 import {
   Activity,
+  ArrowLeft,
   BarChart3,
   ClipboardList,
   FileText,
@@ -42,6 +43,9 @@ export function ExpertClientAnalyticsSection({
   const [clientsLoading, setClientsLoading] = useState(true);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(
     initialUserId || null
+  );
+  const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(
+    Boolean(initialUserId)
   );
   const [detail, setDetail] = useState<EnrichedClientDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -104,7 +108,11 @@ export function ExpertClientAnalyticsSection({
       data-testid="expert-client-analytics"
     >
       {/* Left: Consented Client List */}
-      <Card className="lg:col-span-4 p-5 space-y-4">
+      <Card
+        className={`lg:col-span-4 p-4 sm:p-5 space-y-4 ${
+          mobileShowDetail && selectedUserId ? "hidden lg:block" : "block"
+        }`}
+      >
         <div className="space-y-0.5 border-b border-border pb-3">
           <h2 className="text-sm font-bold text-ink flex items-center gap-2">
             <Users className="w-4 h-4 text-primary" />
@@ -130,7 +138,10 @@ export function ExpertClientAnalyticsSection({
                 <li key={c.user_id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedUserId(c.user_id)}
+                    onClick={() => {
+                      setSelectedUserId(c.user_id);
+                      setMobileShowDetail(true);
+                    }}
                     className={`w-full text-left p-3 rounded-xl border transition-colors motion-reduce:transition-none ${
                       active
                         ? "bg-primary/10 border-primary text-ink"
@@ -152,7 +163,19 @@ export function ExpertClientAnalyticsSection({
       </Card>
 
       {/* Right: Detailed Client Analytics & Metrics */}
-      <div className="lg:col-span-8 space-y-5">
+      <div
+        className={`lg:col-span-8 space-y-5 min-w-0 ${
+          mobileShowDetail && selectedUserId ? "block" : "hidden lg:block"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setMobileShowDetail(false)}
+          className="lg:hidden inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Quay lại danh sách khách hàng</span>
+        </button>
         {error && <Alert variant="warning">{error}</Alert>}
 
         {detailLoading ? (
@@ -201,7 +224,7 @@ export function ExpertClientAnalyticsSection({
             </Card>
 
             {/* 4 Key Client Metric KPIs */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3">
               <Card className="p-4 space-y-1">
                 <p className="text-[11px] text-ink-muted flex items-center gap-1">
                   <HeartPulse className="w-3.5 h-3.5 text-primary" /> Tâm trạng 7 ngày

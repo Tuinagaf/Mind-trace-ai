@@ -426,15 +426,15 @@ export default function AppointmentCheckoutEscrowPage() {
                     <span className="text-ink-muted block text-[11px]">Ngân hàng</span>
                     <span className="font-bold text-ink">{billing.escrow_bank.bank_name}</span>
                   </div>
-                  <div className="rounded-xl bg-surface-muted/60 p-2.5 flex items-center justify-between gap-2">
-                    <div>
+                  <div className="rounded-xl bg-surface-muted/60 p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <span className="text-ink-muted block text-[11px]">Số tài khoản</span>
-                      <span className="font-bold text-ink">{billing.escrow_bank.account_number}</span>
+                      <span className="font-bold text-ink break-all">{billing.escrow_bank.account_number}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopyField("debt-acct", billing.escrow_bank?.account_number || "")}
-                      className="text-primary hover:underline text-[11px] font-semibold inline-flex items-center gap-1"
+                      className="text-primary hover:underline text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
                     >
                       {copiedKey === "debt-acct" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
@@ -621,7 +621,7 @@ export default function AppointmentCheckoutEscrowPage() {
                     <div className="grid grid-cols-1 md:grid-cols-5 gap-5 items-center rounded-2xl border border-border bg-surface p-4 sm:p-5">
                       {/* QR Code Column */}
                       <div className="md:col-span-2 flex flex-col items-center text-center space-y-2.5">
-                        <div className="w-52 h-52 rounded-2xl border-2 border-primary/25 bg-white p-2.5 shadow-sm flex items-center justify-center">
+                        <div className="w-44 h-44 sm:w-52 sm:h-52 rounded-2xl border-2 border-primary/25 bg-white p-2.5 shadow-sm flex items-center justify-center">
                           <img
                             src={detail.escrow_bank?.qr_url || detail.escrow_bank?.vietqr_fallback_url || ""}
                             onError={(e) => {
@@ -652,10 +652,10 @@ export default function AppointmentCheckoutEscrowPage() {
                           </div>
                         </div>
 
-                        <div className="rounded-xl border border-border bg-surface-muted/50 p-3 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
+                        <div className="rounded-xl border border-border bg-surface-muted/50 p-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
                             <p className="text-[11px] text-ink-muted">Số tài khoản trung gian (Admin Escrow)</p>
-                            <p className="text-base font-extrabold tracking-wide text-ink mt-0.5">
+                            <p className="text-base font-extrabold tracking-wide text-ink mt-0.5 break-all">
                               {detail.escrow_bank?.account_number || "0909888666888"}
                             </p>
                           </div>
@@ -696,12 +696,12 @@ export default function AppointmentCheckoutEscrowPage() {
                           </div>
                         </div>
 
-                        <div className="rounded-xl border border-primary/40 bg-primary/8 p-3 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
+                        <div className="rounded-xl border border-primary/40 bg-primary/8 p-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
                             <p className="text-[11px] font-semibold text-primary">
                               Nội dung chuyển khoản (Bắt buộc ghi đúng mã để đối soát tự động)
                             </p>
-                            <p className="text-base font-extrabold tracking-wider text-ink mt-0.5">
+                            <p className="text-base font-extrabold tracking-wider text-ink mt-0.5 break-all">
                               {detail.escrow_bank?.transfer_content || detail.payment_reference_code || `MT${detail.appointment_id.slice(0, 8).toUpperCase()}`}
                             </p>
                           </div>

@@ -147,7 +147,7 @@ export function AdminOverviewSection() {
           <LoadingSkeleton lines={4} />
         ) : stats ? (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
               <div className="rounded-xl border border-border bg-surface-muted p-3">
                 <p className="text-xs text-ink-muted">{COPY_VI.admin.kpiTotalUsers}</p>
                 <p className="mt-1 text-xl font-bold text-ink">{stats.total_users}</p>
@@ -206,7 +206,7 @@ export function AdminOverviewSection() {
             {quality && (
               <div className="space-y-3 rounded-xl border border-primary/25 bg-surface p-4">
                 <h3 className="text-sm font-bold text-ink">{COPY_VI.admin.qualityTitle}</h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <div className="rounded-xl border border-border bg-surface-muted p-3">
                     <p className="text-xs text-ink-muted">
                       {COPY_VI.admin.qualityExpertApprovalLabel}
@@ -334,7 +334,7 @@ export function AdminOverviewSection() {
         ) : (
           <div className="space-y-3">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-ink">
+              <table className="min-w-[360px] w-full text-left text-xs text-ink">
                 <thead className="border-b border-border text-ink-muted">
                   <tr>
                     <th className="py-2 pr-4">{COPY_VI.admin.trafficColPeriod}</th>
@@ -419,7 +419,7 @@ export function AdminOverviewSection() {
             ) : (
               <div className="space-y-3">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-ink">
+                  <table className="min-w-[480px] w-full text-left text-xs text-ink">
                     <thead className="border-b border-border text-ink-muted">
                       <tr>
                         <th className="py-2 pr-3">{COPY_VI.admin.retentionCohortDay}</th>

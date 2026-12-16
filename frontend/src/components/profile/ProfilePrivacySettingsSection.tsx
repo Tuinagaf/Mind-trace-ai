@@ -264,10 +264,10 @@ export function ProfilePrivacySettingsSection() {
                 key={f.friend_user_id}
                 className="rounded-2xl border border-border bg-[var(--surface-secondary)]/55 p-4 space-y-3"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Link
                     href={`/users/${f.friend_user_id}`}
-                    className="text-sm font-bold text-ink hover:text-primary hover:underline"
+                    className="text-sm font-bold text-ink hover:text-primary hover:underline min-w-0 truncate"
                   >
                     {f.display_name}
                   </Link>

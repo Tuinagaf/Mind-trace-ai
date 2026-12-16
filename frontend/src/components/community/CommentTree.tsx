@@ -17,8 +17,8 @@ interface CommentTreeProps {
 
 function getIndentClass(depth: number): string {
   if (depth <= 0) return "ml-0";
-  if (depth === 1) return "ml-4 sm:ml-6 border-l-2 border-border pl-3";
-  return "ml-8 sm:ml-12 border-l-2 border-border pl-3";
+  if (depth === 1) return "ml-3 sm:ml-6 border-l-2 border-border pl-2.5 sm:pl-3";
+  return "ml-5 sm:ml-12 border-l-2 border-border pl-2.5 sm:pl-3";
 }
 
 export function CommentTree({ comments, onReply, disabled = false }: CommentTreeProps) {

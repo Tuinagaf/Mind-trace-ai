@@ -196,8 +196,8 @@ export default function AdminOperationsPage() {
                 const st = String(a.status || "");
                 return (
                   <li key={String(a.id)} className="p-3 rounded-xl bg-surface-muted border border-border text-xs flex justify-between items-center gap-2">
-                    <span className="font-semibold text-ink">{String(a.professional_title)}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-surface border border-border text-ink-muted font-medium">
+                    <span className="font-semibold text-ink min-w-0 truncate">{String(a.professional_title)}</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface border border-border text-ink-muted font-medium shrink-0 whitespace-nowrap">
                       {APT_STATUS_VI[st] || st}
                     </span>
                   </li>
@@ -253,7 +253,7 @@ export default function AdminOperationsPage() {
                     </div>
 
                     {statusStr === "pending" && (
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <button
                           type="button"
                           disabled={busyOrderId === id}

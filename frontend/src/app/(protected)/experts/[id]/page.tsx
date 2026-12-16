@@ -777,7 +777,7 @@ export default function ExpertDetailPage() {
 
             {/* RIGHT STICKY BOOKING PANEL */}
             <aside className="lg:col-span-4 lg:sticky lg:top-32 space-y-4">
-              <Card className="p-6 space-y-4 border-primary/25">
+              <Card className="p-4 sm:p-6 space-y-4 border-primary/25">
                 <div className="border-b border-border pb-3">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
                     Đặt lịch tham vấn trực tiếp
@@ -977,7 +977,7 @@ export default function ExpertDetailPage() {
                                   <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
                                     {group.dateLabel}
                                   </p>
-                                  <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1.5">
                                     {group.slots.map((slot) => {
                                       const isSelected = selectedSlotIds.includes(slot.id);
                                       const isFree = slot.session_type === "CHAT_FREE";
@@ -1039,7 +1039,7 @@ export default function ExpertDetailPage() {
                                   <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wider">
                                     {group.dateLabel}
                                   </p>
-                                  <div className="grid grid-cols-2 gap-1.5">
+                                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1.5">
                                     {group.slots.map((slot) => {
                                       const isSelected = selectedSlotIds.includes(slot.id);
                                       const slotHalfHourPrice =

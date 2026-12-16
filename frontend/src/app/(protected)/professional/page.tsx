@@ -218,7 +218,7 @@ export default function ProfessionalPortalPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+    <div className="mx-auto max-w-5xl space-y-6 pb-10">
       <header className="flex items-center gap-3 border-b border-border pb-4">
         <BrandLogo size="sm" showGlow />
         <div className="space-y-0.5">
@@ -343,7 +343,7 @@ export default function ProfessionalPortalPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Link
                         href={`/professional/clients?userId=${encodeURIComponent(c.user_id)}`}
                         className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-surface-muted text-ink border border-border hover:border-primary inline-flex items-center"
@@ -435,6 +435,6 @@ export default function ProfessionalPortalPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }

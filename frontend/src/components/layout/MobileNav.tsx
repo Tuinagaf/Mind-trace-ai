@@ -38,7 +38,7 @@ export function MobileNav({ isOpen, onClose }: MobileNavProps) {
       <div className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
       {/* Drawer content */}
-      <div className="relative w-72 bg-surface border-r border-border h-full flex flex-col z-10 p-4 transition-colors duration-200 motion-reduce:transition-none">
+      <div className="relative w-72 max-w-[85vw] bg-surface border-r border-border h-[100dvh] flex flex-col z-10 p-4 transition-colors duration-200 motion-reduce:transition-none">
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2.5 min-w-0">
             <BrandLogo size="sm" />

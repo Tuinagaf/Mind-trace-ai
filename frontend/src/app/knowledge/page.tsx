@@ -82,28 +82,29 @@ export default function KnowledgePage() {
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col">
       <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-md transition-colors duration-200 motion-reduce:transition-none">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3 shrink-0">
-            <BrandLogo size="sm" />
-            <span className="font-bold text-sm tracking-wide text-ink">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2 sm:gap-4">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <BrandLogo size="sm" className="shrink-0" />
+            <span className="font-bold text-xs sm:text-sm tracking-wide text-ink truncate">
               {COPY_VI.nav.brandName}
             </span>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThemeSwitcher />
             <Link
               href={isAuthenticated ? "/dashboard" : "/login"}
-              className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-95 transition-opacity motion-reduce:transition-none"
+              className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-95 transition-opacity motion-reduce:transition-none whitespace-nowrap"
             >
               {isAuthenticated ? (
                 <>
-                  <LayoutDashboard className="w-4 h-4" />
-                  <span>{k.dashboardCta}</span>
+                  <LayoutDashboard className="w-4 h-4 shrink-0" />
+                  <span className="hidden sm:inline">{k.dashboardCta}</span>
+                  <span className="sm:hidden">Trang chính</span>
                 </>
               ) : (
                 <>
-                  <LogIn className="w-4 h-4" />
+                  <LogIn className="w-4 h-4 shrink-0" />
                   <span>{k.loginCta}</span>
                 </>
               )}

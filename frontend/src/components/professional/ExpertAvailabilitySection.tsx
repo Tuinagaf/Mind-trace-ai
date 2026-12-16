@@ -314,7 +314,7 @@ export function ExpertAvailabilitySection() {
             <CalendarClock className="w-4 h-4 text-primary" />
             <span>Tạo khung giờ làm việc mới</span>
           </h2>
-          <div className="inline-flex rounded-xl bg-surface-muted p-1 border border-border">
+          <div className="grid grid-cols-1 sm:inline-flex rounded-xl bg-surface-muted p-1 border border-border w-full sm:w-auto gap-1 sm:gap-0">
             <button
               type="button"
               onClick={() => setCreatorTab("recurring")}
@@ -452,7 +452,7 @@ export function ExpertAvailabilitySection() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-3 items-end">
               <div>
                 <label className="text-xs font-semibold text-ink-muted block mb-1">Từ giờ</label>
                 <input
@@ -690,7 +690,7 @@ export function ExpertAvailabilitySection() {
                     <Icon className="w-3.5 h-3.5 text-primary" />
                     <span>{group.label}</span>
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5">
                     {group.items.map((slot) => {
                       const isBooked = slot.status === "booked";
                       const isBlocked = slot.status === "blocked";

@@ -121,7 +121,7 @@ export function MultiHorizonRoadmapSection({
           </div>
 
           {/* Day / Week / Month Segmented Switcher */}
-          <div className="inline-flex items-center p-1 rounded-2xl bg-surface-muted border border-border self-start shrink-0">
+          <div className="flex flex-wrap sm:inline-flex items-center p-1 rounded-2xl bg-surface-muted border border-border self-start w-full sm:w-auto max-w-full gap-1 sm:gap-0">
             {(
               [
                 { k: "day", label: "Hôm nay (Sáng/Trưa/Tối)", icon: Sun },
@@ -136,7 +136,7 @@ export function MultiHorizonRoadmapSection({
                   key={tab.k}
                   type="button"
                   onClick={() => setHorizon(tab.k)}
-                  className={`min-h-[36px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+                  className={`min-h-[36px] flex-1 sm:flex-initial justify-center px-2.5 sm:px-3 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
                     active
                       ? "bg-primary text-[var(--primary-foreground)] shadow-sm"
                       : "text-ink-muted hover:text-ink"
@@ -594,14 +594,14 @@ export function MultiHorizonRoadmapSection({
                   </div>
                 </div>
 
-                <div className="px-3.5 pb-3.5 flex items-center gap-2">
+                <div className="px-3.5 pb-3.5 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => onOpenExercise(rec)}
-                    className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl border border-border bg-surface text-xs font-bold text-ink hover:border-primary/45 inline-flex items-center justify-center gap-1"
+                    className="flex-1 min-w-[115px] min-h-[40px] px-2.5 py-1.5 rounded-xl border border-border bg-surface text-xs font-bold text-ink hover:border-primary/45 inline-flex items-center justify-center gap-1"
                   >
-                    <PlayCircle className="w-3.5 h-3.5 text-primary" />
+                    <PlayCircle className="w-3.5 h-3.5 text-primary shrink-0" />
                     <span>Xem &amp; Tập</span>
                   </button>
                   {onAddSuggestedExercise && (
@@ -611,9 +611,9 @@ export function MultiHorizonRoadmapSection({
                       onClick={() =>
                         onAddSuggestedExercise(rec.id, rec.recommended_slot)
                       }
-                      className="flex-1 min-h-[36px] px-2.5 py-1.5 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-1"
+                      className="flex-1 min-w-[130px] min-h-[40px] px-2.5 py-1.5 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs font-bold hover:opacity-90 disabled:opacity-50 inline-flex items-center justify-center gap-1"
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>Thêm vào lộ trình</span>
                     </button>
                   )}

@@ -133,7 +133,7 @@ export function ExercisePracticeModal({
       aria-modal="true"
       aria-label={activity.title}
     >
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-surface shadow-2xl p-5 sm:p-7 space-y-5">
+      <div className="relative w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-3xl border border-border bg-surface shadow-2xl p-4 sm:p-7 space-y-5">
         <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
@@ -68,6 +69,7 @@ export default function SessionsOverviewPage() {
   const [disputeOpen, setDisputeOpen] = useState(false);
   const [disputeReason, setDisputeReason] = useState("");
   const [disputeBusy, setDisputeBusy] = useState(false);
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
 
   useEffect(() => {
     setScope(activeSpace === "expert" ? "professional" : "user");
@@ -220,7 +222,7 @@ export default function SessionsOverviewPage() {
         <LoadingSkeleton lines={4} />
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <Card className="p-4 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
                 <span>Tổng phiên tham vấn</span>
@@ -326,7 +328,12 @@ export default function SessionsOverviewPage() {
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left Column: Session List */}
-              <div className="lg:col-span-5 space-y-3">
+              <div
+                className={cn(
+                  "lg:col-span-5 space-y-3",
+                  mobileShowDetail && selectedItem ? "hidden lg:block" : "block"
+                )}
+              >
                 {filteredItems.map((item) => {
                   const isSelected = selectedItem?.appointment_id === item.appointment_id;
                   const isOffline = item.delivery_mode === "offline";
@@ -347,6 +354,7 @@ export default function SessionsOverviewPage() {
                       onClick={() => {
                         setSelectedId(item.appointment_id);
                         setDisputeOpen(false);
+                        setMobileShowDetail(true);
                       }}
                       className={cn(
                         "w-full text-left rounded-2xl border p-4 transition-all space-y-2.5",
@@ -443,7 +451,20 @@ export default function SessionsOverviewPage() {
 
               {/* Right Column: Full Session Detail Card */}
               {selectedItem && (
-                <Card className="lg:col-span-7 p-5 sm:p-6 space-y-5 min-w-0">
+                <Card
+                  className={cn(
+                    "lg:col-span-7 p-4 sm:p-6 space-y-5 min-w-0",
+                    mobileShowDetail ? "block" : "hidden lg:block"
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowDetail(false)}
+                    className="lg:hidden inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline mb-1"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Quay lại danh sách phiên</span>
+                  </button>
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
                     <div className="space-y-1 min-w-0">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-primary">

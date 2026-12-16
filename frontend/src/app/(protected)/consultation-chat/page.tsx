@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   Calendar,
   CheckCircle2,
   Clock,
@@ -77,6 +78,7 @@ export default function ConsultationChatPage() {
   const [loadingMoreRooms, setLoadingMoreRooms] = useState(false);
 
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [mobileShowThread, setMobileShowThread] = useState(false);
   const [messages, setMessages] = useState<ConsultationMessage[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
@@ -698,9 +700,14 @@ export default function ConsultationChatPage() {
           </div>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
           {/* Left Column: Rooms Inbox */}
-          <Card className="lg:col-span-4 p-5 space-y-4 flex flex-col">
+          <Card
+            className={cn(
+              "lg:col-span-5 xl:col-span-4 p-4 sm:p-5 space-y-4 flex-col",
+              mobileShowThread && activeRoom ? "hidden lg:flex" : "flex"
+            )}
+          >
             <h2 className="text-xs font-bold text-ink-muted uppercase tracking-wider px-1">
               {c.roomsTitle} ({rooms.length})
             </h2>
@@ -712,7 +719,10 @@ export default function ConsultationChatPage() {
                   <button
                     key={room.room_id}
                     type="button"
-                    onClick={() => setSelectedRoomId(room.room_id)}
+                    onClick={() => {
+                      setSelectedRoomId(room.room_id);
+                      setMobileShowThread(true);
+                    }}
                     className={`w-full min-h-[44px] text-left p-4 rounded-2xl border transition-all motion-reduce:transition-none space-y-2 ${
                       isSelected
                         ? "bg-primary/10 border-primary text-ink shadow-sm"
@@ -795,12 +805,25 @@ export default function ConsultationChatPage() {
           </Card>
 
           {/* Right Column: Active Encrypted Thread */}
-          <Card className="lg:col-span-8 p-4 sm:p-6 flex flex-col min-h-[540px] min-w-0 space-y-5">
+          <Card
+            className={cn(
+              "lg:col-span-7 xl:col-span-8 p-4 sm:p-6 flex-col min-h-[420px] lg:min-h-[540px] min-w-0 space-y-4 sm:space-y-5",
+              mobileShowThread && activeRoom ? "flex" : "hidden lg:flex"
+            )}
+          >
             {activeRoom && (
               <>
                 <div className="flex flex-col gap-3 border-b border-border pb-4">
                   <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => setMobileShowThread(false)}
+                        aria-label="Quay lại danh sách phòng chat"
+                        className="lg:hidden min-h-[38px] min-w-[38px] rounded-xl border border-border bg-surface-muted flex items-center justify-center text-ink hover:border-primary shrink-0"
+                      >
+                        <ArrowLeft className="w-4 h-4" />
+                      </button>
                       <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/25 flex items-center justify-center shrink-0">
                         <MessageSquare className="w-5 h-5 text-primary" />
                       </div>
@@ -866,7 +889,7 @@ export default function ConsultationChatPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={cn(
-                                "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-nowrap",
+                                "inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full border whitespace-normal sm:whitespace-nowrap text-left max-w-full",
                                 isFreeChat
                                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                                   : isOffline
@@ -1122,7 +1145,7 @@ export default function ConsultationChatPage() {
                                 variant="secondary"
                                 disabled={finishingSession || !canFinishChatNow}
                                 onClick={() => void handleFinishChatSession()}
-                                className="min-h-[40px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-nowrap border border-strong"
+                                className="min-h-[40px] text-xs px-3 py-1.5 inline-flex items-center gap-1.5 whitespace-normal sm:whitespace-nowrap text-left max-w-full border border-strong"
                               >
                                 <PauseCircle className="w-3.5 h-3.5 shrink-0" />
                                 <span>
@@ -1254,7 +1277,7 @@ export default function ConsultationChatPage() {
                 </div>
 
                 {/* Messages List */}
-                <div className="flex-1 overflow-y-auto space-y-4 p-4 rounded-2xl bg-surface-muted/45 border border-border/60 min-h-[260px] max-h-[420px]">
+                <div className="flex-1 overflow-y-auto space-y-4 p-2.5 sm:p-4 rounded-2xl bg-surface-muted/45 border border-border/60 min-h-[240px] max-h-[50dvh] lg:max-h-[420px]">
                   {loadingMessages ? (
                     <LoadingSkeleton lines={4} />
                   ) : messages.length === 0 ? (
@@ -1303,7 +1326,7 @@ export default function ConsultationChatPage() {
                               className={`flex flex-col ${isPeer ? "items-start" : "items-end"}`}
                             >
                               <div
-                                className={`max-w-[80%] px-4 py-3 text-sm leading-relaxed border ${
+                                className={`max-w-[90%] sm:max-w-[80%] px-3.5 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed border ${
                                   isPeer
                                     ? "bg-surface border-border text-ink rounded-2xl rounded-bl-md shadow-xs"
                                     : "bg-gradient-to-br from-primary to-primary/85 text-white border-primary/80 rounded-2xl rounded-br-md shadow-md shadow-primary/15"
@@ -1359,12 +1382,12 @@ export default function ConsultationChatPage() {
                 {activeRoom.can_send ? (
                   <form
                     onSubmit={handleSend}
-                    className="flex items-center gap-2 pt-4 border-t border-border"
+                    className="flex items-center gap-1.5 sm:gap-2 pt-3 sm:pt-4 border-t border-border"
                   >
                     <label
                       title="Gửi ảnh (≤10MB) hoặc video (≤50MB)"
                       className={cn(
-                        "w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
+                        "w-9 h-9 sm:w-11 sm:h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center cursor-pointer shrink-0 transition-colors",
                         uploadingMedia && "opacity-50 pointer-events-none"
                       )}
                     >
@@ -1380,7 +1403,7 @@ export default function ConsultationChatPage() {
                       type="button"
                       onClick={() => setSharePickerOpen(true)}
                       title="Chia sẻ bài tập hoặc bài viết"
-                      className="w-11 h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
+                      className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl border border-[var(--border-strong)] bg-surface-muted hover:border-primary hover:text-primary text-ink-muted flex items-center justify-center shrink-0 transition-colors"
                     >
                       <Share2 className="w-4 h-4" />
                     </button>

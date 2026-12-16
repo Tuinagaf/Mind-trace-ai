@@ -334,7 +334,7 @@ export default function ExpertsPage() {
           description={COPY_VI.appointmentsFlow.emptyExpertsDesc}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {experts.map((expert) => {
             const nameToShow = expert.display_name || expert.title;
             const initial = (nameToShow || "C").trim().charAt(0).toUpperCase();
@@ -496,7 +496,7 @@ export default function ExpertsPage() {
           aria-label={COPY_VI.appointmentsFlow.bookingModalEyebrow}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
         >
-          <Card className="relative max-h-[90vh] w-full max-w-xl overflow-y-auto p-6">
+          <Card className="relative max-h-[90dvh] w-full max-w-xl overflow-y-auto p-4 sm:p-6">
             <button
               type="button"
               aria-label={COPY_VI.appointmentsFlow.bookingCancelBtn}
@@ -534,7 +534,7 @@ export default function ExpertsPage() {
                   <span className="block text-xs font-semibold text-ink">
                     {COPY_VI.appointmentsFlow.bookingFormatLabel}
                   </span>
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {(["online", "offline"] as const).map((fmt) => {
                       const active = bookingFormat === fmt;
                       const isOffline = fmt === "offline";
@@ -649,7 +649,7 @@ export default function ExpertsPage() {
                             <Video className="h-3.5 w-3.5 shrink-0" />
                             <span>{COPY_VI.appointmentsFlow.slotGroupOnlineTitle}</span>
                           </p>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:grid-cols-3">
                             {modalOnlineShown.map((slot) => {
                               const isSelected = selectedSlotIds.includes(slot.id);
                               const isFree = slot.session_type === "CHAT_FREE";
@@ -696,7 +696,7 @@ export default function ExpertsPage() {
                             <MapPin className="h-3.5 w-3.5 shrink-0" />
                             <span>{COPY_VI.appointmentsFlow.slotGroupOfflineTitle}</span>
                           </p>
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:grid-cols-3">
                             {modalOfflineShown.map((slot) => {
                               const isSelected = selectedSlotIds.includes(slot.id);
                               return (

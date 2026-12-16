@@ -216,11 +216,11 @@ export default function HistoryPage() {
         </div>
 
         {/* Filter chips */}
-        <div className="flex items-center gap-1.5 bg-surface-raised p-1 rounded-xl border border-border self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1.5 bg-surface-raised p-1 rounded-xl border border-border self-start sm:self-auto max-w-full">
           <button
             type="button"
             onClick={() => setFilter("all")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               filter === "all" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
@@ -230,7 +230,7 @@ export default function HistoryPage() {
           <button
             type="button"
             onClick={() => setFilter("screening")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               filter === "screening" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
@@ -240,7 +240,7 @@ export default function HistoryPage() {
           <button
             type="button"
             onClick={() => setFilter("ai")}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+            className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               filter === "ai" ? "bg-surface-muted text-ink border border-primary" : "text-ink-muted"
             }`}
           >
@@ -272,7 +272,7 @@ export default function HistoryPage() {
       )}
 
       {/* Status indicator bar */}
-      <div className="flex items-center justify-between text-xs text-ink-muted px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted px-1">
         <span>{COPY_VI.history.s20} {filtered.length}  {COPY_VI.history.s21}</span>
         <div className="flex items-center gap-2">
           <span

@@ -58,20 +58,20 @@ export function AIAnalysisCard() {
   return (
     <Card className="p-6 flex flex-col justify-between">
       <div>
-        <div className="flex items-center justify-between pb-3 border-b border-border mb-4">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-primary/20 text-accent">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-border mb-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="p-1.5 rounded-lg bg-primary/20 text-accent shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-ink">{COPY_VI.dashboard.aiTitle}</h3>
-              <p className="text-[11px] text-ink-muted">{COPY_VI.dashboard.aiSubtitle}</p>
+            <div className="min-w-0">
+              <h3 className="text-sm font-bold text-ink truncate">{COPY_VI.dashboard.aiTitle}</h3>
+              <p className="text-[11px] text-ink-muted truncate">{COPY_VI.dashboard.aiSubtitle}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               href="/ai-analysis"
-              className="min-h-[44px] inline-flex items-center text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-muted text-primary border border-border hover:bg-primary hover:text-white transition-colors"
+              className="min-h-[38px] sm:min-h-[44px] inline-flex items-center text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-muted text-primary border border-border hover:bg-primary hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               {COPY_VI.dashboard.aiOpenFull}
             </Link>

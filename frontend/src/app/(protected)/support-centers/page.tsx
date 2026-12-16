@@ -224,12 +224,12 @@ export default function SupportCentersPage() {
             <div key={f.id} className="astra-card p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div className="p-2 rounded-xl bg-[var(--sage-soft)] text-[var(--primary)] shrink-0">
                       <Building2 className="w-5 h-5" />
                     </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-[var(--text-primary)] leading-snug">
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold text-[var(--text-primary)] leading-snug break-words">
                         {f.name}
                       </h2>
                       <p className="text-[11px] text-[var(--primary)] font-medium mt-0.5">

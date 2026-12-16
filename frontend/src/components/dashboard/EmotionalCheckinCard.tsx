@@ -203,7 +203,7 @@ export function EmotionalCheckinCard() {
         </div>
 
         {/* 4 Time-of-Day Slot Pills (Sáng • Trưa • Chiều • Tối) */}
-        <div className="grid grid-cols-4 gap-2 mb-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
           {timeSlots.map((slot) => (
             <div
               key={slot.key}
@@ -242,7 +242,7 @@ export function EmotionalCheckinCard() {
 
         {/* 5 Mood Icons */}
         <p className="text-xs text-ink-muted mb-2 font-medium">{COPY_VI.dashboard.checkinStep1}</p>
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mb-4">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2 mb-4">
           {MOODS.map((m) => {
             const isSelected = selectedMood === m.score;
             return (
@@ -303,7 +303,7 @@ export function EmotionalCheckinCard() {
               {stressLevel !== null ? `${stressLevel} / 5` : COPY_VI.dashboard.checkinSkip}
             </span>
           </div>
-          <div className="grid grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             {[1, 2, 3, 4, 5].map((lvl) => (
               <button
                 type="button"

@@ -841,7 +841,7 @@ export function ExpertApplicationSection({
                     >
                       {COPY_VI.expertApply.fieldSpecializations}
                     </label>
-                    <div className="flex gap-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         id="expert-specializations-input"
                         type="text"
@@ -855,7 +855,7 @@ export function ExpertApplicationSection({
                         }}
                         maxLength={EXPERT_FIELD_LIMITS.specializationItemMax}
                         placeholder={COPY_VI.expertApply.fieldSpecializationsPlaceholder}
-                        className="w-full rounded-xl border border-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="flex-1 min-w-0 rounded-xl border border-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-primary"
                       />
                       <Button
                         type="button"

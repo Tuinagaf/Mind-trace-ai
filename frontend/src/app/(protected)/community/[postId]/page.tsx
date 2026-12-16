@@ -280,7 +280,7 @@ export default function CommunityPostDetailPage() {
         </Card>
       ) : (
         <>
-          <Card className="p-6 space-y-4">
+          <Card className="p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -392,7 +392,7 @@ export default function CommunityPostDetailPage() {
           </Card>
 
           {/* Comments Section */}
-          <Card className="p-6 space-y-4">
+          <Card className="p-4 sm:p-6 space-y-4">
             <h2 className="text-sm font-bold text-ink">
               {COPY_VI.community.s24.toUpperCase()} ({post.comments_count})
             </h2>
@@ -407,7 +407,7 @@ export default function CommunityPostDetailPage() {
                   className="w-full bg-surface border border-border rounded-xl px-3.5 py-2.5 text-xs text-ink focus:outline-none focus:border-primary resize-none"
                   required
                 />
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-xs text-ink cursor-pointer">
                     <input
                       type="checkbox"

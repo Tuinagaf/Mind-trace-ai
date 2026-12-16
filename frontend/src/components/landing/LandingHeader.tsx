@@ -58,17 +58,18 @@ export function LandingHeader({
 
   return (
     <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur-md border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <BrandLogo size="md" />
-          <div>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-4">
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink">
+          <BrandLogo size="sm" className="sm:hidden" />
+          <BrandLogo size="md" className="hidden sm:flex" />
+          <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-sm tracking-wider text-ink">MIND TRACE</span>
-              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30">
+              <span className="font-extrabold text-xs sm:text-sm tracking-wider text-ink truncate">MIND TRACE</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/30 shrink-0">
                 AI
               </span>
             </div>
-            <p className="text-[10px] text-ink-muted hidden sm:block">
+            <p className="text-[10px] text-ink-muted hidden sm:block truncate">
               Tâm Trí & Sức Khỏe Tinh Thần
             </p>
           </div>
@@ -164,31 +165,32 @@ export function LandingHeader({
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {themeSwitcher ?? <ThemeSwitcher />}
           {isAuthenticated ? (
             <Link
               href={dashboardHref}
-              className="min-h-[40px] px-4 rounded-full bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+              className="min-h-[40px] px-2.5 sm:px-4 rounded-full bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
             >
-              <LayoutDashboard className="w-3.5 h-3.5" />
-              <span>Vào không gian</span>
+              <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Vào không gian</span>
+              <span className="sm:hidden">Mở app</span>
             </Link>
           ) : (
             <>
               <Link
                 href="/login"
-                className="hidden sm:inline-flex min-h-[40px] px-4 rounded-full border border-border bg-surface-muted text-ink text-xs font-semibold items-center gap-1.5 hover:border-primary transition-colors"
+                className="hidden sm:inline-flex min-h-[40px] px-4 rounded-full border border-border bg-surface-muted text-ink text-xs font-semibold items-center gap-1.5 hover:border-primary transition-colors whitespace-nowrap"
               >
-                <LogIn className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
                 <span>Đăng nhập</span>
               </Link>
               <Link
                 href="/register"
-                className="min-h-[40px] px-4 rounded-full bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+                className="min-h-[40px] px-2.5 sm:px-4 rounded-full bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity whitespace-nowrap"
               >
                 <span>Bắt đầu</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </Link>
             </>
           )}

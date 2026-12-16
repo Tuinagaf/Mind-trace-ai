@@ -120,9 +120,9 @@ export function AdminAuditLogsSection() {
         <EmptyState title={c.auditEmptyTitle} description={c.auditEmptyDesc} />
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="min-w-[560px] w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-border text-ink-muted">
+              <tr className="border-b border-border text-ink-muted whitespace-nowrap">
                 <th className="py-2.5 pr-4 font-semibold">{c.auditActionCol}</th>
                 <th className="py-2.5 pr-4 font-semibold">{c.auditRoleCol}</th>
                 <th className="py-2.5 pr-4 font-semibold">{c.auditTargetCol}</th>

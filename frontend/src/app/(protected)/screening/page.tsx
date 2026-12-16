@@ -459,14 +459,14 @@ export default function ScreeningPage() {
           </div>
 
           {/* Navigation Controls */}
-          <div className="flex items-center justify-between pt-4 border-t border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-border">
             <button
               type="button"
               onClick={prevQuestion}
               disabled={currentQuestionIndex === 0}
-              className="px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink-muted hover:text-ink hover:bg-surface-muted disabled:opacity-30 flex items-center gap-1.5"
+              className="min-h-[44px] px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] text-ink-muted hover:text-ink hover:bg-surface-muted disabled:opacity-30 flex items-center gap-1.5"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               <span>{COPY_VI.screening.prevQuestion}</span>
             </button>
 
@@ -474,7 +474,7 @@ export default function ScreeningPage() {
               type="button"
               onClick={nextQuestion}
               disabled={currentAnswer === undefined || isSubmitting}
-              className="px-6 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-40"
+              className="min-h-[44px] px-5 sm:px-6 py-2.5 rounded-xl gradient-btn-primary text-xs font-semibold flex items-center gap-2 disabled:opacity-40 ml-auto"
             >
               {isSubmitting ? (
                 <>

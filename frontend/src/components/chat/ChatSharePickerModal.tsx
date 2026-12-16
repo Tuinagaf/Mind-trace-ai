@@ -93,11 +93,11 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
       onClick={onClose}
     >
       <Card
-        className="w-full max-w-lg max-h-[82vh] flex flex-col p-5 space-y-4"
+        className="w-full max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border pb-3">
@@ -115,7 +115,7 @@ export function ChatSharePickerModal({ open, onClose, onShare }: ChatSharePicker
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setTab("exercises")}

@@ -169,7 +169,7 @@ export function KnowledgeLibraryTab() {
             ))}
           </div>
 
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="search"
@@ -429,7 +429,7 @@ export function KnowledgeLibraryTab() {
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   <Link
                     href="/companion"
                     onClick={() => setActiveArticle(null)}

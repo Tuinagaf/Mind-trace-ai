@@ -172,8 +172,8 @@ export default function ProfilePage() {
       </div>
 
       {/* Personal Profile Card */}
-      <div className="astra-card p-6 md:p-8 space-y-6">
-        <div className="flex items-center gap-4 pb-6 border-b border-border">
+      <div className="astra-card p-4 sm:p-6 md:p-8 space-y-6">
+        <div className="flex items-center gap-3.5 sm:gap-4 pb-6 border-b border-border">
           <div className="w-16 h-16 rounded-full overflow-hidden bg-surface-muted border-2 border-primary flex items-center justify-center text-xl font-bold text-primary shrink-0">
             {avatarUrl || user?.avatarUrl ? (
               <img
@@ -185,8 +185,8 @@ export default function ProfilePage() {
               fullName.charAt(0)
             )}
           </div>
-          <div>
-            <h2 className="text-base font-bold text-ink">{fullName}</h2>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-base font-bold text-ink break-words">{fullName}</h2>
             <div className="flex flex-wrap items-center gap-2 mt-1">
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-primary/20 text-primary border border-primary/40">
                 Vai trò: {user?.role || "USER"}

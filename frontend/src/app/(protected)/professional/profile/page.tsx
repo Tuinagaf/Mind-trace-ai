@@ -682,9 +682,9 @@ export default function ProfessionalProfileEditPage() {
             <button
               type="submit"
               disabled={saving}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-60 transition-opacity shrink-0"
+              className="min-h-[44px] w-full sm:w-auto px-4 sm:px-5 py-2.5 rounded-xl bg-primary text-[var(--primary-foreground)] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 text-center hover:opacity-95 disabled:opacity-60 transition-opacity"
             >
-              <Send className="w-4 h-4" />
+              <Send className="w-4 h-4 shrink-0" />
               <span>
                 {saving ? "Đang gửi duyệt..." : "Gửi yêu cầu cập nhật (Chờ Admin duyệt)"}
               </span>

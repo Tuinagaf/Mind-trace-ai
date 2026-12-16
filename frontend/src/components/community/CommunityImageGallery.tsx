@@ -74,7 +74,7 @@ export function CommunityImageGallery({ images, altPrefix }: CommunityImageGalle
             type="button"
             onClick={() => setLightboxIndex(0)}
             aria-label={`${COPY_VI.community.openImageAria} 1`}
-            className="relative row-span-2 overflow-hidden group focus:outline-none min-h-[240px]"
+            className="relative row-span-2 overflow-hidden group focus:outline-none min-h-[160px] sm:min-h-[240px]"
           >
             <img
               src={images[0]}

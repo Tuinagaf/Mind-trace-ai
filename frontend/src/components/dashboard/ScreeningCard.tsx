@@ -51,20 +51,20 @@ export function ScreeningCard() {
 
         {/* Available tests preview */}
         <div className="space-y-2 mb-4">
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-muted border border-border">
-            <div>
-              <p className="text-xs font-medium text-ink">{COPY_VI.dashboard.screeningPhqTitle}</p>
-              <p className="text-[10px] text-ink-muted">{COPY_VI.dashboard.screeningPhqMeta}</p>
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-muted border border-border">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-ink truncate">{COPY_VI.dashboard.screeningPhqTitle}</p>
+              <p className="text-[10px] text-ink-muted truncate">{COPY_VI.dashboard.screeningPhqMeta}</p>
             </div>
-            <span className="text-[10px] text-primary font-medium">{COPY_VI.dashboard.screeningPhqRec}</span>
+            <span className="text-[10px] text-primary font-medium shrink-0 whitespace-nowrap">{COPY_VI.dashboard.screeningPhqRec}</span>
           </div>
 
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-muted border border-border">
-            <div>
-              <p className="text-xs font-medium text-ink">{COPY_VI.dashboard.screeningGadTitle}</p>
-              <p className="text-[10px] text-ink-muted">{COPY_VI.dashboard.screeningGadMeta}</p>
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-muted border border-border">
+            <div className="min-w-0">
+              <p className="text-xs font-medium text-ink truncate">{COPY_VI.dashboard.screeningGadTitle}</p>
+              <p className="text-[10px] text-ink-muted truncate">{COPY_VI.dashboard.screeningGadMeta}</p>
             </div>
-            <span className="text-[10px] text-primary font-medium">{COPY_VI.dashboard.screeningGadReady}</span>
+            <span className="text-[10px] text-primary font-medium shrink-0 whitespace-nowrap">{COPY_VI.dashboard.screeningGadReady}</span>
           </div>
         </div>
       </div>

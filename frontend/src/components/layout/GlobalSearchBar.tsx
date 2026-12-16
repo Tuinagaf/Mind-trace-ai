@@ -188,7 +188,7 @@ export function GlobalSearchBar() {
     >
       {/* Compact High-Contrast Command Panel (solid bg-surface so Light & Dark modes are crisp) */}
       <div
-        className="w-full max-w-xl rounded-3xl overflow-hidden border border-[var(--border-strong)] dark:border-white/15 bg-surface ring-1 ring-primary/20 shadow-[0_24px_70px_-14px_rgba(15,23,20,0.38)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
+        className="w-full max-w-xl max-h-[85dvh] flex flex-col rounded-3xl overflow-hidden border border-[var(--border-strong)] dark:border-white/15 bg-surface ring-1 ring-primary/20 shadow-[0_24px_70px_-14px_rgba(15,23,20,0.38)] animate-in fade-in zoom-in-95 slide-in-from-top-3 duration-200 motion-reduce:animate-none"
       >
         {/* Top Search Input */}
         <div className="flex items-center gap-2.5 px-4 py-3.5 border-b border-[var(--border-strong)]/70 bg-surface-muted">
@@ -234,8 +234,8 @@ export function GlobalSearchBar() {
         </div>
 
         {/* Category Filter Pills + Live Results */}
-        <div className="p-3.5 sm:p-4 space-y-3 bg-surface">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+        <div className="p-3.5 sm:p-4 space-y-3 bg-surface flex-1 min-h-0 flex flex-col">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar shrink-0">
             {FILTER_TABS.map((tab) => {
               const active = activeFilter === tab.key;
               return (
@@ -255,7 +255,7 @@ export function GlobalSearchBar() {
             })}
           </div>
 
-          <div className="max-h-[48vh] overflow-y-auto space-y-2.5 pr-1">
+          <div className="flex-1 min-h-0 max-h-[50dvh] overflow-y-auto space-y-2.5 pr-1">
             {loading && !data ? (
               <div className="flex items-center justify-center gap-2 py-8 text-xs text-ink-muted">
                 <Loader2 className="w-4 h-4 animate-spin text-primary" />
@@ -343,7 +343,7 @@ export function GlobalSearchBar() {
             )}
           </div>
 
-          <div className="pt-2.5 border-t border-[var(--border-strong)]/60 flex items-center justify-between text-[11px] text-ink-muted px-1">
+          <div className="pt-2.5 border-t border-[var(--border-strong)]/60 flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-ink-muted px-1 shrink-0">
             <span>↑↓ Di chuyển • Enter Mở • Esc Đóng</span>
             <span className="font-bold text-primary">
               {data ? `${data.total} kết quả` : "Mind Trace Search"}

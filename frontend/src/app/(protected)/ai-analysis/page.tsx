@@ -674,7 +674,7 @@ export default function AIAnalysisPage() {
               </div>
 
               {/* Chat Bubbles */}
-              <div className="space-y-4 max-h-[420px] overflow-y-auto pr-1">
+              <div className="space-y-4 max-h-[50dvh] sm:max-h-[420px] overflow-y-auto pr-1">
                 {dialogue.map((turn) =>
                   turn.sender === "user" ? (
                     <div key={turn.id} className="flex justify-end">
@@ -884,7 +884,7 @@ export default function AIAnalysisPage() {
                           key={dim.code}
                           className="p-4 rounded-2xl bg-canvas border border-border space-y-2"
                         >
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-sm font-bold text-ink">{dim.label_vi}</span>
                             <span
                               className={`text-xs font-bold ${
@@ -1386,7 +1386,7 @@ export default function AIAnalysisPage() {
                       }}
                       className="text-left p-4 rounded-2xl bg-canvas border border-border hover:border-primary/50 space-y-2 transition-opacity"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${meta.badgeClass}`}>
                           {meta.label}
                         </span>

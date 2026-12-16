@@ -195,7 +195,7 @@ export function ExpertAnalyticsOverview({ stats }: ExpertAnalyticsOverviewProps)
                 <Clock className="w-3 h-3" /> Số buổi & Doanh thu
               </span>
             </div>
-            <div className="grid grid-cols-6 gap-2 items-end h-28 pt-2">
+            <div className="grid grid-cols-6 gap-1 sm:gap-2 items-end h-28 pt-2">
               {trend.map((pt) => {
                 const barPct =
                   pt.revenue_vnd > 0

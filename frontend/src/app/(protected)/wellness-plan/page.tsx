@@ -1184,18 +1184,18 @@ export default function WellnessPlanPage() {
       {/* TAB 1B: EXERCISE LIBRARY */}
       {activeTab === "library" && overview && (
         <section className="space-y-5">
-          <div className="flex flex-col sm:flex-row gap-3">
+          <div className="flex flex-col sm:flex-row gap-3 min-w-0">
             <input
               type="search"
               value={librarySearch}
               onChange={(e) => setLibrarySearch(e.target.value)}
               placeholder="Tìm bài tập theo chủ đề hoặc đối tượng (Sinh viên, Văn phòng, Mất ngủ, Lo âu...)"
-              className="flex-1 min-h-[44px] rounded-xl border border-border bg-surface px-4 text-sm text-ink"
+              className="flex-1 min-w-0 min-h-[44px] rounded-xl border border-border bg-surface px-4 text-sm text-ink"
             />
             <select
               value={libraryCategory}
               onChange={(e) => setLibraryCategory(e.target.value)}
-              className="min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-sm text-ink"
+              className="w-full sm:w-auto max-w-full min-h-[44px] rounded-xl border border-border bg-surface px-3.5 text-sm text-ink"
             >
               <option value="all">Tất cả nhóm bài tập</option>
               {overview.time_context && (
@@ -1489,9 +1489,9 @@ export default function WellnessPlanPage() {
               {versions.map((v) => (
                 <li
                   key={v.id}
-                  className="p-3.5 rounded-xl bg-surface-muted border border-border flex items-start justify-between gap-3"
+                  className="p-3.5 rounded-xl bg-surface-muted border border-border flex flex-wrap items-start justify-between gap-3"
                 >
-                  <div className="space-y-0.5">
+                  <div className="space-y-0.5 min-w-0 break-words flex-1">
                     <p className="text-xs font-bold text-ink">
                       {c.versionPrefix}
                       {v.version_number} · {v.change_source}

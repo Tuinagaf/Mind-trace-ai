@@ -108,7 +108,7 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
     <>
       <header className="sticky top-0 z-30 h-16 bg-surface/95 backdrop-blur-md border-b border-border px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 transition-colors duration-200 motion-reduce:transition-none">
         {/* Left: Mobile Toggle & Breadcrumb */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
           <button
             type="button"
             onClick={onToggleMobileMenu}
@@ -120,14 +120,14 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
           <div className="flex items-center gap-2 min-w-0">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 hover:opacity-90 transition-opacity motion-reduce:transition-none shrink-0"
+              className="hidden sm:flex items-center gap-2 hover:opacity-90 transition-opacity motion-reduce:transition-none shrink-0"
             >
               <BrandLogo size="xs" />
-              <span className="text-xs font-medium text-ink-muted hidden md:inline whitespace-nowrap">
+              <span className="text-xs font-medium text-ink-muted hidden lg:inline whitespace-nowrap">
                 {COPY_VI.nav.brandShort}
               </span>
             </Link>
-            <span className="text-xs text-ink-muted hidden md:inline shrink-0">/</span>
+            <span className="text-xs text-ink-muted hidden lg:inline shrink-0">/</span>
             <span className="text-xs sm:text-sm font-semibold text-ink truncate">
               {getBreadcrumbTitle()}
             </span>
@@ -135,18 +135,18 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
         </div>
 
         {/* Right Action Cluster (Compact fixed-width Search trigger so buttons never spread out) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <GlobalSearchBar />
           {/* Crisis Hotline Button */}
           <button
             type="button"
             onClick={() => setShowCrisisModal(true)}
-            className="min-h-[40px] sm:min-h-[44px] min-w-[40px] flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[var(--terra-soft)] border border-accent/40 text-accent text-[11px] sm:text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none whitespace-nowrap"
+            aria-label="Hỗ trợ khẩn cấp 1900 599 930"
+            className="min-h-[40px] sm:min-h-[44px] min-w-[40px] flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-full bg-[var(--terra-soft)] border border-accent/40 text-accent text-[11px] sm:text-xs font-semibold hover:opacity-90 transition-all duration-200 motion-reduce:transition-none whitespace-nowrap"
           >
             <PhoneCall className="w-3.5 h-3.5 shrink-0 animate-pulse motion-reduce:animate-none" />
-            <span className="hidden lg:inline">Khẩn cấp: 1900 599 930</span>
-            <span className="hidden sm:inline lg:hidden">1900 599 930</span>
-            <span className="sm:hidden">1900</span>
+            <span className="hidden xl:inline">Khẩn cấp: 1900 599 930</span>
+            <span className="hidden sm:inline xl:hidden">1900 599 930</span>
           </button>
 
           {/* AI Shortcut Button */}
@@ -188,11 +188,13 @@ export function Navbar({ onToggleMobileMenu }: NavbarProps) {
 
       {/* Emergency Helpline Modal */}
       {showCrisisModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="bg-surface border border-accent rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4">
+          <div className="bg-surface border border-accent rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-2xl relative">
             <button
+              type="button"
               onClick={() => setShowCrisisModal(false)}
-              className="absolute top-4 right-4 text-ink-muted hover:text-ink"
+              aria-label="Đóng hộp thoại khẩn cấp"
+              className="absolute top-3 right-3 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-surface-muted transition-colors"
             >
               <X className="w-5 h-5" />
             </button>

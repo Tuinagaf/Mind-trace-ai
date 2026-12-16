@@ -128,10 +128,10 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
         </div>
 
         {error && (
-          <div className="p-3.5 rounded-xl bg-surface-muted border border-accent text-xs text-ink flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+          <div className="p-3.5 rounded-xl bg-surface-muted border border-accent text-xs text-ink flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
               <Lock className="w-4 h-4 text-accent shrink-0" />
-              <span>{error}</span>
+              <span className="break-words">{error}</span>
             </div>
             <Link href="/vip" className="text-primary font-semibold hover:underline shrink-0">
               Nâng cấp VIP

@@ -307,7 +307,7 @@ export function AdminFinanceEscrowSection() {
       {/* KPI Overview + Reconciliation Bar */}
       {overview && (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <Card className="p-4 space-y-1">
               <p className="text-xs font-semibold text-ink-muted">Đang tạm giữ (Escrow)</p>
               <p className="text-xl font-extrabold text-primary">
@@ -767,7 +767,7 @@ export function AdminFinanceEscrowSection() {
                   <span className="text-ink-muted ml-2">({tx.idempotency_key})</span>
                   {tx.note && <p className="text-ink-muted mt-0.5 break-words">{tx.note}</p>}
                 </div>
-                <div className="text-right">
+                <div className="text-left sm:text-right shrink-0">
                   <p className="font-bold text-primary">{formatMoneyVnd(tx.amount_vnd)}</p>
                   <p className="text-ink-muted">{tx.created_at ? formatDateTimeVi(tx.created_at) : ""}</p>
                 </div>

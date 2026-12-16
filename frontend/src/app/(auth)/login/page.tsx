@@ -130,26 +130,26 @@ export default function LoginPage() {
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--text-primary)] transition-colors duration-200 motion-reduce:transition-none">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--bg)]/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link
               href="/"
-              className="min-h-[44px] inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--sage-soft)] hover:text-[var(--primary)] transition-colors motion-reduce:transition-none"
+              className="min-h-[40px] sm:min-h-[44px] inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--sage-soft)] hover:text-[var(--primary)] transition-colors motion-reduce:transition-none min-w-0"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{COPY_VI.landing.backHome}</span>
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="truncate max-w-[110px] sm:max-w-none">{COPY_VI.landing.backHome}</span>
             </Link>
 
-            <Link href="/" className="hidden sm:inline-flex items-center">
+            <Link href="/" className="hidden sm:inline-flex items-center shrink-0">
               <BrandLogo size="sm" />
             </Link>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <ThemeSwitcher />
             <Link
               href="/register"
-              className="min-h-[44px] inline-flex items-center rounded-full px-4 py-2 text-xs sm:text-sm font-semibold bg-[var(--sage-soft)] text-[var(--primary)] hover:opacity-90 transition-opacity motion-reduce:transition-none"
+              className="min-h-[40px] sm:min-h-[44px] inline-flex items-center rounded-full px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold bg-[var(--sage-soft)] text-[var(--primary)] hover:opacity-90 transition-opacity motion-reduce:transition-none whitespace-nowrap"
             >
               {COPY_VI.auth.registerTopBtn}
             </Link>

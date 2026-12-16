@@ -497,7 +497,7 @@ export default function CommunityPage() {
       <div
         role="tablist"
         aria-label={COPY_VI.community.s6}
-        className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-secondary)] border border-border"
+        className="flex flex-wrap sm:inline-flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--surface-secondary)] border border-border w-full sm:w-auto max-w-full"
       >
         <button
           type="button"
@@ -505,14 +505,14 @@ export default function CommunityPage() {
           aria-selected={sectionTab === "community"}
           onClick={() => setSectionTab("community")}
           className={cn(
-            "min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
+            "min-h-[40px] flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
             sectionTab === "community"
               ? "bg-[var(--card)] text-primary shadow-sm border border-primary/25"
               : "text-ink-muted hover:text-ink"
           )}
         >
-          <Users className="w-4 h-4" />
-          <span>{COPY_VI.community.tabCommunityFeed}</span>
+          <Users className="w-4 h-4 shrink-0" />
+          <span className="truncate">{COPY_VI.community.tabCommunityFeed}</span>
         </button>
         <button
           type="button"
@@ -520,14 +520,14 @@ export default function CommunityPage() {
           aria-selected={sectionTab === "knowledge"}
           onClick={() => setSectionTab("knowledge")}
           className={cn(
-            "min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
+            "min-h-[40px] flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-2 transition-all duration-200",
             sectionTab === "knowledge"
               ? "bg-[var(--card)] text-primary shadow-sm border border-primary/25"
               : "text-ink-muted hover:text-ink"
           )}
         >
-          <BookOpen className="w-4 h-4" />
-          <span>{COPY_VI.community.tabKnowledge}</span>
+          <BookOpen className="w-4 h-4 shrink-0" />
+          <span className="truncate">{COPY_VI.community.tabKnowledge}</span>
         </button>
       </div>
 
@@ -550,7 +550,7 @@ export default function CommunityPage() {
                   setFormError(null);
                   setIsPosting(true);
                 }}
-                className="flex-1 min-h-[44px] text-left px-4 py-2.5 rounded-full bg-[var(--surface-secondary)] border border-border hover:border-primary/45 text-sm text-ink-muted transition-all duration-200 motion-reduce:transition-none"
+                className="flex-1 min-w-0 truncate min-h-[44px] text-left px-3.5 sm:px-4 py-2.5 rounded-full bg-[var(--surface-secondary)] border border-border hover:border-primary/45 text-xs sm:text-sm text-ink-muted transition-all duration-200 motion-reduce:transition-none"
               >
                 {COPY_VI.community.quickTriggerPlaceholder}
               </button>

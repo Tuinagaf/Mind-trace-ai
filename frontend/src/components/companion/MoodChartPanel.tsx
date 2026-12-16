@@ -169,7 +169,7 @@ export function MoodChartPanel() {
           <div className="rounded-2xl border border-border bg-surface p-3 overflow-x-auto">
             <svg
               viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-              className="w-full h-56 text-ink"
+              className="min-w-[460px] sm:min-w-0 w-full h-auto aspect-[640/220] text-ink"
               role="img"
               aria-label={copy.title}
             >
@@ -249,7 +249,7 @@ export function MoodChartPanel() {
             {plottedPoints.slice(-6).reverse().map((pt) => (
               <div
                 key={pt.day}
-                className="rounded-xl border border-border bg-surface px-3 py-2 flex items-center justify-between"
+                className="rounded-xl border border-border bg-surface px-3 py-2 flex flex-wrap items-center justify-between gap-2"
               >
                 <span className="font-medium text-ink">{pt.day}</span>
                 <span className="text-ink-muted">

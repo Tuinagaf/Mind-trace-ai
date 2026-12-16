@@ -406,7 +406,7 @@ export default function CompanionPage() {
   };
 
   return (
-    <div className="space-y-4 max-w-6xl mx-auto pb-6 flex flex-col min-h-[calc(100vh-8rem)]">
+    <div className="space-y-4 max-w-6xl mx-auto pb-6 flex flex-col min-h-[calc(100dvh-8rem)]">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-border transition-colors motion-reduce:transition-none">
         <div className="flex items-center gap-2.5">
@@ -482,7 +482,7 @@ export default function CompanionPage() {
       ) : (
         <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 min-h-0">
           {/* Left Column: Counsel Sessions List */}
-          <aside className="lg:col-span-4 astra-card p-3 flex flex-col gap-3 max-h-[65vh] lg:max-h-[calc(100vh-16rem)]">
+          <aside className="lg:col-span-4 astra-card p-3 flex flex-col gap-3 max-h-48 lg:max-h-[calc(100dvh-16rem)]">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
               <h3 className="text-xs font-bold text-ink">{copy.sessions.heading}</h3>
               <button
@@ -669,7 +669,7 @@ export default function CompanionPage() {
           </aside>
 
           {/* Right Column: Chat Frame */}
-          <section className="lg:col-span-8 flex flex-col gap-3 min-h-[55vh] lg:max-h-[calc(100vh-16rem)]">
+          <section className="lg:col-span-8 flex flex-col gap-3 min-h-[52dvh] lg:max-h-[calc(100dvh-16rem)]">
             <div className="flex-1 overflow-y-auto space-y-4 p-4 astra-card">
               {messagesLoading ? (
                 <LoadingSkeleton lines={5} />
@@ -742,7 +742,7 @@ export default function CompanionPage() {
                       </div>
 
                       <div
-                        className={`max-w-[80%] rounded-2xl p-3.5 text-xs leading-relaxed ${
+                        className={`max-w-[90%] sm:max-w-[80%] rounded-2xl p-3 sm:p-3.5 text-xs leading-relaxed ${
                           msg.is_crisis_flag
                             ? "bg-surface-muted border-2 border-accent text-ink"
                             : isUser
@@ -870,14 +870,14 @@ export default function CompanionPage() {
                                     href={act.web_route}
                                     className="block rounded-xl border border-primary/35 bg-[var(--sage-soft)]/50 hover:border-primary p-3 transition-colors"
                                   >
-                                    <div className="flex items-center justify-between gap-2">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                       <div className="min-w-0">
                                         <p className="text-xs font-bold text-ink">{act.title}</p>
                                         <p className="text-[11px] text-ink-muted mt-0.5 leading-relaxed">
                                           {act.subtitle}
                                         </p>
                                       </div>
-                                      <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-[var(--primary-foreground)] text-[11px] font-bold">
+                                      <span className="self-start sm:self-center shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-[var(--primary-foreground)] text-[11px] font-bold">
                                         <span>{act.cta_label}</span>
                                         <ArrowRight className="w-3 h-3" />
                                       </span>

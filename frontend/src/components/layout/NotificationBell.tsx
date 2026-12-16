@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Bell,
@@ -188,41 +189,43 @@ export function NotificationBell() {
         )}
       </button>
 
-      {open && (
-        <Card className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[400px] max-w-[calc(100vw-1.5rem)] p-3.5 z-50 shadow-xl">
-          <div className="flex items-center justify-between pb-2.5 border-b border-border mb-2.5 gap-2">
-            <span className="text-sm font-bold text-ink">
-              {COPY_VI.notifications.title}
-              {unreadCount > 0 ? ` (${unreadCount})` : ""}
-            </span>
-            {unreadCount > 0 && (
-              <button
-                type="button"
-                disabled={markingAll}
-                onClick={handleMarkAllRead}
-                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 disabled:opacity-50"
-              >
-                <CheckCheck className="w-3.5 h-3.5" />
-                <span>Đánh dấu đã đọc hết</span>
-              </button>
-            )}
-          </div>
+      {open &&
+        (() => {
+          const panel = (
+            <Card className="fixed left-3 right-3 top-16 sm:left-auto sm:right-4 lg:right-8 sm:w-[400px] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-5rem)] flex flex-col p-3.5 z-50 shadow-xl">
+              <div className="flex items-center justify-between pb-2.5 border-b border-border mb-2.5 gap-2 shrink-0">
+                <span className="text-sm font-bold text-ink">
+                  {COPY_VI.notifications.title}
+                  {unreadCount > 0 ? ` (${unreadCount})` : ""}
+                </span>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={markingAll}
+                    onClick={handleMarkAllRead}
+                    className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5" />
+                    <span>Đánh dấu đã đọc hết</span>
+                  </button>
+                )}
+              </div>
 
-          {error && (
-            <Alert variant="warning" className="mb-2 text-xs">
-              {error}
-            </Alert>
-          )}
+              {error && (
+                <Alert variant="warning" className="mb-2 text-xs shrink-0">
+                  {error}
+                </Alert>
+              )}
 
-          {isLoading ? (
-            <LoadingSkeleton lines={2} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              title={COPY_VI.notifications.emptyTitle}
-              description={COPY_VI.notifications.emptyDescription}
-            />
-          ) : (
-            <div className="space-y-2 max-h-96 overflow-y-auto pr-0.5">
+              {isLoading ? (
+                <LoadingSkeleton lines={2} />
+              ) : items.length === 0 ? (
+                <EmptyState
+                  title={COPY_VI.notifications.emptyTitle}
+                  description={COPY_VI.notifications.emptyDescription}
+                />
+              ) : (
+                <div className="space-y-2 flex-1 min-h-0 max-h-96 overflow-y-auto pr-0.5">
               {items.map((n) => {
                 const href = resolveNotificationTarget(n, activeSpace);
                 return (
@@ -302,7 +305,9 @@ export function NotificationBell() {
             </div>
           )}
         </Card>
-      )}
+          );
+          return typeof document !== "undefined" ? createPortal(panel, document.body) : panel;
+        })()}
     </div>
   );
 }
