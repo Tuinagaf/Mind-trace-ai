@@ -108,6 +108,7 @@ export default function CommunityPage() {
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("");
   const [reportSuccess, setReportSuccess] = useState(false);
+  const [lastHiddenPost, setLastHiddenPost] = useState<ApiCommunityPost | null>(null);
 
   useEffect(() => {
     if (imageFiles.length === 0) {
@@ -408,11 +409,29 @@ export default function CommunityPage() {
   };
 
   const handleHidePost = async (postId: string) => {
+    const target = posts.find((p) => p.id === postId) || null;
     try {
       await apiRequest(`/api/v1/community/posts/${postId}/hide`, {
         method: "POST",
       });
       setPosts((prev) => prev.filter((p) => p.id !== postId));
+      if (target) {
+        setLastHiddenPost(target);
+      }
+    } catch {
+      // Ignore transient error
+    }
+  };
+
+  const handleUndoHidePost = async () => {
+    if (!lastHiddenPost) return;
+    const restored = lastHiddenPost;
+    setLastHiddenPost(null);
+    try {
+      await apiRequest(`/api/v1/community/posts/${restored.id}/hide`, {
+        method: "DELETE",
+      });
+      setPosts((prev) => (prev.some((p) => p.id === restored.id) ? prev : [restored, ...prev]));
     } catch {
       // Ignore transient error
     }
@@ -782,6 +801,28 @@ export default function CommunityPage() {
           )}
 
           {/* Reddit-Style Sort, Tabs & Search Bar */}
+          {lastHiddenPost && (
+            <div className="rounded-xl border border-primary/30 bg-[var(--sage-soft)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-ink">
+              <span>{COPY_VI.community.postHiddenNotice}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleUndoHidePost()}
+                  className="font-bold text-primary hover:underline"
+                >
+                  {COPY_VI.community.undoHideBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLastHiddenPost(null)}
+                  className="text-ink-muted hover:text-ink"
+                  aria-label="Close"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           <Card className="p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               {/* Feed / Sort Pills */}

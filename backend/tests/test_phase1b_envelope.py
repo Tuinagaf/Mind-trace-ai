@@ -431,6 +431,8 @@ def test_all_api_v1_routes_envelope_format_coverage(env_client):
         ("GET", "/api/v1/community/saved"): (True, None),
         ("GET", "/api/v1/community/me/posts"): (True, None),
         ("GET", "/api/v1/community/me/comments"): (True, None),
+        ("POST", "/api/v1/community/posts/{post_id}/hide"): (True, None),
+        ("DELETE", "/api/v1/community/posts/{post_id}/hide"): (True, None),
         ("PATCH", "/api/v1/community/posts/{post_id}/hide"): (True, {"is_hidden": False}),
         ("GET", "/api/v1/community/posts/{post_id}/comments"): (False, None),
         ("POST", "/api/v1/community/posts/{post_id}/comments"): (True, {"content": "Cmt", "is_anonymous": True}),

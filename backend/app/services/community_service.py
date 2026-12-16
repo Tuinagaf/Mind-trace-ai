@@ -15,7 +15,13 @@ from app.core.config import settings
 from app.core.cursor import decode_cursor, encode_cursor
 from app.core.encryption import decrypt_field
 from app.core.exceptions import AppException, ErrorCode
-from app.models.community import CommunityComment, CommunityPost, CommunityReaction, CommunitySave
+from app.models.community import (
+    CommunityComment,
+    CommunityHiddenPost,
+    CommunityPost,
+    CommunityReaction,
+    CommunitySave,
+)
 from app.models.user import User
 from app.repositories.community_repository import CommunityRepository
 from app.schemas.schemas import CommentCreate, CommunityPostCreate, CommunityPostOut, ReportCreate
@@ -306,6 +312,7 @@ class CommunityService:
             sort=sort,
             offset=offset,
             search=search_clean,
+            exclude_user_hidden_for=current_user_id,
         )
         has_more = len(rows) > limit
         page_rows = rows[:limit]
@@ -717,6 +724,45 @@ class CommunityService:
             "counts": _reaction_counts(db, post.id),
             "my_reactions": _my_reactions(db, post.id, current_user_id),
         }
+
+    @staticmethod
+    def hide_post_for_user(db: Session, post_id: str, user_id: str) -> dict:
+        """Ẩn bài viết khỏi bảng tin cá nhân của người dùng hiện tại (idempotent)."""
+        post = CommunityRepository.get_post(db, post_id)
+        if not post:
+            raise AppException(
+                status_code=404,
+                code=ErrorCode.RESOURCE_NOT_FOUND,
+                message="Không tìm thấy bài viết.",
+            )
+        existing = (
+            db.query(CommunityHiddenPost)
+            .filter(
+                CommunityHiddenPost.post_id == post.id,
+                CommunityHiddenPost.user_id == user_id,
+            )
+            .first()
+        )
+        if not existing:
+            db.add(CommunityHiddenPost(post_id=post.id, user_id=user_id))
+            db.commit()
+        return {"post_id": post.id, "hidden": True}
+
+    @staticmethod
+    def unhide_post_for_user(db: Session, post_id: str, user_id: str) -> dict:
+        """Bỏ ẩn bài viết khỏi danh sách ẩn cá nhân của người dùng hiện tại."""
+        existing = (
+            db.query(CommunityHiddenPost)
+            .filter(
+                CommunityHiddenPost.post_id == post_id,
+                CommunityHiddenPost.user_id == user_id,
+            )
+            .first()
+        )
+        if existing:
+            db.delete(existing)
+            db.commit()
+        return {"post_id": post_id, "hidden": False}
 
     @staticmethod
     def save_post(db: Session, post_id: str, user_id: str) -> dict:

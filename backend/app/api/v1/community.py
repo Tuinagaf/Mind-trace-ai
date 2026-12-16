@@ -34,6 +34,19 @@ def _extract_optional_user_id(request: Request) -> Optional[str]:
         payload = decode_access_token(token_str)
         if payload:
             return payload.get("sub")
+        # Client explicitly sent an expired/invalid access token -> return 401 so auto-refresh triggers
+        raise AppException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code=ErrorCode.AUTH_TOKEN_EXPIRED,
+            message="Phiên đăng nhập đã hết hạn, vui lòng làm mới.",
+        )
+    if request.cookies.get("refresh_token"):
+        # Web browser dropped expired access_token cookie while refresh_token is still active -> trigger auto-refresh
+        raise AppException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            code=ErrorCode.AUTH_TOKEN_EXPIRED,
+            message="Phiên đăng nhập cần làm mới.",
+        )
     return None
 
 
@@ -229,6 +242,26 @@ def list_my_comments(
             for c in rows
         ]
     )
+
+
+@router.post("/posts/{post_id}/hide")
+def hide_post_from_my_feed(
+    post_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    return ok(CommunityService.hide_post_for_user(db, post_id=post_id, user_id=current_user.id))
+
+
+@router.delete("/posts/{post_id}/hide")
+def unhide_post_from_my_feed(
+    post_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    _csrf: None = Depends(verify_web_csrf),
+):
+    return ok(CommunityService.unhide_post_for_user(db, post_id=post_id, user_id=current_user.id))
 
 
 @router.patch("/posts/{post_id}/hide")

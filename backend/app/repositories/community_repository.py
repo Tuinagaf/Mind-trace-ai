@@ -7,7 +7,13 @@ from typing import List, Optional, Tuple
 from sqlalchemy import and_, desc, func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.community import CommunityComment, CommunityPost, CommunityReaction, CommunityReport
+from app.models.community import (
+    CommunityComment,
+    CommunityHiddenPost,
+    CommunityPost,
+    CommunityReaction,
+    CommunityReport,
+)
 from app.models.user import User
 
 
@@ -21,6 +27,7 @@ class CommunityRepository:
         sort: str = "new",
         offset: int = 0,
         search: Optional[str] = None,
+        exclude_user_hidden_for: Optional[str] = None,
     ) -> List[CommunityPost]:
         q = (
             db.query(CommunityPost)
@@ -35,6 +42,11 @@ class CommunityRepository:
                 CommunityPost.approval_status == "approved",
             )
         )
+        if exclude_user_hidden_for:
+            hidden_subq = db.query(CommunityHiddenPost.post_id).filter(
+                CommunityHiddenPost.user_id == exclude_user_hidden_for
+            )
+            q = q.filter(~CommunityPost.id.in_(hidden_subq))
         if topic:
             q = q.filter(CommunityPost.topic_code == topic)
         if search:

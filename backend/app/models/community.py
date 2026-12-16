@@ -116,3 +116,18 @@ class CommunityReport(Base):
     created_at = Column(DateTime(timezone=True), default=utc_now)
 
     post = relationship("CommunityPost", back_populates="reports")
+
+
+class CommunityHiddenPost(Base):
+    """Lưu danh sách bài viết người dùng chủ động ẩn khỏi bảng tin cá nhân của họ."""
+
+    __tablename__ = "community_hidden_posts"
+    __table_args__ = (
+        UniqueConstraint("post_id", "user_id", name="uq_community_hidden_post_user"),
+        Index("ix_community_hidden_user_created", "user_id", "created_at"),
+    )
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    post_id = Column(String(36), ForeignKey("community_posts.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)

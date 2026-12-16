@@ -580,6 +580,8 @@ export const COPY_VI = {
     commentsCountSuffix: "bình luận",
     savePostAria: "Lưu bài viết",
     hidePostAria: "Ẩn bài viết này",
+    postHiddenNotice: "Đã ẩn bài viết khỏi bảng tin của bạn.",
+    undoHideBtn: "Hoàn tác",
     reportPostAria: "Báo cáo bài viết",
     reportShort: "Báo cáo",
     sidebarSubtitle: "Không gian sẻ chia tích cực",
