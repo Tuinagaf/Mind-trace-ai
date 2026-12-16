@@ -37,14 +37,14 @@ def _extract_optional_user_id(request: Request) -> Optional[str]:
         # Client explicitly sent an expired/invalid access token -> return 401 so auto-refresh triggers
         raise AppException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            code=ErrorCode.AUTH_TOKEN_EXPIRED,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
             message="Phiên đăng nhập đã hết hạn, vui lòng làm mới.",
         )
     if request.cookies.get("refresh_token"):
         # Web browser dropped expired access_token cookie while refresh_token is still active -> trigger auto-refresh
         raise AppException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            code=ErrorCode.AUTH_TOKEN_EXPIRED,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
             message="Phiên đăng nhập cần làm mới.",
         )
     return None
