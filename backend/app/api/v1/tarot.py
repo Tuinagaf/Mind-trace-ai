@@ -73,10 +73,26 @@ def _vn_today_and_reset() -> tuple[str, str]:
 
 def _resolve_optional_user(request: Request, db: Session) -> Optional[User]:
     auth_header = request.headers.get("Authorization", "")
+    token_str = ""
     if auth_header.startswith("Bearer "):
-        payload = decode_access_token(auth_header[7:].strip())
+        token_str = auth_header[7:].strip()
+    elif request.cookies.get("access_token"):
+        token_str = (request.cookies.get("access_token") or "").strip()
+    if token_str:
+        payload = decode_access_token(token_str)
         if payload and payload.get("sub"):
             return db.query(User).filter(User.id == str(payload["sub"])).first()
+        raise AppException(
+            status_code=401,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
+            message="Phiên đăng nhập đã hết hạn, vui lòng làm mới.",
+        )
+    if request.cookies.get("refresh_token"):
+        raise AppException(
+            status_code=401,
+            code=ErrorCode.AUTH_UNAUTHORIZED,
+            message="Phiên đăng nhập cần làm mới.",
+        )
     return None
 
 
