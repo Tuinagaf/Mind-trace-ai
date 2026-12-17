@@ -2,9 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Sparkles, RefreshCw, Crown, Lock, Loader2, Eye } from "lucide-react";
+import { Sparkles, RefreshCw, Crown, Lock, Loader2, Shuffle } from "lucide-react";
 import { apiClient, ApiError } from "@/lib/apiClient";
-import { TarotCardArtwork, TarotCardBackArtwork } from "@/components/tarot/TarotCardArtwork";
+import {
+  TarotCardArtwork,
+  TarotCardBackArtwork,
+  TarotShuffleAnimation,
+} from "@/components/tarot/TarotCardArtwork";
 
 export interface DailyTarotCard {
   id: number;
@@ -40,7 +44,20 @@ interface DailyTarotDrawResponse extends DailyTarotStatus {
   card: DailyTarotCard;
 }
 
-const DECK_SLOTS = [0, 1, 2, 3, 4];
+const FAN_ROWS: number[][] = [
+  Array.from({ length: 16 }, (_, i) => i),
+  Array.from({ length: 16 }, (_, i) => i + 16),
+];
+
+function getFanCardStyle(indexInRow: number, totalInRow: number): React.CSSProperties {
+  const mid = (totalInRow - 1) / 2;
+  const offset = indexInRow - mid;
+  const rotateDeg = offset * 1.45;
+  const arcLiftPx = (offset * offset) * 0.42;
+  return {
+    transform: `translateY(${arcLiftPx.toFixed(1)}px) rotate(${rotateDeg.toFixed(2)}deg)`,
+  };
+}
 
 export function DailyTarotExperience({ variant = "page" }: { variant?: "section" | "page" }) {
   const [status, setStatus] = useState<DailyTarotStatus | null>(null);
@@ -49,8 +66,26 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
   const [isFlipped, setIsFlipped] = useState(false);
   const [loading, setLoading] = useState(true);
   const [drawing, setDrawing] = useState(false);
+  const [shuffling, setShuffling] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lockRef = useRef(false);
+  const shuffleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current);
+    };
+  }, []);
+
+  const handleShuffleDeck = () => {
+    if (drawing || shuffling) return;
+    setShuffling(true);
+    setSelectedIndex(null);
+    if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current);
+    shuffleTimerRef.current = setTimeout(() => {
+      setShuffling(false);
+    }, 1100);
+  };
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
@@ -114,13 +149,22 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
               <span>TAROT CHIÊM NGHIỆM 3D HÀNG NGÀY</span>
             </div>
             <h2 className="text-xl font-extrabold text-ink">
-              Chọn một lá bài để lắng nghe thông điệp hôm nay
+              Hãy chạm để chọn 1 lá bài bạn thấy kết nối nhất
             </h2>
             <p className="text-xs text-ink-muted">
-              Hít thở sâu, nghĩ về một điều bạn đang băn khoăn rồi chạm vào 1 trong 5 lá bài bên dưới.
+              Bộ bài được chọn lọc theo hướng trung lập, tích cực và nâng đỡ tinh thần — hoàn toàn không có lá tiêu cực.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleShuffleDeck}
+              disabled={drawing || shuffling}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-surface-muted border border-border text-xs font-semibold text-ink inline-flex items-center gap-1.5 hover:bg-surface-raised disabled:opacity-60 transition-colors motion-reduce:transition-none"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-primary" />
+              <span>{shuffling ? "Đang xào..." : "Xào bài"}</span>
+            </button>
             <span className="px-3 py-1.5 rounded-xl bg-surface-muted border border-border text-xs font-semibold text-ink">
               {loading ? "Đang kiểm tra..." : remainingText}
             </span>
@@ -148,44 +192,49 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
           </div>
         )}
 
-        {/* 5-Card Fanned Interactive Deck */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 py-4">
-          {DECK_SLOTS.map((idx) => {
-            const isPicked = selectedIndex === idx;
-            const tiltClass =
-              idx === 0
-                ? "-rotate-6"
-                : idx === 1
-                ? "-rotate-3"
-                : idx === 3
-                ? "rotate-3"
-                : idx === 4
-                ? "rotate-6"
-                : "";
-            return (
-              <button
-                key={idx}
-                type="button"
-                disabled={drawing}
-                onClick={() => handleDrawCard(idx)}
-                className={`group relative w-24 h-36 sm:w-28 sm:h-44 rounded-2xl border-2 transition-all duration-300 motion-reduce:transition-none flex flex-col items-center justify-center overflow-hidden cursor-pointer ${tiltClass} ${
-                  isPicked
-                    ? "border-primary -translate-y-3 shadow-lg ring-2 ring-primary/35"
-                    : "border-primary/40 hover:-translate-y-2.5 hover:border-primary"
-                }`}
-              >
-                {drawing && isPicked ? (
-                  <div className="w-full h-full bg-primary text-white flex flex-col items-center justify-center gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                    <span className="text-[11px] font-bold">Đang mở...</span>
-                  </div>
-                ) : (
-                  <TarotCardBackArtwork label={`Lá #${idx + 1}`} className="border-0 rounded-none" />
-                )}
-              </button>
-            );
-          })}
+        {/* Shuffle Animation OR 2-Row Curved Fanned Interactive Deck (32 cards) */}
+        {shuffling ? (
+          <TarotShuffleAnimation />
+        ) : (
+        <div className="space-y-4 py-4 overflow-x-auto motion-safe:animate-in motion-safe:fade-in duration-300" data-testid="tarot-fanned-deck">
+          {FAN_ROWS.map((rowSlots, rowIdx) => (
+            <div
+              key={rowIdx}
+              className="flex items-center justify-center min-w-[540px] px-4 py-3"
+            >
+              {rowSlots.map((slotIdx, idxInRow) => {
+                const isPicked = selectedIndex === slotIdx;
+                return (
+                  <button
+                    key={slotIdx}
+                    type="button"
+                    disabled={drawing}
+                    aria-label={`Chọn lá bài số ${slotIdx + 1}`}
+                    onClick={() => handleDrawCard(slotIdx)}
+                    style={getFanCardStyle(idxInRow, rowSlots.length)}
+                    className={`group relative w-16 h-24 sm:w-20 sm:h-32 rounded-xl transition-all duration-300 motion-reduce:transition-none flex-shrink-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 ${
+                      idxInRow > 0 ? "-ml-8 sm:-ml-10" : ""
+                    } ${
+                      isPicked
+                        ? "z-30 -translate-y-4 ring-2 ring-accent shadow-lg scale-105"
+                        : "hover:z-20 hover:-translate-y-3 hover:shadow-md"
+                    }`}
+                  >
+                    {drawing && isPicked ? (
+                      <div className="w-full h-full rounded-xl bg-primary text-white flex flex-col items-center justify-center gap-1 border border-white/30">
+                        <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" />
+                        <span className="text-[10px] font-bold">Đang mở</span>
+                      </div>
+                    ) : (
+                      <TarotCardBackArtwork compact className="rounded-xl" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
+        )}
 
         {/* 3D Flip Revealed Card + Reflection Prompt */}
         {card && (
@@ -244,7 +293,7 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
                 <button
                   type="button"
                   disabled={drawing}
-                  onClick={() => handleDrawCard(Math.floor(Math.random() * 5))}
+                  onClick={() => handleDrawCard(Math.floor(Math.random() * 32))}
                   className="min-h-[40px] px-4 rounded-xl bg-primary text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90 disabled:opacity-60"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />

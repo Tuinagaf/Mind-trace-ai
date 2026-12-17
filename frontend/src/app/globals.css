@@ -533,6 +533,47 @@
   transform: rotateY(180deg);
 }
 
+/* Tarot Riffle Shuffle Animation */
+@keyframes tarotShuffleLeft {
+  0%, 100% {
+    transform: translateX(-18px) rotate(-8deg);
+  }
+  50% {
+    transform: translateX(-44px) translateY(-6px) rotate(-14deg);
+  }
+}
+
+@keyframes tarotShuffleRight {
+  0%, 100% {
+    transform: translateX(18px) rotate(8deg);
+  }
+  50% {
+    transform: translateX(44px) translateY(-6px) rotate(14deg);
+  }
+}
+
+@keyframes tarotShuffleCenter {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.03);
+  }
+}
+
+.tarot-shuffle-left {
+  animation: tarotShuffleLeft 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.tarot-shuffle-right {
+  animation: tarotShuffleRight 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  animation-delay: 0.12s;
+}
+
+.tarot-shuffle-center {
+  animation: tarotShuffleCenter 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
 /* Smooth Google Calendar Slide-Over Drawer */
 @keyframes calendarSlideIn {
   from {
@@ -583,6 +624,9 @@ body {
     animation: none !important;
   }
   .tarot-card-inner,
+  .tarot-shuffle-left,
+  .tarot-shuffle-right,
+  .tarot-shuffle-center,
   .astra-card,
   .gradient-btn-primary {
     transition: none !important;

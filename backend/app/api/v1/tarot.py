@@ -62,6 +62,30 @@ def _load_tarot_deck() -> list[dict]:
 
 TAROT_CARDS = _load_tarot_deck()
 
+# Các lá bài mang sắc thái tiêu cực / nặng nề được loại trừ khỏi chế độ chọn 1 lá
+# (Lá bài trong ngày & Trải bài 1 lá) để luôn giữ trải nghiệm trung lập, tích cực, nâng đỡ tinh thần.
+NEGATIVE_TAROT_CODES = frozenset(
+    {
+        "major_13_death",
+        "major_15_the_devil",
+        "major_16_the_tower",
+        "minor_cups_05_five",
+        "minor_pentacles_05_five",
+        "minor_swords_03_three",
+        "minor_swords_05_five",
+        "minor_swords_07_seven",
+        "minor_swords_08_eight",
+        "minor_swords_09_nine",
+        "minor_swords_10_ten",
+        "minor_wands_05_five",
+        "minor_wands_10_ten",
+    }
+)
+
+POSITIVE_NEUTRAL_TAROT_CARDS = [
+    c for c in TAROT_CARDS if c.get("code") not in NEGATIVE_TAROT_CODES
+] or TAROT_CARDS
+
 
 def _vn_today_and_reset() -> tuple[str, str]:
     now_vn = datetime.now(timezone.utc) + timedelta(hours=7)
@@ -197,9 +221,11 @@ def draw_daily_tarot_card(
         )
 
     drawn_ids = {d.card_id for d in draws}
-    candidates = [c for c in TAROT_CARDS if c["id"] not in drawn_ids] or TAROT_CARDS
+    candidates = [
+        c for c in POSITIVE_NEUTRAL_TAROT_CARDS if c["id"] not in drawn_ids
+    ] or POSITIVE_NEUTRAL_TAROT_CARDS
     picked = dict(random.choice(candidates))
-    picked["is_reversed"] = random.random() < 0.25
+    picked["is_reversed"] = False
     picked["drawn_at"] = datetime.now(timezone.utc).isoformat()
 
     row = TarotDailyDraw(
@@ -279,10 +305,12 @@ def draw_reading(
     current_user: User = Depends(get_current_user),
     _csrf: None = Depends(verify_web_csrf),
 ):
-    count = 1 if req.reading_type in ["daily", "single"] else 3
-    sampled = random.sample(TAROT_CARDS, min(count, len(TAROT_CARDS)))
+    is_single_draw = req.reading_type in ["daily", "single"]
+    count = 1 if is_single_draw else 3
+    pool = POSITIVE_NEUTRAL_TAROT_CARDS if is_single_draw else TAROT_CARDS
+    sampled = random.sample(pool, min(count, len(pool)))
     cards_sample = [
-        {**dict(c), "is_reversed": random.random() < 0.25}
+        {**dict(c), "is_reversed": False if is_single_draw else (random.random() < 0.25)}
         for c in sampled
     ]
 
