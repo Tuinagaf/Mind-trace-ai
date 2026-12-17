@@ -27,6 +27,7 @@ import {
   type NumerologyCalculation,
 } from "@/lib/numerology";
 import { COPY_VI } from "../../../../../shared/copy/vi";
+import { NUMEROLOGY_DETAIL_VI } from "../../../../../shared/copy/numerology";
 
 type NumerologyTabKey =
   | "personality"
@@ -39,7 +40,7 @@ interface VipStatusResponse {
   is_vip?: boolean;
 }
 
-const NUM_COPY = COPY_VI.numerology;
+const NUM_COPY = { ...COPY_VI.numerology, ...NUMEROLOGY_DETAIL_VI };
 const VIP_YEARS = [2025, 2026, 2027, 2028] as const;
 
 export default function NumerologyPage() {

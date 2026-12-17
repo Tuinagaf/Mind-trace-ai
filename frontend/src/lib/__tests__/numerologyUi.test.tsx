@@ -5,7 +5,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { calculateNumerologyProfile, calculateVipNumerology } from "../numerology";
 import NumerologyPage from "@/app/(protected)/numerology/page";
 import { COPY_VI } from "../../../../shared/copy/vi";
+import { NUMEROLOGY_DETAIL_VI } from "../../../../shared/copy/numerology";
 import { apiClient } from "@/lib/apiClient";
+
+const NUM_COPY = { ...COPY_VI.numerology, ...NUMEROLOGY_DETAIL_VI };
 
 vi.mock("@/lib/apiClient", () => ({
   apiClient: {
@@ -57,32 +60,32 @@ describe("Numerology calculation, upgraded UI, and VIP report", () => {
   it("renders upgraded Numerology result card, 5 switchable tabs, and locked VIP section for free users", async () => {
     render(<NumerologyPage />);
 
-    fireEvent.change(screen.getByLabelText(COPY_VI.numerology.s45), {
+    fireEvent.change(screen.getByLabelText(NUM_COPY.s45), {
       target: { value: "Lê Nhật Thuận" },
     });
-    fireEvent.change(screen.getByLabelText(COPY_VI.numerology.s47), {
+    fireEvent.change(screen.getByLabelText(NUM_COPY.s47), {
       target: { value: "2005-09-20" },
     });
-    fireEvent.click(screen.getByRole("button", { name: COPY_VI.numerology.s48 }));
+    fireEvent.click(screen.getByRole("button", { name: NUM_COPY.s48 }));
 
-    expect(screen.getByText(COPY_VI.numerology.stepsTitle)).toBeTruthy();
-    expect(screen.getByText(COPY_VI.numerology.birthChart.title)).toBeTruthy();
+    expect(screen.getByText(NUM_COPY.stepsTitle)).toBeTruthy();
+    expect(screen.getByText(NUM_COPY.birthChart.title)).toBeTruthy();
     expect(screen.getByText("22")).toBeTruthy();
     expect(screen.getByText("33")).toBeTruthy();
-    expect(screen.getByText(COPY_VI.numerology.profiles[9].personalityTab.heading)).toBeTruthy();
+    expect(screen.getByText(NUM_COPY.profiles[9].personalityTab.heading)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("tab", { name: COPY_VI.numerology.tabs.career }));
-    expect(screen.getByText(COPY_VI.numerology.profiles[9].careerTab.heading)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: NUM_COPY.tabs.career }));
+    expect(screen.getByText(NUM_COPY.profiles[9].careerTab.heading)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("tab", { name: COPY_VI.numerology.tabs.nameNumbers }));
-    expect(screen.getByText(COPY_VI.numerology.tabFieldLabels.nameTabHeading)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: NUM_COPY.tabs.nameNumbers }));
+    expect(screen.getByText(NUM_COPY.tabFieldLabels.nameTabHeading)).toBeTruthy();
 
     // Privacy compliance (RULE.md 2.5)
-    expect(screen.getByText(COPY_VI.numerology.privacyFooterNote)).toBeTruthy();
+    expect(screen.getByText(NUM_COPY.privacyFooterNote)).toBeTruthy();
 
     // Locked VIP section
-    expect(screen.getByText(COPY_VI.numerology.vip.birthdayLockedDesc)).toBeTruthy();
-    const vipLinks = screen.getAllByRole("link", { name: COPY_VI.numerology.vip.upgradeBtn });
+    expect(screen.getByText(NUM_COPY.vip.birthdayLockedDesc)).toBeTruthy();
+    const vipLinks = screen.getAllByRole("link", { name: NUM_COPY.vip.upgradeBtn });
     expect(vipLinks.length).toBeGreaterThanOrEqual(2);
     expect(vipLinks[0].getAttribute("href")).toBe("/vip");
   });
@@ -92,17 +95,17 @@ describe("Numerology calculation, upgraded UI, and VIP report", () => {
     render(<NumerologyPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(COPY_VI.numerology.vip.activeBadge)).toBeTruthy();
+      expect(screen.getByText(NUM_COPY.vip.activeBadge)).toBeTruthy();
     });
 
-    fireEvent.change(screen.getByLabelText(COPY_VI.numerology.s47), {
+    fireEvent.change(screen.getByLabelText(NUM_COPY.s47), {
       target: { value: "2005-09-20" },
     });
-    fireEvent.click(screen.getByRole("button", { name: COPY_VI.numerology.s48 }));
+    fireEvent.click(screen.getByRole("button", { name: NUM_COPY.s48 }));
 
     expect(screen.getByText(/2 \+ 0 = 2/)).toBeTruthy();
     expect(
-      screen.getByText(COPY_VI.numerology.vip.personalYearMeanings[3])
+      screen.getByText(NUM_COPY.vip.personalYearMeanings[3])
     ).toBeTruthy();
   });
 });
