@@ -9,7 +9,8 @@ export interface TarotImageLookupInput {
   imageUrl?: string;
 }
 
-const RWS_BASE_URL = "https://sacred-texts.com/tarot/pkt/img";
+const RWS_BASE_URL =
+  "https://cdn.jsdelivr.net/gh/seven102161/elaine-tarot-cards@main/cards";
 
 const SUIT_PREFIX_MAP: Record<string, string> = {
   CUPS: "cu",

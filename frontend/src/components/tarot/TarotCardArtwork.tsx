@@ -447,7 +447,7 @@ export function TarotCardBackArtwork({
         )}
       >
         <img
-          src="/branding/logotachnen.png"
+          src="/branding/logo-icon-192.png"
           alt="Mind Trace AI"
           className="w-full h-full object-contain"
           draggable={false}
@@ -461,7 +461,7 @@ export function TarotCardBackArtwork({
       )}
 
       {!compact && !showBrandText && label && (
-        <span className="absolute bottom-3.5 inset-x-3 text-center text-[11px] font-bold text-ink bg-white/90 rounded-full py-1 px-2 border border-border shadow-xs">
+        <span className="absolute bottom-3.5 inset-x-3 text-center text-[11px] font-bold text-ink bg-surface/95 rounded-full py-1 px-2 border border-border shadow-xs">
           {label}
         </span>
       )}
@@ -549,6 +549,7 @@ export function TarotCardArtwork({
           src={rwsUrl}
           alt={titleVi}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className={cn(
             "w-full h-full object-cover",
@@ -567,7 +568,7 @@ export function TarotCardArtwork({
           )}
         </div>
         {isReversed && (
-          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[9.5px] font-extrabold shadow-xs">
+          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[var(--terra-soft)] text-[var(--terra-600)] dark:text-[var(--accent-gold)] border border-accent/40 text-[9.5px] font-extrabold shadow-xs">
             NGƯỢC
           </span>
         )}
