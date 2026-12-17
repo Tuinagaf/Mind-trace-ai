@@ -757,25 +757,19 @@ class DashboardService:
 
         vn_now_hour = now_utc.astimezone(VN_TZ).hour
 
-        def _slot4_for_hour(hour: int) -> str:
-            if 5 <= hour < 12:
+        def _slot2_for_hour(hour: int) -> str:
+            if 5 <= hour < 18:
                 return "morning"
-            if 12 <= hour < 14:
-                return "noon"
-            if 14 <= hour < 18:
-                return "afternoon"
             return "evening"
 
-        current_slot4 = _slot4_for_hour(vn_now_hour)
-        completed_slots4 = {
-            _slot4_for_hour(_as_utc_aware(r.created_at).astimezone(VN_TZ).hour)
+        current_slot2 = _slot2_for_hour(vn_now_hour)
+        completed_slots2 = {
+            _slot2_for_hour(_as_utc_aware(r.created_at).astimezone(VN_TZ).hour)
             for r in today_rows
             if getattr(r, "created_at", None) is not None
         }
         slot_defs = (
-            {"key": "morning", "label": "Sáng", "range": "05:00 - 11:59"},
-            {"key": "noon", "label": "Trưa", "range": "12:00 - 13:59"},
-            {"key": "afternoon", "label": "Chiều", "range": "14:00 - 17:59"},
+            {"key": "morning", "label": "Sáng", "range": "05:00 - 17:59"},
             {"key": "evening", "label": "Tối", "range": "18:00 - 23:59"},
         )
         slots = [
@@ -783,8 +777,8 @@ class DashboardService:
                 "key": s["key"],
                 "label": s["label"],
                 "range": s["range"],
-                "completed": s["key"] in completed_slots4,
-                "is_current": s["key"] == current_slot4,
+                "completed": s["key"] in completed_slots2,
+                "is_current": s["key"] == current_slot2,
             }
             for s in slot_defs
         ]
