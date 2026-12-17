@@ -41,9 +41,7 @@ interface TodayCheckinStatus {
 }
 
 const DEFAULT_SLOTS: TimeSlotItem[] = [
-  { key: "morning", label: COPY_VI.dashboard.slotMorning, range: "05:00 - 11:59", completed: false, is_current: false },
-  { key: "noon", label: COPY_VI.dashboard.slotNoon, range: "12:00 - 13:59", completed: false, is_current: false },
-  { key: "afternoon", label: COPY_VI.dashboard.slotAfternoon, range: "14:00 - 17:59", completed: false, is_current: false },
+  { key: "morning", label: COPY_VI.dashboard.slotMorning, range: "05:00 - 17:59", completed: false, is_current: false },
   { key: "evening", label: COPY_VI.dashboard.slotEvening, range: "18:00 - 23:59", completed: false, is_current: false },
 ];
 
@@ -88,7 +86,7 @@ export function EmotionalCheckinCard() {
         setTodayCheckins(Array.isArray(res.checkins_today) ? res.checkins_today : []);
         setCanCheckin(res.can_checkin);
         setNextAllowedAt(res.next_allowed_at ?? null);
-        if (Array.isArray(res.slots) && res.slots.length === 4) {
+        if (Array.isArray(res.slots) && res.slots.length === 2) {
           setTimeSlots(res.slots);
         }
         if (typeof res.max_per_day === "number") {
@@ -202,8 +200,8 @@ export function EmotionalCheckinCard() {
           </span>
         </div>
 
-        {/* 4 Time-of-Day Slot Pills (Sáng • Trưa • Chiều • Tối) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+        {/* 2 Time-of-Day Slot Pills (Sáng • Tối) */}
+        <div className="grid grid-cols-2 gap-2 mb-3">
           {timeSlots.map((slot) => (
             <div
               key={slot.key}

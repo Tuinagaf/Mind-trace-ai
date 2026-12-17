@@ -65,6 +65,11 @@ describe("EmotionalCheckinCard 2/day limit UI", () => {
       expect(screen.getByText(/Lần tiếp theo sau 16:00/i)).toBeTruthy();
     });
 
+    expect(screen.getByText("Sáng")).toBeTruthy();
+    expect(screen.getByText("Tối")).toBeTruthy();
+    expect(screen.queryByText("Trưa")).toBeNull();
+    expect(screen.queryByText("Chiều")).toBeNull();
+
     const saveBtn = screen.getByRole("button", { name: /Lưu điểm danh cảm xúc/i }) as HTMLButtonElement;
     expect(saveBtn.disabled).toBe(true);
   });
