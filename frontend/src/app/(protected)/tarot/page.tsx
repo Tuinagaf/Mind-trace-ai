@@ -3,7 +3,11 @@
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DailyTarotExperience } from "@/components/tarot/DailyTarotExperience";
-import { TarotCardArtwork, type TarotArtworkCardData } from "@/components/tarot/TarotCardArtwork";
+import {
+  TarotCardArtwork,
+  TarotShuffleAnimation,
+  type TarotArtworkCardData,
+} from "@/components/tarot/TarotCardArtwork";
 import { apiClient, ApiError } from "@/lib/apiClient";
 import { COPY_VI } from "../../../../../shared/copy/vi";
 import React, { useState } from "react";
@@ -28,14 +32,18 @@ export default function TarotPage() {
     setIsDrawing(true);
     setDrawnCards([]);
     setReadingError(null);
+    const minShuffleDelay = new Promise((resolve) => setTimeout(resolve, 900));
     try {
-      const res = await apiClient.post<{
-        cards: Array<Record<string, any>>;
-        reflection_guidance?: string;
-      }>("/api/v1/tarot/reading", {
-        reading_type: mode,
-        question: userQuestion.trim() || COPY_VI.tarot.s27,
-      });
+      const [res] = await Promise.all([
+        apiClient.post<{
+          cards: Array<Record<string, any>>;
+          reflection_guidance?: string;
+        }>("/api/v1/tarot/reading", {
+          reading_type: mode,
+          question: userQuestion.trim() || COPY_VI.tarot.s27,
+        }),
+        minShuffleDelay,
+      ]);
       const apiCards = Array.isArray(res?.cards) ? res.cards : [];
       const positions =
         mode === "three"
@@ -175,6 +183,13 @@ export default function TarotPage() {
           </button>
         </div>
       </div>
+
+      {/* Shuffling Animation while drawing */}
+      {isDrawing && (
+        <Card className="p-6">
+          <TarotShuffleAnimation />
+        </Card>
+      )}
 
       {/* Cards Display Grid */}
       {drawnCards.length > 0 && (

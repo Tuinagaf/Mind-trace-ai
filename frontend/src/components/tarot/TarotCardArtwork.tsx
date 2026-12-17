@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { getOriginalTarotImageUrl } from "@/lib/tarotImages";
 
 export interface TarotArtworkCardData {
   id?: number;
@@ -412,35 +413,93 @@ function MajorEmblem({
 export function TarotCardBackArtwork({
   className,
   label = "Chạm để lật lá bài",
+  compact = false,
+  showBrandText = false,
+  highlighted = false,
 }: {
   className?: string;
   label?: string;
+  compact?: boolean;
+  showBrandText?: boolean;
+  highlighted?: boolean;
 }) {
   return (
     <div
       className={cn(
-        "relative w-full h-full rounded-2xl overflow-hidden border-2 border-primary/45 bg-surface flex items-center justify-center shadow-sm",
+        "relative w-full h-full rounded-2xl overflow-hidden bg-gradient-to-b from-primary via-primary to-sage-800 flex flex-col items-center justify-center shadow-md select-none border",
+        highlighted ? "border-accent/80" : "border-white/20",
         className
       )}
     >
-      <svg viewBox="0 0 220 340" className="w-full h-full" aria-hidden="true">
-        <rect x={0} y={0} width={220} height={340} rx={16} fill="var(--sage-soft)" />
-        <rect x={12} y={12} width={196} height={316} rx={12} fill="none" stroke="var(--primary)" strokeOpacity={0.45} strokeWidth={1.6} />
-        <rect x={20} y={20} width={180} height={300} rx={8} fill="none" stroke="var(--accent-gold)" strokeOpacity={0.5} strokeWidth={1.2} strokeDasharray="4 4" />
-        <circle cx={110} cy={160} r={54} fill="var(--surface)" fillOpacity={0.65} stroke="var(--primary)" strokeOpacity={0.45} strokeWidth={1.8} />
-        <circle cx={110} cy={160} r={36} fill="none" stroke="var(--accent-gold)" strokeWidth={1.5} />
-        <polygon
-          points="110,114 118,150 154,160 118,170 110,206 102,170 66,160 102,150"
-          fill="var(--primary)"
-          fillOpacity={0.25}
-          stroke="var(--primary)"
-          strokeWidth={1.8}
+      {/* Clean thin inner frame matching classic card back */}
+      <div
+        className={cn(
+          "absolute inset-1.5 rounded-xl border pointer-events-none",
+          highlighted ? "border-accent/55" : "border-white/25"
+        )}
+      />
+
+      {/* Centered Mind Trace AI Brand Logo Medallion */}
+      <div
+        className={cn(
+          "relative z-10 rounded-full bg-canvas border border-white/70 shadow-sm flex items-center justify-center overflow-hidden",
+          compact ? "w-10 h-10 sm:w-12 sm:h-12 p-1.5" : "w-16 h-16 sm:w-20 sm:h-20 p-2"
+        )}
+      >
+        <img
+          src="/branding/logotachnen.png"
+          alt="Mind Trace AI"
+          className="w-full h-full object-contain"
+          draggable={false}
         />
-        <circle cx={110} cy={160} r={7} fill="var(--accent-gold)" />
-      </svg>
-      <span className="absolute bottom-4 inset-x-3 text-center text-[11px] font-bold text-ink bg-surface/85 backdrop-blur-xs rounded-full py-1 px-2 border border-border">
-        {label}
-      </span>
+      </div>
+
+      {showBrandText && (
+        <span className="relative z-10 mt-3 text-[10px] font-extrabold tracking-[0.2em] uppercase text-white/90">
+          MIND TRACE
+        </span>
+      )}
+
+      {!compact && !showBrandText && label && (
+        <span className="absolute bottom-3.5 inset-x-3 text-center text-[11px] font-bold text-ink bg-white/90 rounded-full py-1 px-2 border border-border shadow-xs">
+          {label}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function TarotShuffleAnimation({
+  message = "Đang xào bộ bài... Hãy hít thở chậm và nghĩ về điều bạn muốn chiêm nghiệm",
+}: {
+  message?: string;
+}) {
+  return (
+    <div
+      className="py-10 flex flex-col items-center justify-center gap-6"
+      data-testid="tarot-shuffle-animation"
+      aria-live="polite"
+    >
+      <div className="relative w-44 h-56 flex items-center justify-center">
+        <div className="absolute w-32 h-48 tarot-shuffle-left">
+          <TarotCardBackArtwork compact className="rounded-xl opacity-90" />
+        </div>
+        <div className="absolute w-32 h-48 tarot-shuffle-right">
+          <TarotCardBackArtwork compact className="rounded-xl opacity-90" />
+        </div>
+        <div className="relative z-10 w-32 h-48 tarot-shuffle-center">
+          <TarotCardBackArtwork
+            compact={false}
+            showBrandText
+            highlighted
+            label=""
+            className="rounded-xl shadow-lg"
+          />
+        </div>
+      </div>
+      <p className="text-xs sm:text-sm font-semibold text-ink text-center max-w-md px-4">
+        {message}
+      </p>
     </div>
   );
 }
@@ -449,9 +508,16 @@ export function TarotCardArtwork({
   card,
   className,
 }: {
-  card: TarotArtworkCardData | null | undefined;
+  card: (TarotArtworkCardData & { imageUrl?: string }) | null | undefined;
   className?: string;
 }) {
+  const rwsUrl = getOriginalTarotImageUrl(card);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [rwsUrl]);
+
   if (!card) {
     return <TarotCardBackArtwork className={className} label="Tarot Chiêm Nghiệm" />;
   }
@@ -470,6 +536,44 @@ export function TarotCardArtwork({
     : card.rank_label || (rank === 1 ? "ACE" : rank === 11 ? "PAGE" : rank === 12 ? "KNIGHT" : rank === 13 ? "QUEEN" : rank === 14 ? "KING" : String(rank));
   const titleVi = card.short_name_vi || card.name_vi || card.nameVi || "Chiêm nghiệm";
   const titleEn = card.name_en || card.nameEn || "";
+
+  if (rwsUrl && !imgFailed) {
+    return (
+      <div
+        className={cn(
+          "relative w-full h-full rounded-2xl overflow-hidden border-2 border-primary/45 bg-surface shadow-sm select-none",
+          className
+        )}
+      >
+        <img
+          src={rwsUrl}
+          alt={titleVi}
+          loading="lazy"
+          onError={() => setImgFailed(true)}
+          className={cn(
+            "w-full h-full object-cover",
+            isReversed && "rotate-180"
+          )}
+          draggable={false}
+        />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/45 to-transparent px-2.5 pt-5 pb-2 text-center">
+          <p className="text-[11px] font-bold text-white leading-tight truncate">
+            {titleVi}
+          </p>
+          {titleEn && (
+            <p className="text-[9px] font-medium text-white/85 truncate">
+              {titleEn}
+            </p>
+          )}
+        </div>
+        {isReversed && (
+          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-amber-500/90 text-white text-[9.5px] font-extrabold shadow-xs">
+            NGƯỢC
+          </span>
+        )}
+      </div>
+    );
+  }
 
   const pips = !isMajor && suit && rank >= 1 && rank <= 10 ? PIP_LAYOUTS[rank] || [[110, 158]] : [];
 
