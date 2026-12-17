@@ -447,7 +447,7 @@ export function TarotCardBackArtwork({
         )}
       >
         <img
-          src="/branding/logo-icon-192.png"
+          src="/branding/logo-tarot-192.png"
           alt="Mind Trace AI"
           className="w-full h-full object-contain"
           draggable={false}
