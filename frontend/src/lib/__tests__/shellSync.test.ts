@@ -37,4 +37,10 @@ describe("Layout shell sync & MENU_ITEMS", () => {
     expect(sidebar).toContain("MENU_ITEMS");
     expect(mobile).toContain("MENU_ITEMS");
   });
+
+  it("does not trap fixed modals inside a low z-index stacking context on AppShell <main>", () => {
+    const appShell = fs.readFileSync(path.join(layoutRoot, "AppShell.tsx"), "utf-8");
+    const mainTag = appShell.match(/<main\b[^>]*>/)?.[0] ?? "";
+    expect(mainTag).not.toMatch(/\bz-\d+\b/);
+  });
 });
