@@ -426,7 +426,8 @@ export function TarotCardBackArtwork({
   return (
     <div
       className={cn(
-        "relative w-full h-full rounded-2xl overflow-hidden bg-gradient-to-b from-primary via-primary to-sage-800 flex flex-col items-center justify-center shadow-md select-none border",
+        "relative w-full h-full rounded-2xl overflow-hidden bg-gradient-to-b from-primary via-primary to-sage-800 flex flex-col items-center justify-center select-none border",
+        compact ? "shadow-sm" : "shadow-md",
         highlighted ? "border-accent/80" : "border-white/20",
         className
       )}
@@ -449,6 +450,7 @@ export function TarotCardBackArtwork({
         <img
           src="/branding/logo-tarot-192.png"
           alt="Mind Trace AI"
+          decoding="async"
           className="w-full h-full object-contain"
           draggable={false}
         />
@@ -513,9 +515,11 @@ export function TarotCardArtwork({
 }) {
   const rwsUrl = getOriginalTarotImageUrl(card);
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   useEffect(() => {
     setImgFailed(false);
+    setImgLoaded(false);
   }, [rwsUrl]);
 
   if (!card) {
@@ -548,11 +552,14 @@ export function TarotCardArtwork({
         <img
           src={rwsUrl}
           alt={titleVi}
-          loading="lazy"
+          loading="eager"
+          decoding="async"
           referrerPolicy="no-referrer"
+          onLoad={() => setImgLoaded(true)}
           onError={() => setImgFailed(true)}
           className={cn(
-            "w-full h-full object-cover",
+            "w-full h-full object-cover transition-opacity duration-200 motion-reduce:transition-none",
+            imgLoaded ? "opacity-100" : "opacity-0",
             isReversed && "rotate-180"
           )}
           draggable={false}

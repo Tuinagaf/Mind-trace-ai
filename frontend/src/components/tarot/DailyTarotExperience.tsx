@@ -9,6 +9,7 @@ import {
   TarotCardBackArtwork,
   TarotShuffleAnimation,
 } from "@/components/tarot/TarotCardArtwork";
+import { getOriginalTarotImageUrl } from "@/lib/tarotImages";
 
 export interface DailyTarotCard {
   id: number;
@@ -53,10 +54,11 @@ function getFanCardStyle(indexInRow: number, totalInRow: number): React.CSSPrope
   const mid = (totalInRow - 1) / 2;
   const offset = indexInRow - mid;
   const rotateDeg = offset * 1.45;
-  const arcLiftPx = (offset * offset) * 0.42;
+  const arcLiftPx = offset * offset * 0.42;
   return {
-    transform: `translateY(${arcLiftPx.toFixed(1)}px) rotate(${rotateDeg.toFixed(2)}deg)`,
-  };
+    "--fan-y": `${arcLiftPx.toFixed(1)}px`,
+    "--fan-rot": `${rotateDeg.toFixed(2)}deg`,
+  } as React.CSSProperties;
 }
 
 export function DailyTarotExperience({ variant = "page" }: { variant?: "section" | "page" }) {
@@ -84,7 +86,7 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
     if (shuffleTimerRef.current) clearTimeout(shuffleTimerRef.current);
     shuffleTimerRef.current = setTimeout(() => {
       setShuffling(false);
-    }, 1100);
+    }, 650);
   };
 
   const loadStatus = useCallback(async () => {
@@ -117,7 +119,15 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
       const res = await apiClient.post<DailyTarotDrawResponse>("/api/v1/tarot/daily/draw");
       setStatus(res);
       setCard(res.card);
-      setTimeout(() => setIsFlipped(true), 120);
+      const preloadUrl = getOriginalTarotImageUrl(res.card);
+      if (preloadUrl && typeof window !== "undefined") {
+        const img = new window.Image();
+        img.referrerPolicy = "no-referrer";
+        img.src = preloadUrl;
+      }
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setIsFlipped(true));
+      });
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -196,11 +206,11 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
         {shuffling ? (
           <TarotShuffleAnimation />
         ) : (
-        <div className="space-y-4 py-4 overflow-x-auto motion-safe:animate-in motion-safe:fade-in duration-300" data-testid="tarot-fanned-deck">
+        <div className="space-y-4 py-6 overflow-x-auto motion-safe:animate-in motion-safe:fade-in duration-200" data-testid="tarot-fanned-deck">
           {FAN_ROWS.map((rowSlots, rowIdx) => (
             <div
               key={rowIdx}
-              className="flex items-center justify-center min-w-[540px] px-4 py-3"
+              className="flex items-center justify-center min-w-[540px] px-4 py-4"
             >
               {rowSlots.map((slotIdx, idxInRow) => {
                 const isPicked = selectedIndex === slotIdx;
@@ -209,25 +219,30 @@ export function DailyTarotExperience({ variant = "page" }: { variant?: "section"
                     key={slotIdx}
                     type="button"
                     disabled={drawing}
+                    data-picked={isPicked ? "true" : "false"}
                     aria-label={`Chọn lá bài số ${slotIdx + 1}`}
                     onClick={() => handleDrawCard(slotIdx)}
                     style={getFanCardStyle(idxInRow, rowSlots.length)}
-                    className={`group relative w-16 h-24 sm:w-20 sm:h-32 rounded-xl transition-all duration-300 motion-reduce:transition-none flex-shrink-0 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/50 ${
+                    className={`tarot-fan-slot group relative w-16 h-24 sm:w-20 sm:h-32 rounded-xl flex-shrink-0 cursor-pointer focus:outline-none ${
                       idxInRow > 0 ? "-ml-8 sm:-ml-10" : ""
-                    } ${
-                      isPicked
-                        ? "z-30 -translate-y-4 ring-2 ring-accent shadow-lg scale-105"
-                        : "hover:z-20 hover:-translate-y-3 hover:shadow-md"
-                    }`}
+                    } ${isPicked ? "z-30" : "hover:z-20 focus-visible:z-20"}`}
                   >
-                    {drawing && isPicked ? (
-                      <div className="w-full h-full rounded-xl bg-primary text-white flex flex-col items-center justify-center gap-1 border border-white/30">
-                        <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" />
-                        <span className="text-[10px] font-bold">Đang mở</span>
-                      </div>
-                    ) : (
-                      <TarotCardBackArtwork compact className="rounded-xl" />
-                    )}
+                    <div
+                      className={`tarot-fan-card-visual w-full h-full rounded-xl motion-reduce:transition-none motion-reduce:transform-none ${
+                        isPicked
+                          ? "ring-2 ring-accent shadow-lg"
+                          : "group-hover:shadow-md group-focus-visible:ring-2 group-focus-visible:ring-primary/60"
+                      }`}
+                    >
+                      {drawing && isPicked ? (
+                        <div className="w-full h-full rounded-xl bg-primary text-white flex flex-col items-center justify-center gap-1 border border-white/30">
+                          <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" />
+                          <span className="text-[10px] font-bold">Đang mở</span>
+                        </div>
+                      ) : (
+                        <TarotCardBackArtwork compact className="rounded-xl" />
+                      )}
+                    </div>
                   </button>
                 );
               })}
