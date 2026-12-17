@@ -32,7 +32,7 @@ export default function TarotPage() {
     setIsDrawing(true);
     setDrawnCards([]);
     setReadingError(null);
-    const minShuffleDelay = new Promise((resolve) => setTimeout(resolve, 900));
+    const minShuffleDelay = new Promise((resolve) => setTimeout(resolve, 450));
     try {
       const [res] = await Promise.all([
         apiClient.post<{

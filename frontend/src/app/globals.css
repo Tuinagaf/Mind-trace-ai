@@ -506,16 +506,18 @@
   animation-play-state: paused;
 }
 
-/* 3D Tarot Card Flip */
+/* 3D Tarot Card Flip (GPU-composited) */
 .tarot-card-3d {
-  perspective: 1000px;
+  perspective: 1100px;
   cursor: pointer;
 }
 
 .tarot-card-inner {
   position: relative;
   transform-style: preserve-3d;
-  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tarot-flipped .tarot-card-inner {
@@ -525,53 +527,79 @@
 .tarot-card-face {
   position: absolute;
   inset: 0;
+  transform: rotateY(0deg) translateZ(0);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
+  will-change: transform;
 }
 
 .tarot-card-back {
-  transform: rotateY(180deg);
+  transform: rotateY(180deg) translateZ(0);
 }
 
-/* Tarot Riffle Shuffle Animation */
+/* Fanned Tarot Card GPU Hover (no inline-transform conflict, no hitbox jitter) */
+.tarot-fan-slot {
+  transform: translate3d(0, var(--fan-y, 0px), 0) rotate(var(--fan-rot, 0deg));
+  contain: layout style;
+}
+
+.tarot-fan-card-visual {
+  will-change: transform;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tarot-fan-slot:hover .tarot-fan-card-visual,
+.tarot-fan-slot:focus-visible .tarot-fan-card-visual {
+  transform: translate3d(0, -16px, 0) scale(1.06);
+}
+
+.tarot-fan-slot[data-picked="true"] .tarot-fan-card-visual {
+  transform: translate3d(0, -20px, 0) scale(1.08);
+}
+
+/* Tarot Riffle Shuffle Animation (GPU translate3d) */
 @keyframes tarotShuffleLeft {
   0%, 100% {
-    transform: translateX(-18px) rotate(-8deg);
+    transform: translate3d(-16px, 0, 0) rotate(-8deg);
   }
   50% {
-    transform: translateX(-44px) translateY(-6px) rotate(-14deg);
+    transform: translate3d(-40px, -6px, 0) rotate(-13deg);
   }
 }
 
 @keyframes tarotShuffleRight {
   0%, 100% {
-    transform: translateX(18px) rotate(8deg);
+    transform: translate3d(16px, 0, 0) rotate(8deg);
   }
   50% {
-    transform: translateX(44px) translateY(-6px) rotate(14deg);
+    transform: translate3d(40px, -6px, 0) rotate(13deg);
   }
 }
 
 @keyframes tarotShuffleCenter {
   0%, 100% {
-    transform: translateY(0px) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    transform: translateY(-8px) scale(1.03);
+    transform: translate3d(0, -8px, 0) scale(1.03);
   }
 }
 
 .tarot-shuffle-left {
-  animation: tarotShuffleLeft 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+  animation: tarotShuffleLeft 0.56s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 .tarot-shuffle-right {
-  animation: tarotShuffleRight 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-  animation-delay: 0.12s;
+  will-change: transform;
+  animation: tarotShuffleRight 0.56s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  animation-delay: 0.1s;
 }
 
 .tarot-shuffle-center {
-  animation: tarotShuffleCenter 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+  animation: tarotShuffleCenter 0.56s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 /* Smooth Google Calendar Slide-Over Drawer */
@@ -624,6 +652,7 @@ body {
     animation: none !important;
   }
   .tarot-card-inner,
+  .tarot-fan-card-visual,
   .tarot-shuffle-left,
   .tarot-shuffle-right,
   .tarot-shuffle-center,
