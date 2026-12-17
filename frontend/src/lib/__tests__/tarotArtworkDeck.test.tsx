@@ -71,7 +71,7 @@ describe("Tarot RWS artwork, brand logo card back, and 2-row fanned deck", () =>
       </div>
     );
 
-    const logoImg = container.querySelector('img[src="/branding/logo-icon-192.png"]');
+    const logoImg = container.querySelector('img[src="/branding/logo-tarot-192.png"]');
     expect(logoImg).toBeTruthy();
 
     const rwsImg = container.querySelector(
